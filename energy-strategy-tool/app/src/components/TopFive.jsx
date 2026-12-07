@@ -4,11 +4,12 @@ import { sig, money, perMWh, inDisplayCurrency } from '../format.js';
 import { LABEL } from '../engine/defaults.js';
 import { axisLabels, isRealismRun } from '../engine/labels.js';
 import { isSiteFlag } from '../engine/view.js';
-import { TierBadge, ItBadge, LateBlock, ConditionList } from './Realism.jsx';
+import { TierBadge, ItBadge, LateBlock, ConditionList, Mk } from './Realism.jsx';
 
 // Top five cards (BRIEF §12; work package 6; OPEN-QUESTIONS 24): five distinct strategies, the best-ranked option of
 // each, in rank order; pros and cons judged against every option in the run.
 const resCls = (s) => (s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad');
+const resMk = (s) => (s === 'Meets' ? '✓' : s === 'Meets with flags' ? '▲' : '✕');
 
 export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteBeta = false }) {
   const { cards, comparison } = useMemo(() => topCards(run.options, 5, run.sortedFigures), [run]);
@@ -28,7 +29,7 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
           <li key={o.id} className="top5-card">
             {realism && (step || fallback) ? (
               <p className="tc-kind small">
-                {step ? <span className="badge badge-step">Step down</span> : null}{step && fallback ? ' ' : null}{fallback ? <span className="badge badge-step">Stands on its own</span> : null}{' '}
+                {step ? <span className="badge badge-step badge-neutral">Step down</span> : null}{step && fallback ? ' ' : null}{fallback ? <span className="badge badge-step badge-neutral">Stands on its own</span> : null}{' '}
                 {step ? `The best-ranked buildable option that powers ${sig(stepIT, 3)} MW of IT; the leading cards power ${sig(topIT, 3)} MW.` : ''}{step && fallback ? ' ' : ''}
                 {fallback ? 'It needs no other owner\u2019s plant or grid connection: what stands if the leading cards\u2019 agreements do not happen.' : ''}
               </p>
@@ -52,8 +53,8 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
               <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd></div>
               <div><dt>Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd></div>
               <div><dt>Capex</dt><dd>{money(o.eco.capex, 3)}</dd></div>
-              <div><dt>Resilience</dt><dd><span className={`badge badge-${resCls(o.resilience.status)}`}>{o.resilience.status}</span></dd></div>
-              <div><dt>Power adequacy</dt><dd><span className={`badge badge-${o.adequacy && o.adequacy.adequate ? 'ok' : 'bad'}`}>{o.adequacy ? o.adequacy.status : 'not assessed'}</span></dd></div>
+              <div><dt>Resilience</dt><dd><span className={`badge badge-${resCls(o.resilience.status)}`}><Mk c={resMk(o.resilience.status)} />{o.resilience.status}</span></dd></div>
+              <div><dt>Power adequacy</dt><dd><span className={`badge badge-${o.adequacy && o.adequacy.adequate ? 'ok' : 'bad'}`}><Mk c={o.adequacy && o.adequacy.adequate ? '✓' : '✕'} />{o.adequacy ? o.adequacy.status : 'not assessed'}</span></dd></div>
             </dl>
             <div className="tc-pc">
               <ul className="plain small tc-pros" aria-label="Pros">{pros.length ? pros.map((p) => <li key={p.id}><span aria-hidden="true">+</span> {p.text}</li>) : <li><span aria-hidden="true">+</span> n/a: not in the best 10 % of the run on any listed figure</li>}</ul>

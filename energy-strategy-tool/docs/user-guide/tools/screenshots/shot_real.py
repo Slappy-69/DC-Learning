@@ -2,7 +2,7 @@
 """Capture raw screenshots of the current program for the guide (build/raw/real-*.png): the single-file build of
 the app, T1 example, 1440 x 1000 window at 2x, light theme, after the first run finishes.
 Build the app first: cd energy-strategy-tool/app && npm ci && npm run build.
-The selectors match the program as of 2026-10-21; update them when the screens change.
+The selectors match the program as of 2026-12-07 (work package 37); update them when the screens change.
 Then run crop.py to cut and scale the figures into src/img (some figures were split further by hand)."""
 import asyncio, sys
 from pathlib import Path
@@ -35,12 +35,17 @@ async def main():
         page.set_default_timeout(120000)
         await page.goto(SINGLE_FILE.as_uri())
         await page.wait_for_function(DONE, timeout=240000, polling=500)
-        hs = await page.locator('.header-strip').bounding_box()
-        await page.screenshot(path=str(OUT / "real-header.png"), clip={"x": 0, "y": 0, "width": 1440, "height": hs['y'] + hs['height'] + 8})
-        await clip_el(page, page.locator('.header-strip'), OUT / "real-header-strip.png", pad=4)
+        # Results first (visual rework, work package 37, 2026-12-07): the top bar, the verdict beside the map card, the
+        # Run details line and the tabs make the first screen (figure s01).
+        tabs = await page.locator('.tabs').bounding_box()
+        await page.screenshot(path=str(OUT / "real-first-screen.png"), clip={"x": 0, "y": 0, "width": 1440, "height": tabs['y'] + tabs['height'] + 8})
+        await clip_el(page, page.locator('.first-row'), OUT / "real-first-row.png", pad=4)
         secs = page.locator('.inputs > details.section')
         for i in range(await secs.count()):
             await clip_el(page, secs.nth(i), OUT / f"real-inputs-{i + 1}.png", max_h=1500, pad=2)
+        # Run details is one closed line after a run (work package 37): open it before capturing what it holds.
+        await page.locator('details.run-details > summary').click()
+        await page.wait_for_function("() => document.querySelector('details.run-details').open")
         await clip_el(page, page.locator('details.run-progress'), OUT / "real-run-progress.png", pad=2)
         await clip_el(page, page.locator('details.run-summary'), OUT / "real-run-summary.png", max_h=1100, pad=2)
         vng = page.locator('details.run-summary section.rs-wide')
@@ -67,6 +72,13 @@ async def main():
         await page.wait_for_function("() => !document.querySelector('.dv-wait')", timeout=120000)
         await page.wait_for_timeout(800)
         await clip_el(page, page.locator('section.dv'), OUT / "real-dispatch-full.png", max_h=6000, pad=2)
+        # The phasing chart (work package 37): from its title to the end of its key (figure s18).
+        await page.locator('.ph-head').scroll_into_view_if_needed()
+        top = await page.locator('.ph-head').bounding_box()
+        key = await page.locator('ul.ph-key').bounding_box()
+        sy = await page.evaluate("window.scrollY")
+        await page.screenshot(path=str(OUT / "real-dispatch-phasing.png"), full_page=True,
+                              clip={"x": top['x'] - 4, "y": top['y'] + sy - 4, "width": max(top['width'], key['x'] + key['width'] - top['x']) + 8, "height": key['y'] + key['height'] - top['y'] + 8})
         await page.get_by_role('tab', name='Sensitivity', exact=True).click()
         await page.wait_for_selector('section.sens')
         await page.locator('.sens-run').click()
@@ -74,7 +86,7 @@ async def main():
         await page.wait_for_timeout(800)
         await clip_el(page, page.locator('section.sens'), OUT / "real-sensitivity.png", max_h=3000, pad=2)
         # The Site tab is a Beta feature (2026-10-22): turn it on in the general settings first, and capture the settings.
-        await page.get_by_role('button', name='General settings').click()
+        await page.get_by_role('button', name='Settings', exact=True).click()
         await page.locator('#gs-site-beta').check()
         await clip_el(page, page.locator('#general-settings'), OUT / "real-general-settings.png", pad=4)
         await page.get_by_role('button', name='Close settings').click()

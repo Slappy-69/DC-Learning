@@ -17,7 +17,7 @@ import { sig } from '../format.js';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-function useWidth(ref, initial) {
+export function useWidth(ref, initial) {
   const [w, setW] = useState(initial || 640);
   useIsoLayoutEffect(() => {
     const el = ref.current;
@@ -38,7 +38,7 @@ function niceStep(span, n) {
   const m = raw / p;
   return (m >= 5 ? 10 : m >= 2 ? 5 : m >= 1 ? 2 : 1) * p;
 }
-function niceTicks(lo, hi, n) {
+export function niceTicks(lo, hi, n) {
   if (!(hi > lo)) hi = lo + 1;
   const step = niceStep(hi - lo, n);
   const a = Math.floor(lo / step + 1e-9) * step;

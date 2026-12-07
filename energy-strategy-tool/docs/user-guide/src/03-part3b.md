@@ -191,9 +191,13 @@ The example shows why compare matters: option #12 bridges with fuel cells until 
 
 The **Dispatch** tab shows how one option is supplied. Choose the option at the top (the leader by default). The option is re-run with the same engine the ranking used, and checked against the ranking's figures.
 
-![Current version: the phasing chart of the T1 leader: offered grid capacity (blue) against design load (black line), with the power gap marked above the plot.](img/s18-dispatch-phasing.png)
+![The phasing chart of the T1 leader (7 December 2026): the grid connection (blue) and the gas engines (orange) stacked against the design load (black step line), the spare capacity pale; the tightest month called out; the supply changes and the buildings in two lanes below, with building 1's late start in amber.](img/s18-dispatch-phasing.png)
 
-**Phasing.** Month by month: the offered grid capacity, firm on-site plant, and the design load as phases open and ramp. First power, full load, the power gap (MW-months and months) and the full grid connection month are marked. "Timeline as a table" gives the same numbers.
+**Phasing.** Month by month: the offered grid capacity and each firm on-site plant, stacked, against the design load as the buildings open and ramp. The part of each block in use is drawn full and the spare part pale; a red band marks any month with a power gap. The title says in words whether supply stays ahead of the load. The **tightest month** (the smallest spare, or the largest gap if there is one) is called out on the chart and marked in the table. Two lanes under the chart show when supply changes (the grid's full connection, a plant coming on or off) and when each building starts, with a late start against the plan in amber (▲, within the latest acceptable start) or red (✕, beyond it). The chart opens on the **build period** (from a few months before the first change to a year after the last); **Whole study** shows every month. **Table** opens the same numbers as a table, with a "Spare MW" column. On the chart, the left and right arrow keys read the values month by month.
+
+::: {.callout .built}
+**Built 7 December 2026** (work package 37, visual rework; OPEN-QUESTIONS 272, alternative A). The phasing chart was redrawn as above; its numbers are those of the earlier chart, from the same timeline.
+:::
 
 ![Current version: hourly dispatch of the T1 leader in week 24 of 2029, the week with most unmet load.](img/s19-dispatch-hourly.png)
 

@@ -23,7 +23,7 @@ def crop(src, box, name, maxw=1300):
     save_figure(im.crop((x0, y0, min(x1, w), min(y1, h))), name, maxw)
 
 
-save_figure(raw("real-header-strip.png"), "s01-header-strip.png")
+save_figure(raw("real-first-screen.png"), "s01-results-first-screen.png")
 for i, n in [(1, "s02-inputs-project.png"), (2, "s03-inputs-site.png"), (3, "s04-inputs-load.png"),
              (4, "s05-inputs-grid.png"), (6, "s07-inputs-choices.png")]:
     save_figure(raw(f"real-inputs-{i}.png"), n, maxw=900)
@@ -40,7 +40,8 @@ crop("real-option-detail2.png", (0, 0, 1968, 1800), "s14-detail-a.png")
 crop("real-option-detail2.png", (0, 1800, 1968, 3060), "s15-detail-b.png")
 crop("real-option-detail2.png", (0, 3060, 1968, 4166), "s16-detail-c.png")
 save_figure(raw("real-tradeoffs.png"), "s17-tradeoffs.png")
-crop("real-dispatch-full.png", (0, 0, 2024, 1000), "s18-dispatch-phasing.png")
+save_figure(raw("real-dispatch-phasing.png"), "s18-dispatch-phasing.png")
+# The phasing chart was redrawn on 2026-12-07 (work package 37): check the boxes of s19 and s20 before cutting them again.
 crop("real-dispatch-full.png", (0, 1000, 2024, 2215), "s19-dispatch-hourly.png")
 crop("real-dispatch-full.png", (0, 2215, 2024, 3128), "s20-dispatch-balance.png")
 save_figure(raw("real-sensitivity.png"), "s21-sensitivity.png")

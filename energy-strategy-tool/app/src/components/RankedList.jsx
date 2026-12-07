@@ -37,9 +37,9 @@ function LandTakeFilter({ value, onCommit }) {
 }
 
 export function SiteFitBadge({ s }) {
-  if (!s) return <span className="badge badge-arch">not assessed</span>;
+  if (!s) return <span className="badge badge-arch"><span aria-hidden="true">i</span> not assessed</span>;
   const cls = s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : s === 'Not laid out' ? 'arch' : 'bad';
-  const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '!' : s === 'Not laid out' ? '–' : '✗';
+  const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
   return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
 }
 
@@ -75,21 +75,21 @@ function sevCounts(flags) {
 
 // Power adequacy (OPEN-QUESTIONS 38, 2026-10-22): adequate options rank above every option that is not.
 export function AdequacyBadge({ a }) {
-  if (!a) return <span className="badge badge-arch">not assessed</span>;
+  if (!a) return <span className="badge badge-arch"><span aria-hidden="true">i</span> not assessed</span>;
   return a.adequate
     ? <span className="badge badge-ok"><span aria-hidden="true">✓</span> Adequate</span>
-    : <span className="badge badge-bad"><span aria-hidden="true">✗</span> Not adequate</span>;
+    : <span className="badge badge-bad"><span aria-hidden="true">✕</span> Not adequate</span>;
 }
 const ADQ_REASON = { unmet: 'unmet load', exceed: 'above grid capacity', gap: 'power gap', shed: 'IT shed for a shortfall' };
 export const adequacyReasons = (a) => (a && !a.adequate ? a.reasons.map((r) => ADQ_REASON[r]).join(', ') : '');
 
 function ResBadge({ s }) {
   const cls = s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad';
-  const icon = s === 'Meets' ? '✓' : s === 'Meets with flags' ? '!' : '✗';
+  const icon = s === 'Meets' ? '✓' : s === 'Meets with flags' ? '▲' : '✕';
   return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
 }
 
-export default function RankedList({ run, view, setView, start, onShowSite, onShowDispatch = null, siteBeta = false, onCompare = null, compareIds = [], summary = null }) {
+export default function RankedList({ run, view, setView, start, onShowSite, onShowDispatch = null, siteBeta = false, onCompare = null, compareIds = [], summary = null, openRequest = null }) {
   const FLAG_FILTERS = flagFilters(siteBeta);
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState(null);
@@ -105,6 +105,17 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     return fullList.filter((o) => keep.has(o.id));
   }, [fullList, oneRow, run]);
   const dominatedCount = useMemo(() => run.options.filter((o) => o.dominatedBy).length, [run]);
+  // The verdict panel's "Option detail" (work package 37): open the leader's row and bring it into view.
+  useEffect(() => {
+    if (!openRequest) return;
+    const i = list.findIndex((x) => x.id === openRequest.id);
+    if (i >= 0) setPage(Math.floor(i / PAGE));
+    setOpenId(openRequest.id);
+    setTimeout(() => {
+      const b = document.querySelector(`[data-row-id="${openRequest.id}"] .row-btn`);
+      if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); }
+    }, 50);
+  }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const PAGE = tablePageSize();
   const hdDefault = defaultView().hideDominated;
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
@@ -224,7 +235,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
                   {!realism && p * PAGE + i === firstShortIdx ? (
                     <tr className="adequacy-divider"><th scope="rowgroup" colSpan={cols}><span className="adequacy-divider-text">Not adequate: these options do not serve their load in every hour, or their firm supply falls short of the design load in some months. They rank below every adequate option.</span></th></tr>
                   ) : null}
-                  <tr className={open ? 'row-open' : ''}>
+                  <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
                     <td className="num">{o.rank}</td>
                     <td className="name-cell">
                       <button type="button" className="row-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)}>{o.name}</button>

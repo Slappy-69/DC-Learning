@@ -357,28 +357,29 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 /* ---------------------------------------------------------------------------
    Energy-source colour system (§16 signature element) for site blocks: the eight categorical hexes of
    the validated reference palette (light / dark steps), assigned by convention (grid blue, diesel and its
-   fuel store orange, gas red, battery aqua, fuel cells green, solar yellow, nuclear magenta, hydrogen
-   violet; wind shares the grid hue). Heat-rejection plant and data halls are infrastructure, not energy
+   battery aqua, solar yellow, nuclear pink; since the visual rework (work package 37, OPEN-QUESTIONS 275) gas
+   orange, standby and diesel plant grey (backup, not supply), fuel cells and hydrogen violet, PPA green; wind
+   shares the grid hue; red now means only a problem). Heat-rejection plant and data halls are infrastructure, not energy
    sources, and draw in two neutrals. A plan is an "all pairs" form with up to eight sources side by side,
    which no categorical palette can separate by colour alone (palette validator, BUILD-NOTES), so
    identity never rests on colour: every block also has its own hatch pattern, a text label where it
    fits, the legend and the blocks table. Status colours stay separate.
    --------------------------------------------------------------------------- */
 :root {
-  --src-grid: #2a78d6; --src-diesel: #eb6834; --src-bess: #1baf7a; --src-solar: #eda100; --src-nuclear: #e87ba4;
-  --src-fuelCell: #008300; --src-cooling: #a9a59b; --src-gas: #e34948; --src-fuel: #eb6834; --src-hydrogen: #6250d6; --src-wind: #2a78d6;
+  --src-grid: #2a78d6; --src-diesel: #8a9099; --src-bess: #1baf7a; --src-solar: #eda100; --src-nuclear: #e87ba4; --src-ppa: #008300;
+  --src-fuelCell: #6250d6; --src-cooling: #a9a59b; --src-gas: #eb6834; --src-fuel: #a3a8ae; --src-hydrogen: #6250d6; --src-wind: #2a78d6;
   --src-building: #d7d2c6; --pat-ink: rgba(20, 22, 26, 0.42); --plan-ground: #f1efe8; --plan-envelope: #fbfaf6; --plan-excl: #9b1c1c; --plan-soft: #7a5200; --plan-zone: #3f4a5a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --src-grid: #3987e5; --src-diesel: #d95926; --src-bess: #199e70; --src-solar: #c98500; --src-nuclear: #d55181;
-    --src-fuelCell: #008300; --src-cooling: #80858d; --src-gas: #e66767; --src-fuel: #d95926; --src-hydrogen: #9085e9; --src-wind: #3987e5;
+    --src-grid: #3987e5; --src-diesel: #9aa0a7; --src-bess: #199e70; --src-solar: #c98500; --src-nuclear: #d55181; --src-ppa: #2f9e44;
+    --src-fuelCell: #9085e9; --src-cooling: #80858d; --src-gas: #d95926; --src-fuel: #b0b5bb; --src-hydrogen: #9085e9; --src-wind: #3987e5;
     --src-building: #5a5e66; --pat-ink: rgba(0, 0, 0, 0.5); --plan-ground: #23262b; --plan-envelope: #2a2e34; --plan-excl: #ff9c94; --plan-soft: #f0c96a; --plan-zone: #c0c8d4;
   }
 }
 :root[data-theme="dark"] {
-  --src-grid: #3987e5; --src-diesel: #d95926; --src-bess: #199e70; --src-solar: #c98500; --src-nuclear: #d55181;
-  --src-fuelCell: #008300; --src-cooling: #80858d; --src-gas: #e66767; --src-fuel: #d95926; --src-hydrogen: #9085e9; --src-wind: #3987e5;
+  --src-grid: #3987e5; --src-diesel: #9aa0a7; --src-bess: #199e70; --src-solar: #c98500; --src-nuclear: #d55181; --src-ppa: #2f9e44;
+  --src-fuelCell: #9085e9; --src-cooling: #80858d; --src-gas: #d95926; --src-fuel: #b0b5bb; --src-hydrogen: #9085e9; --src-wind: #3987e5;
   --src-building: #5a5e66; --pat-ink: rgba(0, 0, 0, 0.5); --plan-ground: #23262b; --plan-envelope: #2a2e34; --plan-excl: #ff9c94; --plan-soft: #f0c96a; --plan-zone: #c0c8d4;
 }
 
@@ -866,3 +867,217 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .country-rules li { margin: 4px 0; }
 .detail-realism { margin: 8px 0; }
 .group-divider th { text-align: left; font-weight: 600; }
+
+/* ---------------------------------------------------------------------------
+   Visual rework, phase 1 (work package 37; docs/visual-rework/PROPOSAL.md, shots/13-design-system.png;
+   OPEN-QUESTIONS 270 to 275). Layout, drawing and wording only.
+   - One colour per technology: the --src-* tokens above (gas orange, standby grey, fuel cells violet, PPA green).
+   - Five status levels, each a mark and a word, never colour alone: OK ✓ (green), Caution ▲ (amber),
+     Problem ✕ (red), Note i (grey-blue), Neutral (outline). The marks are written in the page (span.mk), so a
+     screen reader and a copy of the text keep them as words around them.
+   - Six type sizes (28, 20, 16, 14, 13, 12 px) and six spacing steps (4, 8, 12, 16, 24, 32 px), system fonts only.
+   - Cards: surface, 1 px line, 10 px corners, 16 px padding.
+   - A default not yet verified: a hollow amber ring beside its label; its source on hover and in the detail.
+   --------------------------------------------------------------------------- */
+:root {
+  --fs-key: 28px; --fs-title: 20px; --fs-section: 16px; --fs-body: 14px; --fs-table: 13px; --fs-caption: 12px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --card-radius: 10px; --card-pad: 16px;
+  --st-ok: var(--ok); --st-ok-bg: var(--ok-bg); --st-caution: var(--warn); --st-caution-bg: var(--warn-bg);
+  --st-problem: var(--bad); --st-problem-bg: var(--bad-bg); --st-note: var(--info); --st-note-bg: var(--info-bg);
+  --unv-ring: #b26b00;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --unv-ring: #f0c96a; } }
+:root[data-theme="dark"] { --unv-ring: #f0c96a; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: var(--card-pad); }
+.mk { font-weight: 700; line-height: 1; }
+.badge-warn .mk, .badge-late .mk { font-size: 0.9em; }
+/* Late against the plan (OPEN-QUESTIONS 273): amber with ▲ inside the latest acceptable start, red with ✕ beyond it.
+   The plan check itself stays red. */
+.badge-late { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+.badge-late-beyond, .badge-notbuilt { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+.late-list li { color: var(--ink-2); }
+.late-block.beyond .late-list li, .late-list li.late-beyond { color: var(--bad); }
+.badge-neutral { background: transparent; color: var(--ink-2); border: 1px solid var(--control-border); }
+
+/* Unverified default: a hollow amber ring beside the label (sourced records: a dashed grey-blue ring). */
+.unv-ring { display: inline-block; flex: 0 0 auto; width: 11px; height: 11px; border: 2px solid var(--unv-ring); border-radius: 50%; vertical-align: -1px; cursor: help; box-sizing: border-box; }
+.unv-ring.unv-sourced { border-style: dashed; border-color: var(--info); }
+.unv-key { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; font-size: 12px; color: var(--ink-2); margin: 2px 0 6px; }
+.unv-key > span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* Header: status pill, Run, the study buttons as one group, Settings and More. */
+.topbar { padding: 8px 16px; gap: 8px 16px; align-items: center; }
+.brand h1 { font-size: var(--fs-title); margin: 0; }
+.brand .sub { font-size: 12px; }
+.topbar-actions { align-items: center; gap: 8px; }
+.run-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 999px; padding: 3px 10px; border: 1px solid transparent; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.run-pill .pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pill-short, .tb-break { display: none; }
+.run-pill.pill-ok { background: var(--ok-bg); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.run-pill.pill-run, .run-pill.pill-note { background: var(--info-bg); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+.run-pill.pill-bad { background: var(--bad-bg); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: var(--radius); padding: 4px 14px; min-height: 32px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.btn-primary:disabled { opacity: .6; cursor: default; }
+.btn-group { display: inline-flex; align-items: stretch; border: 1px solid var(--control-border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.btn-group > .bg-label { font-size: 12px; color: var(--ink-2); padding: 0 8px; display: inline-flex; align-items: center; background: var(--surface-2); }
+.btn-group > button { border: 0; border-left: 1px solid var(--control-border); background: var(--surface); padding: 4px 10px; min-height: 30px; font-size: 13px; cursor: pointer; }
+.btn-group > button:disabled { opacity: .5; cursor: default; }
+.btn-group > button:focus-visible { outline-offset: -3px; }
+.more-wrap { position: relative; }
+.more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 16px rgba(0, 0, 0, .18); padding: 4px; display: flex; flex-direction: column; min-width: 210px; }
+.more-menu button { text-align: left; border: 0; background: none; padding: 8px 10px; min-height: 32px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.more-menu button:hover { background: var(--surface-2); }
+.status { min-height: 24px; padding: 4px 2px; font-size: 12px; }
+
+/* Results first (accepted points 1, 2, 7 and 8; OPEN-QUESTIONS 274): the verdict panel and the map card side by side. */
+.first-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 36%); gap: var(--sp-4); align-items: start; margin: 2px 0 var(--sp-3); }
+@media (max-width: 899px) { .first-row { grid-template-columns: minmax(0, 1fr); } }
+.verdict { border-left: 4px solid var(--ok); min-width: 0; }
+.verdict.vd-caution { border-left-color: var(--warn); }
+.verdict.vd-problem { border-left-color: var(--bad); }
+.vd-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.vd-kicker { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 2px; }
+.vd-name { font-size: var(--fs-section); margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.vd-variant { font-size: 13px; color: var(--ink-2); margin: 2px 0 0; overflow-wrap: anywhere; }
+.vd-score { text-align: right; flex: 0 0 auto; }
+.vd-score-k { font-size: 11px; color: var(--ink-3); display: block; }
+.vd-score-v { font-size: var(--fs-key); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.vd-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 10px 0; }
+.vd-chips .badge { font-size: 12px; padding: 2px 8px; white-space: normal; }
+.vd-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+.vd-fig { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+.vd-fig dt { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.vd-fig dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.vd-fig-sub { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+@media (max-width: 1180px) { .vd-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vd-why { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 13px; }
+.vd-why h3 { font-size: 13px; margin: 0 0 2px; }
+.vd-why ul { margin: 0; padding: 0; list-style: none; }
+.vd-why li { margin: 2px 0; color: var(--ink-2); }
+@media (max-width: 599px) { .vd-why { grid-template-columns: 1fr; } }
+.vd-links { display: flex; gap: 4px 14px; flex-wrap: wrap; margin: 8px 0 0; align-items: baseline; }
+.vd-links .link-btn { font-size: 13px; }
+.vd-note { font-size: 12px; color: var(--ink-3); margin: 6px 0 0; }
+details.vd-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+details.vd-fold > summary::-webkit-details-marker { display: none; }
+details.vd-fold > summary::before { content: "▸"; color: var(--ink-3); }
+details.vd-fold[open] > summary::before { content: "▾"; }
+.map-card { padding: 12px; min-width: 0; }
+.mc-head { display: flex; justify-content: space-between; gap: 4px 8px; align-items: baseline; flex-wrap: wrap; }
+.map-card h2, .map-card > summary { font-size: 14px; margin: 0; font-weight: 600; }
+.mc-sub { font-size: 12px; color: var(--ink-3); }
+.map-card .map-picker { margin: 6px 0 0; }
+details.map-card > summary { cursor: pointer; min-height: 28px; list-style: none; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+details.map-card > summary::-webkit-details-marker { display: none; }
+details.map-card > summary::before { content: "▸"; color: var(--ink-3); }
+details.map-card[open] > summary::before { content: "▾"; }
+
+/* Run details: one line at every width; opens by itself during a run (Claude's reading, OPEN-QUESTIONS 289). */
+.rd-warn { color: var(--warn); font-weight: 600; }
+.rd-bad { color: var(--bad); font-weight: 600; }
+.run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 20px; margin: 4px 4px 10px; font-size: 13px; }
+.run-facts > div { min-width: 0; }
+.run-facts dt { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.run-facts dd { margin: 0; overflow-wrap: anywhere; }
+.rd-notes-h { font-size: 13px; margin: 4px 4px 4px; }
+/* Flags and run notes: a coloured bar at the left, the level in words, then the text. */
+.run-flags li, .flags-list li { border-left: 4px solid var(--info); }
+.run-flags li.sev-major, .flags-list li.sev-major { border-left-color: var(--bad); }
+.run-flags li.sev-minor, .flags-list li.sev-minor { border-left-color: var(--warn); }
+
+/* Phasing chart, alternative A (OPEN-QUESTIONS 272): plain colours, in use full and spare pale, labels on the blocks,
+   milestone lanes under the time axis. */
+.ph-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: flex-start; margin-top: 14px; }
+.ph-head h3 { margin: 0; font-size: var(--fs-section); }
+.ph-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ph-titles { min-width: 0; flex: 1 1 320px; }
+.ph-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 4px 10px; min-height: 30px; font-size: 13px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--control-border); }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg button:focus-visible { outline-offset: -3px; }
+.ph-status { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 8px 0 4px; font-size: 13px; }
+.ph-status .badge { font-size: 12px; padding: 2px 8px; white-space: normal; }
+.ph-tight { color: var(--ink-2); }
+.ph-wrap { margin-top: 4px; }
+.ph-svg .ph-used, .ph-svg .ph-spare { stroke: none; }
+.ph-svg .ph-spare { fill-opacity: .3; }
+.ph-svg .ph-gap { fill: var(--bad); fill-opacity: .9; }
+.ph-label rect { fill: var(--surface); fill-opacity: .94; }
+.ph-label text { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.ph-callout rect { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1; }
+.ph-c1 { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.ph-c2 { fill: var(--ok); font-size: 12px; font-weight: 600; }
+.ph-callout-bad .ph-c2 { fill: var(--bad); }
+.ph-lead { stroke: var(--ink-2); stroke-width: 1; }
+.ph-dot { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.ph-end-k { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.ph-end-ok { fill: var(--ok); font-size: 12px; font-weight: 600; }
+.ph-end-bad { fill: var(--bad); font-size: 12px; font-weight: 600; }
+.ph-end-sub { fill: var(--ink-3); font-size: 11px; }
+.ph-lane-bg { fill: var(--surface-2); }
+.ph-lane-k { fill: var(--ink-2); font-size: 11px; }
+.ph-ev-mark, .ph-full-mark { fill: var(--ink); }
+.ph-ev-t { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.ph-ev-s { fill: var(--ink-2); font-size: 11px; }
+.ph-b { fill: var(--ink); }
+.ph-b-t { fill: var(--surface); font-size: 9px; font-weight: 700; }
+.ph-planned { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.ph-late .ph-arrow { stroke: var(--warn); stroke-width: 2; }
+.ph-late .ph-arrow-head { fill: var(--warn); }
+.ph-late .ph-late-t, .ph-late-s { fill: var(--warn); font-size: 11px; font-weight: 700; }
+.ph-late-bad .ph-arrow { stroke: var(--bad); stroke-width: 2; }
+.ph-late-bad .ph-arrow-head { fill: var(--bad); }
+.ph-late-bad .ph-late-t, .ph-late-bad-s { fill: var(--bad); font-size: 11px; font-weight: 700; }
+.ph-b-none-c { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1.5; }
+.ph-b-none-x { fill: var(--bad); font-size: 10px; font-weight: 700; }
+.ph-key-pale { display: inline-block; flex: 0 0 auto; width: 14px; height: 11px; border-radius: 1.5px; background: color-mix(in srgb, var(--src-grid) 30%, var(--surface)); }
+.ph-key-gap { color: var(--bad); font-weight: 700; }
+.ph-key-late { color: var(--warn); font-weight: 700; }
+.dv-tight > th, .dv-tight > td { font-weight: 700; background: var(--surface-2); }
+.dv-tight-k { font-weight: 400; color: var(--ink-2); }
+/* The map card (work package 37): a wider, shorter map beside the verdict; its sources behind "About this map". */
+.map-card .map-svg { aspect-ratio: 1.45; }
+.map-card .map-buttons { gap: 4px; margin: 4px 0; }
+.map-card .map-buttons .chip-btn { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+.map-card .map-where, .map-card .map-near { margin: 2px 0; }
+.map-about { font-size: 12px; margin: 2px 0 0; }
+.map-about > summary { cursor: pointer; color: var(--accent); min-height: 24px; }
+.map-about > .note { margin: 4px 0 0; }
+
+/* Phone width: the same header and verdict, set tighter, so the tabs stay within the first 1,000 px (browser check B19,
+   checked here with Verdana as well, wider than the DejaVu Sans of GitHub's runners). The header keeps three rows of
+   buttons: Inputs and the status pill (its words end in "…" if there is no room), Run and the study buttons, then
+   Settings and More. The verdict puts the score on the line above the name, so the name has the full width. */
+@media (max-width: 599px) {
+  .brand .sub-tail { display: none; }
+  .topbar-actions { flex: 1 1 100%; }
+  .topbar-actions .run-pill { flex: 1 1 0; min-width: 0; max-width: max-content; }
+  .tb-break { display: block; flex-basis: 100%; height: 0; }
+  .pill-long, .btn-group > .bg-label { display: none; }
+  .pill-short { display: inline; }
+  .run-details > summary, details.map-card > summary { display: block; }
+  .run-details > summary::before, details.map-card > summary::before { margin-right: 6px; }
+  .verdict { padding: 12px; }
+  .vd-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+  .vd-top > div:first-child { display: contents; }
+  .vd-kicker { grid-column: 1; grid-row: 1; text-transform: none; letter-spacing: 0; font-size: 12px; margin: 0; }
+  .vd-score { grid-column: 2; grid-row: 1; display: flex; gap: 6px; align-items: baseline; }
+  .vd-score-k { display: inline; font-size: 12px; }
+  .vd-score-v { font-size: 18px; }
+  .vd-name { grid-column: 1 / -1; grid-row: 2; font-size: 17px; margin-top: 2px; }
+  .vd-variant { grid-column: 1 / -1; grid-row: 3; }
+  .vd-chips { margin: 8px 0; }
+  .vd-figs { gap: 6px 12px; margin-bottom: 6px; }
+  .vd-fig { border: 0; border-radius: 0; padding: 0; }
+  .vd-fig dd { font-size: 17px; }
+  .vd-fig-sub { font-size: 11px; }
+  .rd-hint, .vd-arrow { display: none; }
+  .rd-line { font-size: 12px; }
+  details.vd-fold > summary { font-size: 12px; }
+  .vd-links { gap: 2px 12px; }
+  .first-row { gap: var(--sp-3); }
+}

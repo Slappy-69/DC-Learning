@@ -4,7 +4,6 @@ import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLIC
 import { nearbyRenewables } from '../engine/renewables.js';
 import { plantCandidates, TECH_TICKS, techTicked , realismOn } from '../engine/defaults.js';
 import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge, FX } from '../engine/index.js';
-import MapPicker from './MapPicker.jsx';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
 
@@ -30,6 +29,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
 
   return (
     <div className="inputs">
+      <p className="unv-key"><span><span className="unv-ring" aria-hidden="true" /> default not yet verified (indicative — unverified; the source shows on hover)</span><span><span className="unv-ring unv-sourced" aria-hidden="true" /> sourced — not independently checked</span></p>
       <FirstRun inputs={inputs} norm={norm} set={set} update={update} />
       <Section title="1 · Project and location" defaultOpen>
         <TextField label="Project name" value={inputs.project.name} onCommit={set('project.name')} path="project.name" inputs={inputs} />
@@ -42,7 +42,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
             <TextField label="Prepared by" value={report.preparedBy || ''} placeholder="Author or team" onCommit={(v) => onReport({ ...report, preparedBy: v })} />
           </details>
         ) : null}
-        <MapPicker lat={inputs.project.lat} lon={inputs.project.lon} onPick={(la, lo) => { update('project.lat', la); update('project.lon', lo); }} markers={mapMarkers(inputs, norm)} />
+        <p className="note">The map is on the results, beside the leading strategy: click it to move the pin, or type the coordinates here.</p>
         <div className="row2">
           <NumberField label="Latitude" unit="°" value={inputs.project.lat} onCommit={set('project.lat')} required min={-90} max={90} />
           <NumberField label="Longitude" unit="°" value={inputs.project.lon} onCommit={set('project.lon')} required min={-180} max={180} />
@@ -408,7 +408,7 @@ function WeightSlider({ k, label, raw, eff, inputs, onChange }) {
       <label htmlFor={id}>{label} <span className="eff">{(eff * 100).toFixed(0)} %</span></label>
       <input id={id} type="range" min={0} max={100} step={1} value={raw} aria-describedby={atDefault ? `${id}-basis` : undefined}
         onChange={(e) => onChange(Number(e.target.value))} aria-valuetext={`raw ${raw}, effective ${(eff * 100).toFixed(0)} percent`} />
-      {atDefault ? <UnverifiedTag path={`weights.${k}`} compact descId={`${id}-basis`} /> : null}
+      {atDefault ? <UnverifiedTag path={`weights.${k}`} compact ring descId={`${id}-basis`} /> : null}
     </div>
   );
 }
@@ -419,7 +419,7 @@ function PhasesEditor({ inputs, norm, update }) {
   const setPhases = (p) => update('load.phases', p);
   return (
     <fieldset className="phases" aria-describedby={atDefault ? 'phases-basis' : undefined}>
-      <legend>Phasing {atDefault ? <UnverifiedTag path="load.phases" compact descId="phases-basis" /> : null}</legend>
+      <legend>Phasing {atDefault ? <UnverifiedTag path="load.phases" compact ring descId="phases-basis" /> : null}</legend>
       {atDefault ? <p className="note">Default: 1 phase, 100 % of IT at the grid full-connection date.</p> : null}
       <table className="mini">
         <thead><tr><th scope="col">Phase</th><th scope="col">IT MW</th><th scope="col">Date</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
@@ -502,7 +502,7 @@ function ChoiceRow({ ch, inputs, norm, update }) {
     <fieldset className="choice-row" aria-describedby={atDefault ? `choice-${ch.id}-basis` : undefined}>
       <legend>
         <span className="choice-id">{ch.id}</span> {ch.name}
-        {atDefault ? <UnverifiedTag path={`choices.${ch.id}`} compact descId={`choice-${ch.id}-basis`} /> : null}
+        {atDefault ? <UnverifiedTag path={`choices.${ch.id}`} compact ring descId={`choice-${ch.id}-basis`} /> : null}
       </legend>
       <div className="chips" role="group" aria-label={`${ch.name} values`}>
         {ch.values.map(([val, label]) => (
@@ -580,7 +580,7 @@ function IrelandFactors({ inputs, set }) {
 
 // Plants near the site on the map (work packages 28 and 30, OPEN-QUESTIONS 194): gas plants found in the bundled list
 // (filled when in the analysis) and renewable plants once the engineer has set their size and distance.
-function mapMarkers(inputs, norm) {
+export function mapMarkers(inputs, norm) {
   const out = [];
   try {
     for (const p of plantCandidates(norm).all) if (!p.manual) out.push({ id: `g${p.id}`, lat: p.lat, lon: p.lon, kind: p.include ? 'gas-in' : 'gas', title: `${p.name}, ${Math.round(p.mw)} MW gas, ${p.km.toFixed(1)} km` });

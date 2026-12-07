@@ -347,9 +347,12 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
           {near.sub220 ? <>Nearest substation of 220 kV or more: {near.sub220.dc ? 'HVDC converter' : `${near.sub220.kv} kV`}, {near.sub220.km.toFixed(1)} km{near.sub && near.sub !== near.sub220 && near.sub.km < near.sub220.km ? `; of any voltage: ${near.sub.kv} kV, ${near.sub.km.toFixed(1)} km` : ''} (positions schematic, map of 2022).</> : null}
         </p>
       ) : null}
+      {/* Visual rework (work packages 37 and 40, item 14): the sources sit behind "About this map", one click away. */}
+      <details className="map-about"><summary>About this map</summary>
       <p id={`${uid}-src`} className="note">
         Map bundled with the program, no internet needed. {DETAIL_SOURCES.map((s) => `${s.layers[0].toUpperCase()}${s.layers.slice(1)}: ${s.name} (${s.licence}).`).join(' ')} Grid positions follow the ENTSO-E map, which favours a clear drawing over exact positions, and lines built since 2022 are missing. Detail to about 200 m: type the coordinates for a precise location.
       </p>
+      </details>
     </div>
   );
   // Full screen: drawn over the whole page (outside the inputs panel, so nothing of the page sits on top).

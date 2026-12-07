@@ -26,11 +26,22 @@ export function unverifiedTip(path) {
 // (title). For screen readers: with `descId`, a hidden copy of the text carries that id so the control
 // it labels can point at it with aria-describedby (heard with the control, not as part of its name);
 // without `descId`, the text is read inline as visually hidden text.
-export function UnverifiedTag({ path, compact, descId, text }) {
+// Visual rework (work package 37; accepted point 6): beside an input's label the tag is a hollow amber ring (a dashed
+// grey-blue ring for a sourced record), with the same words for screen readers and the same source on hover and in
+// the description; the key at the top of the inputs column says what the rings mean.
+export function UnverifiedTag({ path, compact, descId, text, ring = false }) {
   const r = recordOf(path);
   if (!r) return null;
   const tip = unverifiedTip(path);
   const sourced = isSourced(r);
+  if (ring) {
+    return (
+      <span className={`unv-ring${sourced ? ' unv-sourced' : ''}`} title={tip} data-record={path}>
+        <span className="sr-only">{sourced ? 'sourced' : 'unverified'}</span>
+        {descId ? <span id={descId} hidden>{tip}</span> : <span className="sr-only">{`: ${tip}`}</span>}
+      </span>
+    );
+  }
   return (
     <span className={sourced ? 'tag tag-sourced' : 'tag tag-unverified'} title={tip}>
       {text || (compact ? (sourced ? 'sourced' : 'unverified') : r.label)}
@@ -53,7 +64,7 @@ function Label({ id, label, unit, path, atDefault, required, hint }) {
       <span className="field-name">{label}{unit ? <span className="unit"> ({unit})</span> : null}</span>
       <span className="field-tags">
         {required ? <RequiredTag /> : null}
-        {atDefault ? <UnverifiedTag path={path} compact descId={basisId(id)} /> : null}
+        {atDefault ? <UnverifiedTag path={path} compact ring descId={basisId(id)} /> : null}
       </span>
       {hint ? <span className="field-hint">{hint}</span> : null}
     </label>
@@ -130,7 +141,7 @@ export function ToggleField({ label, checked, onCommit, path, inputs, hint }) {
     <div className="field field-toggle">
       <input id={id} type="checkbox" checked={!!checked} onChange={(e) => onCommit(e.target.checked)} aria-describedby={atDefault ? basisId(id) : undefined} />
       <label htmlFor={id}>{label}</label>
-      {atDefault ? <UnverifiedTag path={path} compact descId={basisId(id)} /> : null}
+      {atDefault ? <UnverifiedTag path={path} compact ring descId={basisId(id)} /> : null}
       <HelpButton path={path} label={label} />
       {hint ? <span className="field-hint">{hint}</span> : null}
     </div>

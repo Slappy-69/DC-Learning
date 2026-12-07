@@ -166,6 +166,7 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Work package 13: a large campus is laid out on demand on the Site tab, not option by option in the run | Built (24 Oct 2026) | 19, 28, 36 |
 | Work package 12: existing plant near the site, leased (exactly the units offered, lease from a month before first need, outside the campus) | Built (24 Oct 2026) | 17, 34, 35, 39 |
 | Work package 11: engine fixes (time-to-power in months late, first power from phase 1, rented plant hired when needed, plant kept as the backup bought building by building, dispatch to the first steady year with a run flag, minimum stable load backs off the grid, gas flag, Seveso running store, grid adder field, opex in the first year with load) | Built (24 Oct 2026) | 17, 19, 22, 23, 35, 37, 38, 39, 41 |
+| Work package 37 (visual rework, phase 1): the verdict and the map card first, Run details as one line, the top bar regrouped with a Run button; one set of status marks (✓ ▲ ✕ i); late starts amber within the latest acceptable start and red beyond it; unverified defaults as a ring with the source on hover; plain technology colours; the phasing chart redrawn (build period, spare capacity, tightest month, supply and building lanes) | Built (7 Dec 2026), not merged | 3, 4, 26 |
 
 ## Open points
 

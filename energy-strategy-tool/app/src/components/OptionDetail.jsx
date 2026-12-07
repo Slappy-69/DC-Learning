@@ -8,11 +8,11 @@ import { sig, money, monthLabel, pct, perMWh, inDisplayCurrency } from '../forma
 import { visibleFlags } from '../engine/view.js';
 import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption } from '../engine/labels.js';
-import { RealismDetail } from './Realism.jsx';
+import { RealismDetail, allowanceOf } from './Realism.jsx';
 
 function FitBadge({ s }) {
   const cls = s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : s === 'Not laid out' ? 'arch' : 'bad';
-  const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '!' : s === 'Not laid out' ? '–' : '✗';
+  const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
   return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
 }
 
@@ -82,7 +82,7 @@ export function PermitOutlook({ items, start }) {
           {items.map((x) => (
             <tr key={`${x.role}-${x.tech}`}>
               <th scope="row">{x.name}<div className="sub">{x.role === 'bridge' ? 'bridging' : x.role} · {x.regimes.join(', ')}</div></th>
-              <td><span className={`badge badge-${x.outlook === 'likely' ? 'ok' : x.outlook === 'uncertain' ? 'warn' : 'bad'}`}>{x.outlook}</span><div className="sub">{x.reason}</div></td>
+              <td><span className={`badge badge-${x.outlook === 'likely' ? 'ok' : x.outlook === 'uncertain' ? 'warn' : 'bad'}`}><span aria-hidden="true">{x.outlook === 'likely' ? '✓' : x.outlook === 'uncertain' ? '▲' : '✕'}</span> {x.outlook}</span><div className="sub">{x.reason}</div></td>
               <td>{monthLabel(start, x.readyMonth)}{x.neededMonth != null ? <> / {monthLabel(start, x.neededMonth)}<div className={`sub ${x.floatMonths < 0 ? 'flag-text' : ''}`}>{x.floatMonths >= 0 ? `${x.floatMonths} months' float` : `${-x.floatMonths} months late`}</div></> : null}</td>
             </tr>
           ))}
@@ -136,7 +136,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           ? <>Dominated by #{dominator ? dominator.rank : '?'} {dominator ? dominator.name : o.dominatedBy}: equal or better on cost, carbon, time-to-power and deliverability, and better on at least one, with no worse resilience status. Still ranked and shown.</>
           : 'Not dominated on cost, carbon, time-to-power and deliverability.'}
       </p>
-      {isRealismOption(o) ? <RealismDetail o={o} start={start} /> : null}
+      {isRealismOption(o) ? <RealismDetail o={o} start={start} allowance={allowanceOf(run)} /> : null}
       {o.adequacy ? <AdequacySummary a={o.adequacy} /> : null}
       <div className="detail-grid">
         <div>
@@ -209,7 +209,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           {onShowDispatch ? <button type="button" className="link-btn" onClick={() => onShowDispatch(o.id)}>Show this option's phasing and hourly dispatch on the Dispatch tab</button> : null}
           {o.sizing.permitOutlook && o.sizing.permitOutlook.length ? <PermitOutlook items={o.sizing.permitOutlook} start={start} /> : null}
           <h4>Resilience: {o.resilience.status}</h4>
-          <ul className="plain small">{o.resilience.items.map((i) => <li key={i.item}>{i.ok ? '✓' : '✗'} <strong>{i.item}:</strong> {i.text}</li>)}</ul>
+          <ul className="plain small">{o.resilience.items.map((i) => <li key={i.item}>{i.ok ? '✓' : '✕'} <strong>{i.item}:</strong> {i.text}</li>)}</ul>
           <h4>{isRealismOption(o) ? 'Buildability score' : o.deliv.includesSiteFit ? 'Deliverability (incl. site fit)' : 'Deliverability'} {sig(o.deliv.score, 2)}</h4>
           <ul className="plain small">{o.deliv.items.map((i) => <li key={i.item}>{i.item}: {i.points.toFixed(1)}</li>)}</ul>
         </div>
@@ -217,7 +217,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
       <h4>Sizing</h4>
       <ul className="sizing">{sz.sentences.map((s, i) => <li key={i}>{s}</li>)}</ul>
       <h4>Flags ({shownFlags.filter((f) => !f.assumed).length})</h4>
-      <ul className="flags-list">{shownFlags.filter((f) => !f.assumed).map((f, i) => <li key={i} className={`sev-${f.severity}`}><span className="sev">{f.severity}{f.originalSeverity && f.originalSeverity !== f.severity ? ` (was ${f.originalSeverity})` : ''}</span> <span className="cat">{f.category}</span> {inDisplayCurrency(f.message)}<FlagWithNote f={f} o={o} /></li>)}</ul>
+      <ul className="flags-list">{shownFlags.filter((f) => !f.assumed).map((f, i) => <li key={i} className={`sev-${f.severity}`}><span className="sev"><span aria-hidden="true">{f.severity === 'major' ? '✕' : f.severity === 'minor' ? '▲' : 'i'} </span>{f.severity}{f.originalSeverity && f.originalSeverity !== f.severity ? ` (was ${f.originalSeverity})` : ''}</span> <span className="cat">{f.category}</span> {inDisplayCurrency(f.message)}<FlagWithNote f={f} o={o} /></li>)}</ul>
       <h4>Assumed defaults ({shownFlags.filter((f) => f.assumed && f.path).length})</h4>
       <p className="small">Values you did not enter that this option uses, with their source. Entering a value removes its flag from every option (§15).</p>
       <ul className="flags-list assumed-list">{shownFlags.filter((f) => f.assumed).map((f, i) => <li key={i} className="sev-info" data-assumed={f.path || 'records'}><span className="sev">info</span> {inDisplayCurrency(f.message.replace(/^Assumed /, ''))}</li>)}</ul>

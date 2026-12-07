@@ -3,6 +3,8 @@ import { inspectOption, weekPresets, weekRange, WEEKS_PER_YEAR, compareWithRun }
 import { normalizeInputs, TECH } from '../engine/defaults.js';
 import { sig, money, monthLabel } from '../format.js';
 import StackChart, { fmtMW } from './StackChart.jsx';
+import PhasingChart, { buildPeriod, tightestMonth, monthName, yearOf } from './PhasingChart.jsx';
+import { lateInfo } from '../engine/labels.js';
 import { siteFor } from './SiteView.jsx';
 import { listedOptions } from '../engine/detail.js';
 
@@ -18,6 +20,8 @@ const C = { solar: SRC('solar'), wind: SRC('wind'), bess: SRC('bess'), grid: SRC
 const SOURCE_NAME = { gas: 'Gas plant', fuelCell: 'Fuel cells', diesel: 'HVO-diesel plant', hydrogen: 'Hydrogen plant', nuclear: 'Nuclear (SMR)' };
 const MWh = (v) => `${Math.round(v).toLocaleString('en-GB')} MWh`;
 const pad2 = (n) => String(n).padStart(2, '0');
+// Short names written on the phasing chart's blocks (the key and the table keep the full names).
+const SHORT = { gasRecip: 'Gas engines', gasTurbine: 'Gas turbines', chp: 'Gas CHP', fuelCell: 'Fuel cells', dieselPrime: 'HVO-diesel gensets', rented: 'Rented gas generation', smr: 'SMR', hydrogen: 'Hydrogen plant' };
 const plantName = (p) => `${TECH[p.tech] ? TECH[p.tech].name : p.tech} (${p.role === 'bridge' ? 'bridging' : p.role === 'bridgeKept' ? 'bridging share kept as prime' : p.role === 'backupPrime' ? 'backup as primary power' : 'prime'})`;
 
 // Inspections by run and option (weights never change dispatch, so re-scoring keeps them); small LRU.
@@ -123,6 +127,8 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
   const [weekDraft, setWeekDraft] = useState(null); // text while the week box is being edited
   // Any period of the year (work package 8, AC 25): a start day and a length in days, instead of a calendar week.
   const [period, setPeriod] = useState(null); // null = week view; { day: 1–365, len: 1–31 }
+  const [wholeStudy, setWholeStudy] = useState(false); // phasing chart: the build period (default) or the whole study
+  const [tableOpen, setTableOpen] = useState(false); // the phasing chart's "Table" button
   const Y = I.years[Math.min(year, I.years.length - 1)];
   const groups = useMemo(() => firmGroups(I.plants), [I]);
   const check = useMemo(() => compareWithRun(I, option), [I, option]);
@@ -161,41 +167,44 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
     const out = [];
     tl.plants.forEach((p) => {
       let g = out.find((x) => x.source === p.source);
-      if (!g) { g = { source: p.source, label: SOURCE_NAME[p.source] || p.source, color: SRC(p.source), hatch: p.source, values: new Float64Array(tl.months), names: [] }; out.push(g); }
+      if (!g) { g = { source: p.source, label: SOURCE_NAME[p.source] || p.source, color: SRC(p.source), hatch: p.source, values: new Float64Array(tl.months), names: [], techs: [] }; out.push(g); }
       for (let m = 0; m < tl.months; m++) g.values[m] += p.values[m];
       g.names.push(plantName(p));
+      if (!g.techs.includes(p.tech)) g.techs.push(p.tech);
     });
     return out;
   }, [tl]);
   const hasBridgeBess = tl.bess.some((v) => v > 1e-9);
 
-  // ---- Phasing timeline (monthly) ----
-  const tlTicks = [];
-  for (let m = 0; m < tl.months; m += 12) tlTicks.push({ i: m, label: monthLabel(start, m).slice(0, 4) });
-  const tlMarkers = [];
-  if (!I.islanded && I.fullGridM < tl.months) tlMarkers.push({ i: I.fullGridM, label: 'Full grid connection' });
-  if (T.fullLoadM != null) tlMarkers.push({ i: T.fullLoadM, label: 'Full load supplied' });
-  if (T.firstPowerM != null && T.firstPowerM !== T.fullLoadM) tlMarkers.push({ i: T.firstPowerM, label: 'First power' });
-  if (hasBridgeBess && I.bess.bridgeAvailMonth != null && I.bess.bridgeAvailMonth < tl.months) tlMarkers.push({ i: I.bess.bridgeAvailMonth, label: 'Battery available' });
+  // ---- Phasing timeline (monthly): alternative A (work package 37) ----
   const gridLabel = I.islanded ? 'Grid (islanded: not counted)' : 'Grid connection (offered)';
+  const en = option.sizing && option.sizing.energise ? option.sizing.energise : null;
+  const allowance = run.inputs.requirements ? run.inputs.requirements.lateAllowanceM ?? null : null;
+  const phBlocks = useMemo(() => {
+    const gMax = Math.max(0, ...Array.from(tl.grid));
+    const shortOf = (g) => (g.techs.length === 1 && SHORT[g.techs[0]] ? SHORT[g.techs[0]] : g.label);
+    return [
+      { key: 'grid', label: gridLabel, short: 'Grid', color: C.grid, values: tl.grid, labelFor: (v) => (v < gMax - 1e-6 ? `Grid ${sig(v, 3)} MW offered` : `Grid connection · ${sig(v, 3)} MW`) },
+      ...tlGroups.map((g) => ({ key: `firm-${g.source}`, label: g.names.join(', '), short: shortOf(g), color: g.color, values: g.values })),
+      { key: 'bess', label: 'Battery bridging', short: 'Battery bridging', color: C.bess, values: tl.bess },
+    ];
+  }, [tl, tlGroups, gridLabel]);
+  const buildRange = useMemo(() => buildPeriod(tl, phBlocks, en, T), [tl, phBlocks, en, T]);
+  const tight = useMemo(() => tightestMonth(tl), [tl]);
+  const late = en ? lateInfo(option, start) : null;
+  const lateBeyond = late && !late.onPlan && late.worst && allowance != null && late.worst.months > allowance;
   const tlReadout = (m) => ({
     title: `${monthLabel(start, m)} · month ${m}`,
     rows: [
       { label: 'Design load', text: fmtMW(tl.design[m]), key: 'line' },
       { label: gridLabel, text: fmtMW(tl.grid[m]), color: C.grid },
-      ...tlGroups.map((g) => ({ label: `${g.label} available (${g.names.join(', ')})`, text: fmtMW(g.values[m]), color: g.color, hatch: g.hatch })),
+      ...tlGroups.map((g) => ({ label: `${g.label} available (${g.names.join(', ')})`, text: fmtMW(g.values[m]), color: g.color })),
       hasBridgeBess ? { label: 'Battery bridging', text: fmtMW(tl.bess[m]), color: C.bess } : null,
       { label: 'Total supply', text: fmtMW(tl.supply[m]) },
-      tl.gap[m] > 0 ? { label: '! Power gap', text: fmtMW(tl.gap[m]), key: 'strip' } : null,
+      tl.design[m] > 1e-9 && tl.gap[m] <= 0 ? { label: 'Spare', text: fmtMW(tl.supply[m] - tl.design[m]) } : null,
+      tl.gap[m] > 0 ? { label: '✕ Power gap', text: fmtMW(tl.gap[m]), key: 'strip' } : null,
     ],
   });
-  const tlLegend = [
-    { label: gridLabel, color: C.grid },
-    ...tlGroups.map((g) => ({ label: `${g.label}: ${g.names.join(', ')}`, color: g.color, hatch: g.hatch })),
-    hasBridgeBess ? { label: 'Battery bridging', color: C.bess } : null,
-    { label: 'Design load', kind: 'line' },
-    { label: T.gapMWm > 0 ? '! Power gap (strip above the plot)' : '! Power gap: none', kind: 'strip' },
-  ].filter(Boolean);
 
   // ---- Hourly week ----
   const off = wr.from;
@@ -245,7 +254,27 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
 
   return (
     <>
-      <h3>Phasing: supply against design load (MW)</h3>
+      <div className="ph-head">
+        <div className="ph-titles">
+          <h3 id="ph-title">{T.gapMWm > 0 ? `Phasing: supply falls short of the design load in ${T.gapMonths} month${T.gapMonths === 1 ? '' : 's'}` : 'Phasing: supply stays ahead of the design load'}</h3>
+          <p className="ph-sub">#{option.rank} {option.name} · firm supply against design load, month by month (MW)</p>
+        </div>
+        <div className="ph-tools">
+          <div className="seg" role="group" aria-label="Period shown">
+            <button type="button" aria-pressed={!wholeStudy} onClick={() => setWholeStudy(false)}>Build period</button>
+            <button type="button" aria-pressed={wholeStudy} onClick={() => setWholeStudy(true)}>Whole study {yearOf(start, 0)}–{yearOf(start, tl.months - 1)}</button>
+          </div>
+          <button type="button" className="chip-btn" aria-expanded={tableOpen} aria-controls="dv-tl-table" onClick={() => setTableOpen(!tableOpen)}>Table</button>
+        </div>
+      </div>
+      <p className="ph-status">
+        {T.gapMWm > 0
+          ? <span className="badge badge-bad"><span className="mk" aria-hidden="true">✕</span> Power gap in {T.gapMonths} month{T.gapMonths === 1 ? '' : 's'}: {sig(T.gapMWm, 3)} MW-months</span>
+          : <span className="badge badge-ok"><span className="mk" aria-hidden="true">✓</span> No power gap in any month</span>}
+        {late && !late.onPlan && late.worst ? <> <span className={`badge ${lateBeyond ? 'badge-bad' : 'badge-warn'}`}><span className="mk" aria-hidden="true">{lateBeyond ? '✕' : '▲'}</span> Building {late.worst.building} starts {late.worst.months} month{late.worst.months === 1 ? '' : 's'} late{late.late.length > 1 ? `; ${late.late.length - 1} more late` : ''}{lateBeyond ? ' · beyond the latest acceptable start' : ''}</span></> : null}
+        {late && late.notBuilt ? <> <span className="badge badge-bad"><span className="mk" aria-hidden="true">✕</span> Building{late.notBuilt.to > late.notBuilt.from ? `s ${late.notBuilt.from} to ${late.notBuilt.to}` : ` ${late.notBuilt.from}`} not built</span></> : null}
+        {tight ? <> <span className="ph-tight">{tight.spare >= 0 ? 'Tightest month' : 'Largest gap'} <strong>{monthName(start, tight.m)}</strong>: {tight.spare >= 0 ? `${sig(tight.spare, 3)} MW spare` : `${sig(-tight.spare, 3)} MW short`}</span></> : null}
+      </p>
       <p className="dv-facts">
         First power <strong>{T.firstPowerM == null ? 'not reached' : `month ${T.firstPowerM} (${monthLabel(start, T.firstPowerM)})`}</strong>
         {' · '}Full load <strong>{T.fullLoadM == null ? `not reached in ${tl.months} months` : `month ${T.fullLoadM} (${monthLabel(start, T.fullLoadM)})`}</strong>
@@ -253,33 +282,28 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
         {!I.islanded ? <>{' · '}Full grid connection month {I.fullGridM} ({monthLabel(start, I.fullGridM)})</> : <>{' · '}Islanded: the grid connection is not counted as supply</>}
         {hasBridgeBess ? <>{' · '}Bridging battery {sig(I.bess.bridgeMW, 3)} MW from month {I.bess.bridgeAvailMonth} (its planning, procurement and construction)</> : null}
       </p>
-      <StackChart
+      <PhasingChart
         id="dispatch-timeline"
-        n={tl.months}
-        pos={[
-          { key: 'grid', label: 'Grid', color: C.grid, values: tl.grid },
-          ...tlGroups.map((g) => ({ key: `firm-${g.source}`, label: g.label, color: g.color, hatch: g.hatch, values: g.values })),
-          { key: 'bess', label: 'Battery bridging', color: C.bess, values: tl.bess },
-        ]}
-        line={{ label: 'Design load', values: tl.design }}
-        strip={{ label: 'Power gap', values: tl.gap }}
-        markers={tlMarkers}
-        xTicks={tlTicks}
-        height={200}
+        tl={tl}
+        blocks={phBlocks}
+        start={start}
+        range={wholeStudy ? [0, tl.months] : buildRange}
+        en={en}
+        allowance={allowance}
+        gapMonths={T.gapMonths}
         readout={tlReadout}
-        legendItems={tlLegend}
         initialWidth={chartWidth}
-        ariaLabel={`Monthly supply against design load over ${tl.months} months for #${option.rank} ${option.name}. Power gap ${sig(T.gapMWm, 3)} MW-months.`}
+        ariaLabel={`Monthly supply against design load, ${wholeStudy ? `the whole study, ${tl.months} months` : `the build period, ${monthLabel(start, buildRange[0])} to ${monthLabel(start, buildRange[1] - 1)}`}, for #${option.rank} ${option.name}. Power gap ${sig(T.gapMWm, 3)} MW-months.${tight ? ` ${tight.spare >= 0 ? 'Tightest month' : 'Largest gap'} ${monthLabel(start, tight.m)}: ${sig(Math.abs(tight.spare), 3)} MW ${tight.spare >= 0 ? 'spare' : 'short'}.` : ''}`}
       />
-      <details className="dv-table">
+      <details className="dv-table" id="dv-tl-table" open={tableOpen} onToggle={(e) => setTableOpen(e.currentTarget.open)}>
         <summary>Timeline as a table</summary>
         <div className="dv-scroll" role="region" aria-label="Timeline table" tabIndex={0}>
           <table className="mini dv-num">
-            <caption className="sr-only">Monthly supply that time-to-power counts, by source, against design load</caption>
-            <thead><tr><th scope="col">Month</th><th scope="col">Design load MW</th><th scope="col">Grid MW</th>{tlGroups.map((g) => <th key={g.source} scope="col">{g.label} MW</th>)}<th scope="col">Battery bridging MW</th><th scope="col">Supply MW</th><th scope="col">Power gap MW</th></tr></thead>
+            <caption className="sr-only">Monthly supply that time-to-power counts, by source, against design load; spare is supply minus design load</caption>
+            <thead><tr><th scope="col">Month</th><th scope="col">Design load MW</th><th scope="col">Grid MW</th>{tlGroups.map((g) => <th key={g.source} scope="col">{g.label} MW</th>)}<th scope="col">Battery bridging MW</th><th scope="col">Supply MW</th><th scope="col">Spare MW</th><th scope="col">Power gap MW</th></tr></thead>
             <tbody>
               {Array.from({ length: tl.months }, (_, m) => (
-                <tr key={m}><th scope="row">{monthLabel(start, m)}</th><td>{sig(tl.design[m], 3)}</td><td>{sig(tl.grid[m], 3)}</td>{tlGroups.map((g) => <td key={g.source}>{sig(g.values[m], 3)}</td>)}<td>{sig(tl.bess[m], 3)}</td><td>{sig(tl.supply[m], 3)}</td><td>{tl.gap[m] > 0 ? sig(tl.gap[m], 3) : '0'}</td></tr>
+                <tr key={m} className={tight && tight.m === m ? 'dv-tight' : undefined} data-tightest={tight && tight.m === m ? 'true' : undefined}><th scope="row">{monthLabel(start, m)}{tight && tight.m === m ? <span className="dv-tight-k"> · {tight.spare >= 0 ? 'tightest month' : 'largest gap'}</span> : null}</th><td>{sig(tl.design[m], 3)}</td><td>{sig(tl.grid[m], 3)}</td>{tlGroups.map((g) => <td key={g.source}>{sig(g.values[m], 3)}</td>)}<td>{sig(tl.bess[m], 3)}</td><td>{sig(tl.supply[m], 3)}</td><td>{tl.design[m] > 1e-9 ? sig(tl.supply[m] - tl.design[m], 3) : '—'}</td><td>{tl.gap[m] > 0 ? sig(tl.gap[m], 3) : '0'}</td></tr>
               ))}
             </tbody>
           </table>

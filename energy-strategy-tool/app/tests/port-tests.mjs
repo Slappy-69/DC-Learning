@@ -361,7 +361,11 @@ export async function inspectorTests(test, shared) {
       const tag = (html.match(new RegExp(`<div[^>]*id="${idc}"[^>]*>`)) || [''])[0];
       assert.ok(/role="application"/.test(tag) && /tabindex="0"/.test(tag) && /aria-label="[^"]*arrow keys/.test(tag), `${idc}: not a focusable application with keyboard help`);
     }
-    for (const t of ['Phasing: supply against design load', 'Hourly dispatch (MW)', 'Timeline as a table', 'as a table (MW, hourly)', 'Energy balance, year', 'Total in', 'Total out', 'Week 52 runs to the end of the year']) assert.ok(html.includes(t), `"${t}" missing`);
+    // Work package 37: the phasing chart's title states its finding ("Phasing: supply stays ahead of the design load" or
+    // "falls short of it"); the table marks the tightest month the chart calls out.
+    for (const t of ['Phasing: supply ', 'Hourly dispatch (MW)', 'Timeline as a table', 'as a table (MW, hourly)', 'Energy balance, year', 'Total in', 'Total out', 'Week 52 runs to the end of the year']) assert.ok(html.includes(t), `"${t}" missing`);
+    assert.ok(/Phasing: supply (stays ahead of|falls short of) the design load/.test(html), 'the phasing title does not state its finding');
+    if (lead.I.timeline.design.some((v) => v > 0)) assert.equal((html.match(/data-tightest="true"/g) || []).length, 1, 'the timeline table does not mark one tightest month');
     assert.ok(/data-check="match"/.test(html), 'the check against the ranking does not say it matches');
     const srcVars = [...new Set([...html.matchAll(/var\(--src-([a-zA-Z]+)\)/g)].map((m) => m[1]))].sort();
     assert.ok(srcVars.includes('grid'), 'grid colour missing');

@@ -1,9 +1,10 @@
 /* global __HOSTED__ */
 import { setStations, setStationsMissing, nearestStations, stationWeather } from './engine/stations.js';
 import { realismOn } from './engine/defaults.js';
-import { lateInfo, lateLine } from './engine/labels.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import InputsPanel from './components/InputsPanel.jsx';
+import InputsPanel, { mapMarkers } from './components/InputsPanel.jsx';
+import MapPicker from './components/MapPicker.jsx';
+import Verdict from './components/Verdict.jsx';
 import RankedList from './components/RankedList.jsx';
 import RunSummary from './components/RunSummary.jsx';
 import RunProgress from './components/RunProgress.jsx';
@@ -19,7 +20,7 @@ import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
 import { withDetail } from './engine/detail.js';
-import { referenceT1, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes } from './engine/index.js';
+import { referenceT1, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
 import { ResolveContext } from './components/Realism.jsx';
 import NearbyPlantsBox from './components/NearbyPlantsBox.jsx';
@@ -77,7 +78,9 @@ function useMediaQuery(q) {
 export default function App() {
   const [inputs, setInputs] = useState(() => referenceT1());
   const [view, setView] = useState(() => defaultView()); // registry defaults: no filter, hide dominated off
-  const [summaryOpen, setSummaryOpen] = useState(true);
+  // Inside "Run details" (work package 37): the run summary starts closed (its rules table is long), the progress
+  // panel open, so opening Run details during a run shows the stages at once.
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(false);
   // Below 1280 px the inputs panel is a drawer over the page, and on a phone it covers the "Inputs" button that opened
@@ -113,12 +116,33 @@ export default function App() {
   // it changes what is shown, never a score, a rank or a run (AC 27).
   const [siteBeta, setSiteBetaState] = useState(() => viewSetting('siteTabBeta') === true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Phone width (review O1): once a run has finished, the run progress panel, its event log and the run summary
-  // fold into one "Run details" disclosure (closed by default, one tap away) so the results come first; while a
-  // run is in progress the progress panel stays visible.
+  // Results first (work package 37; review O1 at every width): the run progress panel, its event log, the run summary
+  // and the run notes sit in one "Run details" line, closed after a run so the verdict, the map and the tabs come
+  // first. It opens by itself while a run is in progress, when a run fails, and when a run brings a run note at
+  // Caution or Problem level that the results do not show elsewhere, or a run summary entry that is new since the
+  // last run (Claude's reading, OPEN-QUESTIONS 289). The phone width keeps the map card folded.
   const narrow = useMediaQuery('(max-width: 767px)');
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const computeKey = useMemo(() => computeKeyOf(inputs), [inputs]);
+  const autoOpen = useRef(false); // Run details was opened by a run, not by the engineer
+  const detailsOpenRef = useRef(false);
+  detailsOpenRef.current = detailsOpen;
+  // The header's "More" menu (Load T1 example, Reset to defaults) and the map card on a phone.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreBtn = useRef(null);
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') { setMoreOpen(false); if (moreBtn.current) moreBtn.current.focus(); } };
+    const onDown = (e) => { if (!(e.target && e.target.closest && e.target.closest('.more-wrap'))) setMoreOpen(false); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown); };
+  }, [moreOpen]);
+  // The leader's detail opened from the verdict panel (a request the options list acts on).
+  const [openRequest, setOpenRequest] = useState(null);
+  // The Run button (accepted point 7): runs still start by themselves after each change (§12); Run starts one now
+  // with the inputs as they are (for example after a failed run). It never changes an input.
+  const [runNonce, setRunNonce] = useState(0);
+  const computeKey = useMemo(() => `${computeKeyOf(inputs)}${runNonce ? `#run${runNonce}` : ''}`, [inputs, runNonce]);
   // Display currency for every figure on screen and in the PDF (work package 1); set before the children render.
   const curCode = displayCurrencyCode(inputs);
   setDisplayCurrency(curCode, FX[curCode]);
@@ -293,13 +317,26 @@ export default function App() {
     else if (er.right > br.right) bar.scrollLeft += er.right - br.right + 8;
   }, [tab, run ? 1 : 0]);
 
-  // Expand the run summary when any entry is new since the last run (§12).
+  // Expand the run summary when any entry is new since the last run (§12); a run note at Caution or Problem level that
+  // the results do not show elsewhere (the plan check has its own line on the Options tab) opens Run details too.
+  const prevNotes = useRef(null);
   useEffect(() => {
     if (!compute.run) return;
     const sig2 = JSON.stringify([compute.run.rules.map((r) => r.removed), compute.run.generation.valuesNotGenerated.map((v) => v.id + v.omitted.length), compute.run.generation.sampled]);
-    if (prevRunRules.current !== null && prevRunRules.current !== sig2) { setSummaryOpen(true); setDetailsOpen(true); }
+    const notes = compute.run.runFlags.filter((f) => (f.severity === 'major' || f.severity === 'minor') && f.id !== 'plan-check').map((f) => f.id).sort().join('|');
+    const newRules = prevRunRules.current !== null && prevRunRules.current !== sig2;
+    const newNotes = notes !== '' && notes !== prevNotes.current;
+    if (newRules) setSummaryOpen(true);
+    if (newRules || newNotes) { setDetailsOpen(true); autoOpen.current = false; }
+    else if (autoOpen.current) { setDetailsOpen(false); autoOpen.current = false; }
     prevRunRules.current = sig2;
+    prevNotes.current = notes;
   }, [compute.run]);
+  // Run details opens by itself while a run is in progress and when a run fails.
+  useEffect(() => {
+    if (compute.status === 'running') { if (!detailsOpenRef.current) { autoOpen.current = true; setDetailsOpen(true); } }
+    else if (compute.status === 'error') { setDetailsOpen(true); autoOpen.current = false; }
+  }, [compute.status]);
 
   const onInclude = (id, values) => {
     setInputs((cur) => {
@@ -332,14 +369,14 @@ export default function App() {
   const penaltyOn = !!inputs.deliverability.siteFitPenalty;
   const TABS = [['options', 'Options'], ['tradeoffs', 'Trade-offs'], ['compare', compareIds.length ? `Compare (${compareIds.length})` : 'Compare'], ...(siteBeta ? [['site', 'Site']] : []), ['dispatch', 'Dispatch'], ['sensitivity', 'Sensitivity']];
 
-  // Run progress, run summary and run-level flags; on a phone they fold into "Run details" (review O1).
+  // Run progress, run summary and the run notes, all inside "Run details" (work package 37).
   const progressEl = <RunProgress compute={compute} open={progressOpen} onToggle={setProgressOpen} />;
-  const summaryEl = run ? (
+  const summaryEl = run ? <RunSummary run={run} open={summaryOpen} onToggle={setSummaryOpen} onInclude={onInclude} onSamplingOff={() => update('settings.sampleAboveCap', false)} siteBeta={siteBeta} /> : null;
+  const SEV = { major: ['✕', 'Problem'], minor: ['▲', 'Caution'], info: ['i', 'Note'] };
+  const notesEl = run && run.runFlags.length ? (
     <>
-      <RunSummary run={run} open={summaryOpen} onToggle={setSummaryOpen} onInclude={onInclude} onSamplingOff={() => update('settings.sampleAboveCap', false)} siteBeta={siteBeta} />
-      {run.runFlags.length ? (
-        <ul className="run-flags">{run.runFlags.map((f) => <li key={f.id} className={`sev-${f.severity}`}><span className="sev">{f.severity}</span> <span className="cat">{f.category}</span> {inDisplayCurrency(f.message)}</li>)}</ul>
-      ) : null}
+      <h3 className="rd-notes-h">Run notes ({run.runFlags.length})</h3>
+      <ul className="run-flags">{run.runFlags.map((f) => <li key={f.id} className={`sev-${f.severity}`}><span className="sev"><span aria-hidden="true">{(SEV[f.severity] || SEV.info)[0]} </span>{(SEV[f.severity] || SEV.info)[1]} · {f.severity}</span> <span className="cat">{f.category}</span> {inDisplayCurrency(f.message)}</li>)}</ul>
     </>
   ) : null;
   // The engineer's comments on flags (work package 27): read and set from any option panel.
@@ -357,13 +394,44 @@ export default function App() {
       return { ...cur, flagNotes: { byOption, byType } };
     }),
   }), [inputs.flagNotes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const foldProgress = narrow && compute.status === 'done';
-  const foldSummary = narrow && !!run;
   const prog = compute.progress;
-  const detailsLine = [
-    foldProgress && prog ? `${prog.stages.filter((x) => x.status === 'done').length}/${prog.stages.length} stages, ${prog.warnings} warning${prog.warnings === 1 ? '' : 's'}` : 'summary of the last run',
-    run ? `${run.generation.screened.toLocaleString('en-GB')} of ${run.generation.totalCombinations.toLocaleString('en-GB')} screened` : '',
-  ].filter(Boolean).join(' · ');
+  const running = compute.status === 'running';
+  const nWarn = prog ? prog.warnings : 0;
+  const nNotes = run ? run.runFlags.length : 0;
+  const nCaution = run ? run.runFlags.filter((f) => f.severity === 'major' || f.severity === 'minor').length : 0;
+  const stagesDone = prog ? prog.stages.filter((x) => x.status === 'done').length : 0;
+  const detailsLine = (
+    <>
+      {running ? <>Running{prog && prog.current ? ` · ${prog.current.label} ${Math.round(prog.current.pct * 100)} %` : ''}</> : compute.status === 'error' ? <span className="rd-bad"><span aria-hidden="true">✕ </span>Run failed</span> : 'Complete'}
+      {prog ? ` · ${stagesDone} of ${prog.stages.length} stages` : ''}
+      {run ? ` · ${run.generation.screened.toLocaleString('en-GB')} of ${run.generation.totalCombinations.toLocaleString('en-GB')} screened${compute.status === 'done' ? ` in ${sig(compute.ms / 1000, 2)} s` : ''}` : ''}
+      {nWarn ? <> · <span className="rd-warn"><span aria-hidden="true">▲ </span>{nWarn} warning{nWarn === 1 ? '' : 's'}</span></> : ''}
+      {run ? ` · ${nNotes} run note${nNotes === 1 ? '' : 's'}${nCaution ? ` (${nCaution} to check)` : ''}` : ''}
+      <span className="rd-hint">{' · event log, rules applied, values not generated'}</span>
+    </>
+  );
+  // The settings that change the ranking, said on the verdict when they are on (they were in the header strip).
+  const rankingNotes = [
+    inputs.settings.gridHandling === 'exceedance' ? 'grid capacity in exceedance mode' : null,
+    inputs.settings.rankCompliantFirst ? 'requirement-compliant options ranked first' : null,
+    penaltyOn ? 'site-fit penalty in deliverability' : null,
+  ].filter(Boolean);
+  const pinInfo = pinCountryInfo(inputs.project.lat, inputs.project.lon);
+  const coords = `${Number(inputs.project.lat).toFixed(3)}°, ${Number(inputs.project.lon).toFixed(3)}°`;
+  const placeName = pinInfo && pinInfo.mapName ? pinInfo.mapName : '';
+  const normIn = useMemo(() => normalizeInputs(inputs), [inputs]);
+  const markers = useMemo(() => mapMarkers(inputs, normIn), [inputs, normIn]);
+  const mapEl = <MapPicker lat={inputs.project.lat} lon={inputs.project.lon} onPick={(la, lo) => { update('project.lat', la); update('project.lon', lo); }} markers={markers} />;
+  // The pill's words sit in .pill-text, which ends in "…" if a phone-width header has no room for them all.
+  const pill = running
+    ? <span className="run-pill pill-run"><span className="spinner" aria-hidden="true" /><span className="pill-text">Running{prog && prog.current ? ` · ${prog.current.label} ${Math.round(prog.current.pct * 100)} %` : ''}</span></span>
+    : compute.status === 'error' ? <span className="run-pill pill-bad"><span aria-hidden="true">✕</span><span className="pill-text">Run failed</span></span>
+      : compute.status === 'done' && run ? <span className="run-pill pill-ok"><span aria-hidden="true">✓</span><span className="pill-text"><span className="pill-long">Results up to date</span><span className="pill-short">Up to date</span> · {run.options.length.toLocaleString('en-GB')} options · run {sig(compute.ms / 1000, 2)} s</span></span>
+        : <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text">Waiting for the required inputs</span></span>;
+  const openSummary = () => { setTab('options'); setSummaryShown(true); setTimeout(() => { const h = document.getElementById('summary-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.setAttribute('tabindex', '-1'); h.focus(); } }, 0); };
+  const openLeaderDetail = () => { if (!leader) return; setTab('options'); setOpenRequest({ id: leader.id, n: Date.now() }); };
+  const openSensitivity = () => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); };
+  const projectLine = [inputs.project.name, run ? COUNTRIES[run.country].name : null, inputs.load && inputs.load.itMW ? `${sig(Number(inputs.load.itMW), 3)} MW IT` : null].filter(Boolean).join(' · ');
 
   return (
     <FlagNotesContext.Provider value={flagNotesCtx}>
@@ -375,17 +443,32 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <h1>Concept energy optioneering</h1>
-          <span className="sub">Data centre campus · core slice, trade-off view, site layout, dispatch and sensitivity</span>
+          <span className="sub">{projectLine || 'Data centre campus'}<span className="sub-tail"> · data centre campus energy options</span></span>
         </div>
         <div className="topbar-actions">
           <button type="button" ref={panelToggle} className="chip-btn panel-toggle" aria-expanded={panelOpen} aria-controls="inputs-panel" onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? 'Close inputs' : 'Inputs'}</button>
-          <button type="button" className="chip-btn" onClick={() => { setInputs(referenceT1()); setSummaryNote(null); setReportDetails({}); }}>Load T1 example</button>
-          <button type="button" className="chip-btn" onClick={() => { setInputs(buildDefaultInputs()); setSummaryNote(null); setReportDetails({}); }}>Reset to defaults</button>
-          {canSave ? <button type="button" className="chip-btn" id="save-study" onClick={saveStudy}>Save study</button> : null}
-          <button type="button" className="chip-btn" id="open-study" onClick={() => studyInput.current && studyInput.current.click()}>Open study…</button>
+          {pill}
+          <span className="tb-break" aria-hidden="true" />
+          <button type="button" className="btn-primary" id="run-now" onClick={() => setRunNonce((k) => k + 1)} disabled={running} title="Runs start by themselves after each change; Run starts one now with the inputs as they are.">
+            <span aria-hidden="true">▶ </span>{running ? 'Running…' : 'Run'}
+          </button>
+          <div className="btn-group" role="group" aria-label="Study">
+            <span className="bg-label" aria-hidden="true">Study</span>
+            <button type="button" id="open-study" aria-label="Open study…" onClick={() => studyInput.current && studyInput.current.click()}>Open…</button>
+            {canSave ? <button type="button" id="save-study" aria-label="Save study" onClick={saveStudy}>Save</button> : null}
+            {run && canSave ? <button type="button" id="save-pdf" aria-label="Save PDF report" onClick={savePdf} disabled={running}>PDF report</button> : null}
+          </div>
           <input ref={studyInput} id="open-study-file" type="file" accept=".json,application/json" hidden onChange={openStudy} aria-label="Study file to open" />
-          {run && canSave ? <button type="button" className="chip-btn" id="save-pdf" onClick={savePdf} disabled={compute.status === 'running'}>Save PDF report</button> : null}
-          <button type="button" className="chip-btn" aria-expanded={settingsOpen} aria-controls="general-settings" onClick={() => setSettingsOpen(!settingsOpen)}>General settings</button>
+          <button type="button" className="chip-btn" aria-expanded={settingsOpen} aria-controls="general-settings" onClick={() => setSettingsOpen(!settingsOpen)}><span aria-hidden="true">⚙ </span>Settings</button>
+          <div className="more-wrap">
+            <button type="button" ref={moreBtn} className="chip-btn" id="more-actions" aria-label="More actions" aria-expanded={moreOpen} aria-controls="more-menu" onClick={() => setMoreOpen(!moreOpen)}><span aria-hidden="true">⋯</span></button>
+            {moreOpen ? (
+              <div className="more-menu" id="more-menu" role="group" aria-label="More actions">
+                <button type="button" onClick={() => { setMoreOpen(false); setInputs(referenceT1()); setSummaryNote(null); setReportDetails({}); if (moreBtn.current) moreBtn.current.focus(); }}>Load T1 example</button>
+                <button type="button" onClick={() => { setMoreOpen(false); setInputs(buildDefaultInputs()); setSummaryNote(null); setReportDetails({}); if (moreBtn.current) moreBtn.current.focus(); }}>Reset to defaults</button>
+              </div>
+            ) : null}
+          </div>
         </div>
       </header>
       {settingsOpen ? (
@@ -413,31 +496,6 @@ export default function App() {
         </aside>
 
         <main id="results" className="main" tabIndex={-1}>
-          <div className="header-strip" role="region" aria-label="Results header">
-            <div className="hs-item"><span className="hs-k">Options</span><span className="hs-v">{run ? `${shown.toLocaleString('en-GB')} shown / ${run.options.length.toLocaleString('en-GB')} screened / ${run.generation.totalCombinations.toLocaleString('en-GB')} combinations · ${dominated.toLocaleString('en-GB')} dominated` : '—'}</span></div>
-            <div className="hs-item"><span className="hs-k">Leader</span><span className="hs-v">{leader ? <>{leader.name} <strong>{leader.score.toFixed(1)}</strong></> : '—'}</span><span className="hs-sub">{(() => { const mc = run ? latestMonteCarlo(run) : null; const r = mc && leader ? mc.rows.find((x) => x.id === leader.id) : null; return r ? `Leads in ${Math.round(r.pRank1 * 100)} % of ${mc.samples.toLocaleString('en-GB')} samples, top ${mc.rows.length}` : 'Rank probability: run the Monte Carlo (Sensitivity tab)'; })()}</span></div>
-            {run && run.scoring && run.scoring.realism && leader && leader.sizing.energise ? (() => {
-              const x = lateInfo(leader, run.inputs.project.analysisStart), en = leader.sizing.energise;
-              return (
-                <div className="hs-item hs-plan"><span className="hs-k">Leader against the plan</span>
-                  <span className="hs-v"><span className="hs-plan-long">{en.powered} of {en.buildings} buildings · {Math.round(en.poweredIT).toLocaleString('en-GB')} MW IT · tier {leader.deliv.tier}{x.onPlan ? ' · on plan' : ''}</span><span className="hs-plan-short">Plan: {en.powered}/{en.buildings} buildings · tier {leader.deliv.tier}{x.onPlan ? ' · on plan' : ''}</span></span>
-                  {x.onPlan ? null : <span className="hs-sub flag-text"><span className="badge badge-late">Late</span> <span className="hs-late-long">{x.worst ? lateLine(x.worst) : `Building ${x.notBuilt.from} not built: ${x.notBuilt.why}`}{x.late.length > 1 ? `; ${x.late.length - 1} more late` : ''}</span><span className="hs-late-short">{x.worst ? `building ${x.worst.building}: ${x.worst.months} month${x.worst.months === 1 ? '' : 's'}` : `building ${x.notBuilt.from} not built`}{x.late.length > 1 ? `; ${x.late.length - 1} more` : ''}</span></span>}
-                </div>
-              );
-            })() : null}
-            <div className="hs-item"><span className="hs-k">Power adequacy</span><span className="hs-v">{run ? <>✓ {adequate.toLocaleString('en-GB')} adequate · ✗ {(run.options.length - adequate).toLocaleString('en-GB')} not adequate</> : '—'}</span><span className="hs-sub">Adequate options rank first; none is hidden.</span></div>
-            {siteBeta ? <div className="hs-item"><span className="hs-k">Site fit (Beta)</span><span className="hs-v">{run ? <>✓ {fitCounts.Fits.toLocaleString('en-GB')} fit · ! {fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · ✗ {fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit</> : '—'}</span><span className="hs-sub">{penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</span></div> : null}
-            <div className="hs-item"><span className="hs-k">Model</span><span className="hs-v">{run && run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'}</span><span className="hs-sub">Synthetic profiles · {run ? COUNTRIES[run.country].name : ''}</span></div>
-            <div className="hs-item"><span className="hs-k">Settings</span><span className="hs-v">
-              Sample above cap: {inputs.settings.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}
-              {inputs.settings.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}
-              {inputs.settings.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}
-              {penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}
-            </span></div>
-            <div className="hs-item"><span className="hs-k">Weights</span><span className="hs-v">Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</span></div>
-            <div className="hs-item"><span className="hs-k">Unverified defaults</span><span className="hs-v">{unverifiedCount} of {recordCount} default records are <span className="tag tag-unverified">{LABEL}</span>{recordCount - unverifiedCount > 0 ? <> · {recordCount - unverifiedCount} <span className="tag tag-sourced">sourced — not independently checked</span></> : null}</span><span className="hs-sub">The count affecting the leader needs a per-option record map (not in this slice)</span></div>
-          </div>
-
           {studyMsg ? <p className="study-msg" role="status" aria-live="polite">{studyMsg}</p> : null}
           <div className="status" role="status" aria-live="polite">
             {compute.notice ? <span className="flag-text">{compute.notice} </span> : null}
@@ -451,16 +509,43 @@ export default function App() {
             ) : null}
           </div>
 
-          {foldProgress ? null : progressEl}
-          {foldSummary ? (
-            <details className="run-details" open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)}>
-              <summary><span className="section-title">Run details</span>{' '}<span className="rd-line">{detailsLine}</span></summary>
-              <div className="rd-body">
-                {foldProgress ? progressEl : null}
-                {summaryEl}
-              </div>
-            </details>
-          ) : summaryEl}
+          <div className="first-row">
+            {run && leader ? (
+              <Verdict run={run} leader={leader} start={start} siteBeta={siteBeta} monteCarlo={latestMonteCarlo(run)} settingsNotes={rankingNotes} compact={narrow}
+                onFullSummary={openSummary} onDetail={openLeaderDetail} onSensitivity={openSensitivity} />
+            ) : <div className="card verdict-empty"><p className="note">The leading strategy appears here once the run is done.</p></div>}
+            {narrow ? (
+              <details className="card map-card">
+                <summary>Site map <span className="mc-sub">{coords}{placeName ? ` · ${placeName}` : ''}</span></summary>
+                {mapEl}
+              </details>
+            ) : (
+              <section className="card map-card" aria-labelledby="map-card-h">
+                <div className="mc-head"><h2 id="map-card-h">Site{placeName ? ` · ${placeName}` : ''}</h2><span className="mc-sub">{coords}</span></div>
+                {mapEl}
+              </section>
+            )}
+          </div>
+
+          <details className="run-details" open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)}>
+            <summary onClick={() => { autoOpen.current = false; }}><span className="section-title">Run details</span>{' '}<span className="rd-line">{detailsLine}</span></summary>
+            <div className="rd-body">
+              {notesEl}
+              {run ? (
+                <dl className="run-facts">
+                  <div><dt>Options</dt><dd>{shown.toLocaleString('en-GB')} shown / {run.options.length.toLocaleString('en-GB')} screened / {run.generation.totalCombinations.toLocaleString('en-GB')} combinations · {dominated.toLocaleString('en-GB')} dominated</dd></div>
+                  <div><dt>Power adequacy</dt><dd><span aria-hidden="true">✓ </span>{adequate.toLocaleString('en-GB')} adequate · <span aria-hidden="true">✕ </span>{(run.options.length - adequate).toLocaleString('en-GB')} not adequate. Adequate options rank first; none is hidden.</dd></div>
+                  {siteBeta ? <div><dt>Site fit (Beta)</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</dd></div> : null}
+                  <div><dt>Model</dt><dd>{run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'} · synthetic profiles · {COUNTRIES[run.country].name}</dd></div>
+                  <div><dt>Settings</dt><dd>Sample above cap: {inputs.settings.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{inputs.settings.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{inputs.settings.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
+                  <div><dt>Weights</dt><dd>Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</dd></div>
+                  <div><dt>Unverified defaults</dt><dd>{unverifiedCount} of {recordCount} default records are <span className="tag tag-unverified">{LABEL}</span>{recordCount - unverifiedCount > 0 ? <> · {recordCount - unverifiedCount} <span className="tag tag-sourced">sourced — not independently checked</span></> : null}. The count affecting the leader needs a per-option record map (not in this slice).</dd></div>
+                </dl>
+              ) : null}
+              {progressEl}
+              {summaryEl}
+            </div>
+          </details>
 
           {run ? (
             <>
@@ -485,7 +570,7 @@ export default function App() {
               </div>
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                 {tab === 'options' ? <NearbyPlantsBox inputs={inputs} update={update} /> : null}
-                {tab === 'options' ? <RankedList run={run} view={view} setView={setView} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds}
+                {tab === 'options' ? <RankedList run={run} view={view} setView={setView} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
                   summary={<SummaryPanel run={run} sensitivity={latestSensitivity(run) ? latestSensitivity(run).result : null} breakevens={latestBreakevens(run)} monteCarlo={latestMonteCarlo(run)} siteBeta={siteBeta} note={summaryNote} onSaveNote={setSummaryNote} onDiscardNote={() => setSummaryNote(null)}
                     onShowSensitivity={() => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); }} open={summaryShown} onToggle={setSummaryShown} />} />
                   : tab === 'tradeoffs' ? <ParetoView run={run} view={view} setView={setView} start={start} focusChart={focusChart} onChartFocused={() => setFocusChart(false)} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} />

@@ -121,19 +121,27 @@ Press **Inputs** at the top to open the inputs panel. At minimum, enter:
 - **IT load at full build** in MW, and its phasing if you know it. *Agreed:* if you do not know it, the tool estimates it from the site area (chapter 16).
 - **Grid**: import capacity available now, at full connection, and the full-connection date. *Agreed:* each can be "Not known", in which case a country default is used and flagged (chapter 17).
 
-Every field you leave alone keeps its default. In the current version every default shows a yellow **unverified** tag; required fields filled in with the T1 example values show a grey **required · example value** tag.
+Every field you leave alone keeps its default. Every default that is not yet verified shows a small hollow amber ring beside its field (a dashed blue ring once it has a source that has not been checked independently); hover over the ring for its source. The key is at the top of the inputs. Required fields filled in with the T1 example values show a grey **required · example value** tag.
 
 ## Step 3. Let it run
 
-You do not press a Run button. **A new run starts by itself about a third of a second after you finish editing a field.** If you change something during a run, the old run is stopped and a new one starts, so stale results never appear.
+You do not need to press a Run button. **A new run starts by itself about a third of a second after you finish editing a field.** If you change something during a run, the old run is stopped and a new one starts, so stale results never appear. The **Run** button in the top bar starts a run at once with the inputs as they are, if you want to be sure (built 7 December 2026).
 
 Some changes do not need a new run. Changing the **weights**, the cost or carbon metric used for scoring, or "rank requirement-compliant options first" only re-scores the options already run. That takes a fraction of a second.
 
-## Step 4. Read the header
+## Step 4. Read the verdict
 
-The header strip at the top of the results summarises the run: how many options were shown, screened and possible; the leader and its score; the site-fit counts; the model; key settings; the weights; and the count of unverified defaults.
+The results open with the **verdict** and the **site map** side by side. The verdict names the leading strategy under your weights and its score. It shows its status as marks and words: power adequate, resilience, how much IT it powers against the plan, its buildability tier and any late start. It gives four key figures (LCOE, capex, carbon and first power), says why it leads and what to watch out for, and links to the full summary, the option's detail and the Sensitivity tab. The verdict ranks nothing and hides nothing: every figure on it is the leader's own, from the same yearly ledger as the rest of the results.
 
-![Current version: the header strip after the T1 run. 2,000 options screened from 57,028 combinations; the leader scores 92.7 (run of 21 October 2026).](img/s01-header-strip.png)
+Under them, **Run details** is one closed line: the stages done, the options screened and the run time, the warnings and the run notes. Open it for the run notes, the run's facts (options shown, screened and possible; power adequacy; the model; the settings; the weights; the count of unverified defaults), the run progress with its event log, and the run summary. It opens by itself while a run is in progress and closes again when the run ends.
+
+On a narrow screen the verdict and the map sit one above the other. On a phone-width screen the map folds into one line, and so do "Why it leads" and "Watch out" (the line says how many major flags the leader has).
+
+![The first screen after the T1 run (7 December 2026): the top bar with the status pill, Run and the study buttons; the verdict beside the site map; the Run details line; and the results tabs. The inputs are on the left.](img/s01-results-first-screen.png)
+
+::: {.callout .built}
+**Built 7 December 2026** (work package 37, visual rework; OPEN-QUESTIONS 270 to 275 and 289). The verdict, the map card and Run details replace the eight-box header strip; nothing in the strip was lost: its counts are in Run details, its leader in the verdict.
+:::
 
 ## Step 5. Look at the best options
 
@@ -168,11 +176,17 @@ Move the **weights** (cost, carbon, time-to-power, deliverability) or pick a pre
 
 ## The top bar
 
-- **Concept energy optioneering**: the program's title.
-- **Inputs** / **Close inputs**: opens and closes the inputs panel.
-- **Load T1 example**: replaces your inputs with the T1 example.
-- **Reset to defaults**: replaces your inputs with the defaults (required fields keep the example values, marked as such).
-- **Save study** and **Open study…**: save your inputs to a study file and open one again (built 24 October 2026; chapter 29).
+- **Concept energy optioneering**: the program's title, with the project, the country and the IT load under it.
+- **Inputs** / **Close inputs**: opens and closes the inputs panel (below 1,280 px wide; on a wider screen the inputs are always on the left).
+- The **status pill**: "Results up to date" with the number of options and the run time; "Running" with the stage during a run; "Run failed" if a run failed.
+- **Run**: starts a run now with the inputs as they are (runs also start by themselves after each change).
+- **Study: Open…, Save, PDF report**: open a study file, save your inputs to one (built 24 October 2026; chapter 29), and save the PDF report.
+- **Settings**: the general settings (the Site tab, Beta).
+- **⋯** (More actions): **Load T1 example** replaces your inputs with the T1 example; **Reset to defaults** replaces them with the defaults (required fields keep the example values, marked as such).
+
+::: {.callout .built}
+**Built 7 December 2026** (work package 37). The top bar was regrouped: the status pill, the Run button, the three study buttons as one group, Settings, and the two actions that replace your inputs behind "More actions".
+:::
 
 ::: {.callout .built}
 **Built 24 October 2026** (work package 15, OPEN-QUESTIONS 27). A study is saved as one JSON file and reopened from it: chapter 29 says what it holds and what happens when the tool has changed since it was saved.
@@ -198,14 +212,13 @@ The panel has numbered sections, each covered by a chapter of Part III:
 
 From top to bottom:
 
-1. **Header strip**: the run at a glance.
-2. **Status line**: "Screening options…" with the current stage while running; then "Last run 14 s on 3 workers", for example. Warnings appear here too (for example "Web Workers unavailable: running on the main thread instead").
-3. **Run progress**: the 13 stages and the event log (chapter 21).
-4. **Run summary**: how the options were generated, the compatibility rules, the values not generated, the dispatch settings, and run-level flags (chapter 21).
-5. **Results tabs**: Options, Trade-offs, Site, Dispatch, Sensitivity.
+1. **Status line**: "Screening options…" with the current stage while running; then "Last run 14 s on 3 workers", for example. Warnings appear here too (for example "Web Workers unavailable: running on the main thread instead").
+2. **Verdict** and **site map**, side by side (one above the other below 900 px wide): the leading strategy at a glance, and the site on the map (Step 4).
+3. **Run details**, one closed line. Inside: the run notes; the run's facts; the **run progress**, with the 13 stages and the event log; and the **run summary**: how the options were generated, the compatibility rules, the values not generated, the dispatch settings and the run-level flags (chapter 21).
+4. **Results tabs**: Options, Trade-offs, Compare, Dispatch, Sensitivity, and Site (Beta) when it is turned on.
 
 *Agreed:* the results open on the top-five cards; Compare (up to three options side by side) is added; the Site tab is hidden unless turned on as a Beta feature in the general settings; the tornado measures LCOE by default.
 
 ## Keyboard and accessibility
 
-The program is built to the WCAG 2.2 AA accessibility standard (the brief's choice): every chart has a table alternative, tabs and charts work with the keyboard (arrow keys, Home and End), status colours always come with an icon and words, and "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" links appear at the top for keyboard users. A full screen-reader walk-through has not been done yet.
+The program is built to the WCAG 2.2 AA accessibility standard (the brief's choice): every chart has a table alternative, tabs and charts work with the keyboard (arrow keys, Home and End), status colours always come with an icon and words (since 7 December 2026 the same four marks everywhere: ✓ fine, ▲ caution, ✕ problem, i note), and "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" links appear at the top for keyboard users. A full screen-reader walk-through has not been done yet.
