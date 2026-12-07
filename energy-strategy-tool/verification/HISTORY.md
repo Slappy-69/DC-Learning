@@ -157,3 +157,10 @@ Fixed on `feature/weather-fixes` with the owner's decision OPEN-QUESTIONS 115 (k
 |---|---|---|
 | Builder's own checks: Node suite with the new tests 83 to 87; browser checks; T1 before and after (realism on, every combination) | Claude Opus 5.5 (builder) | Node 129/129; browser 45 checks, all pass after B8 was updated for the capex ceiling in pounds (B38's 300 ms timing missed once at 321 ms and passed at 173 ms on the rerun); T1: no LCOE changes, top 60 unchanged, 110 options tier C → B |
 | Haiku checks and Opus review | — | Not run: the owner chose to merge without them ("Merge", 2026-11-23) |
+
+## Visual rework, work package 37 (2026-12-07, branch feature/visual-rework, not merged)
+
+| Check | Model | Result |
+|---|---|---|
+| Builder's own checks: browser checks B19 and B46; screenshots at 1440 px (light and dark) and 375 px (Segoe UI and Verdana) | Claude Opus 5.5 (builder) | B19 and B46 pass after two fixes (B46 now reaches Run details through "Skip to results"; the phone layout was tightened: tabs at 860 px, 929 px with Verdana). Full runs: see `app/BUILD-NOTES.md`, "Visual rework" |
+| H1, package 37 against the code and the records (`visual-rework-37/H1-check.md`) | Haiku | 12 items: 9 verified; 3 failed, all minor: neutral badges ("Step down", "Dominated") have no mark (by the design system; the records now say so); the browser checks do not cover Run details opening after warnings or a failed run (Claude's reading in OPEN-QUESTIONS 289 (2), for the owner) or a changed allowance; the records overstated the marks, the screenshots and the test runs (corrected) |

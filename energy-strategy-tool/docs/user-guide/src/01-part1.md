@@ -131,7 +131,7 @@ Some changes do not need a new run. Changing the **weights**, the cost or carbon
 
 ## Step 4. Read the verdict
 
-The results open with the **verdict** and the **site map** side by side. The verdict names the leading strategy under your weights and its score. It shows its status as marks and words: power adequate, resilience, how much IT it powers against the plan, its buildability tier and any late start. It gives four key figures (LCOE, capex, carbon and first power), says why it leads and what to watch out for, and links to the full summary, the option's detail and the Sensitivity tab. The verdict ranks nothing and hides nothing: every figure on it is the leader's own, from the same yearly ledger as the rest of the results.
+The results open with the **verdict** and the **site map** side by side. The verdict names the leading strategy under your weights and its score. It shows its status as marks and words: power adequate, resilience, how much IT it powers against the plan, its buildability tier and any late start. It gives four key figures (LCOE, capex, carbon and first power), says why it leads and what to watch out for, and links to the full summary, the option's detail and the Sensitivity tab. The verdict ranks nothing and hides no option: every figure on it is the leader's own, from the same yearly ledger as the rest of the results.
 
 Under them, **Run details** is one closed line: the stages done, the options screened and the run time, the warnings and the run notes. Open it for the run notes, the run's facts (options shown, screened and possible; power adequacy; the model; the settings; the weights; the count of unverified defaults), the run progress with its event log, and the run summary. It opens by itself while a run is in progress and closes again when the run ends.
 
@@ -215,10 +215,10 @@ From top to bottom:
 1. **Status line**: "Screening options…" with the current stage while running; then "Last run 14 s on 3 workers", for example. Warnings appear here too (for example "Web Workers unavailable: running on the main thread instead").
 2. **Verdict** and **site map**, side by side (one above the other below 900 px wide): the leading strategy at a glance, and the site on the map (Step 4).
 3. **Run details**, one closed line. Inside: the run notes; the run's facts; the **run progress**, with the 13 stages and the event log; and the **run summary**: how the options were generated, the compatibility rules, the values not generated, the dispatch settings and the run-level flags (chapter 21).
-4. **Results tabs**: Options, Trade-offs, Compare, Dispatch, Sensitivity, and Site (Beta) when it is turned on.
+4. **Results tabs**: Options, Trade-offs, Compare, Site (Beta, only when it is turned on), Dispatch and Sensitivity.
 
 *Agreed:* the results open on the top-five cards; Compare (up to three options side by side) is added; the Site tab is hidden unless turned on as a Beta feature in the general settings; the tornado measures LCOE by default.
 
 ## Keyboard and accessibility
 
-The program is built to the WCAG 2.2 AA accessibility standard (the brief's choice): every chart has a table alternative, tabs and charts work with the keyboard (arrow keys, Home and End), status colours always come with an icon and words (since 7 December 2026 the same four marks everywhere: ✓ fine, ▲ caution, ✕ problem, i note), and "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" links appear at the top for keyboard users. A full screen-reader walk-through has not been done yet.
+The program is built to the WCAG 2.2 AA accessibility standard (the brief's choice): every chart has a table alternative, tabs and charts work with the keyboard (arrow keys, Home and End), status colours always come with an icon and words (since 7 December 2026 the same four marks for every status: ✓ fine, ▲ caution, ✕ problem, i note; neutral labels such as "Step down" are an outline without a mark), and "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" links appear at the top for keyboard users. A full screen-reader walk-through has not been done yet.

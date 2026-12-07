@@ -277,7 +277,7 @@ The owner, 2026-11-08, 00:04 local: "Update the app with everything we've discus
 - **Acceptance tests:** Node tests from 83 (class split and old-study mapping; edited figures reach the ledger and are flagged; the two flags; best fit ranks and rules out as row 262 says; no option figure changes when the suggestions are made); a browser check for the Equipment section and the suggestions panel; the existing suites pass.
 - **Progress:** decisions recorded 2026-11-13 on `feature/equipment-plan`. Not built.
 
-### 37. Visual rework, phase 1: foundations (added 2026-11-13; not built)
+### 37. Visual rework, phase 1: foundations (added 2026-11-13; built 2026-12-07 on `feature/visual-rework`, not merged)
 
 **For all four packages, 37 to 40 (the visual rework):**
 
@@ -301,7 +301,7 @@ The owner, 2026-11-08, 00:04 local: "Update the app with everything we've discus
 - **Effort:** items 1, 2 and 3 each M: about 6 to 12 days in all.
 - **Risk:** item 1 low to medium (the chart part is shared with the hourly chart, and browser checks read its parts); item 2 medium (it touches every screen; contrast to re-check; dark mode needs its own values); item 3 low.
 - **Files likely to change** (checked against `app/src` on 2026-11-13): `app/src/styles.css`; `app/src/components/StackChart.jsx`, `DispatchView.jsx` (the phasing chart, and where firm plant gets its hatch today); `Realism.jsx` (the "Late" badge, `LateBlock`), `FlagNotes.jsx`, `TopFive.jsx`, `RankedList.jsx`; `site/SitePlan.jsx` (the hatch patterns, which the dispatch charts share; the Site tab stays Beta and must keep working); `App.jsx` (header, header strip, run notes), `RunProgress.jsx`, `RunSummary.jsx`, `SummaryPanel.jsx`, `MapPicker.jsx`, and `InputsPanel.jsx` (correction to the review: the map is drawn inside the inputs panel today, so the map card on the results needs it too); `app/tests/browser-tests.mjs`.
-- **Progress:** recorded 2026-11-13; not built.
+- **Progress:** recorded 2026-11-13; built 2026-12-07 by Claude Opus 5.5 on `feature/visual-rework` (commit ec1ea1a and later), not merged. Readings taken while building: OPEN-QUESTIONS 289. Records: `app/BUILD-NOTES.md` ("Visual rework"), `verification/visual-rework-37/`.
 
 ### 38. Visual rework, phase 2: the screens used most (added 2026-11-13; not built)
 
