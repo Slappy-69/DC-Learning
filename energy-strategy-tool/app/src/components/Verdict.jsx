@@ -5,6 +5,7 @@ import { isSiteFlag } from '../engine/view.js';
 import { sig, money, perMWh, inDisplayCurrency } from '../format.js';
 import { monthName } from './PhasingChart.jsx';
 import { Mk, allowanceOf } from './Realism.jsx';
+import { splitOptionName } from './optionParts.js';
 
 // Verdict panel (visual rework, work package 37; accepted point 2; docs/visual-rework/shots/11-overall-results-screen.png):
 // the leading strategy under the engineer's weights, its status as marks and words, four key figures, why it leads and
@@ -15,10 +16,6 @@ import { Mk, allowanceOf } from './Realism.jsx';
 const MARK = { ok: '✓', warn: '▲', bad: '✕', arch: 'i' };
 const LEVEL = { ok: 0, arch: 0, warn: 1, bad: 2 };
 
-export function splitName(name) {
-  const i = String(name).indexOf(' · ');
-  return i > 0 ? [name.slice(0, i), name.slice(i + 3)] : [String(name), ''];
-}
 // Share of the run strictly better (lower) than x on a figure.
 function betterShare(options, get, x) {
   let n = 0, k = 0;
@@ -66,7 +63,7 @@ export default function Verdict({ run, leader: L, start, siteBeta = false, monte
   const lcoeShare = useMemo(() => betterShare(run.options, (o) => o.eco.lcoe, L.eco.lcoe), [run, L]);
   const chips = leaderChips(run, L, start, siteBeta);
   const worst = Math.max(0, ...chips.map(([c]) => LEVEL[c]));
-  const [strategy, variant] = splitName(L.name);
+  const { strategy, variant } = splitOptionName(L);
   const T = L.ttp || {};
   const share = Math.round(lcoeShare * 100); // as the cards' pros and cons (engine/cards.js)
   const why = pc.pros.slice(0, 2).map((p) => p.text);

@@ -5,6 +5,8 @@ import { sig, money, monthLabel } from '../format.js';
 import StackChart, { fmtMW } from './StackChart.jsx';
 import PhasingChart, { buildPeriod, tightestMonth, monthName, yearOf } from './PhasingChart.jsx';
 import { lateInfo } from '../engine/labels.js';
+import { SHORT } from './optionParts.js';
+import { Mk } from './Realism.jsx';
 import { siteFor } from './SiteView.jsx';
 import { listedOptions } from '../engine/detail.js';
 
@@ -16,12 +18,11 @@ import { listedOptions } from '../engine/detail.js';
 // plan's --src-* tokens). Never changes the run, its scores or its ranking.
 
 const SRC = (k) => `var(--src-${k})`;
-const C = { solar: SRC('solar'), wind: SRC('wind'), bess: SRC('bess'), grid: SRC('grid'), curtail: SRC('curtail') };
+const C = { solar: SRC('solar'), wind: SRC('wind'), bess: SRC('bess'), grid: SRC('grid'), ppa: SRC('ppa'), curtail: SRC('curtail') };
 const SOURCE_NAME = { gas: 'Gas plant', fuelCell: 'Fuel cells', diesel: 'HVO-diesel plant', hydrogen: 'Hydrogen plant', nuclear: 'Nuclear (SMR)' };
 const MWh = (v) => `${Math.round(v).toLocaleString('en-GB')} MWh`;
 const pad2 = (n) => String(n).padStart(2, '0');
 // Short names written on the phasing chart's blocks (the key and the table keep the full names).
-const SHORT = { gasRecip: 'Gas engines', gasTurbine: 'Gas turbines', chp: 'Gas CHP', fuelCell: 'Fuel cells', dieselPrime: 'HVO-diesel gensets', rented: 'Rented gas generation', smr: 'SMR', hydrogen: 'Hydrogen plant' };
 const plantName = (p) => `${TECH[p.tech] ? TECH[p.tech].name : p.tech} (${p.role === 'bridge' ? 'bridging' : p.role === 'bridgeKept' ? 'bridging share kept as prime' : p.role === 'backupPrime' ? 'backup as primary power' : 'prime'})`;
 
 // Inspections by run and option (weights never change dispatch, so re-scoring keeps them); small LRU.
@@ -134,17 +135,19 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
   const check = useMemo(() => compareWithRun(I, option), [I, option]);
 
   // Hourly series for the selected year: firm output per source; grid import = grid to load + grid to battery + PPA
-  // (the physical import over the connection).
+  // (the physical import over the connection). The chart draws PPA delivered as its own band above the rest of the
+  // grid import (visual rework, work package 38, item 7): gridOnly + ppa = gridIn, hour by hour.
   const hs = useMemo(() => {
     const r = Y.hourly;
     const gridIn = new Float64Array(r.net.length);
-    for (let h = 0; h < gridIn.length; h++) gridIn[h] = r.grid[h] + r.gridCharge[h] + r.ppa[h];
+    const gridOnly = new Float64Array(r.net.length);
+    for (let h = 0; h < gridIn.length; h++) { gridOnly[h] = r.grid[h] + r.gridCharge[h]; gridIn[h] = gridOnly[h] + r.ppa[h]; }
     const firmBy = groups.map((g) => {
       const a = new Float64Array(r.net.length);
       for (const i of g.idx) { const p = r.plant[i]; for (let h = 0; h < a.length; h++) a[h] += p[h]; }
       return a;
     });
-    return { ...r, gridIn, firmBy };
+    return { ...r, gridIn, gridOnly, firmBy };
   }, [Y, groups]);
   const presets = useMemo(() => weekPresets(Y.hourly), [Y]);
 
@@ -214,8 +217,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
   const hrReadout = (i) => {
     const h = off + i;
     const sub = [];
-    if (hs.grid[h] > 1e-9) sub.push(`spot ${sig(hs.grid[h], 3)}`);
-    if (hs.ppa[h] > 1e-9) sub.push(`PPA ${sig(hs.ppa[h], 3)}`);
+    if (hs.grid[h] > 1e-9 && hs.gridCharge[h] > 1e-9) sub.push(`to load ${sig(hs.grid[h], 3)}`);
     if (hs.gridCharge[h] > 1e-9) sub.push(`to battery ${sig(hs.gridCharge[h], 3)}`);
     return {
       title: `Year ${Y.index + 1} · day ${Math.floor(h / 24) + 1} · ${pad2(h % 24)}:00`,
@@ -226,7 +228,8 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
         hasWind ? { label: 'Wind (on site)', text: fmtMW(hs.wind[h]), color: C.wind, hatch: 'wind' } : null,
         hasBess ? { label: 'Battery discharge', text: fmtMW(hs.dis[h]), color: C.bess } : null,
         ...groups.map((g, k) => ({ label: g.label, text: fmtMW(hs.firmBy[k][h]), color: g.color, hatch: g.hatch })),
-        { label: `Grid import${sub.length ? ` (${sub.join(', ')})` : ''}`, text: fmtMW(hs.gridIn[h]), color: C.grid },
+        { label: `Grid import${hasPPA ? ', not PPA' : ''}${sub.length ? ` (${sub.join(', ')})` : ''}`, text: fmtMW(hs.gridOnly[h]), color: C.grid },
+        hasPPA ? { label: 'PPA delivered over the grid connection', text: fmtMW(hs.ppa[h]), color: C.ppa } : null,
         hs.unmet[h] > 1e-9 ? { label: '! Unmet load', text: fmtMW(hs.unmet[h]), key: 'strip' } : null,
         hasBess ? { label: 'Battery charging', text: fmtMW(hs.ch[h]), color: C.bess, sub: true } : null,
         hs.curt[h] > 1e-9 ? { label: 'Curtailment', text: fmtMW(hs.curt[h]), color: C.curtail, sub: true } : null,
@@ -243,12 +246,43 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
     hasWind ? { label: 'Wind (on site)', color: C.wind, hatch: 'wind' } : null,
     hasBess ? { label: 'Battery: discharge above the axis, charging below', color: C.bess } : null,
     ...groups.map((g) => ({ label: `${g.label}: ${g.names.join(', ')}`, color: g.color, hatch: g.hatch })),
-    { label: `Grid: import${hasPPA ? ' (incl. PPA)' : ''} above the axis${B.exp > 1e-6 ? ', export below' : ''}`, color: C.grid },
+    { label: `Grid: import${hasPPA ? ' not covered by the PPA' : ''} above the axis${B.exp > 1e-6 ? ', export below' : ''}`, color: C.grid },
+    hasPPA ? { label: 'PPA delivered over the grid connection (above the grid import)', color: C.ppa } : null,
     B.curt > 1e-6 ? { label: 'Curtailment (below the axis)', color: C.curtail } : null,
     { label: 'Facility demand (net)', kind: 'line' },
     { label: weekUnmet > 1e-6 ? '! Unmet load (strip above the plot)' : unmetNoneText, kind: 'strip' },
   ].filter(Boolean);
   const plantRows = (E.plants || []).filter((p) => p.mwh > 1e-6 || p.hours > 0);
+  // The energy of the period shown, by source, from the same hourly series as the chart (work package 38, item 7).
+  const mix = (() => {
+    if (!yearHasLoad) return null;
+    const sum = (a) => { let t = 0; for (let h = wr.from; h < wr.to; h++) t += a[h]; return t; };
+    const items = [
+      { key: 'solar', label: 'Solar PV', color: C.solar, mwh: sum(hs.solar) },
+      { key: 'wind', label: 'Wind', color: C.wind, mwh: sum(hs.wind) },
+      { key: 'dis', label: 'Battery discharge', color: C.bess, mwh: sum(hs.dis) },
+      ...groups.map((g, k) => ({ key: `firm-${g.source}`, label: g.label, color: g.color, mwh: sum(hs.firmBy[k]) })),
+      { key: 'grid', label: hasPPA ? 'Grid import, not PPA' : 'Grid import', color: C.grid, mwh: sum(hs.gridOnly) },
+      { key: 'ppa', label: 'PPA delivered', color: C.ppa, mwh: sum(hs.ppa) },
+    ].filter((x) => x.mwh > 1e-6);
+    return { items, total: items.reduce((a, x) => a + x.mwh, 0) };
+  })();
+  const shareTxt = (f) => `${(100 * f).toFixed(f < 0.1 ? 1 : 0)} %`;
+  // The year's balance as two bars, in and out, from the balance table's own rows.
+  const ioIn = [
+    { key: 'solar', label: 'Solar PV', color: C.solar, mwh: B.solar }, { key: 'wind', label: 'Wind', color: C.wind, mwh: B.wind },
+    { key: 'ppa', label: 'PPA delivered', color: C.ppa, mwh: B.ppa }, { key: 'dis', label: 'Battery discharge', color: C.bess, mwh: B.dis },
+    { key: 'firm', label: 'Firm on-site plant', color: groups.length ? groups[0].color : SRC('gas'), mwh: B.firm },
+    { key: 'gridLoad', label: 'Grid import to load', color: C.grid, mwh: B.gridLoad }, { key: 'gridCharge', label: 'Grid import to battery', color: C.grid, mwh: B.gridCharge },
+    { key: 'unmet', label: 'Unmet load', color: 'var(--bad)', mwh: B.unmet },
+  ].filter((x) => x.mwh > 1e-6);
+  const ioOut = [
+    { key: 'net', label: 'Facility demand (net)', color: 'var(--ink-2)', mwh: B.net }, { key: 'ch', label: 'Battery charging', color: C.bess, mwh: B.ch },
+    { key: 'curt', label: 'Curtailment', color: C.curtail, mwh: B.curt }, { key: 'exp', label: 'Export', color: C.grid, mwh: B.exp },
+  ].filter((x) => x.mwh > 1e-6);
+  const ioBar = (items, total) => (
+    <div className="dv-mix-bar" aria-hidden="true">{items.map((x) => <span key={x.key} style={{ width: `${(100 * x.mwh) / total}%`, background: x.color }} title={`${x.label}: ${MWh(x.mwh)} · ${shareTxt(x.mwh / total)}`} />)}</div>
+  );
   const hedge = I.eco.ppaHedge;
   const setWeekNow = (w) => { setWeekDraft(null); setPeriod(null); setWeek(w); };
 
@@ -368,7 +402,8 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
               { key: 'wind', label: 'Wind', color: C.wind, hatch: 'wind', values: hs.wind },
               { key: 'dis', label: 'Battery discharge', color: C.bess, values: hs.dis },
               ...groups.map((g, k) => ({ key: `firm-${g.source}`, label: g.label, color: g.color, hatch: g.hatch, values: hs.firmBy[k] })),
-              { key: 'grid', label: 'Grid import', color: C.grid, values: hs.gridIn },
+              { key: 'grid', label: 'Grid import', color: C.grid, values: hs.gridOnly },
+              ...(hasPPA ? [{ key: 'ppa', label: 'PPA delivered', color: C.ppa, values: hs.ppa }] : []),
             ]}
             neg={[
               { key: 'ch', label: 'Battery charging', color: C.bess, values: hs.ch },
@@ -383,8 +418,15 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
             legendItems={hrLegend}
             initialWidth={chartWidth}
             ariaLabel={`Hourly dispatch, year ${Y.index + 1}, ${periodName}, for #${option.rank} ${option.name}. Unmet load in this period ${MWh(weekUnmet)}.`}
-            help="Above the axis: where each hour's energy came from, stacked from the bottom in merit order as on-site solar and wind, battery discharge, firm on-site plant, then grid import (PPA energy arrives over the grid connection, so it sits in the grid band; the readout splits it). Below the axis: energy that did not serve the facility (battery charging, curtailment, export). The line is the facility demand; where it sits above the stack, that part of the demand was not met. Colours and hatches are those of the site plan: solar, battery and grid in plain colour; wind (which shares the grid blue) and firm on-site plant with their plan hatch."
+            help="Above the axis: where each hour's energy came from, stacked from the bottom in merit order as on-site solar and wind, battery discharge, firm on-site plant, then grid import, and on top the PPA energy delivered over the grid connection, in green (the two bands together are the import over the connection; the table gives 'Grid to load' and 'PPA delivered'). Below the axis: energy that did not serve the facility (battery charging, curtailment, export). The line is the facility demand; where it sits above the stack, that part of the demand was not met. Colours and hatches are those of the site plan: solar, battery, grid and PPA in plain colour; wind (which shares the grid blue) and firm on-site plant with their plan hatch. The bar under the chart gives each source's share of the energy shown."
           />
+          {mix && mix.total > 0 ? (
+            <div className="dv-mix">
+              <p className="dv-mix-h">{period ? `Energy in ${periodName}` : `Energy in week ${wr.week}`}: {MWh(mix.total)}, by source</p>
+              <div className="dv-mix-bar" aria-hidden="true">{mix.items.map((x) => <span key={x.key} style={{ width: `${(100 * x.mwh) / mix.total}%`, background: x.color }} />)}</div>
+              <ul className="dv-mix-key">{mix.items.map((x) => <li key={x.key}><span className="dv-sw" style={{ background: x.color }} aria-hidden="true" />{x.label} <strong>{MWh(x.mwh)}</strong> · {shareTxt(x.mwh / mix.total)}</li>)}</ul>
+            </div>
+          ) : null}
           {hasBess ? (
             <>
               <h4 className="dv-h4">Battery charge level (MWh of {sig(I.bess.mwh, 3)} MWh{I.bess.availMonth != null ? `; available from month ${I.bess.availMonth}` : ''})</h4>
@@ -425,6 +467,15 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
       )}
 
       <h3>Energy balance, year {Y.index + 1}</h3>
+      {B.in > 1e-6 ? (
+        <div className="dv-io">
+          <p className="dv-mix-h">Where {MWh(B.in)} comes from and where it goes: in = out{Math.abs(B.residual) <= 1e-6 * Math.max(1, B.in) ? <span className="badge badge-ok dv-io-ok"><Mk c="✓" />Balances</span> : null}</p>
+          <div className="dv-io-row"><span className="dv-io-k">In</span>{ioBar(ioIn, B.in)}</div>
+          <div className="dv-io-row"><span className="dv-io-k">Out</span>{ioBar(ioOut, B.out)}</div>
+          <ul className="dv-mix-key"><li className="dv-io-k">In:</li>{ioIn.map((x) => <li key={x.key}><span className="dv-sw" style={{ background: x.color }} aria-hidden="true" />{x.label} {shareTxt(x.mwh / B.in)}</li>)}</ul>
+          <ul className="dv-mix-key"><li className="dv-io-k">Out:</li>{ioOut.map((x) => <li key={x.key}><span className="dv-sw" style={{ background: x.color }} aria-hidden="true" />{x.label} {shareTxt(x.mwh / B.out)}</li>)}</ul>
+        </div>
+      ) : null}
       <div className="dv-scroll" role="region" aria-label={`Energy balance, year ${Y.index + 1}`} tabIndex={0}>
         <table className="mini dv-num dv-balance">
           <caption className="sr-only">Annual energy balance from the hourly records: energy in and energy out</caption>

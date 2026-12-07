@@ -57,6 +57,8 @@ In `main` since 2026-11-12 (OPEN-QUESTIONS 260). The guide's chapter on the loca
 
 Work package 37 is in the guide: chapter 3 (steps 2 to 4: the unverified ring, the Run button, the verdict, the map card and Run details), chapter 4 (the top bar and the results area) and chapter 26 (the phasing chart), with two new screenshots, `s01-results-first-screen.png` (in place of the header strip) and `s18-dispatch-phasing.png`, taken with the app's own Playwright and saved with `tools/common.py`'s `save_figure`. `tools/screenshots/shot_real.py` and `crop.py` follow the new screens; the boxes of `s19` and `s20` need checking before they are cut again, since the phasing chart above them changed height.
 
+Work package 38 (in part) is in chapter 22 (the cards) and chapter 26 (the hourly dispatch and the energy balance), with `s27-top5-cards.png` (new, in place of the mock-up `m06-top5.png`, deleted since nothing used it; `mock/m06-top5.html` is kept until package 40 updates the mock-ups) and new `s19-dispatch-hourly.png` and `s20-dispatch-balance.png`, taken the same way.
+
 ## Fonts and data
 
 The PDF uses Source Serif 4, Inter and JetBrains Mono, all under the SIL Open Font Licence, fetched from npm into `build/fonts`. The data files are outputs of the tool's own engine; the country data in them are the program's synthetic calibration targets, labelled indicative and unverified.

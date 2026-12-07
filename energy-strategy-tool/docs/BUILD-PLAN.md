@@ -303,7 +303,7 @@ The owner, 2026-11-08, 00:04 local: "Update the app with everything we've discus
 - **Files likely to change** (checked against `app/src` on 2026-11-13): `app/src/styles.css`; `app/src/components/StackChart.jsx`, `DispatchView.jsx` (the phasing chart, and where firm plant gets its hatch today); `Realism.jsx` (the "Late" badge, `LateBlock`), `FlagNotes.jsx`, `TopFive.jsx`, `RankedList.jsx`; `site/SitePlan.jsx` (the hatch patterns, which the dispatch charts share; the Site tab stays Beta and must keep working); `App.jsx` (header, header strip, run notes), `RunProgress.jsx`, `RunSummary.jsx`, `SummaryPanel.jsx`, `MapPicker.jsx`, and `InputsPanel.jsx` (correction to the review: the map is drawn inside the inputs panel today, so the map card on the results needs it too); `app/tests/browser-tests.mjs`.
 - **Progress:** recorded 2026-11-13; built 2026-12-07 by Claude Opus 5.5 on `feature/visual-rework` (commit ec1ea1a and later), not merged. Readings taken while building: OPEN-QUESTIONS 289. Records: `app/BUILD-NOTES.md` ("Visual rework"), `verification/visual-rework-37/`.
 
-### 38. Visual rework, phase 2: the screens used most (added 2026-11-13; not built)
+### 38. Visual rework, phase 2: the screens used most (added 2026-11-13; built in part 2026-12-07 on `feature/visual-rework`: items 4 and 7 (in part); items 5 and 6 not built)
 
 The common points, rule and tests are under package 37.
 
@@ -318,7 +318,7 @@ The common points, rule and tests are under package 37.
 - **Effort:** item 4 S to M, item 5 M, item 6 L, item 7 M: about 10 to 17 days or more.
 - **Risk:** items 4 and 7 low (7 low to medium: shared chart part); items 5 and 6 medium (several browser checks read the table; the PDF takes some text from the same places as the detail).
 - **Files likely to change** (checked 2026-11-13): `app/src/components/TopFive.jsx` and `Realism.jsx` (the cards take their tier, IT and late badges from it); `RankedList.jsx`, `FilterChips.jsx`, and possibly `app/src/engine/view.js` for the Compact / Full view setting (a view setting, not an engine change); `OptionDetail.jsx`, `FlagNotes.jsx`, and `ParetoView.jsx` and `CompareView.jsx` (correction to the review: the detail also opens from these two, not only from `RankedList.jsx`); `StackChart.jsx`, `DispatchView.jsx`; `app/src/styles.css`; `app/tests/browser-tests.mjs`.
-- **Progress:** recorded 2026-11-13; not built.
+- **Progress:** recorded 2026-11-13. Built in part on 2026-12-07 by Claude Opus 5.5 on `feature/visual-rework`, not merged: item 4 (the cards: strategy and variant, supply at full build on one scale, dates on one axis, status marks together, three figures, the first pro, counts, every pro and con one click away) and item 7 in part (the PPA band, the week's energy bar, "How to read this chart", In and Out bars for the energy balance). Not built: item 5 (options table), item 6 (option detail panel), and in item 7 the names on the bands, the controls in one row and the zero rows folded. Known issue 45 was fixed in package 41, part 1 (merged 2026-11-23), so its question no longer applies. Records: `app/BUILD-NOTES.md` ("Work package 38"), `verification/visual-rework-38/`.
 
 ### 39. Visual rework, phase 3: the analysis tabs (added 2026-11-13; not built)
 

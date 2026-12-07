@@ -1771,6 +1771,51 @@ await check('B46. Visual rework, package 37: at 1440 × 900 the verdict, the map
   } finally { await ctx.close(); }
 });
 
+// Visual rework, package 38 (docs/BUILD-PLAN.md): the strategy cards and the hourly dispatch chart.
+await check('B47. Visual rework, package 38: each strategy card shows the supply at full build with its dates, its axis scores as bars with the numbers in words, three figures and a "Detail" link that opens the option detail; the pros and cons open by keyboard; the hourly chart draws PPA delivered as its own band, and the energy bar under it adds up to the hourly table', async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
+  try {
+    const cards = page.locator('.top5-card');
+    const n = await cards.count();
+    ok(n >= 3 && n <= 5, `${n} cards`);
+    for (let k = 0; k < n; k++) {
+      const c = cards.nth(k);
+      ok(await c.locator('.tc-supply .tc-bar .tc-seg').count() >= 1, `card ${k + 1}: no supply bar`);
+      ok(/First power .+ · full load .+/.test(await c.locator('.tc-dates').innerText()), `card ${k + 1}: no dates line`);
+      ok(await c.locator('.tc-figs dd').count() === 3, `card ${k + 1}: not three figures`);
+      ok(/^Axis scores: cost \d+, carbon \d+, .+ \d+, .+ \d+$/.test(await c.locator('.tc-bars').getAttribute('aria-label')), `card ${k + 1}: axis scores not in words`);
+    }
+    const key0 = (await cards.nth(0).locator('.tc-key').innerText()).replace(/\s+/g, ' ');
+    const fold = cards.nth(0).locator('details.tc-pc-more');
+    await fold.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    ok(await fold.evaluate((d) => d.open), 'the pros and cons did not open by keyboard');
+    await cards.nth(0).locator('.tc-detail').click();
+    await page.waitForSelector('section.detail', { timeout: 30000 });
+    await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
+    await page.waitForSelector('#dispatch-chart', { timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('.dv-wait'), null, { timeout: 120000 });
+    const mixKey = (await page.locator('.dv-mix-key').first().innerText()).replace(/\s+/g, ' ');
+    const det = page.locator('details.dv-table', { hasText: 'as a table (MW, hourly)' }).first();
+    await det.locator('summary').click();
+    const sums = await det.evaluate((d) => {
+      const heads = [...d.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      const a = heads.indexOf('Battery out'), g = heads.indexOf('Grid to load'), pi = heads.indexOf('PPA delivered');
+      const cols = ['Solar', 'Wind', 'Battery out', 'Grid to load', 'PPA delivered', 'Grid to battery'].map((h) => heads.indexOf(h)).concat(Array.from({ length: Math.max(0, g - a - 1) }, (_, i) => a + 1 + i));
+      let t = 0, ppa = 0;
+      const num = (x) => parseFloat(String(x).replace(/,/g, '')) || 0;
+      for (const tr of d.querySelectorAll('tbody tr')) { const c = tr.children; for (const i of cols) t += num(c[i].textContent); ppa += num(c[pi].textContent); }
+      return { t, ppa, rows: d.querySelectorAll('tbody tr').length };
+    });
+    const total = Number(((await page.locator('.dv-mix-h').first().innerText()).match(/: ([\d,]+) MWh/) || [0, '0'])[1].replace(/,/g, ''));
+    ok(total > 0 && Math.abs(total - sums.t) <= 0.01 * total, `energy bar ${total} MWh against the table's ${sums.t.toFixed(0)} MWh over ${sums.rows} hours`);
+    ok((sums.ppa > 0) === /PPA delivered/.test(mixKey), `PPA in the table ${sums.ppa.toFixed(0)} MWh; energy key "${mixKey.slice(0, 120)}"`);
+    if (sums.ppa > 0) ok(await page.locator('.sc-legend', { hasText: 'PPA delivered over the grid connection' }).count() >= 1, 'no PPA band in the hourly chart\'s key');
+    ok(errors.length === 0, errors.join(' | '));
+    return `${n} cards with supply bars, dates, three figures and axis bars in words (card 1: ${key0.slice(0, 80)}); pros and cons open by keyboard; Detail opens the detail; hourly energy bar ${total.toLocaleString('en-GB')} MWh = the table's ${Math.round(sums.t).toLocaleString('en-GB')} MWh over ${sums.rows} hours; PPA ${Math.round(sums.ppa).toLocaleString('en-GB')} MWh as its own band.`;
+  } finally { await ctx.close(); }
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;

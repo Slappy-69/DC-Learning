@@ -52,12 +52,27 @@ After the tornado with its seven default drivers, the first part adds "its LCOE 
 The list of assumed defaults on each card arrives with work package 2. Options whose every figure equals a better-ranked option's are marked **"Same results as #k"** in the options table and never take a card (KNOWN-ISSUES item 5).
 :::
 
-![MOCK-UP of the agreed top-five cards, filled with the real T1 results. In this mock-up the pros and cons are worked out against the five options shown.](img/m06-top5.png)
+::: {.callout .built}
+**Redrawn 7 December 2026** (work package 38, visual rework; accepted point 3; not merged). Each card reads from the top (on a 1440 px screen, three cards a row, each about 750 to 780 px tall, from 808 to 932 px before):
 
-**What the T1 top five shows.** All five are variations of one strategy: wait for the grid, diesel or HVO gensets N+1, direct liquid cooling, and a 100 % hybrid PPA, differing only in the solar size and the backup fuel. Their scores span 92.5 to 92.7. This is typical: the best options are often near neighbours.
+- the rank and the **strategy** in bold (the campus's permanent supply: on the grid or islanded, the bridging plant and what is kept of it, a firm top-up, a grid connection taken over), with the **variant** in small type under it (standby, solar, wind, batteries, PPA). The words are the option's own name, split in two;
+- the **score**, with four small bars for the axis scores (cost, carbon, time-to-power, deliverability); the numbers show on hover and are read out by a screen reader;
+- **Supply at full build**: one bar in the technology colours (grid blue, gas orange, solar yellow, battery green, fuel cells violet), drawn on the same scale on all five cards, with its key in MW (MWp for solar); the standby plant as a grey bar under it, marked "backup only", and any bridging plant kept as backup;
+- **first power and full load** on a time axis shared by the five cards, with the planned date of building 1 as a dashed ring;
+- the **status marks** together (they wrap onto two or three lines on a narrow card): tier, IT powered, power adequacy and resilience, each with its mark and word; then the late start in words;
+- **LCOE, capex and carbon** (location-based);
+- the first **pro**; the number of conditions to clear (tier B) or of findings that make it unlikely (tier C), listed on hover and in the detail; the main flags, as before;
+- **All pros and cons** (one click, or Enter on the keyboard), the number of **assumed defaults** (listed on hover, with their sources in the detail), **Compare** and **Detail**.
 
-::: {.callout .open}
-**Open.** The decision says pros and cons are judged against the other options in the run, while its example reads "lowest of the 5 shown"; which comparison set to use needs confirming. The agreed design also does not yet say whether the top five should be the five highest scores (as in the mock-up) or five *different* strategies (for example the best of each grid strategy or backup type). Five near-identical cards say less than five distinct ones. Options that differ only in a choice that changes no number (for example the heat rejection location of an option with no rooftop solar) appear as separate, identical rows today (ranks 10 and 11 in T1).
+Nothing else changed: the same five options, the same figures, the same pros and cons, judged against every option in the run. What left the card (each building's dates, the list of conditions, the names of the assumed defaults) is in the option detail.
+:::
+
+![The top five strategies of the T1 run (7 December 2026; the page's own run, realism rebuild on, every combination).](img/s27-top5-cards.png)
+
+**What the T1 top five shows.** Before 23 October 2026 the five best options were variations of one strategy (wait for the grid, HVO-diesel gensets N+1, direct liquid cooling, a 100 % hybrid PPA), differing only in the solar size and the backup fuel, with scores 92.5 to 92.7. The cards now take the best option of five distinct strategies, so each card says something new. The shared scale makes the differences visible at a glance: a short bar of grid and gas against a long bar of an islanded campus, and where each strategy's full load falls on the same time axis.
+
+::: {.callout .built}
+**Answered 23 October 2026** (OPEN-QUESTIONS 24). Pros and cons are judged against every option in the run, and the top five are five distinct strategies. Options whose figures equal a better-ranked option's take no card.
 :::
 
 ## The options table (current version)
@@ -199,13 +214,17 @@ The **Dispatch** tab shows how one option is supplied. Choose the option at the 
 **Built 7 December 2026** (work package 37, visual rework; OPEN-QUESTIONS 272, alternative A). The phasing chart was redrawn as above; its numbers are those of the earlier chart, from the same timeline.
 :::
 
-![Current version: hourly dispatch of the T1 leader in week 24 of 2029, the week with most unmet load.](img/s19-dispatch-hourly.png)
+![Hourly dispatch of the T1 leader (7 December 2026): the PPA in green above the rest of the grid import, and under the chart the week's energy by source.](img/s19-dispatch-hourly.png)
 
-**Hourly dispatch.** Choose a simulated year (Year 1 to Year 6 for T1; later years repeat the last), then a week, or jump to the **peak demand week**, the week with **most unmet load**, or the week with **least on-site renewables**. Above the axis, each hour's supply is stacked in merit order (solar and wind, battery discharge, firm plant, then grid import, which includes PPA energy because it arrives over the grid). Below the axis: battery charging, curtailment and export. The line is the facility demand; where it sits above the stack, demand was not met, and a red strip marks those hours. Hover (or use the table) for each hour's numbers.
+**Hourly dispatch.** Choose a simulated year (Year 1 to Year 6 for T1; later years repeat the last), then a week, or jump to the **peak demand week**, the week with **most unmet load**, or the week with **least on-site renewables**. Above the axis, each hour's supply is stacked in merit order: solar and wind, battery discharge, firm plant, then grid import and, on top in green, the **PPA energy delivered over the grid connection**. The two top bands together are the import over the connection, hour by hour. Below the axis: battery charging, curtailment and export. The line is the facility demand; where it sits above the stack, demand was not met, and a red strip marks those hours. Hover (or use the table) for each hour's numbers. Under the chart, one bar shows the **energy of the week (or period) by source**, in MWh and as a share; its total is the sum of the hourly table's supply columns. **How to read this chart** opens the full explanation.
 
-![Current version: the energy balance of the T1 leader in 2029.](img/s20-dispatch-balance.png)
+![The energy balance of the T1 leader (7 December 2026): an In bar and an Out bar, then the table.](img/s20-dispatch-balance.png)
 
-**Energy balance.** For the chosen year: every source in, every use out, and the totals, which must match. The notes below state the balance error (the largest hourly error was 7 × 10⁻¹⁵ MWh: rounding only), confirm that every year, time-to-power, LCOE, NPV, solar size, deliverability and site fit match the ranking, and report the PPA hedge.
+**Energy balance.** For the chosen year: an **In** bar (every source, and any unmet load) and an **Out** bar (the facility demand, battery charging, curtailment and export), each split by share, with "✓ Balances" when the two totals match; then the table with every row, unchanged. The notes below state the balance error (the largest hourly error was 7 × 10⁻¹⁵ MWh: rounding only), confirm that every year, time-to-power, LCOE, NPV, solar size, deliverability and site fit match the ranking, and report the PPA hedge.
+
+::: {.callout .built}
+**Built 7 December 2026** (work package 38, visual rework, item 7, in part; not merged). The PPA band, the week's energy bar, the In and Out bars and "How to read this chart" are built. Not yet built: the names on the bands, the controls in one row, and the zero rows of the balance table folded into one line. The numbers are those of the earlier chart: the PPA band plus the grid band equal the earlier grid band hour by hour.
+:::
 
 ::: {.callout .built}
 **Built (23 October 2026, work package 8).** Beside the weeks: **Any period**, a start day (1–365) and a length of 1, 2, 3, 7, 14 or 31 days; the chart, readout and table follow it, and "Back to weeks" returns. In a screening run (chapter 10) only the options verified with the full year are offered here.

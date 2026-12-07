@@ -266,7 +266,9 @@ export default function StackChart({
         ) : null}
         <p className="sr-only" aria-live="polite" data-readout="">{kbd ? roText : ''}</p>
       </div>
-      {help ? <p id={helpId} className="note sc-help">{help}</p> : null}
+      {/* Visual rework (work package 38, item 7): the explanation sits behind "How to read this chart"; the chart keeps it
+          as its description for screen readers. */}
+      {help ? <details className="sc-how"><summary>How to read this chart</summary><p id={helpId} className="note sc-help">{help}</p></details> : null}
     </div>
   );
 }

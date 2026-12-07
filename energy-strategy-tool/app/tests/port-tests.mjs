@@ -369,7 +369,8 @@ export async function inspectorTests(test, shared) {
     assert.ok(/data-check="match"/.test(html), 'the check against the ranking does not say it matches');
     const srcVars = [...new Set([...html.matchAll(/var\(--src-([a-zA-Z]+)\)/g)].map((m) => m[1]))].sort();
     assert.ok(srcVars.includes('grid'), 'grid colour missing');
-    for (const v of srcVars) assert.ok(['grid', 'solar', 'wind', 'bess', 'gas', 'fuelCell', 'diesel', 'hydrogen', 'nuclear', 'curtail'].includes(v), `unexpected colour token --src-${v}`);
+    // Work package 38: PPA delivered over the grid connection has its own band and colour (--src-ppa).
+    for (const v of srcVars) assert.ok(['grid', 'ppa', 'solar', 'wind', 'bess', 'gas', 'fuelCell', 'diesel', 'hydrogen', 'nuclear', 'curtail'].includes(v), `unexpected colour token --src-${v}`);
     out.push(`T1 leader: 2 charts${lead.I.bess.mwh > 0 ? ' + charge level' : ''}, tokens ${srcVars.map((v) => `--src-${v}`).join(', ')}, check says "match"`);
     // Firm plant draws in its plan colour with its plan hatch (texture carries identity where colour pairs fail).
     const firmCase = cases.find((c) => c.I.plants.length > 0 && c.I.years.some((y) => y.balance.firm > 1));
