@@ -133,15 +133,31 @@ A dominated option carries a dashed label "Dominated by #k …" naming the optio
 
 Selecting an option's name opens its detail. It is the most useful single view in the tool: everything the engine worked out about that option.
 
-![Current version: the top of the option detail for the T1 leader: scores, site fit, economics, carbon and energy, time-to-power, resilience and deliverability.](img/s14-detail-a.png)
+![The option detail of the T1 leader as it opens (8 December 2026): a panel over the results column, with the name, the score, the status marks, five key figures, the section buttons and the overview.](img/s14-detail-a.png)
 
-**Power adequacy** (built 23 October 2026). Above the scores: Adequate or Not adequate, in words, then the unmet load over all simulated years (MWh, hours, peak MW and the longest unbroken run of unmet hours), import above the grid capacity (MWh and hours), and the power gap against the design load (MW-months and months).
+::: {.callout .built}
+**Built 8 December 2026** (visual rework, work package 38, item 6; `docs/visual-rework/shots/08-option-detail.png`). On the **Options** tab the detail opens as a **panel over the results column** (the whole width on a screen narrower than 1,280 px), whether it is opened from a card ("Detail ▸" or the name), a row of the options table or the verdict's "Option detail". **Close**, **Escape** or a click beside the panel closes it, and the keyboard focus goes back to the button that opened it. While it is open, Tab stays inside it. Escape in a comment box closes only the comment editor.
 
-**Scores.** The weighted score and the four axis scores (rounded).
+**At the top:** the rank (of how many options), whether another option dominates it, the strategy in bold and the variant beside it, the score, **Add to compare**, **Dispatch ▸** and **Close**; the status marks (power adequacy, resilience, the IT powered and the tier with the realism rebuild on, late or on plan, major flags), each with its mark and its word; and **five key figures**: LCOE (with the other evaluation periods), capex (with its range), location-based carbon (with market-based), first power (with full load and building 1's planned date) and the hourly carbon-free share (with the PPA).
 
-**Site fit.** The status, the land take against the net developable area, the ground solar fill, the residual area, and an estimate of the extra IT the leftover land could take. A link opens the layout on the Site tab.
+**Section buttons:** Overview, Programme, Cost, Carbon and energy, Resilience and permitting, Sizing, Flags, Defaults and Choices. Each opens its section and brings it into view.
 
-**Economics.**
+**Overview:** *What it is*: where a steady year's energy comes from (one bar with GWh and shares) and the plant in the last month of the timeline, as on the cards; *What needs attention*: the major flags first, then the minor ones, the first sentence of each; *Score: how it is made up*: the four axis marks as bars, with the weights in use; and *Cost by evaluation period*.
+
+**The rest is one click away**, in eight folds that each say what they hold in one line. Their content is the detail of before, unchanged (below). With every fold closed the detail of the T1 leader is about 1,400 px tall; before, it was about 4,000 px.
+
+On the Trade-offs tab and in Compare the detail still opens under the chart or the table, with the same layout: there the chart keeps the keyboard.
+:::
+
+![The detail of the T1 leader with every fold closed: each fold's line says what it holds.](img/s15-detail-b.png)
+
+**Power adequacy** (built 23 October 2026). Adequate or Not adequate, in words, then the unmet load over all simulated years (MWh, hours, peak MW and the longest unbroken run of unmet hours), import above the grid capacity (MWh and hours), and the power gap against the design load (MW-months and months). An option that is not adequate shows this in the overview, under "What needs attention"; an adequate one in the fold "Resilience and permitting".
+
+**Score.** The weighted score and the four axis scores, in the overview.
+
+**Programme** (fold). With the realism rebuild on: each building's dates against the plan, the plant's consent steps, and the tier with every finding. Then **time-to-power**: first power, full load, the power gap in MW-months, and the axis metric in months late (chapter 38). A link opens the option on the Dispatch tab.
+
+**Cost** (fold): the **economics**.
 
 - LCOE and NPV of net cost (chapter 39).
 - Capex including contingency, with the Class 5 range (−30 % to +50 %).
@@ -151,27 +167,24 @@ Selecting an option's name opens its detail. It is the most useful single view i
 
 The note under the table restates the capex scope: energy, backup, grid connection, substation and cooling delta only.
 
-**Carbon and energy.** Location-based and market-based carbon, the hourly CFE share, the yearly Scope 1 and Scope 2 averages and the WUE.
+**Carbon and energy** (fold). Location-based and market-based carbon, the hourly CFE share, the yearly Scope 1 and Scope 2 averages and the WUE. Then the **steady-state year energy**: where the energy comes from in the last simulated year: facility demand; on-site renewables used; PPA delivered; firm on-site generation; grid import; battery charge, discharge and losses; curtailment; and unmet load over all simulated years.
 
-**Steady-state year energy.** Where the energy comes from in the last simulated year: facility demand; on-site renewables used; PPA delivered; firm on-site generation; grid import; battery charge, discharge and losses; curtailment; and unmet load over all simulated years.
+**Resilience and permitting** (fold).
 
-**Time-to-power.** First power, full load, the power gap in MW-months, and the axis metric in months late (chapter 38). A link opens the option on the Dispatch tab.
+- **Resilience:** the status and each check (backed load, topology, autonomy, islanding) with its numbers.
+- **Permitting outlook** (built 23 October 2026): for plant held by the IED or Seveso, the outlook (likely, uncertain, unlikely) with its reason, and the month it is ready against the month it is first needed, with the float or the months late (chapter 8).
+- **Deliverability** (or the buildability score, with the realism rebuild on): the score and each penalty (chapter 43).
+- **Site fit** (Beta, only with the Site tab turned on): the status, the land take against the net developable area, the ground solar fill, the residual area, and an estimate of the extra IT the leftover land could take. A link opens the layout on the Site tab.
 
-**Permitting outlook** (built 23 October 2026). For plant held by the IED or Seveso: the outlook (likely, uncertain, unlikely) with its reason, and the month it is ready against the month it is first needed, with the float or the months late (chapter 8).
+![The folds "Sizing" and "All flags" open for the T1 leader: the sizing sentences, and each flag with "Add comment".](img/s16-detail-c.png)
 
-**Resilience.** The status and each check (backed load, topology, autonomy, islanding) with its numbers.
+**Sizing** (fold). Plain-English sentences, one per sizing step, each with the arithmetic. These are the quickest way to see why an option is the size it is (chapter 35 explains every rule).
 
-**Deliverability.** The score and each penalty (chapter 43).
+**All flags** (fold). Every flag, with its severity (major, minor or info), category and message (chapter 42), and "Add comment" for the engineer's comment.
 
-![Current version: the sizing sentences and flags of the T1 leader.](img/s15-detail-b.png)
+**Assumed defaults** (fold). The values you did not enter that this option uses, each with its source.
 
-**Sizing.** Plain-English sentences, one per sizing step, each with the arithmetic. These are the quickest way to see why an option is the size it is (chapter 35 explains every rule).
-
-**Flags.** Every flag, with its severity (major, minor or info), category and message (chapter 42).
-
-![Current version: the choice vector of the T1 leader.](img/s16-detail-c.png)
-
-**Choice vector.** The value of every choice C1–C20 for this option ("n/a" where the choice does not apply).
+**Choices** (fold): the **choice vector**. The value of every choice (C1 to C23) for this option ("n/a" where the choice does not apply).
 
 # 24. Trade-offs {#ch24}
 

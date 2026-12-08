@@ -308,7 +308,7 @@ await check('B3. Keyboard on the chart: arrows move along the axes, Home/End, P 
   ok((await liveText(page)) === start, 'P did not return to the weighted pick');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.pareto-detail section.detail h3');
-  const title = (await page.locator('.pareto-detail section.detail h3').innerText()).trim();
+  const title = (await page.locator('.pareto-detail section.detail h3').innerText()).replace(/\s+/g, ' ').trim(); // package 38: the variant is on its own line
   const pickName = start.split('. Rank')[0];
   ok(title.includes(pickName), `detail "${title}" is not the pick "${pickName}"`);
   await page.keyboard.press('Enter'); await page.waitForTimeout(150);
@@ -1604,6 +1604,8 @@ await check('B44. Realism rebuild (owner 2026-11-11, OPEN-QUESTIONS 247 to 254):
       }
       ok(kinds >= 1, 'T1 has a step-down card (three buildings on the grid alone)');
       await cards.nth(0).locator('.tc-name').click();
+      // Work package 38: the detail opens as a panel; the building dates are under "Programme", one click away.
+      await page.locator('.od-panel .od-nav').getByRole('button', { name: 'Programme', exact: true }).click();
       await page.waitForSelector('.detail-realism');
       const det = (await page.locator('.detail-realism').innerText()).replace(/\s+/g, ' ');
       ok(/Against the plan/.test(det) && /Months late/.test(det) && /A screening view, not a planning, permitting or legal determination/.test(det), `detail: ${det.slice(0, 200)}`);
@@ -1806,6 +1808,9 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     ok(await fold.evaluate((d) => d.open), 'the pros and cons did not open by keyboard');
     await cards.nth(0).locator('.tc-detail').click();
     await page.waitForSelector('section.detail', { timeout: 30000 });
+    // Work package 38: the detail is a panel that holds focus; Escape closes it and gives focus back to "Detail".
+    await page.keyboard.press('Escape');
+    ok(await page.evaluate(() => !document.querySelector('.od-panel') && document.activeElement.classList.contains('tc-detail')), 'Escape did not close the detail panel and give focus back to "Detail"');
     await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
     await page.waitForSelector('#dispatch-chart', { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('.dv-wait'), null, { timeout: 120000 });
@@ -1921,6 +1926,56 @@ await check('B48. Visual rework, package 38 item 5: the options table opens in c
     } finally { await ctx.close(); }
   }
   return lines.join('\n      ');
+});
+
+await check('B49. Visual rework, package 38 item 6: the option detail opens as a panel the width of the results column, with the name, score, status marks and five key figures on top, about 1,500 px of content, and the rest folded; it holds keyboard focus (Tab stays inside, the page behind is inert), a section button opens its fold, "Add comment" on a flag still opens the comment editor (Escape there closes the editor only), and Escape gives focus back to the row, card or verdict button that opened it', async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
+  try {
+    const row1 = page.locator('table.rank-table tbody tr[data-row-id]').first().locator('.row-btn');
+    await row1.scrollIntoViewIfNeeded();
+    await row1.click();
+    await page.waitForSelector('.od-panel section.detail h3');
+    const g = await page.evaluate(() => {
+      const p = document.querySelector('.od-panel').getBoundingClientRect(); const r = document.getElementById('results').getBoundingClientRect();
+      const d = document.querySelector('.od-panel section.detail');
+      return { p: [Math.round(p.left), Math.round(p.width)], r: [Math.round(r.left), Math.round(r.width)], h: d.scrollHeight, focus: !!document.activeElement.closest('.od-panel'), inert: document.getElementById('root').hasAttribute('inert'),
+        figs: d.querySelectorAll('.od-figs > div').length, marks: d.querySelectorAll('.od-marks .badge').length, folds: d.querySelectorAll('details.od-sec').length, openFolds: d.querySelectorAll('details.od-sec[open]').length };
+    });
+    ok(Math.abs(g.p[0] - g.r[0]) <= 2 && Math.abs(g.p[1] - g.r[1]) <= 2, `panel ${g.p.join('/')} px against the results column ${g.r.join('/')} px`);
+    ok(g.focus && g.inert, `focus in the panel ${g.focus}, page behind inert ${g.inert}`);
+    ok(g.figs === 5 && g.marks >= 3 && g.folds === 8 && g.openFolds === 0, `top: ${g.figs} figures, ${g.marks} marks; ${g.folds} folds (${g.openFolds} open)`);
+    ok(g.h <= 1800, `the detail is ${g.h} px tall`);
+    let out = false;
+    for (let i = 0; i < 45 && !out; i++) { await page.keyboard.press(i % 9 === 8 ? 'Shift+Tab' : 'Tab'); out = await page.evaluate(() => !document.activeElement.closest('.od-panel')); }
+    ok(!out, 'Tab left the detail panel');
+    // A section button opens its fold; "Add comment" opens the comment editor of the first flag.
+    await page.locator('.od-panel .od-nav').getByRole('button', { name: /^Flags \d+/ }).click();
+    const flagsOpen = await page.locator('.od-panel details.od-sec', { hasText: 'All flags' }).evaluate((d) => d.open);
+    const add = page.locator('.od-panel .flag-note-btn').first();
+    await add.click();
+    const editorSel = '.od-panel [role=group][aria-label="Engineer\'s comment on this flag"]';
+    const editor = await page.locator(editorSel).count();
+    // Escape in the comment box closes the editor only, and gives the focus back to its button.
+    await page.locator(`${editorSel} textarea`).focus();
+    await page.keyboard.press('Escape');
+    const esc1 = await page.evaluate((s) => ({ editor: !!document.querySelector(s), panel: !!document.querySelector('.od-panel'), onBtn: document.activeElement.classList.contains('flag-note-btn') }), editorSel);
+    ok(flagsOpen && editor === 1 && !esc1.editor && esc1.panel && esc1.onBtn, `Flags fold open ${flagsOpen}; comment editor ${editor}; Escape in it: ${JSON.stringify(esc1)}`);
+    await page.keyboard.press('Escape');
+    const back1 = await page.evaluate(() => ({ open: !!document.querySelector('.od-panel'), row: document.activeElement.classList.contains('row-btn') && !!document.activeElement.closest('tr[data-row-id]'), inert: document.getElementById('root').hasAttribute('inert') }));
+    ok(!back1.open && back1.row && !back1.inert, `after Escape: ${JSON.stringify(back1)}`);
+    // The verdict's "Option detail" opens the leader's detail; Close gives focus back to it.
+    const vd = page.locator('.verdict').getByRole('button', { name: /^Option detail/ });
+    await vd.scrollIntoViewIfNeeded();
+    await vd.click();
+    await page.waitForSelector('.od-panel section.detail h3');
+    const leader = await page.locator('.verdict').getAttribute('data-leader');
+    const title = (await page.locator('.od-panel section.detail h3').innerText()).replace(/\s+/g, ' ');
+    await page.locator('.od-panel .od-close').click();
+    const back2 = await page.evaluate(() => !document.querySelector('.od-panel') && /Option detail/.test(document.activeElement.textContent));
+    ok(/^#1 · /.test(title) && back2, `verdict: "${title.slice(0, 60)}" (leader ${leader}); focus back on the verdict's button ${back2}`);
+    ok(errors.length === 0, errors.join(' | '));
+    return `panel ${g.p[1]} px wide at ${g.p[0]} px, as the results column; ${g.figs} key figures, ${g.marks} status marks, ${g.folds} folds closed; ${g.h} px of content; 45 Tab and Shift+Tab presses stayed inside; "Flags" opened its fold and "Add comment" its editor; Escape in the comment box closed the editor only; a second Escape closed the panel and focus went back to the row; the verdict's button opened "${title.slice(0, 40)}…" and Close gave focus back.`;
+  } finally { await ctx.close(); }
 });
 
 await browser.close();

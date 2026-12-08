@@ -3,6 +3,7 @@ import { applyView } from '../engine/scoring.js';
 import { defaultView, tablePageSize, flagFilters, visibleFlags, activeFilterChips } from '../engine/view.js';
 import { sig, money, monthLabel, pct, cur, displayCurrency } from '../format.js';
 import OptionDetail from './OptionDetail.jsx';
+import DetailPanel from './DetailPanel.jsx';
 import FilterChips from './FilterChips.jsx';
 import { UnverifiedTag } from './Field.jsx';
 import { axisLabels, isRealismRun, isRealismOption, lateInfo, lateLine, TIER_SHORT } from '../engine/labels.js';
@@ -224,16 +225,13 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   }, [fullList, oneRow, run]);
   const dominatedCount = useMemo(() => run.options.filter((o) => o.dominatedBy).length, [run]);
   const strategyCount = useMemo(() => new Set(run.options.map((o) => strategyKey(o))).size, [run]);
-  // The verdict panel's "Option detail" (work package 37): open the leader's row and bring it into view.
+  // The verdict panel's "Option detail" (work package 37): open the leader's detail (package 38: in the detail panel,
+  // which takes the focus and gives it back to the verdict's button when it closes).
   useEffect(() => {
     if (!openRequest) return;
     const i = list.findIndex((x) => x.id === openRequest.id);
     if (i >= 0) setPage(Math.floor(i / PAGE));
     setOpenId(openRequest.id);
-    setTimeout(() => {
-      const b = document.querySelector(`[data-row-id="${openRequest.id}"] .row-btn`);
-      if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); }
-    }, 50);
   }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const PAGE = tablePageSize();
   const hdDefault = defaultView().hideDominated;
@@ -312,9 +310,14 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
       <tr className="adequacy-divider"><th scope="rowgroup" colSpan={cols}><span className="adequacy-divider-text">Not adequate: these options do not serve their load in every hour, or their firm supply falls short of the design load in some months. They rank below every adequate option.</span></th></tr>
     ) : null}
   </>;
-  const detailRow = (o) => (
-    <tr className="detail-row"><td colSpan={cols}><OptionDetail o={o} run={run} start={start} dominator={o.dominatedBy ? nameById.get(o.dominatedBy) : null} onClose={() => setOpenId(null)} onShowSite={siteBeta ? onShowSite : null} onShowDispatch={onShowDispatch} siteBeta={siteBeta} onCompare={onCompare} inCompare={compareIds.includes(o.id)} /></td></tr>
-  );
+  // The option detail (work package 38, item 6): a panel over the results column, whichever card, row or button opened it.
+  const openOpt = openId ? nameById.get(openId) : null;
+  const detailPanel = openOpt ? (
+    <DetailPanel key={openOpt.id} label={`Option detail: #${openOpt.rank} ${openOpt.name}`} onClose={() => setOpenId(null)}
+      fallbackFocus={() => document.querySelector(`[data-row-id="${openOpt.id}"] .row-btn`)}>
+      <OptionDetail o={openOpt} run={run} start={start} dominator={openOpt.dominatedBy ? nameById.get(openOpt.dominatedBy) : null} onClose={() => setOpenId(null)} onShowSite={siteBeta ? onShowSite : null} onShowDispatch={onShowDispatch} siteBeta={siteBeta} onCompare={onCompare} inCompare={compareIds.includes(openOpt.id)} />
+    </DetailPanel>
+  ) : null;
   const axisBars = (o) => (
     <span className="axis-bars" role="img" aria-label={`Axis scores: cost ${o.axisScores.cost.toFixed(0)}, carbon ${o.axisScores.carbon.toFixed(0)}, ${AX.ttp.toLowerCase()} ${o.axisScores.ttp.toFixed(0)}, ${AX.deliverability.toLowerCase()} ${o.axisScores.deliverability.toFixed(0)}`}>
       {['cost', 'carbon', 'ttp', 'deliverability'].map((k) => (
@@ -375,7 +378,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
       <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
         <td className="num">{o.rank}</td>
         <td className="name-cell rl-name">
-          <button type="button" className="row-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)}>
+          <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => setOpenId(o.id)}>
             <span className="rl-strategy">{strategy}</span>{variant ? <><span className="sr-only"> · </span><span className="rl-variant">{variant}</span></> : null}
           </button>
           {o.archetype || same || dom ? (
@@ -400,7 +403,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
       <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
         <td className="num">{o.rank}</td>
         <td className="name-cell">
-          <button type="button" className="row-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)}>{o.name}</button>
+          <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => setOpenId(o.id)}>{o.name}</button>
           <div className="row-tags">
             {realism ? <><TierBadge o={o} /> <ItBadge o={o} /></> : null}
             {o.archetype ? <span className="badge badge-arch">{o.archetype} {o.archetypeName}</span> : null}
@@ -566,7 +569,6 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
                 <React.Fragment key={o.id}>
                   {dividers(o, i)}
                   {compact ? compactRow(o) : fullRow(o)}
-                  {openId === o.id ? detailRow(o) : null}
                 </React.Fragment>
               ))}
             </tbody>
@@ -586,6 +588,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
           <UnverifiedTag path="view.table.pageSize" compact text={`${PAGE} rows per page · unverified`} />
         </nav>
       </section>
+      {detailPanel}
     </div>
   );
 }

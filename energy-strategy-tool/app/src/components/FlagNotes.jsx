@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useRef, useState } from 'react';
 import { noteFor, optionNoteKey, SEVERITIES, noteText } from '../engine/flagnotes.js';
 
 // The engineer's comment on a flag (work package 27, OPEN-QUESTIONS 170–176). The app provides the notes and a setter;
@@ -22,12 +22,16 @@ export function FlagWithNote({ f, o }) {
   const save = () => { ctx.setNote(key, f.id, { comment: draft.comment.trim(), mitigated: draft.mitigated, severity: draft.severity === orig ? undefined : draft.severity }, draft.toType); setOpen(false); };
   const clear = () => { ctx.setNote(key, f.id, null, draft.toType); setDraft({ comment: '', mitigated: false, severity: orig, toType: draft.toType }); setOpen(false); };
   const txt = noteText(f);
+  const btn = useRef(null);
+  // Escape closes the editor (the draft is kept until the next opening) and gives the focus back to its button, so that
+  // in the option detail panel (work package 38) it does not close the whole panel.
+  const onKeyDown = (e) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); if (btn.current) btn.current.focus(); } };
   return (
     <>
       {txt ? <span className="flag-note"> {txt}</span> : null}
-      {ctx ? <button type="button" className="chip-btn flag-note-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{n ? 'Edit comment' : 'Add comment'}</button> : null}
+      {ctx ? <button ref={btn} type="button" className="chip-btn flag-note-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{n ? 'Edit comment' : 'Add comment'}</button> : null}
       {ctx && open ? (
-        <span className="flag-note-editor" role="group" aria-label="Engineer's comment on this flag">
+        <span className="flag-note-editor" role="group" aria-label="Engineer's comment on this flag" onKeyDown={onKeyDown}>
           <label>Comment (printed beside the flag in the report)
             <textarea rows={2} value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} />
           </label>
