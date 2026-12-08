@@ -1170,3 +1170,64 @@ details.tc-pc-more > summary { cursor: pointer; font-size: 12px; color: var(--ac
 .sc-endlabel text { font-size: 11px; fill: var(--ink-2); }
 .dv-balance .dv-zero td { color: var(--ink-2); font-size: 12px; font-weight: 400; }
 details.sc-how > summary { cursor: pointer; font-size: 12px; color: var(--accent); min-height: 24px; margin-top: 4px; }
+
+/* Visual rework, phase 2 (work package 38, item 5): the options table in compact rows
+   (docs/visual-rework/shots/04-options-table.png). One tool row (search, which options, Filters, Columns, Compact or
+   Full); the filters and the columns open as a panel under the tool row; a fact true of every row on the page said once
+   above the table. "Full" keeps the rows as they were. */
+.rl { margin-top: var(--sp-4); }
+.rl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; }
+.rl-title { font-size: var(--fs-section); margin: 0; }
+.rl-sub { font-size: 13px; color: var(--ink-2); }
+.rl-rows { margin-left: auto; font-size: 12px; color: var(--ink-2); }
+.rl-tools { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 6px; }
+.rl-tools .inline-search input { width: 200px; min-height: 30px; }
+.rl-tools .seg button { font-size: 12.5px; padding: 4px 9px; }
+.rl-mode { margin-left: auto; }
+.rl-menu > summary { list-style: none; cursor: pointer; border: 1px solid var(--control-border); background: var(--surface); border-radius: var(--radius); padding: 5px 10px; min-height: 30px; box-sizing: border-box; line-height: 18px; font-size: 13px; display: inline-block; white-space: nowrap; }
+.rl-menu > summary::-webkit-details-marker { display: none; }
+.rl-menu[open] > summary { background: var(--surface-2); border-color: var(--accent); }
+.rl-count { color: var(--accent); font-weight: 600; }
+.rl-pop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 10px 12px; }
+.rl-pop .filters { border: 0; padding: 0; background: none; }
+.rl-pop-note { margin: 8px 0 0; color: var(--ink-2); }
+.rl-colset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 16px; }
+.rl-colset legend { font-size: 12px; font-weight: 600; margin-bottom: 4px; padding: 0; }
+details.rl-how { margin: 2px 0 6px; }
+details.rl-how > summary { cursor: pointer; font-size: 12px; color: var(--accent); min-height: 24px; }
+.rl-allrows { margin: 0 0 6px; padding: 6px 10px; border-left: 4px solid var(--warn); background: var(--warn-bg); border-radius: 4px; font-size: 13px; }
+.rl-allrows-bad { border-left-color: var(--bad); background: var(--bad-bg); }
+.rl-allrows-ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.rl-allrows-h { margin-right: 2px; }
+.rl-allrows-h .mk { margin-right: 4px; }
+.rl-allrows-why { color: var(--ink-2); font-size: 12px; }
+.rank-compact { font-size: var(--fs-table); }
+.rank-compact th, .rank-compact td { padding: 5px 6px; vertical-align: middle; }
+.rank-compact thead th { white-space: normal; vertical-align: bottom; font-size: 12px; line-height: 1.25; }
+.rank-compact .sort-btn { text-align: inherit; }
+.rank-compact td.num { white-space: nowrap; }
+.rank-compact .name-cell.rl-name { min-width: 220px; max-width: 380px; }
+.rank-compact th.rl-axes-h { width: 64px; }
+.rank-compact .row-btn { text-align: left; padding: 0; text-decoration: none; font-size: inherit; }
+.rank-compact .row-btn .rl-strategy { text-decoration: underline; text-underline-offset: 2px; }
+.rank-compact .row-btn:hover .rl-variant { text-decoration: underline; }
+.rl-strategy { display: block; font-weight: 600; line-height: 1.3; }
+.rl-variant { display: block; font-size: 12px; color: var(--ink-2); line-height: 1.3; font-weight: 400; }
+.rl-tags { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.rl-tag { display: inline-block; font-size: 11px; line-height: 1.4; padding: 0 6px; border: 1px solid var(--control-border); border-radius: 9px; color: var(--ink-2); white-space: nowrap; cursor: help; }
+.rank-compact .axis-bars { grid-template-columns: repeat(4, 15px); gap: 2px; }
+.rank-compact .axis-bar { height: 8px; }
+.rl-dates { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rl-marks { display: inline-flex; flex-wrap: nowrap; gap: 3px; white-space: nowrap; }
+.rl-mk { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; line-height: 1.5; padding: 0 5px; border-radius: 9px; cursor: help; font-weight: 600; }
+.rl-mk-ok { background: var(--ok-bg); color: var(--ok); }
+.rl-mk-warn { background: var(--warn-bg); color: var(--warn); }
+.rl-mk-bad { background: var(--bad-bg); color: var(--bad); }
+.rl-mk-info { background: var(--info-bg); color: var(--info); }
+.rl-fc { white-space: nowrap; }
+.rl-fc .fc { min-width: 0; }
+.rl-fc .mk { margin-right: 2px; font-size: 0.9em; }
+.rl-key { margin-top: 4px; }
+/* Below 1,360 px the inputs column narrows (the axis bars start in the Columns menu: RankedList.jsx). */
+@media (min-width: 1280px) and (max-width: 1359px) { .layout { grid-template-columns: 320px 1fr; } }
+@media (max-width: 767px) { .rl-tools .inline-search input { width: 150px; } .rl-mode { margin-left: 0; } }

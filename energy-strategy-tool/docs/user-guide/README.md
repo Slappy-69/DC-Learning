@@ -57,7 +57,7 @@ In `main` since 2026-11-12 (OPEN-QUESTIONS 260). The guide's chapter on the loca
 
 Work package 37 is in the guide: chapter 3 (steps 2 to 4: the unverified ring, the Run button, the verdict, the map card and Run details), chapter 4 (the top bar and the results area) and chapter 26 (the phasing chart), with two new screenshots, `s01-results-first-screen.png` (in place of the header strip) and `s18-dispatch-phasing.png`, taken with the app's own Playwright and saved with `tools/common.py`'s `save_figure`. `tools/screenshots/shot_real.py` and `crop.py` follow the new screens; the boxes of `s19` and `s20` need checking before they are cut again, since the phasing chart above them changed height.
 
-Work package 38 (in part) is in chapter 22 (the cards) and chapter 26 (the hourly dispatch and the energy balance), with `s27-top5-cards.png` (new, in place of the mock-up `m06-top5.png`, deleted since nothing used it; `mock/m06-top5.html` is kept until package 40 updates the mock-ups) and new `s19-dispatch-hourly.png` and `s20-dispatch-balance.png`, taken the same way.
+Work package 38 (in part) is in chapter 22 (the cards) and chapter 26 (the hourly dispatch and the energy balance), with `s27-top5-cards.png` (new, in place of the mock-up `m06-top5.png`, deleted since nothing used it; `mock/m06-top5.html` is kept until package 40 updates the mock-ups) and new `s19-dispatch-hourly.png` and `s20-dispatch-balance.png`, taken the same way. Item 5 (the options table in compact rows, 8 December 2026) is in chapter 22, with a new `s13-options.png` taken the same way (from the table's tool row to its twelfth row).
 
 ## Fonts and data
 

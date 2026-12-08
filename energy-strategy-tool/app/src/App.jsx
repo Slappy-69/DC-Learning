@@ -78,6 +78,8 @@ function useMediaQuery(q) {
 export default function App() {
   const [inputs, setInputs] = useState(() => referenceT1());
   const [view, setView] = useState(() => defaultView()); // registry defaults: no filter, hide dominated off
+  // The options table's rows (work package 38): compact by default; "Full" brings back the rows as they were.
+  const [tableMode, setTableMode] = useState('compact');
   // Inside "Run details" (work package 37): the run summary starts closed (its rules table is long), the progress
   // panel open, so opening Run details during a run shows the stages at once.
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -570,7 +572,7 @@ export default function App() {
               </div>
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
                 {tab === 'options' ? <NearbyPlantsBox inputs={inputs} update={update} /> : null}
-                {tab === 'options' ? <RankedList run={run} view={view} setView={setView} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
+                {tab === 'options' ? <RankedList run={run} view={view} setView={setView} tableMode={tableMode} onTableMode={setTableMode} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
                   summary={<SummaryPanel run={run} sensitivity={latestSensitivity(run) ? latestSensitivity(run).result : null} breakevens={latestBreakevens(run)} monteCarlo={latestMonteCarlo(run)} siteBeta={siteBeta} note={summaryNote} onSaveNote={setSummaryNote} onDiscardNote={() => setSummaryNote(null)}
                     onShowSensitivity={() => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); }} open={summaryShown} onToggle={setSummaryShown} />} />
                   : tab === 'tradeoffs' ? <ParetoView run={run} view={view} setView={setView} start={start} focusChart={focusChart} onChartFocused={() => setFocusChart(false)} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} />

@@ -445,11 +445,17 @@ await check('B7. axe (WCAG 2.0/2.1/2.2 A and AA rules), light theme: Trade-offs 
 
 await check('B8. Removable filter chips: each filter shows a chip with its own remove button; removing it by keyboard keeps focus in the chip row', async () => {
   const { page } = main;
+  // Work package 38: the view filters sit in the table's "Filters" panel (a details element), opened first.
+  const filtersMenu = page.locator('details.rl-filters');
+  if (!(await filtersMenu.evaluate((d) => d.open))) await filtersMenu.locator('summary').click();
   await page.getByRole('group', { name: 'View filters (never change score or rank)' }).getByRole('button', { name: 'Meets', exact: true }).click();
   // Work package 41 (known issue 46): the ceiling is typed and named in the display currency (pounds for T1).
   await page.getByLabel(/^Capex at most \((€|£) m\)$/).fill('150');
   await page.getByLabel(/^Capex at most \((€|£) m\)$/).press('Enter');
   await page.waitForTimeout(200);
+  const fsum = (await filtersMenu.locator('summary').innerText()).replace(/\s+/g, ' ');
+  ok(/Filters · 2 on/.test(fsum), `the Filters button does not count the two filters: "${fsum}"`);
+  await filtersMenu.locator('summary').click();
   const chips = await page.locator('.chip-row .active-chip').allInnerTexts();
   ok(chips.some((c) => /Resilience: Meets/.test(c)) && chips.some((c) => /Capex ≤ [€£]150 m/.test(c)), `chips: ${chips.join(' | ')}`);
   // Work package 37: the header strip's settings and counts are in "Run details" (.run-facts).
@@ -1828,6 +1834,93 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     ok(errors.length === 0, errors.join(' | '));
     return `${n} cards with supply bars, dates, three figures and axis bars in words (card 1: ${key0.slice(0, 80)}; firm ${cardFirm} MW = the timeline's ${tlLast.supply} MW in ${tlLast.month}); pros and cons open by keyboard; Detail opens the detail; hourly energy bar ${total.toLocaleString('en-GB')} MWh = the table's ${Math.round(sums.t).toLocaleString('en-GB')} MWh over ${sums.rows} hours; PPA ${Math.round(sums.ppa).toLocaleString('en-GB')} MWh as its own band.`;
   } finally { await ctx.close(); }
+});
+
+await check('B48. Visual rework, package 38 item 5: the options table opens in compact rows with no sideways scroll at 1440 px and twelve rows within a screen; Compact and Full show the same rows in the same order (rank order, after a sort and on page 2), Full with every column as before; each compact row keeps its badges as marks with their words on hover; a fact said once above the table is true of every row; the Filters and Columns panels open and close by keyboard; below 1,360 px the axis bars start in the Columns menu', async () => {
+  const lines = [];
+  for (const width of [1440, 1300]) {
+    const { ctx, page, errors } = await openPage({ width, height: 900 });
+    try {
+      const t = page.locator('table.rank-table');
+      ok(await page.locator('table.rank-compact').count() === 1, `${width}: the table does not open in compact rows`);
+      const fit = await t.evaluate((tb) => { const w = tb.closest('.table-wrap'); return { sw: w.scrollWidth, cw: w.clientWidth }; });
+      ok(fit.sw <= fit.cw + 1, `${width}: sideways scroll in the compact table (${fit.sw} > ${fit.cw} px)`);
+      const heads = await t.locator('thead th').allInnerTexts();
+      const hasAxes = heads.some((h) => /CO₂/.test(h));
+      if (width === 1440) {
+        ok(hasAxes, 'the axis bars are not shown at 1440 px');
+        const h12 = await t.locator('tbody tr[data-row-id]').evaluateAll((trs) => trs.slice(0, 12).reduce((a, r) => a + r.getBoundingClientRect().height, 0));
+        ok(h12 <= 900, `twelve rows take ${Math.round(h12)} px, more than a 900 px screen`);
+        const ids = () => t.locator('tbody tr[data-row-id]').evaluateAll((trs) => trs.map((r) => r.dataset.rowId));
+        const mode = (m) => page.getByRole('group', { name: 'Rows: compact or full' }).getByRole('button', { name: m, exact: true }).click();
+        // The first row: its marks carry the words the full row shows as badges.
+        const row1 = t.locator('tbody tr[data-row-id]').first();
+        const marks = await row1.locator('.rl-mk').evaluateAll((ms) => ms.map((m) => ({ title: m.getAttribute('title'), sr: (m.querySelector('.sr-only') || {}).textContent || '' })));
+        ok(marks.length >= 2 && marks.every((m) => m.title && m.sr), `row 1 marks without words: ${JSON.stringify(marks).slice(0, 200)}`);
+        const allrows = (await page.locator('.rl-allrows').count()) ? (await page.locator('.rl-allrows').innerText()).replace(/\s+/g, ' ') : '';
+        const c1 = await ids();
+        await mode('Full');
+        ok(await page.locator('table.rank-compact').count() === 0, 'Full did not bring back the full rows');
+        const fullHeads = await t.locator('thead th').allInnerTexts();
+        ok(fullHeads.length === 14 && fullHeads.some((h) => /^Adequacy/.test(h)) && fullHeads.some((h) => /^Resilience/.test(h)), `full headings: ${fullHeads.join(', ')}`);
+        const f1 = await ids();
+        ok(JSON.stringify(c1) === JSON.stringify(f1), 'Compact and Full list different rows on page 1');
+        const fullRow1 = (await t.locator('tbody tr[data-row-id]').first().innerText()).replace(/\s+/g, ' ');
+        const lateMark = marks.find((m) => /^Late/.test(m.title || ''));
+        if (lateMark) ok(fullRow1.includes(lateMark.title.split('\n')[1].split(' (option detail)')[0].slice(0, 60)), `the full row does not say the late line of the mark: ${lateMark.title.slice(0, 120)}`);
+        if (allrows) {
+          const fullTexts = await t.locator('tbody tr[data-row-id] .late-block').allInnerTexts();
+          const said = (allrows.match(/Building \d+ starts [^:]+: [^.]+\./) || [''])[0];
+          ok(!said || fullTexts.length === f1.length && fullTexts.every((x) => x.replace(/\s+/g, ' ').includes(said)), `"${said}" is not on every full row (${fullTexts.length} late blocks)`);
+        }
+        // A sort and page 2: the same rows in both modes.
+        await t.getByRole('button', { name: /^Score/ }).click();
+        const fs = await ids();
+        await mode('Compact');
+        ok(JSON.stringify(await ids()) === JSON.stringify(fs), 'sorted by score: Compact and Full differ');
+        const pager = page.getByRole('navigation', { name: 'Pages' });
+        await pager.getByRole('button', { name: 'Next' }).click();
+        const c2 = await ids();
+        await mode('Full');
+        ok(JSON.stringify(await ids()) === JSON.stringify(c2) && /Page 2 of/.test(await pager.innerText()), 'page 2: Compact and Full differ');
+        await mode('Compact');
+        await pager.getByRole('button', { name: 'Previous' }).click();
+        await t.getByRole('button', { name: /^Rank/ }).click();
+        // Columns: tick CFE on and off again; the Filters panel by keyboard, Escape gives focus back.
+        const cols = page.locator('details.rl-columns');
+        await cols.locator('summary').click();
+        await cols.getByLabel('CFE', { exact: true }).check();
+        ok((await t.locator('thead th').allInnerTexts()).some((h) => /^CFE/.test(h)), 'CFE did not appear');
+        await cols.getByLabel('CFE', { exact: true }).uncheck();
+        await cols.locator('summary').click();
+        const filters = page.locator('details.rl-filters');
+        await filters.locator('summary').focus();
+        await page.keyboard.press('Enter');
+        const opened = await filters.evaluate((d) => d.open);
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        const back = await page.evaluate(() => !!document.activeElement && document.activeElement.matches('details.rl-filters > summary'));
+        ok(opened && !(await filters.evaluate((d) => d.open)) && back, `Filters by keyboard: opened ${opened}, focus back ${back}`);
+        if (AXE) {
+          await filters.locator('summary').click();
+          const r = await runAxe(page, 'Options, compact table with the Filters panel open (light)');
+          const bad = serious(r).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`);
+          ok(bad.length === 0, bad.join(' | '));
+          await filters.locator('summary').click();
+          lines.push(axeLine(r));
+        }
+        lines.unshift(`1440 px: ${fit.cw} px wide, no sideways scroll; twelve rows ${Math.round(h12)} px; same rows in Compact and Full (rank order, by score, page 2); Full has its 14 columns; ${allrows ? `said once: "${allrows.slice(0, 90)}…"` : 'nothing said once on this page'}`);
+      } else {
+        ok(!hasAxes, `${width}: the axis bars are shown below 1,360 px`);
+        const cols = page.locator('details.rl-columns');
+        await cols.locator('summary').click();
+        ok(/narrower than 1,360 px/.test(await cols.innerText()) && !(await cols.getByLabel(/^Axis bars/).isChecked()), 'the Columns menu does not offer the axis bars');
+        lines.push(`${width} px: ${fit.cw} px wide, no sideways scroll; the axis bars wait in the Columns menu`);
+      }
+      ok(errors.length === 0, errors.join(' | '));
+    } finally { await ctx.close(); }
+  }
+  return lines.join('\n      ');
 });
 
 await browser.close();

@@ -75,9 +75,21 @@ The five options, their figures and their pros and cons (judged against every op
 **Answered 23 October 2026** (OPEN-QUESTIONS 24). Pros and cons are judged against every option in the run, and the top five are five distinct strategies. Options whose figures equal a better-ranked option's take no card.
 :::
 
-## The options table (current version)
+## The options table
 
-![Current version: the Options tab after the T1 run, with view filters above the ranked table.](img/s13-options.png)
+![The options table in compact rows, T1 run (8 December 2026): the tool row, the sentence said once for every option on the page, and the first twelve rows.](img/s13-options.png)
+
+::: {.callout .built}
+**Built 8 December 2026** (visual rework, work package 38, item 5; `docs/visual-rework/shots/04-options-table.png`). The table opens in **compact rows**, about twelve to a screen at 1440 × 900 and with no sideways scroll (before: five rows a screen, 1,544 px wide). A **Compact / Full** switch on the right of the tool row brings back the rows described below, column for column. Both views list the same options in the same order: sorting, paging and the filters are shared.
+
+A compact row shows the rank; the **strategy** in bold with the **variant** under it (select it to open the detail); small tags for an archetype, "same as #k" and "dominated by #k"; the score and the four axis bars; LCOE, capex and carbon; **first power → full load**; the **status marks**: power adequacy and resilience (✓ meets, ▲ meets with flags, ✕ does not meet) and, with the realism rebuild on, the tier ("B·2": tier B with two conditions) and the plan ("▲ 9 mo": late by up to 9 months inside the latest acceptable start; ✕ beyond it); and the flag counts (✕ major, ▲ minor, i information). Hover over a mark for its words (the tier's conditions, the late building in full, the IT powered); a screen reader reads the words. A key under the table says the same.
+
+When a fact is true of **every option on the page** (the same late building and its cause, or the same IT powered), it is said **once** above the table, with a link to the plan check, instead of on every row. Each row keeps its mark.
+
+**The tool row:** the name search; **All · Not dominated · One per strategy** (how many of each); **Filters** (every view filter listed below, with the number that are on); **Columns** (tick CFE or unmet MWh on, or any column off; rank, option and score stay); **Compact / Full**. Filters and Columns open as a panel under the tool row; Escape or a click outside closes them. Below 1,360 px wide the inputs column narrows and the axis bars start unticked in the Columns menu. "How the list is ranked" holds the two notes that stood above the table.
+:::
+
+**Full rows** (the table before 8 December 2026, and the Full view now).
 
 The **Options** tab lists every screened option in rank order. Columns:
 
@@ -102,7 +114,7 @@ The table rounds to **two significant figures** (the detail view uses three), wh
 
 **Option names** are built from the choices: grid strategy (and the bridging plant and what happens to it), firm generation, backup and topology, cooling (first word), solar size, wind size, battery hours, and PPA type and coverage. For example "Grid + fuel cells bridge → remove · HVO N+1 · DLC · PV 7.2 MWp · PPA hybrid 100 %".
 
-**Filters** (above the table) change only what is shown, never a score or a rank:
+**Filters** (in the Filters menu above the table) change only what is shown, never a score or a rank:
 
 - resilience status (Meets, Meets with flags, Does not meet) and site-fit status (Fits, Fits with flags, Does not fit);
 - land take at most (ha) and capex at most (€ m);

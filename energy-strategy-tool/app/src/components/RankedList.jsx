@@ -1,18 +1,127 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { applyView } from '../engine/scoring.js';
-import { defaultView, tablePageSize, flagFilters, visibleFlags } from '../engine/view.js';
+import { defaultView, tablePageSize, flagFilters, visibleFlags, activeFilterChips } from '../engine/view.js';
 import { sig, money, monthLabel, pct, cur, displayCurrency } from '../format.js';
 import OptionDetail from './OptionDetail.jsx';
 import FilterChips from './FilterChips.jsx';
 import { UnverifiedTag } from './Field.jsx';
-import { axisLabels, isRealismRun } from '../engine/labels.js';
-import { TierBadge, ItBadge, LateBlock, PlanCheck } from './Realism.jsx';
+import { axisLabels, isRealismRun, isRealismOption, lateInfo, lateLine, TIER_SHORT } from '../engine/labels.js';
+import { TIER_TEXT } from '../engine/buildability.js';
+import { TierBadge, ItBadge, LateBlock, PlanCheck, Mk, allowanceOf } from './Realism.jsx';
 import { strategyKey } from '../engine/cards.js';
 import TopFive from './TopFive.jsx';
 import { identicalResults } from '../engine/cards.js';
+import { splitOptionName } from './optionParts.js';
 
 const RES_STATUSES = ['Meets', 'Meets with flags', 'Does not meet'];
 const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
+
+// Visual rework, work package 38 item 5 (docs/visual-rework/shots/04-options-table.png): the options table in compact
+// rows by default, today's rows one click away ("Full"). Layout and wording only: the same rows in the same order, the
+// same sorting, paging and view filters. Every badge of a full row is still there in a compact row, as a mark with its
+// words on hover and for screen readers; a fact that is true of every row on the page is said once above the table.
+
+// Re-renders when the viewport crosses the query (the same helper as App.jsx).
+function useMediaQuery(q) {
+  const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false);
+  const [m, setM] = useState(get);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    on();
+    if (mq.addEventListener) mq.addEventListener('change', on); else mq.addListener(on);
+    return () => { if (mq.removeEventListener) mq.removeEventListener('change', on); else mq.removeListener(on); };
+  }, [q]);
+  return m;
+}
+
+// A drop-down panel under the table's tool row ("Filters", "Columns"): a native details element, so it opens and closes
+// by keyboard; a click outside it or Escape (with focus inside) closes it, Escape gives focus back to its button. One
+// panel is open at a time. Its content is always in the page (closed, it is not drawn), so the filters keep their labels.
+function DropPanel({ className, label, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const onDown = (e) => { const d = ref.current; if (d && d.open && !d.contains(e.target)) d.open = false; };
+    const onKey = (e) => {
+      const d = ref.current;
+      if (e.key !== 'Escape' || !d || !d.open || !d.contains(document.activeElement)) return;
+      d.open = false;
+      const s = d.querySelector('summary');
+      if (s) s.focus();
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, []);
+  const onToggle = (e) => {
+    if (!e.currentTarget.open) return;
+    const me = e.currentTarget;
+    me.closest('.rl-tools').querySelectorAll('details.rl-menu[open]').forEach((d) => { if (d !== me) d.open = false; });
+  };
+  return (
+    <details ref={ref} className={`rl-menu ${className}`} onToggle={onToggle}>
+      <summary>{label}<span aria-hidden="true"> ▾</span></summary>
+      <div className="rl-pop">{children}</div>
+    </details>
+  );
+}
+
+// The columns a compact row can show besides rank, option and score; the Columns menu ticks them on and off. The
+// choice is kept while the app is open (module state), so it survives a change of tab.
+const COMPACT_DEFAULT = ['axes', 'lcoe', 'capex', 'carbon', 'dates', 'status', 'siteFit', 'flags'];
+let savedColPick = {};
+
+const resCls = (s) => (s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad');
+const resMk = (s) => (s === 'Meets' ? '✓' : s === 'Meets with flags' ? '▲' : '✕');
+const itText = (en) => (en.powered === en.buildings
+  ? `${sig(en.poweredIT, 3)} MW IT · all ${en.buildings} building${en.buildings === 1 ? '' : 's'}`
+  : `Powers ${en.powered} of ${en.buildings} buildings · ${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT`);
+
+// What a row says about its dates against the plan (the late badge and its line of words, LateBlock), as one text.
+function planFacts(o, start, allow) {
+  const x = lateInfo(o, start);
+  if (!x) return null;
+  const it = itText(x.en);
+  if (x.onPlan) return { cls: 'ok', mark: '✓', short: 'on plan', word: 'On plan', worst: 'Every building starts on its planned date.', more: '', notBuiltText: '', text: 'Every building starts on its planned date.', it, notBuilt: null };
+  const beyond = x.en.maxLate > allow;
+  const worst = x.late.length ? `${lateLine(x.worst)}.` : '';
+  const more = x.late.length > 1 ? `${x.late.length - 1} more building${x.late.length - 1 === 1 ? '' : 's'} late (option detail).` : '';
+  const notBuiltText = x.notBuilt ? `Building${x.notBuilt.to > x.notBuilt.from ? `s ${x.notBuilt.from} to ${x.notBuilt.to} are` : ` ${x.notBuilt.from} is`} not built: ${x.notBuilt.why}.` : '';
+  const word = x.late.length ? `Late · up to ${x.en.maxLate} month${x.en.maxLate === 1 ? '' : 's'}${beyond ? ' · beyond the latest acceptable start' : ''}` : '';
+  return {
+    cls: beyond || (x.notBuilt && !x.late.length) ? 'bad' : 'warn', mark: beyond || (x.notBuilt && !x.late.length) ? '✕' : '▲', short: x.late.length ? `${x.en.maxLate} mo` : '', word,
+    worst, more, notBuiltText, text: [worst, more, notBuiltText].filter(Boolean).join(' '), it,
+    notBuilt: x.notBuilt ? { short: `${x.en.powered} of ${x.en.buildings}`, word: `Not built: building${x.notBuilt.to > x.notBuilt.from ? `s ${x.notBuilt.from} to ${x.notBuilt.to}` : ` ${x.notBuilt.from}`}` } : null,
+  };
+}
+
+// One status mark: its sign and short text drawn, its words on hover (title) and for screen readers.
+function RowMark({ cls, mark, short = '', word, title }) {
+  return <span className={`rl-mk rl-mk-${cls}`} title={title || word}>{mark ? <span className="mk" aria-hidden="true">{mark}</span> : null}{short ? <span aria-hidden="true">{short}</span> : null}<span className="sr-only">{word}</span></span>;
+}
+
+// The status marks of a compact row: power adequacy, resilience, and in a realism run the tier and the dates.
+function StatusMarks({ o, plan, realism }) {
+  const a = o.adequacy;
+  const aWord = !a ? 'Power adequacy not assessed' : a.adequate ? 'Power adequate' : `Power not adequate: ${adequacyReasons(a)}`;
+  const s = o.resilience.status;
+  const tier = realism && isRealismOption(o) ? o.deliv.tier : null;
+  const conds = tier === 'B' ? o.deliv.conditions : tier === 'C' ? o.deliv.unlikely : [];
+  const tierWord = tier ? `Tier ${TIER_SHORT[tier]}${conds.length ? ` (${conds.length})` : ''}` : '';
+  return (
+    <span className="rl-marks">
+      <RowMark cls={!a ? 'info' : a.adequate ? 'ok' : 'bad'} mark={!a ? 'i' : a.adequate ? '✓' : '✕'} word={aWord} />
+      <RowMark cls={resCls(s)} mark={resMk(s)} word={`Resilience: ${s.toLowerCase()}`} />
+      {tier ? <RowMark cls={tier === 'A' ? 'ok' : tier === 'B' ? 'warn' : 'bad'} short={`${tier}${conds.length ? `·${conds.length}` : ''}`} word={tierWord}
+        title={[`${tierWord}: ${TIER_TEXT[tier]}`, ...conds.map((c) => `– ${c.text}`)].join('\n')} /> : null}
+      {realism && plan ? <>
+        {plan.word || plan.cls === 'ok' ? <RowMark cls={plan.cls} mark={plan.mark} short={plan.short} word={plan.word} title={[plan.word, plan.text, plan.it].filter(Boolean).join('\n')} /> : null}
+        {plan.notBuilt ? <RowMark cls="bad" mark="✕" short={plan.notBuilt.short} word={`${plan.notBuilt.word}. ${plan.it}`} title={[plan.notBuilt.word, plan.text, plan.it].join('\n')} /> : null}
+      </> : null}
+    </span>
+  );
+}
 
 // Land-take ceiling view filter (§11), in ha on site; commits on blur or Enter; empty = no ceiling. A view
 // filter only: it never changes a score or rank (the land-take ceiling input in step 5 raises a flag).
@@ -89,13 +198,22 @@ function ResBadge({ s }) {
   return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
 }
 
-export default function RankedList({ run, view, setView, start, onShowSite, onShowDispatch = null, siteBeta = false, onCompare = null, compareIds = [], summary = null, openRequest = null }) {
+export default function RankedList({ run, view, setView, start, onShowSite, onShowDispatch = null, siteBeta = false, onCompare = null, compareIds = [], summary = null, openRequest = null, tableMode = null, onTableMode = null }) {
   const FLAG_FILTERS = flagFilters(siteBeta);
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState(null);
   // Realism rebuild (OPEN-QUESTIONS 251): "One row per strategy" keeps the best-ranked option of each permanent supply
   // (the strategy of the cards); a view filter like the others, it never changes a score or a rank.
   const [oneRow, setOneRow] = useState(false);
+  // Compact or Full rows (work package 38): App.jsx holds the choice (package 40 puts it in the settings panel).
+  const [modeLocal, setModeLocal] = useState('compact');
+  const mode = tableMode || modeLocal;
+  const setMode = onTableMode || setModeLocal;
+  const compact = mode !== 'full';
+  const [colPick, setColPickState] = useState(savedColPick);
+  const setColPick = (x) => { savedColPick = x; setColPickState(x); };
+  // Below 1,360 px wide the axis bars start in the Columns menu (the inputs column narrows too: styles.css).
+  const narrowCols = useMediaQuery('(max-width: 1359px)');
   const { list: fullList, hiddenDominated } = useMemo(() => applyView(run.options, view), [run, view]);
   const list = useMemo(() => {
     if (!oneRow) return fullList;
@@ -105,6 +223,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     return fullList.filter((o) => keep.has(o.id));
   }, [fullList, oneRow, run]);
   const dominatedCount = useMemo(() => run.options.filter((o) => o.dominatedBy).length, [run]);
+  const strategyCount = useMemo(() => new Set(run.options.map((o) => strategyKey(o))).size, [run]);
   // The verdict panel's "Option detail" (work package 37): open the leader's row and bring it into view.
   useEffect(() => {
     if (!openRequest) return;
@@ -124,13 +243,45 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const realism = isRealismRun(run);
   const AX = axisLabels(realism);
   const allowance = run.inputs.requirements.lateAllowanceM ?? null;
+  const allow = allowanceOf(run);
   const nameById = useMemo(() => new Map(run.options.map((o) => [o.id, o])), [run]);
   const sameAs = useMemo(() => identicalResults(run.options), [run]); // KNOWN-ISSUES item 5
   const adequateCount = useMemo(() => run.options.filter((o) => !o.adequacy || o.adequacy.adequate).length, [run]);
   // In rank order, a divider row marks where the options that do not serve every hour begin.
   const rankOrder = view.sortKey === 'rank' && view.sortDir === 1;
   const firstShortIdx = rankOrder ? list.findIndex((o) => o.adequacy && !o.adequacy.adequate) : -1;
-  const cols = siteBeta ? 16 : 14;
+
+  // Compact columns: rank, option and score always; the rest as the Columns menu has them.
+  const OPT_COLS = [
+    ['axes', `Axis bars (${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()})`],
+    ['lcoe', `LCOE ${cur().trim()}/MWh`], ['capex', 'Capex'], ['carbon', 'Carbon'], ['cfe', 'CFE'],
+    ['dates', 'First power → full load'], ['unmet', 'Unmet MWh'], ['status', realism ? 'Status marks (power, resilience, tier, plan)' : 'Status marks (power, resilience)'],
+    ...(siteBeta ? [['landTake', 'Land take ha (Beta)'], ['siteFit', 'Site fit (Beta)']] : []), ['flags', 'Flags'],
+  ];
+  const colOn = (id) => (id in colPick ? colPick[id] : COMPACT_DEFAULT.includes(id) && !(narrowCols && id === 'axes'));
+  const shownCols = OPT_COLS.map(([id]) => id).filter(colOn);
+  const cols = compact ? 3 + shownCols.length : siteBeta ? 16 : 14;
+
+  // Facts true of every option on the page, said once above the compact table (and on hover in each row).
+  const planOf = useMemo(() => new Map(rows.map((o) => [o.id, realism ? planFacts(o, start, allow) : null])), [rows, realism, start, allow]);
+  const pageFacts = useMemo(() => {
+    if (!compact || !realism || rows.length < 2) return null;
+    const ps = rows.map((o) => planOf.get(o.id));
+    if (ps.some((x) => !x)) return null;
+    // The badge, the worst building's line and any building not built, alike on every row; a second late building
+    // that only some rows have is counted, and stays on those rows' marks.
+    const core = (x) => `${x.word}|${x.worst}|${x.notBuiltText}`;
+    const sameCore = ps.every((x) => core(x) === core(ps[0]));
+    const sameIt = ps.every((x) => x.it === ps[0].it);
+    if (!sameCore && !sameIt) return null;
+    let plan = null;
+    if (sameCore) {
+      const nMore = ps.filter((x) => x.more).length;
+      const extra = ps.every((x) => x.more === ps[0].more) ? ps[0].more : `${nMore} of the ${ps.length} also have a later building late.`;
+      plan = { ...ps[0], line: [ps[0].word ? `${ps[0].word}.` : '', ps[0].worst, ps[0].notBuiltText, extra].filter(Boolean).join(' ') };
+    }
+    return { plan, it: sameIt ? ps[0].it : null };
+  }, [compact, realism, rows, planOf]);
 
   const sortBy = (k) => setView({ ...view, sortKey: k, sortDir: view.sortKey === k ? -view.sortDir : 1 });
   const th = (k, label, cls = '') => (
@@ -139,150 +290,302 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     </th>
   );
   const toggleIn = (arr, x) => (arr.includes(x) ? arr.filter((y) => y !== x) : [...arr, x]);
+  const which = oneRow ? 'one' : view.dominated === 'non' ? 'non' : view.dominated === 'all' ? 'all' : null;
+  const setWhich = (w) => { setPage(0); setOneRow(w === 'one'); setView({ ...view, dominated: w === 'non' ? 'non' : 'all' }); };
+  // The Filters menu counts what it holds (the search box and the switch beside it show their own state).
+  const nFilters = new Set(activeFilterChips(view).filter((c) => c.kind !== 'search' && !(c.kind === 'dominated' && view.dominated === 'non')).map((c) => c.kind)).size + (view.hideDominated ? 1 : 0);
+  const toPlanCheck = () => {
+    const el = document.querySelector('.plan-check');
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' });
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+  };
+  const fmt = (n) => n.toLocaleString('en-GB');
+  const from = list.length ? p * PAGE + 1 : 0, to = p * PAGE + rows.length;
+
+  const dividers = (o, i) => <>
+    {realism && rankOrder && o.rankNote && (p * PAGE + i === 0 || list[p * PAGE + i - 1].groupRank !== o.groupRank) ? (
+      <tr className="adequacy-divider group-divider"><th scope="rowgroup" colSpan={cols}><span className="adequacy-divider-text">Ranked below the options above: {o.rankNote}.</span></th></tr>
+    ) : null}
+    {!realism && p * PAGE + i === firstShortIdx ? (
+      <tr className="adequacy-divider"><th scope="rowgroup" colSpan={cols}><span className="adequacy-divider-text">Not adequate: these options do not serve their load in every hour, or their firm supply falls short of the design load in some months. They rank below every adequate option.</span></th></tr>
+    ) : null}
+  </>;
+  const detailRow = (o) => (
+    <tr className="detail-row"><td colSpan={cols}><OptionDetail o={o} run={run} start={start} dominator={o.dominatedBy ? nameById.get(o.dominatedBy) : null} onClose={() => setOpenId(null)} onShowSite={siteBeta ? onShowSite : null} onShowDispatch={onShowDispatch} siteBeta={siteBeta} onCompare={onCompare} inCompare={compareIds.includes(o.id)} /></td></tr>
+  );
+  const axisBars = (o) => (
+    <span className="axis-bars" role="img" aria-label={`Axis scores: cost ${o.axisScores.cost.toFixed(0)}, carbon ${o.axisScores.carbon.toFixed(0)}, ${AX.ttp.toLowerCase()} ${o.axisScores.ttp.toFixed(0)}, ${AX.deliverability.toLowerCase()} ${o.axisScores.deliverability.toFixed(0)}`}>
+      {['cost', 'carbon', 'ttp', 'deliverability'].map((k) => (
+        <span key={k} className={`axis-bar ax-${k}`} title={`${k} ${o.axisScores[k].toFixed(0)}`}><span style={{ width: `${o.axisScores[k]}%` }} /></span>
+      ))}
+    </span>
+  );
+  const unmetCell = (o) => <td className={`num ${o.unmet.mwh > 0 ? 'flag-text' : ''}`}>{o.unmet.mwh > 0 ? sig(o.unmet.mwh, 2) : '0'}{o.unmet.hours ? <div className="sub">{o.unmet.hours.toLocaleString('en-GB')} h</div> : null}</td>;
+  const landCell = (o) => <td className="num">{o.siteFit && !o.siteFit.skipped ? sig(o.siteFit.landTakeHa, 3) : '—'}{o.siteFit && o.siteFit.offsiteHa > 0 ? <div className="sub">+{sig(o.siteFit.offsiteHa, 2)} off site</div> : null}</td>;
+  const fitCell = (o) => <td><SiteFitBadge s={o.siteFit ? o.siteFit.status : null} />{o.siteFit && o.siteFit.status === 'Does not fit' ? <div className="sub">{o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short</div> : null}</td>;
+  const carbonCell = (o) => <td className="num">{sig(o.metrics.carbon, 2)}{run.inputs.settings.carbonMetric === 'cfe' ? '' : ' g'}</td>;
+
+  // Compact cells and headings, by column.
+  const CELL = {
+    axes: (o) => <td className="axis-cell">{axisBars(o)}</td>,
+    lcoe: (o) => <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>,
+    capex: (o) => <td className="num">{money(o.eco.capex, 2)}</td>,
+    carbon: carbonCell,
+    cfe: (o) => <td className="num">{pct(o.carbon.cfePct)}</td>,
+    dates: (o) => <td className="rl-dates">{monthLabel(start, o.ttp.firstPowerM)}<span aria-hidden="true"> → </span><span className="sr-only"> first power, full load </span>{monthLabel(start, o.ttp.fullLoadM)}</td>,
+    unmet: unmetCell,
+    status: (o) => <td><StatusMarks o={o} plan={planOf.get(o.id)} realism={realism} /></td>,
+    landTake: landCell,
+    siteFit: fitCell,
+    flags: (o) => {
+      const c = sevCounts(visibleFlags(o, siteBeta).filter((f) => !f.assumed));
+      return (
+        <td className="num">
+          <span className="flag-counts rl-fc" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>
+            {c.major ? <span className="fc fc-major"><span className="mk" aria-hidden="true">✕</span>{c.major}<span className="sr-only"> major</span></span> : null}
+            {c.minor ? <span className="fc fc-minor"><span className="mk" aria-hidden="true">▲</span>{c.minor}<span className="sr-only"> minor</span></span> : null}
+            <span className="fc fc-info"><span className="mk" aria-hidden="true">i</span>{c.info}<span className="sr-only"> information</span></span>
+          </span>
+        </td>
+      );
+    },
+  };
+  const HEAD = {
+    axes: () => <th scope="col" className="rl-axes-h" title={`The four axis scores: ${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()}`}>{AX.cost} · CO₂ · {AX.ttpShort.toLowerCase()} · {AX.delivShort.toLowerCase()}</th>,
+    lcoe: () => th('lcoe', `LCOE ${cur().trim()}/MWh`, 'num'),
+    capex: () => th('capex', 'Capex', 'num'),
+    carbon: () => th('carbon', 'Carbon', 'num'),
+    cfe: () => th('cfe', 'CFE', 'num'),
+    dates: () => <th scope="col">First power → full load</th>,
+    unmet: () => th('unmet', 'Unmet MWh', 'num'),
+    status: () => <th scope="col">{realism ? 'Power · resilience · tier · plan' : 'Power · resilience'}</th>,
+    landTake: () => th('landTake', 'Land take ha', 'num'),
+    siteFit: () => th('siteFit', 'Site fit (Beta)'),
+    flags: () => th('flags', 'Flags', 'num'),
+  };
+
+  const compactRow = (o) => {
+    const open = openId === o.id;
+    const { strategy, variant } = splitOptionName(o);
+    const dom = o.dominatedBy ? nameById.get(o.dominatedBy) : null;
+    const same = sameAs.has(o.id) ? sameAs.get(o.id) : null;
+    return (
+      <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
+        <td className="num">{o.rank}</td>
+        <td className="name-cell rl-name">
+          <button type="button" className="row-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)}>
+            <span className="rl-strategy">{strategy}</span>{variant ? <><span className="sr-only"> · </span><span className="rl-variant">{variant}</span></> : null}
+          </button>
+          {o.archetype || same || dom ? (
+            <span className="rl-tags">
+              {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
+              {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
+              {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
+            </span>
+          ) : null}
+        </td>
+        <td className="num strong">{o.score.toFixed(1)}</td>
+        {shownCols.map((id) => <React.Fragment key={id}>{CELL[id](o)}</React.Fragment>)}
+      </tr>
+    );
+  };
+
+  // Today's row ("Full"), unchanged.
+  const fullRow = (o) => {
+    const c = sevCounts(visibleFlags(o, siteBeta).filter((f) => !f.assumed));
+    const open = openId === o.id;
+    return (
+      <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
+        <td className="num">{o.rank}</td>
+        <td className="name-cell">
+          <button type="button" className="row-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)}>{o.name}</button>
+          <div className="row-tags">
+            {realism ? <><TierBadge o={o} /> <ItBadge o={o} /></> : null}
+            {o.archetype ? <span className="badge badge-arch">{o.archetype} {o.archetypeName}</span> : null}
+            {sameAs.has(o.id) ? <span className="badge badge-arch" title="Every figure equals a better-ranked option's: the choices that differ change no number">Same results as #{sameAs.get(o.id).rank}</span> : null}
+            {o.dominatedBy ? (() => { const d = nameById.get(o.dominatedBy); const t = `Dominated by #${d?.rank} ${d?.name}`; return <span className="badge badge-dom" title={t}>{t}</span>; })() : null}
+          </div>
+          {realism && o.sizing.energise && o.sizing.energise.shifted ? <LateBlock o={o} start={start} allowance={allowance} /> : null}
+        </td>
+        <td className="num strong">{o.score.toFixed(1)}</td>
+        <td className="num axis-cell">{axisBars(o)}</td>
+        <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>
+        <td className="num">{money(o.eco.capex, 2)}</td>
+        {carbonCell(o)}
+        <td className="num">{pct(o.carbon.cfePct)}</td>
+        <td>{monthLabel(start, o.ttp.firstPowerM)}</td>
+        <td>{monthLabel(start, o.ttp.fullLoadM)}</td>
+        <td><AdequacyBadge a={o.adequacy} />{o.adequacy && !o.adequacy.adequate ? <div className="sub">{adequacyReasons(o.adequacy)}</div> : null}</td>
+        {unmetCell(o)}
+        {siteBeta ? landCell(o) : null}
+        {siteBeta ? fitCell(o) : null}
+        <td><ResBadge s={o.resilience.status} /></td>
+        <td className="num"><span className="flag-counts" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>{c.major ? <span className="fc fc-major">{c.major}</span> : null}{c.minor ? <span className="fc fc-minor">{c.minor}</span> : null}<span className="fc fc-info">{c.info}</span></span></td>
+      </tr>
+    );
+  };
 
   return (
     <div className="ranked">
       {summary}
       {realism ? <PlanCheck run={run} /> : null}
       <TopFive run={run} siteBeta={siteBeta} onOpen={(id) => { const i = list.findIndex((x) => x.id === id); if (i >= 0) setPage(Math.floor(i / PAGE)); setOpenId(id); }} onCompare={onCompare} compareIds={compareIds} />
-      <div className="filters" role="group" aria-label="View filters (never change score or rank)">
-        <span className="filters-label">View filters</span>
-        {RES_STATUSES.map((s) => (
-          <button key={s} type="button" className={`chip ${view.resilience.includes(s) ? 'on' : ''}`} aria-pressed={view.resilience.includes(s)}
-            onClick={() => { setPage(0); setView({ ...view, resilience: toggleIn(view.resilience, s) }); }}>{s}</button>
-        ))}
-        {siteBeta ? <>
-          <span className="filters-sep" aria-hidden="true">·</span>
-          {FIT_STATUSES.map((s) => (
-            <button key={s} type="button" className={`chip ${(view.siteFit || []).includes(s) ? 'on' : ''}`} aria-pressed={(view.siteFit || []).includes(s)}
-              onClick={() => { setPage(0); setView({ ...view, siteFit: toggleIn(view.siteFit || [], s) }); }}>{s} <span className="beta-mini">Beta</span></button>
-          ))}
-          <LandTakeFilter value={view.landTakeCeilingHa ?? null} onCommit={(v) => { setPage(0); setView({ ...view, landTakeCeilingHa: v }); }} />
-        </> : null}
-        <label className="inline-select">
-          <span>Show only</span>
-          <select value="" onChange={(e) => { if (e.target.value) { setPage(0); setView({ ...view, flagIds: toggleIn(view.flagIds, e.target.value) }); } }}>
-            <option value="">options with flag…</option>
-            {FLAG_FILTERS.map(([id, l]) => <option key={id} value={id}>{view.flagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
-          </select>
-        </label>
-        <label className="inline-select">
-          <span>Hide</span>
-          <select value="" onChange={(e) => { if (e.target.value) { setPage(0); setView({ ...view, hideFlagIds: toggleIn(view.hideFlagIds, e.target.value) }); } }}>
-            <option value="">options with flag…</option>
-            {FLAG_FILTERS.map(([id, l]) => <option key={id} value={id}>{view.hideFlagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
-          </select>
-        </label>
-        <CapexFilter value={view.capexCeiling} onCommit={(v) => { setPage(0); setView({ ...view, capexCeiling: v }); }} />
-        <label className="inline-select">
-          <span>Dominance</span>
-          <select value={view.dominated} onChange={(e) => { setPage(0); setView({ ...view, dominated: e.target.value }); }}>
-            <option value="all">All options</option>
-            <option value="non">Non-dominated only</option>
-            <option value="only">Dominated only</option>
-          </select>
-        </label>
-        <button type="button" className={`chip ${view.archetypesOnly ? 'on' : ''}`} aria-pressed={view.archetypesOnly} onClick={() => { setPage(0); setView({ ...view, archetypesOnly: !view.archetypesOnly }); }}>Archetypes only</button>
-        {isRealismRun(run) ? <button type="button" className={`chip ${oneRow ? 'on' : ''}`} aria-pressed={oneRow} onClick={() => { setPage(0); setOneRow(!oneRow); }}>One row per strategy</button> : null}
-        <label className="inline-check">
-          <input type="checkbox" checked={view.hideDominated} onChange={(e) => { setPage(0); setView({ ...view, hideDominated: e.target.checked }); }}
-            aria-describedby={view.hideDominated === hdDefault ? 'ranked-hd-basis' : undefined} />
-          <span>Hide dominated options</span>
-          {view.hideDominated === hdDefault ? <UnverifiedTag path="settings.hideDominated" compact descId="ranked-hd-basis" /> : null}
-        </label>
-        <label className="inline-search">
-          <span className="sr-only">Search option names</span>
-          <input type="search" placeholder="Search names" value={view.search} onChange={(e) => { setPage(0); setView({ ...view, search: e.target.value }); }} />
-        </label>
-      </div>
-      <FilterChips view={view} setView={setView} hiddenDominated={hiddenDominated} onChange={() => setPage(0)} clearAll />
-      <p className="note">Showing {list.length.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} screened options ({dominatedCount.toLocaleString('en-GB')} dominated, all shown unless hidden). Scores are relative to the scoring set (all screened options); filters change only what is shown.</p>
-      {realism
-        ? <p className="note">Ranked first: options that serve their load in every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT, and start every building within the latest acceptable start ({allowance} months); within each group the order is by weighted score, on scales taken over the {(run.scoring.scaleScope || 0).toLocaleString('en-GB')} options of the leading group. Options that rank below stay in the list and say why. Below the leading group an axis can fall off its scale: the score shown holds each axis to 0–100, while the order uses the score before it is held, so a shown score can rise a little down the list.</p>
-        : <p className="note">Power adequacy first: {adequateCount.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} options serve their load in every hour and rank above the {(run.options.length - adequateCount).toLocaleString('en-GB')} that do not. Within each group the order is by weighted score. Options that are not adequate stay in the list.</p>}
+      <section className="rl" aria-labelledby="rl-h">
+        <div className="rl-head">
+          <h2 id="rl-h" className="rl-title">All options</h2>
+          <span className="rl-sub">{fmt(run.options.length)} screened · {fmt(dominatedCount)} dominated · {realism ? 'ranked by group, then score' : 'adequate options first, then score'}</span>
+          <span className="rl-rows">Rows {fmt(from)} to {fmt(to)} of {fmt(list.length)}{list.length < run.options.length ? ' shown' : ''}</span>
+        </div>
+        <div className="rl-tools">
+          <label className="inline-search">
+            <span className="sr-only">Search option names</span>
+            <input type="search" placeholder="Search names" value={view.search} onChange={(e) => { setPage(0); setView({ ...view, search: e.target.value }); }} />
+          </label>
+          <div className="seg rl-which" role="group" aria-label="Which options to list">
+            <button type="button" aria-pressed={which === 'all'} onClick={() => setWhich('all')}>All {fmt(run.options.length)}</button>
+            <button type="button" aria-pressed={which === 'non'} onClick={() => setWhich('non')}>Not dominated {fmt(run.options.length - dominatedCount)}</button>
+            {realism ? <button type="button" aria-pressed={which === 'one'} onClick={() => setWhich('one')}>One per strategy {fmt(strategyCount)}</button> : null}
+          </div>
+          <DropPanel className="rl-filters" label={<>Filters{nFilters ? <span className="rl-count"> · {nFilters} on</span> : null}</>}>
+            <div className="filters" role="group" aria-label="View filters (never change score or rank)">
+              <span className="filters-label">View filters</span>
+              {RES_STATUSES.map((s) => (
+                <button key={s} type="button" className={`chip ${view.resilience.includes(s) ? 'on' : ''}`} aria-pressed={view.resilience.includes(s)}
+                  onClick={() => { setPage(0); setView({ ...view, resilience: toggleIn(view.resilience, s) }); }}>{s}</button>
+              ))}
+              {siteBeta ? <>
+                <span className="filters-sep" aria-hidden="true">·</span>
+                {FIT_STATUSES.map((s) => (
+                  <button key={s} type="button" className={`chip ${(view.siteFit || []).includes(s) ? 'on' : ''}`} aria-pressed={(view.siteFit || []).includes(s)}
+                    onClick={() => { setPage(0); setView({ ...view, siteFit: toggleIn(view.siteFit || [], s) }); }}>{s} <span className="beta-mini">Beta</span></button>
+                ))}
+                <LandTakeFilter value={view.landTakeCeilingHa ?? null} onCommit={(v) => { setPage(0); setView({ ...view, landTakeCeilingHa: v }); }} />
+              </> : null}
+              <label className="inline-select">
+                <span>Show only</span>
+                <select value="" onChange={(e) => { if (e.target.value) { setPage(0); setView({ ...view, flagIds: toggleIn(view.flagIds, e.target.value) }); } }}>
+                  <option value="">options with flag…</option>
+                  {FLAG_FILTERS.map(([id, l]) => <option key={id} value={id}>{view.flagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
+                </select>
+              </label>
+              <label className="inline-select">
+                <span>Hide</span>
+                <select value="" onChange={(e) => { if (e.target.value) { setPage(0); setView({ ...view, hideFlagIds: toggleIn(view.hideFlagIds, e.target.value) }); } }}>
+                  <option value="">options with flag…</option>
+                  {FLAG_FILTERS.map(([id, l]) => <option key={id} value={id}>{view.hideFlagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
+                </select>
+              </label>
+              <CapexFilter value={view.capexCeiling} onCommit={(v) => { setPage(0); setView({ ...view, capexCeiling: v }); }} />
+              <label className="inline-select">
+                <span>Dominance</span>
+                <select value={view.dominated} onChange={(e) => { setPage(0); setView({ ...view, dominated: e.target.value }); }}>
+                  <option value="all">All options</option>
+                  <option value="non">Non-dominated only</option>
+                  <option value="only">Dominated only</option>
+                </select>
+              </label>
+              <button type="button" className={`chip ${view.archetypesOnly ? 'on' : ''}`} aria-pressed={view.archetypesOnly} onClick={() => { setPage(0); setView({ ...view, archetypesOnly: !view.archetypesOnly }); }}>Archetypes only</button>
+              <label className="inline-check">
+                <input type="checkbox" checked={view.hideDominated} onChange={(e) => { setPage(0); setView({ ...view, hideDominated: e.target.checked }); }}
+                  aria-describedby={view.hideDominated === hdDefault ? 'ranked-hd-basis' : undefined} />
+                <span>Hide dominated options</span>
+                {view.hideDominated === hdDefault ? <UnverifiedTag path="settings.hideDominated" compact descId="ranked-hd-basis" /> : null}
+              </label>
+            </div>
+            <p className="small rl-pop-note">Filters change only what is shown, never a score or a rank. Each filter that is on shows as a chip under these tools, with its own remove button.</p>
+          </DropPanel>
+          {compact ? (
+            <DropPanel className="rl-columns" label="Columns">
+              <fieldset className="rl-colset">
+                <legend>Columns of the compact rows</legend>
+                {OPT_COLS.map(([id, l]) => (
+                  <label key={id} className="inline-check"><input type="checkbox" checked={colOn(id)} onChange={() => setColPick({ ...colPick, [id]: !colOn(id) })} /><span>{l}</span></label>
+                ))}
+              </fieldset>
+              <p className="small rl-pop-note">Rank, option and score are always shown. {narrowCols && !('axes' in colPick) ? 'On a screen narrower than 1,360 px the axis bars start here, unticked: tick them to show them. ' : ''}"Full" shows every column, as the table was before.</p>
+            </DropPanel>
+          ) : null}
+          <div className="seg rl-mode" role="group" aria-label="Rows: compact or full">
+            <button type="button" aria-pressed={compact} onClick={() => setMode('compact')}>Compact</button>
+            <button type="button" aria-pressed={!compact} onClick={() => setMode('full')}>Full</button>
+          </div>
+        </div>
+        <FilterChips view={view} setView={setView} hiddenDominated={hiddenDominated} onChange={() => setPage(0)} clearAll />
+        <details className="rl-how">
+          <summary>How the list is ranked</summary>
+          <p className="note">Showing {list.length.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} screened options ({dominatedCount.toLocaleString('en-GB')} dominated, all shown unless hidden). Scores are relative to the scoring set (all screened options); filters change only what is shown.</p>
+          {realism
+            ? <p className="note">Ranked first: options that serve their load in every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT, and start every building within the latest acceptable start ({allowance} months); within each group the order is by weighted score, on scales taken over the {(run.scoring.scaleScope || 0).toLocaleString('en-GB')} options of the leading group. Options that rank below stay in the list and say why. Below the leading group an axis can fall off its scale: the score shown holds each axis to 0–100, while the order uses the score before it is held, so a shown score can rise a little down the list.</p>
+            : <p className="note">Power adequacy first: {adequateCount.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} options serve their load in every hour and rank above the {(run.options.length - adequateCount).toLocaleString('en-GB')} that do not. Within each group the order is by weighted score. Options that are not adequate stay in the list.</p>}
+        </details>
+        {pageFacts ? (
+          <p className={`rl-allrows rl-allrows-${pageFacts.plan ? pageFacts.plan.cls : 'ok'}`}>
+            <strong className="rl-allrows-h">{pageFacts.plan ? <Mk c={pageFacts.plan.mark} /> : null}Every option on this page:</strong>{' '}
+            {pageFacts.plan ? <>{pageFacts.plan.line} </> : null}
+            {pageFacts.it ? <>Each {pageFacts.it.startsWith('Powers ') ? pageFacts.it.replace(/^Powers /, 'powers ') : `powers ${pageFacts.it}`}. </> : null}
+            <span className="rl-allrows-why">Said once here; each row keeps a mark with its own words on hover.</span>{' '}
+            <button type="button" className="link-btn" onClick={toPlanCheck}>Plan check<span aria-hidden="true"> ▸</span></button>
+          </p>
+        ) : null}
 
-      <div className="table-wrap" role="region" aria-label="Ranked options" tabIndex={0}>
-        <table className="rank-table">
-          <thead>
-            <tr>
-              {th('rank', 'Rank', 'num')}
-              {th('name', 'Option')}
-              {th('score', 'Score', 'num')}
-              <th scope="col" className="num">Cost · Carbon · {AX.ttpShort} · {AX.delivShort}</th>
-              {th('lcoe', `LCOE ${cur().trim()}/MWh`, 'num')}
-              {th('capex', 'Capex', 'num')}
-              {th('carbon', 'Carbon', 'num')}
-              {th('cfe', 'CFE', 'num')}
-              <th scope="col">First power</th>
-              <th scope="col">Full load</th>
-              <th scope="col">Adequacy</th>
-              {th('unmet', 'Unmet MWh', 'num')}
-              {siteBeta ? th('landTake', 'Land take ha', 'num') : null}
-              {siteBeta ? th('siteFit', 'Site fit (Beta)') : null}
-              <th scope="col">Resilience</th>
-              {th('flags', 'Flags', 'num')}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((o, i) => {
-              const c = sevCounts(visibleFlags(o, siteBeta).filter((f) => !f.assumed));
-              const open = openId === o.id;
-              return (
+        <div className="table-wrap" role="region" aria-label="Ranked options" tabIndex={0}>
+          <table className={`rank-table${compact ? ' rank-compact' : ''}`}>
+            <thead>
+              {compact ? (
+                <tr>
+                  {th('rank', 'Rank', 'num')}
+                  {th('name', 'Strategy · variant')}
+                  {th('score', 'Score', 'num')}
+                  {shownCols.map((id) => <React.Fragment key={id}>{HEAD[id]()}</React.Fragment>)}
+                </tr>
+              ) : (
+                <tr>
+                  {th('rank', 'Rank', 'num')}
+                  {th('name', 'Option')}
+                  {th('score', 'Score', 'num')}
+                  <th scope="col" className="num">Cost · Carbon · {AX.ttpShort} · {AX.delivShort}</th>
+                  {th('lcoe', `LCOE ${cur().trim()}/MWh`, 'num')}
+                  {th('capex', 'Capex', 'num')}
+                  {th('carbon', 'Carbon', 'num')}
+                  {th('cfe', 'CFE', 'num')}
+                  <th scope="col">First power</th>
+                  <th scope="col">Full load</th>
+                  <th scope="col">Adequacy</th>
+                  {th('unmet', 'Unmet MWh', 'num')}
+                  {siteBeta ? th('landTake', 'Land take ha', 'num') : null}
+                  {siteBeta ? th('siteFit', 'Site fit (Beta)') : null}
+                  <th scope="col">Resilience</th>
+                  {th('flags', 'Flags', 'num')}
+                </tr>
+              )}
+            </thead>
+            <tbody>
+              {rows.map((o, i) => (
                 <React.Fragment key={o.id}>
-                  {realism && rankOrder && o.rankNote && (p * PAGE + i === 0 || list[p * PAGE + i - 1].groupRank !== o.groupRank) ? (
-                    <tr className="adequacy-divider group-divider"><th scope="rowgroup" colSpan={cols}><span className="adequacy-divider-text">Ranked below the options above: {o.rankNote}.</span></th></tr>
-                  ) : null}
-                  {!realism && p * PAGE + i === firstShortIdx ? (
-                    <tr className="adequacy-divider"><th scope="rowgroup" colSpan={cols}><span className="adequacy-divider-text">Not adequate: these options do not serve their load in every hour, or their firm supply falls short of the design load in some months. They rank below every adequate option.</span></th></tr>
-                  ) : null}
-                  <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
-                    <td className="num">{o.rank}</td>
-                    <td className="name-cell">
-                      <button type="button" className="row-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)}>{o.name}</button>
-                      <div className="row-tags">
-                        {realism ? <><TierBadge o={o} /> <ItBadge o={o} /></> : null}
-                        {o.archetype ? <span className="badge badge-arch">{o.archetype} {o.archetypeName}</span> : null}
-                        {sameAs.has(o.id) ? <span className="badge badge-arch" title="Every figure equals a better-ranked option's: the choices that differ change no number">Same results as #{sameAs.get(o.id).rank}</span> : null}
-                        {o.dominatedBy ? (() => { const d = nameById.get(o.dominatedBy); const t = `Dominated by #${d?.rank} ${d?.name}`; return <span className="badge badge-dom" title={t}>{t}</span>; })() : null}
-                      </div>
-                      {realism && o.sizing.energise && o.sizing.energise.shifted ? <LateBlock o={o} start={start} allowance={allowance} /> : null}
-                    </td>
-                    <td className="num strong">{o.score.toFixed(1)}</td>
-                    <td className="num axis-cell">
-                      <span className="axis-bars" role="img" aria-label={`Axis scores: cost ${o.axisScores.cost.toFixed(0)}, carbon ${o.axisScores.carbon.toFixed(0)}, ${AX.ttp.toLowerCase()} ${o.axisScores.ttp.toFixed(0)}, ${AX.deliverability.toLowerCase()} ${o.axisScores.deliverability.toFixed(0)}`}>
-                        {['cost', 'carbon', 'ttp', 'deliverability'].map((k) => (
-                          <span key={k} className={`axis-bar ax-${k}`} title={`${k} ${o.axisScores[k].toFixed(0)}`}><span style={{ width: `${o.axisScores[k]}%` }} /></span>
-                        ))}
-                      </span>
-                    </td>
-                    <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>
-                    <td className="num">{money(o.eco.capex, 2)}</td>
-                    <td className="num">{sig(o.metrics.carbon, 2)}{run.inputs.settings.carbonMetric === 'cfe' ? '' : ' g'}</td>
-                    <td className="num">{pct(o.carbon.cfePct)}</td>
-                    <td>{monthLabel(start, o.ttp.firstPowerM)}</td>
-                    <td>{monthLabel(start, o.ttp.fullLoadM)}</td>
-                    <td><AdequacyBadge a={o.adequacy} />{o.adequacy && !o.adequacy.adequate ? <div className="sub">{adequacyReasons(o.adequacy)}</div> : null}</td>
-                    <td className={`num ${o.unmet.mwh > 0 ? 'flag-text' : ''}`}>{o.unmet.mwh > 0 ? sig(o.unmet.mwh, 2) : '0'}{o.unmet.hours ? <div className="sub">{o.unmet.hours.toLocaleString('en-GB')} h</div> : null}</td>
-                    {siteBeta ? <td className="num">{o.siteFit && !o.siteFit.skipped ? sig(o.siteFit.landTakeHa, 3) : '—'}{o.siteFit && o.siteFit.offsiteHa > 0 ? <div className="sub">+{sig(o.siteFit.offsiteHa, 2)} off site</div> : null}</td> : null}
-                    {siteBeta ? <td><SiteFitBadge s={o.siteFit ? o.siteFit.status : null} />{o.siteFit && o.siteFit.status === 'Does not fit' ? <div className="sub">{o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short</div> : null}</td> : null}
-                    <td><ResBadge s={o.resilience.status} /></td>
-                    <td className="num"><span className="flag-counts" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>{c.major ? <span className="fc fc-major">{c.major}</span> : null}{c.minor ? <span className="fc fc-minor">{c.minor}</span> : null}<span className="fc fc-info">{c.info}</span></span></td>
-                  </tr>
-                  {open ? (
-                    <tr className="detail-row"><td colSpan={cols}><OptionDetail o={o} run={run} start={start} dominator={o.dominatedBy ? nameById.get(o.dominatedBy) : null} onClose={() => setOpenId(null)} onShowSite={siteBeta ? onShowSite : null} onShowDispatch={onShowDispatch} siteBeta={siteBeta} onCompare={onCompare} inCompare={compareIds.includes(o.id)} /></td></tr>
-                  ) : null}
+                  {dividers(o, i)}
+                  {compact ? compactRow(o) : fullRow(o)}
+                  {openId === o.id ? detailRow(o) : null}
                 </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <nav className="pager" aria-label="Pages">
-        <button type="button" className="chip-btn" disabled={p === 0} onClick={() => setPage(p - 1)}>Previous</button>
-        <span>Page {p + 1} of {pages}</span>
-        <button type="button" className="chip-btn" disabled={p >= pages - 1} onClick={() => setPage(p + 1)}>Next</button>
-        <UnverifiedTag path="view.table.pageSize" compact text={`${PAGE} rows per page · unverified`} />
-      </nav>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {compact ? (
+          <p className="note rl-key">
+            Key: power and resilience <span aria-hidden="true">✓</span> meets, <span aria-hidden="true">▲</span> meets with flags, <span aria-hidden="true">✕</span> does not meet
+            {realism ? <>; the tier A, B or C (B·2: buildable with 2 conditions); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside the latest acceptable start (<span aria-hidden="true">✕</span> beyond it)</> : null}
+            ; flags <span aria-hidden="true">✕</span> major, <span aria-hidden="true">▲</span> minor, <span aria-hidden="true">i</span> information. Hover over a mark for its words; select a name for the option detail.
+          </p>
+        ) : null}
+        <nav className="pager" aria-label="Pages">
+          <button type="button" className="chip-btn" disabled={p === 0} onClick={() => setPage(p - 1)}>Previous</button>
+          <span>Page {p + 1} of {pages}</span>
+          <button type="button" className="chip-btn" disabled={p >= pages - 1} onClick={() => setPage(p + 1)}>Next</button>
+          <UnverifiedTag path="view.table.pageSize" compact text={`${PAGE} rows per page · unverified`} />
+        </nav>
+      </section>
     </div>
   );
 }
