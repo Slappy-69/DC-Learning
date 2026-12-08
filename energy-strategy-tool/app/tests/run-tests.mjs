@@ -103,6 +103,7 @@ import { agreedTests } from './agreed-tests.mjs';
 import { realismTests } from './realism-tests.mjs';
 import { resolveTests } from './resolve-tests.mjs';
 import { correctnessTests } from './correctness-tests.mjs';
+import { buildingTests } from './building-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1344,6 +1345,8 @@ await realismTests(test, siteRuns);
 await resolveTests(test);
 // 83 onwards. Work package 41: correctness fixes from the numbers audit and the realism review (tests/correctness-tests.mjs).
 await correctnessTests(test, siteRuns);
+// 88 onwards. The building block ported from the owner's artifact; not wired into the run (tests/building-tests.mjs).
+await buildingTests(test);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);
