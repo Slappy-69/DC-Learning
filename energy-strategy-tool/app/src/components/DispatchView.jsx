@@ -246,7 +246,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
     hasWind ? { label: 'Wind (on site)', color: C.wind, hatch: 'wind' } : null,
     hasBess ? { label: 'Battery: discharge above the axis, charging below', color: C.bess } : null,
     ...groups.map((g) => ({ label: `${g.label}: ${g.names.join(', ')}`, color: g.color, hatch: g.hatch })),
-    { label: `Grid: import${hasPPA ? ' other than the PPA' : ''} above the axis${B.exp > 1e-6 ? ', export below' : ''}`, color: C.grid },
+    { label: `Grid: import${hasPPA ? ' other than the PPA,' : ''} above the axis${B.exp > 1e-6 ? ', export below' : ''}`, color: C.grid },
     hasPPA ? { label: 'PPA delivered over the grid connection (above the grid import)', color: C.ppa } : null,
     B.curt > 1e-6 ? { label: 'Curtailment (below the axis)', color: C.curtail } : null,
     { label: 'Facility demand (net)', kind: 'line' },
@@ -417,6 +417,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
             readout={hrReadout}
             legendItems={hrLegend}
             initialWidth={chartWidth}
+            bandNames
             ariaLabel={`Hourly dispatch, year ${Y.index + 1}, ${periodName}, for #${option.rank} ${option.name}. Unmet load in this period ${MWh(weekUnmet)}.`}
             help="Above the axis: where each hour's energy came from, stacked from the bottom in merit order as on-site solar and wind, battery discharge, firm on-site plant, then grid import, and on top the PPA energy delivered over the grid connection, in green (the two bands together are the import over the connection; the table gives 'Grid to load' and 'PPA delivered'). Below the axis: energy that did not serve the facility (battery charging, curtailment, export). The line is the facility demand; where it sits above the stack, that part of the demand was not met. Colours and hatches are those of the site plan: solar, battery, grid and PPA in plain colour; wind (which shares the grid blue) and firm on-site plant with their plan hatch. The bar under the chart gives each source's share of the energy shown."
           />
@@ -479,20 +480,34 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
       <div className="dv-scroll" role="region" aria-label={`Energy balance, year ${Y.index + 1}`} tabIndex={0}>
         <table className="mini dv-num dv-balance">
           <caption className="sr-only">Annual energy balance from the hourly records: energy in and energy out</caption>
-          <thead><tr><th scope="col">In</th><th scope="col">MWh</th><th scope="col">Out</th><th scope="col">MWh</th></tr></thead>
+          <thead><tr><th scope="col">In</th><th scope="col">MWh</th><th scope="col">Share</th><th scope="col">Out</th><th scope="col">MWh</th><th scope="col">Share</th></tr></thead>
           <tbody>
-            <tr><th scope="row">On-site renewables<span className="dv-basis">solar {MWh(B.solar)}, wind {MWh(B.wind)}</span></th><td>{MWh(B.re)}</td>
-              <th scope="row">Facility demand (net)<span className="dv-basis">gross {MWh(B.gross)}{B.chpCredit > 1e-6 ? `, less absorption-chiller credit ${MWh(B.chpCredit)}` : ''}{B.flex > 1e-6 ? `, less flexibility ${MWh(B.flex)}` : ''}</span></th><td>{MWh(B.net)}</td></tr>
-            <tr><th scope="row">PPA delivered over the grid connection{hasPPA ? <span className="dv-basis">contracted {MWh(B.ppaContract)}; {MWh(Math.max(0, B.ppaContract - B.ppa))} not delivered (its settlement is the PPA hedge, not counted)</span> : null}</th><td>{MWh(B.ppa)}</td>
-              <th scope="row">Battery charging<span className="dv-basis">{hasBess ? `round-trip and storage losses ${MWh(E.bessLossMWh)}` : 'no battery'}</span></th><td>{MWh(B.ch)}</td></tr>
-            <tr><th scope="row">Battery discharge</th><td>{MWh(B.dis)}</td>
-              <th scope="row">Curtailment</th><td>{MWh(B.curt)}</td></tr>
-            <tr><th scope="row">Firm on-site plant{plantRows.length ? <span className="dv-basis">{plantRows.map((p) => `${plantName(p)}: ${MWh(p.mwh)}, ${Math.round(p.hours).toLocaleString('en-GB')} h${p.runHoursAboveLimit ? ' (above run-hour limit)' : ''}`).join('; ')}</span> : null}</th><td>{MWh(B.firm)}</td>
-              <th scope="row">Export</th><td>{MWh(B.exp)}</td></tr>
-            <tr><th scope="row">Grid import to load</th><td>{MWh(B.gridLoad)}</td><td colSpan={2} /></tr>
-            <tr><th scope="row">Grid import to battery</th><td>{MWh(B.gridCharge)}</td><td colSpan={2} /></tr>
-            <tr><th scope="row">! Unmet load<span className="dv-basis">{B.unmetHours} h, peak {fmtMW(E.unmetPeakMW)}</span></th><td>{MWh(B.unmet)}</td><td colSpan={2} /></tr>
-            <tr className="dv-total"><th scope="row">Total in</th><td>{MWh(B.in)}</td><th scope="row">Total out</th><td>{MWh(B.out)}</td></tr>
+            {(() => {
+              // Visual rework (work package 38, item 7): each side with its share of the total; a row that is zero on both
+              // sides folds into one line under the others, which names it.
+              const side = (c, tot) => (c ? [<th key="h" scope="row">{c.name}{c.basis ? <span className="dv-basis">{c.basis}</span> : null}</th>, <td key="v">{MWh(c.v)}</td>, <td key="s">{tot > 1e-9 ? shareTxt(c.v / tot) : '—'}</td>] : [<td key="e" colSpan={3} />]);
+              const rowsB = [
+                { in: { name: 'On-site renewables', basis: `solar ${MWh(B.solar)}, wind ${MWh(B.wind)}`, v: B.re },
+                  out: { name: 'Facility demand (net)', basis: `gross ${MWh(B.gross)}${B.chpCredit > 1e-6 ? `, less absorption-chiller credit ${MWh(B.chpCredit)}` : ''}${B.flex > 1e-6 ? `, less flexibility ${MWh(B.flex)}` : ''}`, v: B.net } },
+                { in: { name: 'PPA delivered over the grid connection', basis: hasPPA ? `contracted ${MWh(B.ppaContract)}; ${MWh(Math.max(0, B.ppaContract - B.ppa))} not delivered (its settlement is the PPA hedge, not counted)` : null, v: B.ppa },
+                  out: { name: 'Battery charging', basis: hasBess ? `round-trip and storage losses ${MWh(E.bessLossMWh)}` : 'no battery', v: B.ch } },
+                { in: { name: 'Battery discharge', v: B.dis }, out: { name: 'Curtailment', v: B.curt } },
+                { in: { name: 'Firm on-site plant', basis: plantRows.length ? plantRows.map((p) => `${plantName(p)}: ${MWh(p.mwh)}, ${Math.round(p.hours).toLocaleString('en-GB')} h${p.runHoursAboveLimit ? ' (above run-hour limit)' : ''}`).join('; ') : null, v: B.firm },
+                  out: { name: 'Export', v: B.exp } },
+                { in: { name: 'Grid import to load', v: B.gridLoad } },
+                { in: { name: 'Grid import to battery', v: B.gridCharge } },
+                { in: { name: '! Unmet load', basis: `${B.unmetHours} h, peak ${fmtMW(E.unmetPeakMW)}`, v: B.unmet } },
+              ];
+              const live = (r) => [r.in, r.out].some((c) => c && Math.abs(c.v) > 1e-6);
+              const zero = rowsB.filter((r) => !live(r)).flatMap((r) => [r.in, r.out]).filter(Boolean).map((c) => c.name.replace(/^! /, '').toLowerCase());
+              return (
+                <>
+                  {rowsB.filter(live).map((r) => <tr key={r.in.name}>{side(r.in, B.in)}{side(r.out, B.out)}</tr>)}
+                  {zero.length ? <tr className="dv-zero"><td colSpan={6}>Zero this year: {zero.join(', ')}.</td></tr> : null}
+                  <tr className="dv-total"><th scope="row">Total in</th><td>{MWh(B.in)}</td><td>100 %</td><th scope="row">Total out</th><td>{MWh(B.out)}</td><td>100 %</td></tr>
+                </>
+              );
+            })()}
           </tbody>
         </table>
       </div>

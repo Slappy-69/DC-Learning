@@ -220,10 +220,10 @@ The **Dispatch** tab shows how one option is supplied. Choose the option at the 
 
 ![The energy balance of the T1 leader (7 December 2026): an In bar and an Out bar, then the table.](img/s20-dispatch-balance.png)
 
-**Energy balance.** For the chosen year: an **In** bar (every source, and any unmet load) and an **Out** bar (the facility demand, battery charging, curtailment and export), each split by share, with "✓ Balances" when the two totals match; then the table with every row, unchanged. The notes below state the balance error (the largest hourly error was 7 × 10⁻¹⁵ MWh: rounding only), confirm that every year, time-to-power, LCOE, NPV, solar size, deliverability and site fit match the ranking, and report the PPA hedge.
+**Energy balance.** For the chosen year: an **In** bar (every source, and any unmet load) and an **Out** bar (the facility demand, battery charging, curtailment and export), each split by share, with "✓ Balances" when the two totals match; then the table: each flow in MWh and as a share of the total in or out; lines that are zero on both sides are named in one "Zero this year" line. The notes below state the balance error (the largest hourly error was 7 × 10⁻¹⁵ MWh: rounding only), confirm that every year, time-to-power, LCOE, NPV, solar size, deliverability and site fit match the ranking, and report the PPA hedge.
 
 ::: {.callout .built}
-**Built 7 December 2026** (work package 38, visual rework, item 7, in part; not merged). The PPA band, the week's energy bar, the In and Out bars and "How to read this chart" are built. Not yet built: the names on the bands, the controls in one row, and the balance as a short table with shares, its zero rows folded into one line. The numbers are those of the earlier chart: the PPA band plus the grid band equal the earlier grid band hour by hour.
+**Built 7 and 8 December 2026** (work package 38, visual rework, item 7; not merged). The PPA band, the names of the bands in the right margin, the controls in one row where there is room (the year's note under them), the week's energy bar, "How to read this chart", the In and Out bars, and the balance table with a share for each line, the lines that are zero on both sides folded into one "Zero this year" line that names them. The numbers are those of the earlier chart: the PPA band plus the grid band equal the earlier grid band hour by hour, and the balance totals are unchanged.
 :::
 
 ::: {.callout .built}

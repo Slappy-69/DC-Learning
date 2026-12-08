@@ -82,7 +82,7 @@ export function ChartSwatch({ color, hatch = null, kind = null }) {
 
 export default function StackChart({
   id, n, offset = 0, pos = [], neg = [], line = null, strip = null, markers = [], xTicks = [],
-  unit = 'MW', height = 220, readout, ariaLabel, legendItems = [], initialWidth = null, help = null,
+  unit = 'MW', height = 220, readout, ariaLabel, legendItems = [], initialWidth = null, help = null, bandNames = false,
 }) {
   const wrapRef = useRef(null);
   const W = useWidth(wrapRef, initialWidth);
@@ -136,7 +136,10 @@ export default function StackChart({
   }, [n, offset, pos, neg, line, strip, height]);
 
   // Marker labels on as many rows as needed so they never overlap.
-  const M = { l: 46, r: 10, b: 24 };
+  // bandNames (visual rework, work package 38, item 7): each band's name in the right margin, beside the band, on
+  // charts wide enough for it (the legend and the readout still name every band).
+  const named = bandNames && W >= 640;
+  const M = { l: 46, r: named ? 132 : 10, b: 24 };
   const plotW = Math.max(60, W - M.l - M.r);
   const x = (i) => M.l + (i / n) * plotW;
   const charW = 6.1;
@@ -202,6 +205,23 @@ export default function StackChart({
     return hatchIds.get(k);
   };
   const bands = [...geom.posS, ...geom.negS].filter((s) => s.any).map((s) => ({ s, pat: patFor(s) }));
+  // Band names: each at the middle of its band where it is thickest in the last quarter of the window (or anywhere, if
+  // it is empty there), moved apart so that no two overlap.
+  const endLabels = [];
+  if (named) {
+    for (const { s } of bands) {
+      const thick = (i) => Math.abs(s.top[i] - s.base[i]);
+      let k = Math.floor(n * 0.75);
+      for (let i = k; i < n; i++) if (thick(i) > thick(k)) k = i;
+      if (!(thick(k) > 1e-9)) { k = 0; for (let i = 0; i < n; i++) if (thick(i) > thick(k)) k = i; }
+      endLabels.push({ key: s.key, label: s.label, color: s.color, y: y((s.top[k] + s.base[k]) / 2) });
+    }
+    endLabels.sort((a, b) => a.y - b.y);
+    let prev = -Infinity;
+    for (const l of endLabels) { l.y = Math.max(l.y, prev + 13); prev = l.y; }
+    const over = prev - (M.t + height + 8);
+    if (over > 0) for (const l of endLabels) l.y -= over;
+  }
 
   return (
     <div className="sc">
@@ -235,6 +255,12 @@ export default function StackChart({
             );
           })}
           {geom.lineV ? <path d={stepLine(x, y, geom.lineV, n)} className="sc-line" /> : null}
+          {endLabels.map((l) => (
+            <g key={`n${l.key}`} className="sc-endlabel" data-band={l.key}>
+              <rect x={M.l + plotW + 6} y={l.y - 4} width={8} height={8} rx={1.5} style={{ fill: l.color }} />
+              <text x={M.l + plotW + 18} y={l.y} dominantBaseline="middle">{l.label}</text>
+            </g>
+          ))}
           {strip ? geom.runs.map(([a, b]) => <rect key={`s${a}`} x={x(a)} y={M.t - stripH + 2} width={Math.max(1.5, x(b) - x(a))} height={8} className="sc-strip" />) : null}
           {placed.map((p) => (
             <g key={`m${p.label}${p.i}`}>
