@@ -82,11 +82,11 @@ The five options, their figures and their pros and cons (judged against every op
 ::: {.callout .built}
 **Built 8 December 2026** (visual rework, work package 38, item 5; `docs/visual-rework/shots/04-options-table.png`). The table opens in **compact rows**, about twelve to a screen at 1440 × 900 and with no sideways scroll (before: five rows a screen, 1,544 px wide). A **Compact / Full** switch on the right of the tool row brings back the rows described below, column for column. Both views list the same options in the same order: sorting, paging and the filters are shared.
 
-A compact row shows the rank; the **strategy** in bold with the **variant** under it (select it to open the detail); small tags for an archetype, "same as #k" and "dominated by #k"; the score and the four axis bars; LCOE, capex and carbon; **first power → full load**; the **status marks**: power adequacy and resilience (✓ meets, ▲ meets with flags, ✕ does not meet) and, with the realism rebuild on, the tier ("B·2": tier B with two conditions) and the plan ("▲ 9 mo": late by up to 9 months inside the latest acceptable start; ✕ beyond it); and the flag counts (✕ major, ▲ minor, i information). Hover over a mark for its words (the tier's conditions, the late building in full, the IT powered); a screen reader reads the words. A key under the table says the same.
+A compact row shows the rank; the **strategy** in bold with the **variant** under it (select it to open the detail); small tags for an archetype, "same as #k" and "dominated by #k"; the score and the four axis bars; LCOE, capex and carbon; **first power → full load**; the **status marks**: power adequacy and resilience (✓ meets, ▲ meets with flags, ✕ does not meet) and, with the realism rebuild on, the tier ("B·2": tier B with two conditions) and the plan ("▲ 9 mo": late by up to 9 months inside the latest acceptable start; ✕ beyond it); and the flag counts (✕ major, ▲ minor, i information). Hover over a mark for its words in full (the tier's conditions, the late building, the IT powered); a screen reader reads each mark's short words ("Late · up to 9 months", with the IT powered unless the sentence above the table says it). A late start is always in words on the page: under the option's name, or in the sentence above the table when it is the same for every row on the page. A key under the table says how to read the marks.
 
 When a fact is true of **every option on the page** (the same late building and its cause, or the same IT powered), it is said **once** above the table, with a link to the plan check, instead of on every row. Each row keeps its mark.
 
-**The tool row:** the name search; **All · Not dominated · One per strategy** (how many of each); **Filters** (every view filter listed below, with the number that are on); **Columns** (tick CFE or unmet MWh on, or any column off; rank, option and score stay); **Compact / Full**. Filters and Columns open as a panel under the tool row; Escape or a click outside closes them. Below 1,360 px wide the inputs column narrows and the axis bars start unticked in the Columns menu. "How the list is ranked" holds the two notes that stood above the table.
+**The tool row:** the name search; **All · Not dominated · One per strategy** (how many of each); **Filters** (every view filter listed below, with the number that are on); **Columns** (tick CFE or unmet MWh on, or any column off; rank, option and score stay); **Compact / Full**. Filters and Columns open as a panel under the tool row; Escape or a click outside closes them. Between 1,280 and 1,359 px wide the inputs column narrows from 400 to 320 px; below 1,360 px the axis bars start unticked in the Columns menu. "How the list is ranked" holds the two notes that stood above the table.
 :::
 
 **Full rows** (the table before 8 December 2026, and the Full view now).
@@ -120,14 +120,14 @@ The table rounds to **two significant figures** (the detail view uses three), wh
 - land take at most (ha) and capex at most (€ m);
 - show only, or hide, options with a given flag;
 - dominance: all options, non-dominated only, or dominated only;
-- archetypes only; and a name search;
+- archetypes only (the name search is in the tool row);
 - **Hide dominated options** (off by default; custom and pinned options are never hidden).
 
 Active filters appear as chips that can be cleared one by one. Click a column heading to sort by it (click again to reverse). The table shows 50 rows a page.
 
-A dominated option carries a dashed label "Dominated by #k …" naming the option that beats it on every axis.
+A dominated option carries a label naming the option that beats it on every axis: in the full rows a dashed label "Dominated by #k …", in the compact rows a small "dominated by #k" tag with the name on hover.
 
-**Power adequacy first** (built 23 October 2026). A note above the table says how many options are adequate. In rank order, a red divider row marks where the options that are not adequate begin: they do not serve their load in every hour, or their firm supply falls short of the design load in some months, and they rank below every adequate option (chapter 44). They are never hidden; to hide them, choose "Hide options with flag: Not adequate (power)". The header strip also counts adequate and not-adequate options.
+**Power adequacy first** (built 23 October 2026). A note under "How the list is ranked" says how many options are adequate. In rank order, a red divider row marks where the options that are not adequate begin: they do not serve their load in every hour, or their firm supply falls short of the design load in some months, and they rank below every adequate option (chapter 44). They are never hidden; to hide them, choose "Hide options with flag: Not adequate (power)". The run's facts under "Run details" also count adequate and not-adequate options (the header strip that counted them before 7 December 2026 is gone).
 
 # 23. Option detail {#ch23}
 
@@ -140,7 +140,7 @@ Selecting an option's name opens its detail. It is the most useful single view i
 
 **At the top:** the rank (of how many options), whether another option dominates it, the strategy in bold and the variant beside it, the score, **Add to compare**, **Dispatch ▸** and **Close**; the status marks (power adequacy, resilience, the IT powered and the tier with the realism rebuild on, late or on plan, major flags), each with its mark and its word; and **five key figures**: LCOE (with the other evaluation periods), capex (with its range), location-based carbon (with market-based), first power (with full load and building 1's planned date) and the hourly carbon-free share (with the PPA).
 
-**Section buttons:** Overview, Programme, Cost, Carbon and energy, Resilience and permitting, Sizing, Flags, Defaults and Choices. Each opens its section and brings it into view.
+**Section buttons:** Overview, Programme, Cost, Carbon and energy, Resilience and permitting, Sizing, Flags (with the number of flags), Defaults (with the number of assumed defaults) and Choices. Each opens its section and brings it into view.
 
 **Overview:** *What it is*: where a steady year's energy comes from (one bar with GWh and shares) and the plant in the last month of the timeline, as on the cards; *What needs attention*: the major flags first, then the minor ones, the first sentence of each; *Score: how it is made up*: the four axis marks as bars, with the weights in use; and *Cost by evaluation period*.
 

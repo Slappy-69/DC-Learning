@@ -102,8 +102,9 @@ function RowMark({ cls, mark, short = '', word, title }) {
   return <span className={`rl-mk rl-mk-${cls}`} title={title || word}>{mark ? <span className="mk" aria-hidden="true">{mark}</span> : null}{short ? <span aria-hidden="true">{short}</span> : null}<span className="sr-only">{word}</span></span>;
 }
 
-// The status marks of a compact row: power adequacy, resilience, and in a realism run the tier and the dates.
-function StatusMarks({ o, plan, realism }) {
+// The status marks of a compact row: power adequacy, resilience, and in a realism run the tier and the dates. A screen
+// reader hears the plan mark's words with the IT the option powers, unless the sentence above the table says it once.
+function StatusMarks({ o, plan, realism, itSaid = false }) {
   const a = o.adequacy;
   const aWord = !a ? 'Power adequacy not assessed' : a.adequate ? 'Power adequate' : `Power not adequate: ${adequacyReasons(a)}`;
   const s = o.resilience.status;
@@ -117,7 +118,7 @@ function StatusMarks({ o, plan, realism }) {
       {tier ? <RowMark cls={tier === 'A' ? 'ok' : tier === 'B' ? 'warn' : 'bad'} short={`${tier}${conds.length ? `·${conds.length}` : ''}`} word={tierWord}
         title={[`${tierWord}: ${TIER_TEXT[tier]}`, ...conds.map((c) => `– ${c.text}`)].join('\n')} /> : null}
       {realism && plan ? <>
-        {plan.word || plan.cls === 'ok' ? <RowMark cls={plan.cls} mark={plan.mark} short={plan.short} word={plan.word} title={[plan.word, plan.text, plan.it].filter(Boolean).join('\n')} /> : null}
+        {plan.word || plan.cls === 'ok' ? <RowMark cls={plan.cls} mark={plan.mark} short={plan.short} word={[plan.word, itSaid ? '' : plan.it].filter(Boolean).join('. ')} title={[plan.word, plan.text, plan.it].filter(Boolean).join('\n')} /> : null}
         {plan.notBuilt ? <RowMark cls="bad" mark="✕" short={plan.notBuilt.short} word={`${plan.notBuilt.word}. ${plan.it}`} title={[plan.notBuilt.word, plan.text, plan.it].join('\n')} /> : null}
       </> : null}
     </span>
@@ -275,8 +276,9 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     let plan = null;
     if (sameCore) {
       const nMore = ps.filter((x) => x.more).length;
-      const extra = ps.every((x) => x.more === ps[0].more) ? ps[0].more : `${nMore} of the ${ps.length} also have a later building late.`;
-      plan = { ...ps[0], line: [ps[0].word ? `${ps[0].word}.` : '', ps[0].worst, ps[0].notBuiltText, extra].filter(Boolean).join(' ') };
+      const moreSaid = ps.every((x) => x.more === ps[0].more);
+      const extra = moreSaid ? ps[0].more : `${nMore} of the ${ps.length} also have a later building late.`;
+      plan = { ...ps[0], moreSaid, line: [ps[0].word ? `${ps[0].word}.` : '', ps[0].worst, ps[0].notBuiltText, extra].filter(Boolean).join(' ') };
     }
     return { plan, it: sameIt ? ps[0].it : null };
   }, [compact, realism, rows, planOf]);
@@ -339,7 +341,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     cfe: (o) => <td className="num">{pct(o.carbon.cfePct)}</td>,
     dates: (o) => <td className="rl-dates">{monthLabel(start, o.ttp.firstPowerM)}<span aria-hidden="true"> → </span><span className="sr-only"> first power, full load </span>{monthLabel(start, o.ttp.fullLoadM)}</td>,
     unmet: unmetCell,
-    status: (o) => <td><StatusMarks o={o} plan={planOf.get(o.id)} realism={realism} /></td>,
+    status: (o) => <td><StatusMarks o={o} plan={planOf.get(o.id)} realism={realism} itSaid={!!(pageFacts && pageFacts.it)} /></td>,
     landTake: landCell,
     siteFit: fitCell,
     flags: (o) => {
@@ -356,7 +358,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     },
   };
   const HEAD = {
-    axes: () => <th scope="col" className="rl-axes-h" title={`The four axis scores: ${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()}`}>{AX.cost} · CO₂ · {AX.ttpShort.toLowerCase()} · {AX.delivShort.toLowerCase()}</th>,
+    axes: () => <th scope="col" className="rl-axes-h" title={`The four axis scores: ${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()}`}>{AX.cost} · Carbon<br />{AX.ttpShort} · {AX.delivShort}</th>,
     lcoe: () => th('lcoe', `LCOE ${cur().trim()}/MWh`, 'num'),
     capex: () => th('capex', 'Capex', 'num'),
     carbon: () => th('carbon', 'Carbon', 'num'),
@@ -364,7 +366,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     dates: () => <th scope="col">First power → full load</th>,
     unmet: () => th('unmet', 'Unmet MWh', 'num'),
     status: () => <th scope="col">{realism ? 'Power · resilience · tier · plan' : 'Power · resilience'}</th>,
-    landTake: () => th('landTake', 'Land take ha', 'num'),
+    landTake: () => th('landTake', 'Land take ha (Beta)', 'num'),
     siteFit: () => th('siteFit', 'Site fit (Beta)'),
     flags: () => th('flags', 'Flags', 'num'),
   };
@@ -374,6 +376,11 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     const { strategy, variant } = splitOptionName(o);
     const dom = o.dominatedBy ? nameById.get(o.dominatedBy) : null;
     const same = sameAs.has(o.id) ? sameAs.get(o.id) : null;
+    // A late start in words on the page, never only on hover (owner, 2026-11-11): the worst building's line under the
+    // name, unless the sentence above the table says it for every row (then only a later late building, if any).
+    const plan = realism ? planOf.get(o.id) : null;
+    const said = pageFacts && pageFacts.plan;
+    const lateWords = !plan || plan.cls === 'ok' ? '' : said ? (said.moreSaid ? '' : plan.more) : plan.text;
     return (
       <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
         <td className="num">{o.rank}</td>
@@ -388,6 +395,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
               {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
             </span>
           ) : null}
+          {lateWords ? <span className={`rl-late rl-late-${plan.cls}`}>{lateWords}</span> : null}
         </td>
         <td className="num strong">{o.score.toFixed(1)}</td>
         {shownCols.map((id) => <React.Fragment key={id}>{CELL[id](o)}</React.Fragment>)}
@@ -557,7 +565,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
                   <th scope="col">Full load</th>
                   <th scope="col">Adequacy</th>
                   {th('unmet', 'Unmet MWh', 'num')}
-                  {siteBeta ? th('landTake', 'Land take ha', 'num') : null}
+                  {siteBeta ? th('landTake', 'Land take ha (Beta)', 'num') : null}
                   {siteBeta ? th('siteFit', 'Site fit (Beta)') : null}
                   <th scope="col">Resilience</th>
                   {th('flags', 'Flags', 'num')}
@@ -577,8 +585,8 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
         {compact ? (
           <p className="note rl-key">
             Key: power and resilience <span aria-hidden="true">✓</span> meets, <span aria-hidden="true">▲</span> meets with flags, <span aria-hidden="true">✕</span> does not meet
-            {realism ? <>; the tier A, B or C (B·2: buildable with 2 conditions); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside the latest acceptable start (<span aria-hidden="true">✕</span> beyond it)</> : null}
-            ; flags <span aria-hidden="true">✕</span> major, <span aria-hidden="true">▲</span> minor, <span aria-hidden="true">i</span> information. Hover over a mark for its words; select a name for the option detail.
+            {realism ? <>; the tier A, B or C (B·2: buildable with 2 conditions); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside the latest acceptable start (<span aria-hidden="true">✕</span> beyond it); <span aria-hidden="true">✕</span> 3 of 4: 3 of the 4 buildings powered</> : null}
+            ; flags <span aria-hidden="true">✕</span> major, <span aria-hidden="true">▲</span> minor, <span aria-hidden="true">i</span> information. Hover over a mark for its words{realism ? '; a late building is named under the option unless the sentence above the table says it' : ''}; select a name for the option detail.
           </p>
         ) : null}
         <nav className="pager" aria-label="Pages">

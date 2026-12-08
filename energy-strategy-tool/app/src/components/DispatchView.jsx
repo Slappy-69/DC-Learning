@@ -499,7 +499,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
                 { in: { name: '! Unmet load', basis: `${B.unmetHours} h, peak ${fmtMW(E.unmetPeakMW)}`, v: B.unmet } },
               ];
               const live = (r) => [r.in, r.out].some((c) => c && Math.abs(c.v) > 1e-6);
-              const zero = rowsB.filter((r) => !live(r)).flatMap((r) => [r.in, r.out]).filter(Boolean).map((c) => c.name.replace(/^! /, '').toLowerCase());
+              const zero = rowsB.filter((r) => !live(r)).flatMap((r) => [r.in, r.out]).filter(Boolean).map((c) => c.name.replace(/^! /, '')).map((n) => (/^[A-Z]{2}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1)));
               return (
                 <>
                   {rowsB.filter(live).map((r) => <tr key={r.in.name}>{side(r.in, B.in)}{side(r.out, B.out)}</tr>)}

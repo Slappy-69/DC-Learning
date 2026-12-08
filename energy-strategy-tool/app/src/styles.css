@@ -1202,12 +1202,14 @@ details.rl-how > summary { cursor: pointer; font-size: 12px; color: var(--accent
 .rl-allrows-h .mk { margin-right: 4px; }
 .rl-allrows-why { color: var(--ink-2); font-size: 12px; }
 .rank-compact { font-size: var(--fs-table); }
-.rank-compact th, .rank-compact td { padding: 5px 6px; vertical-align: middle; }
+.rank-compact th, .rank-compact td { padding: 5px 5px; vertical-align: middle; }
 .rank-compact thead th { white-space: normal; vertical-align: bottom; font-size: 12px; line-height: 1.25; }
 .rank-compact .sort-btn { text-align: inherit; }
 .rank-compact td.num { white-space: nowrap; }
 .rank-compact .name-cell.rl-name { min-width: 220px; max-width: 380px; }
-.rank-compact th.rl-axes-h { width: 64px; }
+.rank-compact th.rl-axes-h { width: 64px; white-space: nowrap; font-size: 11px; }
+.rl-late { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--ink-2); }
+.rl-late-bad { color: var(--bad); }
 .rank-compact .row-btn { text-align: left; padding: 0; text-decoration: none; font-size: inherit; }
 .rank-compact .row-btn .rl-strategy { text-decoration: underline; text-underline-offset: 2px; }
 .rank-compact .row-btn:hover .rl-variant { text-decoration: underline; }

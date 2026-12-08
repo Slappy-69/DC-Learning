@@ -372,6 +372,16 @@ export async function inspectorTests(test, shared) {
     // Work package 38: PPA delivered over the grid connection has its own band and colour (--src-ppa).
     for (const v of srcVars) assert.ok(['grid', 'ppa', 'solar', 'wind', 'bess', 'gas', 'fuelCell', 'diesel', 'hydrogen', 'nuclear', 'curtail'].includes(v), `unexpected colour token --src-${v}`);
     out.push(`T1 leader: 2 charts${lead.I.bess.mwh > 0 ? ' + charge level' : ''}, tokens ${srcVars.map((v) => `--src-${v}`).join(', ')}, check says "match"`);
+    // Work package 38, item 7: the energy balance table, redrawn with shares and its zero lines folded, still shows the
+    // engine's totals in and out of the year (to the MWh), and in equals out.
+    const yS = lead.I.years.length - 1;
+    const hb = B.renderDispatch(lead.run, lead.o, lead.I, yS);
+    const tot = hb.match(/<tr class="dv-total"><th scope="row">Total in<\/th><td>([\d,]+) MWh<\/td><td>100 %<\/td><th scope="row">Total out<\/th><td>([\d,]+) MWh/);
+    const bal = lead.I.years[yS].balance;
+    const n = (x) => Number(String(x).replace(/,/g, ''));
+    assert.ok(tot && n(tot[1]) === Math.round(bal.in) && n(tot[2]) === Math.round(bal.out), `balance totals ${tot ? `${tot[1]} / ${tot[2]}` : 'missing'} against the engine's ${Math.round(bal.in)} / ${Math.round(bal.out)} MWh`);
+    assert.ok(Math.abs(bal.in - bal.out) <= 1e-6 * Math.max(1, bal.in), 'the balance does not close');
+    out.push(`year ${yS + 1} balance: total in ${tot[1]} MWh = total out ${tot[2]} MWh, the engine's figures`);
     // Firm plant draws in its plan colour with its plan hatch (texture carries identity where colour pairs fail).
     const firmCase = cases.find((c) => c.I.plants.length > 0 && c.I.years.some((y) => y.balance.firm > 1));
     const yF = firmCase.I.years.findIndex((y) => y.balance.firm > 1);

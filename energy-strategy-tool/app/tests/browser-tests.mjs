@@ -1825,16 +1825,22 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     await det.locator('summary').click();
     const sums = await det.evaluate((d) => {
       const heads = [...d.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-      const a = heads.indexOf('Battery out'), g = heads.indexOf('Grid to load'), pi = heads.indexOf('PPA delivered');
+      const a = heads.indexOf('Battery out'), g = heads.indexOf('Grid to load'), pi = heads.indexOf('PPA delivered'), gc = heads.indexOf('Grid to battery');
       const cols = ['Solar', 'Wind', 'Battery out', 'Grid to load', 'PPA delivered', 'Grid to battery'].map((h) => heads.indexOf(h)).concat(Array.from({ length: Math.max(0, g - a - 1) }, (_, i) => a + 1 + i));
-      let t = 0, ppa = 0;
+      let t = 0, ppa = 0, grid = 0;
       const num = (x) => parseFloat(String(x).replace(/,/g, '')) || 0;
-      for (const tr of d.querySelectorAll('tbody tr')) { const c = tr.children; for (const i of cols) t += num(c[i].textContent); ppa += num(c[pi].textContent); }
-      return { t, ppa, rows: d.querySelectorAll('tbody tr').length };
+      for (const tr of d.querySelectorAll('tbody tr')) { const c = tr.children; for (const i of cols) t += num(c[i].textContent); ppa += num(c[pi].textContent); grid += num(c[g].textContent) + num(c[gc].textContent); }
+      return { t, ppa, grid, rows: d.querySelectorAll('tbody tr').length };
     });
     const total = Number(((await page.locator('.dv-mix-h').first().innerText()).match(/: ([\d,]+) MWh/) || [0, '0'])[1].replace(/,/g, ''));
     ok(total > 0 && Math.abs(total - sums.t) <= 0.01 * total, `energy bar ${total} MWh against the table's ${sums.t.toFixed(0)} MWh over ${sums.rows} hours`);
     ok((sums.ppa > 0) === /PPA delivered/.test(mixKey), `PPA in the table ${sums.ppa.toFixed(0)} MWh; energy key "${mixKey.slice(0, 120)}"`);
+    // The grid band and the PPA band, each against its own table columns: together they carry what the one grid band
+    // carried before (grid to load + grid to battery + PPA delivered).
+    const keyMWh = (re) => { const m = mixKey.match(re); return m ? Number(m[1].replace(/,/g, '')) : 0; };
+    const kGrid = keyMWh(/Grid import(?:, not PPA)? ([\d,.]+) MWh/), kPpa = keyMWh(/PPA delivered ([\d,.]+) MWh/);
+    ok(Math.abs(kGrid - sums.grid) <= 0.01 * Math.max(1, sums.grid) + 1 && Math.abs(kPpa - sums.ppa) <= 0.01 * Math.max(1, sums.ppa) + 1,
+      `bands: grid ${kGrid} MWh against the table's ${sums.grid.toFixed(0)}; PPA ${kPpa} MWh against ${sums.ppa.toFixed(0)}`);
     if (sums.ppa > 0) ok(await page.locator('.sc-legend', { hasText: 'PPA delivered over the grid connection' }).count() >= 1, 'no PPA band in the hourly chart\'s key');
     ok(errors.length === 0, errors.join(' | '));
     return `${n} cards with supply bars, dates, three figures and axis bars in words (card 1: ${key0.slice(0, 80)}; firm ${cardFirm} MW = the timeline's ${tlLast.supply} MW in ${tlLast.month}); pros and cons open by keyboard; Detail opens the detail; hourly energy bar ${total.toLocaleString('en-GB')} MWh = the table's ${Math.round(sums.t).toLocaleString('en-GB')} MWh over ${sums.rows} hours; PPA ${Math.round(sums.ppa).toLocaleString('en-GB')} MWh as its own band.`;
@@ -1850,19 +1856,32 @@ await check('B48. Visual rework, package 38 item 5: the options table opens in c
       ok(await page.locator('table.rank-compact').count() === 1, `${width}: the table does not open in compact rows`);
       const fit = await t.evaluate((tb) => { const w = tb.closest('.table-wrap'); return { sw: w.scrollWidth, cw: w.clientWidth }; });
       ok(fit.sw <= fit.cw + 1, `${width}: sideways scroll in the compact table (${fit.sw} > ${fit.cw} px)`);
-      const heads = await t.locator('thead th').allInnerTexts();
-      const hasAxes = heads.some((h) => /CO₂/.test(h));
+      const hasAxes = (await t.locator('thead th.rl-axes-h').count()) > 0;
       if (width === 1440) {
         ok(hasAxes, 'the axis bars are not shown at 1440 px');
         const h12 = await t.locator('tbody tr[data-row-id]').evaluateAll((trs) => trs.slice(0, 12).reduce((a, r) => a + r.getBoundingClientRect().height, 0));
         ok(h12 <= 900, `twelve rows take ${Math.round(h12)} px, more than a 900 px screen`);
         const ids = () => t.locator('tbody tr[data-row-id]').evaluateAll((trs) => trs.map((r) => r.dataset.rowId));
         const mode = (m) => page.getByRole('group', { name: 'Rows: compact or full' }).getByRole('button', { name: m, exact: true }).click();
-        // The first row: its marks carry the words the full row shows as badges.
-        const row1 = t.locator('tbody tr[data-row-id]').first();
-        const marks = await row1.locator('.rl-mk').evaluateAll((ms) => ms.map((m) => ({ title: m.getAttribute('title'), sr: (m.querySelector('.sr-only') || {}).textContent || '' })));
-        ok(marks.length >= 2 && marks.every((m) => m.title && m.sr), `row 1 marks without words: ${JSON.stringify(marks).slice(0, 200)}`);
+        // Every row on the page: each mark carries its words (hover and screen reader); a late start is in words on the
+        // page, in the row or in the sentence above the table (owner, 2026-11-11: never only a tooltip).
         const allrows = (await page.locator('.rl-allrows').count()) ? (await page.locator('.rl-allrows').innerText()).replace(/\s+/g, ' ') : '';
+        const rowsMarks = await t.locator('tbody tr[data-row-id]').evaluateAll((trs) => trs.map((r) => ({
+          marks: [...r.querySelectorAll('.rl-mk')].map((m) => ({ title: m.getAttribute('title') || '', sr: (m.querySelector('.sr-only') || {}).textContent || '' })),
+          late: (r.querySelector('.rl-late') || {}).textContent || '',
+        })));
+        const noWords = rowsMarks.findIndex((r) => r.marks.length < 2 || !r.marks.every((m) => m.title && m.sr));
+        ok(noWords < 0, `row ${noWords + 1}: a mark without words`);
+        const marks = rowsMarks[0].marks;
+        let lateRows = 0;
+        rowsMarks.forEach((r, i) => {
+          const lm = r.marks.find((m) => /^(Late|Not built)/.test(m.title));
+          if (!lm) return;
+          lateRows++;
+          const line = (lm.title.split('\n')[1] || '').split(' (option detail)')[0].slice(0, 50);
+          ok(r.late.includes(line) || (allrows && allrows.includes(line)), `row ${i + 1}: the late start is only on hover ("${line}")`);
+        });
+        const lateInRows = rowsMarks.filter((r) => r.late).length;
         const c1 = await ids();
         await mode('Full');
         ok(await page.locator('table.rank-compact').count() === 0, 'Full did not bring back the full rows');
@@ -1891,13 +1910,27 @@ await check('B48. Visual rework, package 38 item 5: the options table opens in c
         await mode('Compact');
         await pager.getByRole('button', { name: 'Previous' }).click();
         await t.getByRole('button', { name: /^Rank/ }).click();
-        // Columns: tick CFE on and off again; the Filters panel by keyboard, Escape gives focus back.
+        // A filter: "Not dominated" lists the same rows in both views, and every row listed is not dominated.
+        const which = page.getByRole('group', { name: 'Which options to list' });
+        await which.getByRole('button', { name: /^Not dominated/ }).click();
+        const cn = await ids();
+        await mode('Full');
+        const fn = await ids();
+        const domTags = await t.locator('tbody tr[data-row-id] .badge-dom').count();
+        await mode('Compact');
+        ok(cn.length > 0 && JSON.stringify(cn) === JSON.stringify(fn) && domTags === 0, `Not dominated: Compact ${cn.length} rows, Full ${fn.length}, dominated labels ${domTags}`);
+        await which.getByRole('button', { name: /^All / }).click();
+        // Columns by keyboard (Enter opens, Escape closes and gives the focus back); tick CFE on and off again.
         const cols = page.locator('details.rl-columns');
-        await cols.locator('summary').click();
+        await cols.locator('summary').focus();
+        await page.keyboard.press('Enter');
+        const colsOpen = await cols.evaluate((d) => d.open);
         await cols.getByLabel('CFE', { exact: true }).check();
         ok((await t.locator('thead th').allInnerTexts()).some((h) => /^CFE/.test(h)), 'CFE did not appear');
         await cols.getByLabel('CFE', { exact: true }).uncheck();
-        await cols.locator('summary').click();
+        await page.keyboard.press('Escape');
+        const colsBack = await page.evaluate(() => !!document.activeElement && document.activeElement.matches('details.rl-columns > summary'));
+        ok(colsOpen && !(await cols.evaluate((d) => d.open)) && colsBack, `Columns by keyboard: opened ${colsOpen}, focus back ${colsBack}`);
         const filters = page.locator('details.rl-filters');
         await filters.locator('summary').focus();
         await page.keyboard.press('Enter');
@@ -1908,13 +1941,17 @@ await check('B48. Visual rework, package 38 item 5: the options table opens in c
         ok(opened && !(await filters.evaluate((d) => d.open)) && back, `Filters by keyboard: opened ${opened}, focus back ${back}`);
         if (AXE) {
           await filters.locator('summary').click();
-          const r = await runAxe(page, 'Options, compact table with the Filters panel open (light)');
-          const bad = serious(r).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`);
-          ok(bad.length === 0, bad.join(' | '));
+          for (const scheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: scheme });
+            const r = await runAxe(page, `Options, compact table with the Filters panel open (${scheme})`);
+            const bad = serious(r).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`);
+            ok(bad.length === 0, `${scheme}: ${bad.join(' | ')}`);
+            lines.push(axeLine(r));
+          }
+          await page.emulateMedia({ colorScheme: 'light' });
           await filters.locator('summary').click();
-          lines.push(axeLine(r));
         }
-        lines.unshift(`1440 px: ${fit.cw} px wide, no sideways scroll; twelve rows ${Math.round(h12)} px; same rows in Compact and Full (rank order, by score, page 2); Full has its 14 columns; ${allrows ? `said once: "${allrows.slice(0, 90)}…"` : 'nothing said once on this page'}`);
+        lines.unshift(`1440 px: ${fit.cw} px wide, no sideways scroll; twelve rows ${Math.round(h12)} px; every row's marks carry words; ${lateRows} late rows, the late start in words (${lateInRows} in the row, the rest in the sentence above); same rows in Compact and Full (rank order, by score, page 2, Not dominated: ${cn.length}); Full has its 14 columns; ${allrows ? `said once: "${allrows.slice(0, 90)}…"` : 'nothing said once on this page'}`);
       } else {
         ok(!hasAxes, `${width}: the axis bars are shown below 1,360 px`);
         const cols = page.locator('details.rl-columns');
@@ -1928,23 +1965,27 @@ await check('B48. Visual rework, package 38 item 5: the options table opens in c
   return lines.join('\n      ');
 });
 
-await check('B49. Visual rework, package 38 item 6: the option detail opens as a panel the width of the results column, with the name, score, status marks and five key figures on top, about 1,500 px of content, and the rest folded; it holds keyboard focus (Tab stays inside, the page behind is inert), a section button opens its fold, "Add comment" on a flag still opens the comment editor (Escape there closes the editor only), and Escape gives focus back to the row, card or verdict button that opened it', async () => {
+await check('B49. Visual rework, package 38 item 6: the option detail opens as a panel the width of the results column, with the row\'s name and score, the status marks and five key figures on top, at most 1,700 px of content (the plan: about 1,500), and the rest folded; it holds keyboard focus (Tab stays inside, the page behind is inert), a section button opens its fold, "Add comment" on a flag still opens the comment editor (Escape there closes the editor only), and Escape gives focus back to the row, card or verdict button that opened it', async () => {
   const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
   try {
-    const row1 = page.locator('table.rank-table tbody tr[data-row-id]').first().locator('.row-btn');
+    const tr1 = page.locator('table.rank-table tbody tr[data-row-id]').first();
+    const row1 = tr1.locator('.row-btn');
     await row1.scrollIntoViewIfNeeded();
+    const want = { strategy: (await tr1.locator('.rl-strategy').innerText()).trim(), score: (await tr1.locator('td.num.strong').innerText()).trim() };
     await row1.click();
     await page.waitForSelector('.od-panel section.detail h3');
     const g = await page.evaluate(() => {
       const p = document.querySelector('.od-panel').getBoundingClientRect(); const r = document.getElementById('results').getBoundingClientRect();
       const d = document.querySelector('.od-panel section.detail');
       return { p: [Math.round(p.left), Math.round(p.width)], r: [Math.round(r.left), Math.round(r.width)], h: d.scrollHeight, focus: !!document.activeElement.closest('.od-panel'), inert: document.getElementById('root').hasAttribute('inert'),
-        figs: d.querySelectorAll('.od-figs > div').length, marks: d.querySelectorAll('.od-marks .badge').length, folds: d.querySelectorAll('details.od-sec').length, openFolds: d.querySelectorAll('details.od-sec[open]').length };
+        figs: d.querySelectorAll('.od-figs > div').length, marks: d.querySelectorAll('.od-marks .badge').length, folds: d.querySelectorAll('details.od-sec').length, openFolds: d.querySelectorAll('details.od-sec[open]').length,
+        strategy: (d.querySelector('h3 .od-strategy') || {}).textContent || '', score: (d.querySelector('.od-score-v') || {}).textContent || '' };
     });
     ok(Math.abs(g.p[0] - g.r[0]) <= 2 && Math.abs(g.p[1] - g.r[1]) <= 2, `panel ${g.p.join('/')} px against the results column ${g.r.join('/')} px`);
     ok(g.focus && g.inert, `focus in the panel ${g.focus}, page behind inert ${g.inert}`);
+    ok(g.strategy.trim() === want.strategy && g.score.trim() === want.score, `the panel shows "${g.strategy}" ${g.score}; the row "${want.strategy}" ${want.score}`);
     ok(g.figs === 5 && g.marks >= 3 && g.folds === 8 && g.openFolds === 0, `top: ${g.figs} figures, ${g.marks} marks; ${g.folds} folds (${g.openFolds} open)`);
-    ok(g.h <= 1800, `the detail is ${g.h} px tall`);
+    ok(g.h <= 1700, `the detail is ${g.h} px tall`);
     let out = false;
     for (let i = 0; i < 45 && !out; i++) { await page.keyboard.press(i % 9 === 8 ? 'Shift+Tab' : 'Tab'); out = await page.evaluate(() => !document.activeElement.closest('.od-panel')); }
     ok(!out, 'Tab left the detail panel');
