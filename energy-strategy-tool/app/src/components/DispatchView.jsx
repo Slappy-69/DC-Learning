@@ -246,7 +246,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
     hasWind ? { label: 'Wind (on site)', color: C.wind, hatch: 'wind' } : null,
     hasBess ? { label: 'Battery: discharge above the axis, charging below', color: C.bess } : null,
     ...groups.map((g) => ({ label: `${g.label}: ${g.names.join(', ')}`, color: g.color, hatch: g.hatch })),
-    { label: `Grid: import${hasPPA ? ' not covered by the PPA' : ''} above the axis${B.exp > 1e-6 ? ', export below' : ''}`, color: C.grid },
+    { label: `Grid: import${hasPPA ? ' other than the PPA' : ''} above the axis${B.exp > 1e-6 ? ', export below' : ''}`, color: C.grid },
     hasPPA ? { label: 'PPA delivered over the grid connection (above the grid import)', color: C.ppa } : null,
     B.curt > 1e-6 ? { label: 'Curtailment (below the axis)', color: C.curtail } : null,
     { label: 'Facility demand (net)', kind: 'line' },

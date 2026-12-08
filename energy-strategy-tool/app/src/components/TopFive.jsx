@@ -11,7 +11,7 @@ import { splitOptionName, fullBuildSupply, sumMW } from './optionParts.js';
 // Top five cards (BRIEF §12; work package 6; OPEN-QUESTIONS 24): five distinct strategies, the best-ranked option of
 // each, in rank order; pros and cons judged against every option in the run. Visual rework (work package 38, item 4;
 // docs/visual-rework/shots/11-overall-results-screen.png): the name split into strategy and variant; the score with four
-// small bars for the axis scores (the numbers on hover and for screen readers); the supply at full build as a bar on
+// small bars for the axis scores (the numbers on hover and for screen readers); the supply in the timeline's last month (as the Dispatch tab counts it) as a bar on
 // one scale for all five cards, with the standby plant below it and the dates on one time axis for all five; the status
 // badges in one row; three figures; the first pro, with every pro and con one click away; the counts of conditions,
 // major flags (their headlines kept) and assumed defaults. Everything else is in the option detail. The late start
@@ -44,8 +44,8 @@ function cardAxis(cards, start, realism) {
   return { y0, y1, m0: janOf(y0), m1: janOf(y1), janOf };
 }
 
-function SupplyBox({ o, scale, axis, start, realism }) {
-  const f = fullBuildSupply(o);
+function SupplyBox({ o, run, scale, axis, start, realism }) {
+  const f = fullBuildSupply(o, run);
   if (!f) return null;
   const pct = (mw) => `${Math.max(0, Math.min(100, (mw / scale) * 100)).toFixed(2)}%`;
   const T = o.ttp || {};
@@ -57,18 +57,20 @@ function SupplyBox({ o, scale, axis, start, realism }) {
   const years = [];
   if (axis) { const step = axis.y1 - axis.y0 > 6 ? 2 : 1; for (let yy = axis.y0; yy <= axis.y1; yy += step) years.push(yy); if (years[years.length - 1] !== axis.y1) years.push(axis.y1); }
   const said = f.supply.map((it) => `${it.label} ${mwText(it.mw)} ${it.unit}`).join(', ');
+  const when = monthName(start, f.month);
   return (
     <div className="tc-supply">
-      <p className="tc-sup-h">Supply at full build · same scale on every card</p>
+      <p className="tc-sup-h">Supply in {when}, the end of the timeline · one scale for all five</p>
       {f.supply.length ? (
-        <div className="tc-bar" role="img" aria-label={`Supply at full build: ${said}`}>
+        <div className="tc-bar" role="img" aria-label={`Supply in ${when}: ${said}`}>
           {f.supply.map((it) => <span key={it.key} className="tc-seg" style={{ width: pct(it.mw), background: `var(--src-${it.src})` }} />)}
         </div>
       ) : null}
       <ul className="tc-key">
-        {f.supply.map((it) => <li key={it.key}><span className="tc-sw" style={{ background: `var(--src-${it.src})` }} aria-hidden="true" />{it.label} {mwText(it.mw)} {it.unit}</li>)}
+        {f.supply.map((it) => <li key={it.key} data-mw={it.mw} data-firm={it.firm ? 'true' : undefined}><span className="tc-sw" style={{ background: `var(--src-${it.src})` }} aria-hidden="true" />{it.label} {mwText(it.mw)} {it.unit}</li>)}
         {f.islanded ? <li>Islanded: the grid is backup only</li> : null}
       </ul>
+      {f.later.length ? <p className="tc-later"><Mk c="▲" />Not in place in {when}: {f.later.map((it) => `${it.label} ${mwText(it.mw)} MW (${it.stopped ? 'stopped' : 'from'} ${monthName(start, it.month)})`).join('; ')}</p> : null}
       {f.standby.map((it) => (
         <div key={it.key} className="tc-standby">
           <span className="tc-sbar" style={{ width: pct(it.mw) }} aria-hidden="true" />
@@ -95,7 +97,7 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
   const realism = isRealismRun(run);
   const start = run.inputs.project.analysisStart;
   const axis = useMemo(() => (cards.length ? cardAxis(cards, start, realism) : null), [cards, start, realism]);
-  const scale = useMemo(() => Math.max(1, ...cards.map(({ o }) => { const f = fullBuildSupply(o); return f ? Math.max(sumMW(f.supply), sumMW(f.standby)) : 0; })), [cards]);
+  const scale = useMemo(() => Math.max(1, ...cards.map(({ o }) => { const f = fullBuildSupply(o, run); return f ? Math.max(sumMW(f.supply), sumMW(f.standby)) : 0; })), [cards, run]);
   if (!cards.length) return null;
   const AX = axisLabels(realism);
   const allowance = allowanceOf(run);
@@ -107,8 +109,8 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
         <details className="top5-how">
           <summary>How the five are chosen and ranked</summary>
           {realism
-            ? <p className="note">The best-ranked option of each of five distinct strategies, in rank order. A strategy is the campus's permanent supply: on the grid or islanded, the firm plant, the bridging plant that keeps running, a grid connection taken over. How the first buildings are bridged, solar, batteries and PPAs are variants of one strategy; the card shows the best-ranked one. The last cards can be a ladder: a card marked "Step down" is the best buildable option that powers fewer buildings, shown when it is cheaper; a card marked "Stands on its own" is the best buildable option that needs no other owner's plant or grid connection, shown when every leading card needs one. Ranked first: options that serve every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT and start every building within the latest acceptable start; then the weighted score. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards.</p>
-            : <p className="note">The best-ranked option of each of five distinct strategies (grid strategy, bridging plant, firm generation and backup), in rank order. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards.</p>}
+            ? <p className="note">The best-ranked option of each of five distinct strategies, in rank order. A strategy is the campus's permanent supply: on the grid or islanded, the firm plant, the bridging plant that keeps running, a grid connection taken over. How the first buildings are bridged, solar, batteries and PPAs are variants of one strategy; the card shows the best-ranked one. The last cards can be a ladder: a card marked "Step down" is the best buildable option that powers fewer buildings, shown when it is cheaper; a card marked "Stands on its own" is the best buildable option that needs no other owner's plant or grid connection, shown when every leading card needs one. Ranked first: options that serve every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT and start every building within the latest acceptable start; then the weighted score. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>
+            : <p className="note">The best-ranked option of each of five distinct strategies (grid strategy, bridging plant, firm generation and backup), in rank order. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>}
         </details>
       </div>
       <ol className="top5-list">
@@ -143,17 +145,17 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
                   </span>
                 </div>
               </div>
-              <SupplyBox o={o} scale={scale} axis={axis} start={start} realism={realism} />
+              <SupplyBox o={o} run={run} scale={scale} axis={axis} start={start} realism={realism} />
               <p className="tc-status">
                 {realism ? <><TierBadge o={o} /> <ItBadge o={o} /> </> : null}
-                <span className={`badge badge-${o.adequacy && o.adequacy.adequate ? 'ok' : 'bad'}`}><Mk c={o.adequacy && o.adequacy.adequate ? '✓' : '✕'} />{o.adequacy ? o.adequacy.status : 'Power adequacy not assessed'}</span>{' '}
+                <span className={`badge badge-${o.adequacy && o.adequacy.adequate ? 'ok' : 'bad'}`}><Mk c={o.adequacy && o.adequacy.adequate ? '✓' : '✕'} />{o.adequacy ? (o.adequacy.adequate ? 'Power adequate' : `Power: ${o.adequacy.status.toLowerCase()}`) : 'Power adequacy not assessed'}</span>{' '}
                 <span className={`badge badge-${resCls(o.resilience.status)}`}><Mk c={resMk(o.resilience.status)} />Resilience: {o.resilience.status.toLowerCase()}</span>
               </p>
               {realism ? <LateBlock o={o} start={start} allowance={allowance} /> : null}
               <dl className="tc-figs">
                 <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd></div>
                 <div><dt>Capex</dt><dd>{money(o.eco.capex, 3)}</dd></div>
-                <div><dt>Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd></div>
+                <div><dt title="Location-based carbon">Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd></div>
               </dl>
               <ul className="plain small tc-lines">
                 <li><span className="tc-plus" aria-hidden="true">+</span> {pros.length ? pros[0].text : 'n/a: not in the best 10 % of the run on any listed figure'}</li>
@@ -164,7 +166,7 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
               </ul>
               <div className="tc-more-row">
               <details className="tc-pc-more">
-                <summary>All pros and cons ({pros.length} + {cons.length})</summary>
+                <summary>All pros ({pros.length}) and cons ({cons.length})</summary>
                 <ul className="plain small tc-pros" aria-label="Pros">{pros.length ? pros.map((p) => <li key={p.id}><span aria-hidden="true">+</span> {p.text}</li>) : <li><span aria-hidden="true">+</span> n/a: not in the best 10 % of the run on any listed figure</li>}</ul>
                 <ul className="plain small tc-cons" aria-label="Cons">{cons.length ? cons.map((p) => <li key={p.id}><span aria-hidden="true">−</span> {p.text}</li>) : <li><span aria-hidden="true">−</span> n/a: not in the worse half of the run on any listed figure</li>}</ul>
               </details>

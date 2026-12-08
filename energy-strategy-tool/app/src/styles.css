@@ -1126,6 +1126,8 @@ details.top5-how[open] { flex-basis: 100%; }
 .tc-tl-full { background: var(--ink); }
 .tc-tl-year { position: absolute; top: 17px; transform: translateX(-50%); font-size: 11px; color: var(--ink-3); }
 .tc-dates { font-size: 12px; margin: 2px 0 0; }
+.tc-later { font-size: 12px; margin: 6px 0 0; color: var(--ink-2); }
+.tc-later .mk { margin-right: 4px; }
 .tc-status { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
 .tc-status .badge { font-size: 12px; white-space: normal; }
 .top5-card .late-block { margin: 0; }
