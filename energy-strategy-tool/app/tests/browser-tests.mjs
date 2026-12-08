@@ -1334,7 +1334,8 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
     ok(!/Run failed/.test(status), `run failed: ${status}`);
     ok(await page.locator('[role=tab]').count() === 5, 'results tabs missing (five with the Site tab, a Beta feature, off by default)');
     ok(await page.locator('#save-pdf').count() === 0, 'the hosted page offers a PDF download');
-    await page.evaluate(() => { const d = document.querySelector('details.run-progress'); if (d) d.open = true; });
+    // Work package 37: the run progress sits inside the "Run details" fold, closed after a run.
+    await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress']) { const d = document.querySelector(q); if (d) d.open = true; } });
     const label = await page.locator('.rp-dl-label').innerText();
     ok(/Copy run log/.test(label) && !/Download/.test(label), `run-log label "${label}"`);
     await page.locator('.rp-log-head').getByRole('button', { name: 'JSON' }).click();
@@ -1649,8 +1650,11 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       await page.waitForTimeout(100);
       const w2 = Number(vb2.split(' ')[2]), w3 = Number((await map.getAttribute('viewBox')).split(' ')[2]);
       ok(w3 < w2 * 0.8, `Ctrl + scroll: width ${w2} → ${w3}`);
-      // A click places the pin.
-      await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.3);
+      // A click places the pin. (Work package 37 put the map in the page beside the verdict, so the scroll above moves
+      // the page, not an inputs column: read the map's place again.)
+      await map.scrollIntoViewIfNeeded();
+      const bc = await map.boundingBox();
+      await page.mouse.click(bc.x + bc.width * 0.3, bc.y + bc.height * 0.3);
       await page.waitForTimeout(200);
       ok((await lat.inputValue()) !== lat0, 'the click did not move the pin');
       // Full screen: over the whole page; Escape closes.
@@ -1772,7 +1776,7 @@ await check('B46. Visual rework, package 37: at 1440 × 900 the verdict, the map
 });
 
 // Visual rework, package 38 (docs/BUILD-PLAN.md): the strategy cards and the hourly dispatch chart.
-await check('B47. Visual rework, package 38: each strategy card shows the supply at full build with its dates, its axis scores as bars with the numbers in words, three figures and a "Detail" link that opens the option detail; the pros and cons open by keyboard; the hourly chart draws PPA delivered as its own band, and the energy bar under it adds up to the hourly table', async () => {
+await check('B47. Visual rework, package 38: each strategy card shows the supply in the last month of the timeline (for the leader, its firm supply equals the Dispatch tab timeline) with its dates, its axis scores as bars with the numbers in words, three figures and a "Detail" link that opens the option detail; the pros and cons open by keyboard; the hourly chart draws PPA delivered as its own band, and the energy bar under it adds up to the hourly table', async () => {
   const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
   try {
     const cards = page.locator('.top5-card');
@@ -1786,6 +1790,10 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
       ok(/^Axis scores: cost \d+, carbon \d+, .+ \d+, .+ \d+$/.test(await c.locator('.tc-bars').getAttribute('aria-label')), `card ${k + 1}: axis scores not in words`);
     }
     const key0 = (await cards.nth(0).locator('.tc-key').innerText()).replace(/\s+/g, ' ');
+    // The leader's firm supply on its card (grid, firm plant, batteries that count as firm) is what the Dispatch tab's
+    // timeline counts in its last month (the same rule: supply.js), and the card names that month.
+    const cardFirm = await cards.nth(0).locator('.tc-key li[data-firm="true"]').evaluateAll((els) => els.reduce((a, e) => a + Number(e.dataset.mw), 0));
+    const supH = await cards.nth(0).locator('.tc-sup-h').innerText();
     const fold = cards.nth(0).locator('details.tc-pc-more');
     await fold.locator('summary').focus();
     await page.keyboard.press('Enter');
@@ -1795,6 +1803,12 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
     await page.waitForSelector('#dispatch-chart', { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('.dv-wait'), null, { timeout: 120000 });
+    const tlLast = await page.locator('#dv-tl-table tbody tr').last().evaluate((tr) => {
+      const heads = [...tr.closest('table').querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      return { supply: parseFloat(tr.children[heads.indexOf('Supply MW')].textContent.replace(/,/g, '')), month: tr.children[0].textContent.trim() };
+    });
+    ok(cardFirm > 0 && Math.abs(cardFirm - tlLast.supply) <= 0.01 * Math.max(1, tlLast.supply), `card 1 firm supply ${cardFirm} MW against the timeline's last month ${tlLast.month}: ${tlLast.supply} MW`);
+    ok(/^Supply in [A-Z][a-z]{2} \d{4}, the end of the timeline/i.test(supH), `card 1 heading "${supH}"`);
     const mixKey = (await page.locator('.dv-mix-key').first().innerText()).replace(/\s+/g, ' ');
     const det = page.locator('details.dv-table', { hasText: 'as a table (MW, hourly)' }).first();
     await det.locator('summary').click();
@@ -1812,7 +1826,7 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     ok((sums.ppa > 0) === /PPA delivered/.test(mixKey), `PPA in the table ${sums.ppa.toFixed(0)} MWh; energy key "${mixKey.slice(0, 120)}"`);
     if (sums.ppa > 0) ok(await page.locator('.sc-legend', { hasText: 'PPA delivered over the grid connection' }).count() >= 1, 'no PPA band in the hourly chart\'s key');
     ok(errors.length === 0, errors.join(' | '));
-    return `${n} cards with supply bars, dates, three figures and axis bars in words (card 1: ${key0.slice(0, 80)}); pros and cons open by keyboard; Detail opens the detail; hourly energy bar ${total.toLocaleString('en-GB')} MWh = the table's ${Math.round(sums.t).toLocaleString('en-GB')} MWh over ${sums.rows} hours; PPA ${Math.round(sums.ppa).toLocaleString('en-GB')} MWh as its own band.`;
+    return `${n} cards with supply bars, dates, three figures and axis bars in words (card 1: ${key0.slice(0, 80)}; firm ${cardFirm} MW = the timeline's ${tlLast.supply} MW in ${tlLast.month}); pros and cons open by keyboard; Detail opens the detail; hourly energy bar ${total.toLocaleString('en-GB')} MWh = the table's ${Math.round(sums.t).toLocaleString('en-GB')} MWh over ${sums.rows} hours; PPA ${Math.round(sums.ppa).toLocaleString('en-GB')} MWh as its own band.`;
   } finally { await ctx.close(); }
 });
 
