@@ -586,6 +586,8 @@ The score is floored at 0. All penalty values in this formula are indicative —
 
 ## 10. Site and footprint modelling
 
+*Decided, not built (owner, 2026-12-08; OPEN-QUESTIONS 291 to 295):* a Site tab rework in which the "Data centre building block" artifact designs the individual buildings, while the campus side (boundary, editor, import, placement) stays; the engine’s buildings and the land for ground solar come from the building design; the IT load, the campus load and the site area are entered once, in the main inputs; one building type per campus (cloud, air-cooled, or AI, liquid-cooled); every default of the artifact checked against its source before the build. It comes after the visual rework and work package 42, and before the sizing search (OPEN-QUESTIONS 2). Until it is built, this section is what the program does.
+
 **Beta (walkthrough, 2026-10-21).** Everything in §10 belongs to the Site tab. It is built and verified (see `../STATUS.md`) and stays as a Beta feature: hidden by default, turned on in the general settings (§12.12), labelled Beta, and kept out of the ranking and the PDF export. Keep it working; do not extend it unless the owner asks. Still to build: the Beta label, the general-settings switch, and keeping it out of the ranking and the PDF.
 
 ### 10.1 Site model
