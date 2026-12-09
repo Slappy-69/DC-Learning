@@ -8,7 +8,7 @@
 // is deterministic, and compares the new result with the record, so the engineer sees whether the tool's defaults or
 // engine have changed since the study was saved. Pure: no UI, no browser APIs.
 
-import { buildDefaultInputs, normalizeInputs, plantCandidates } from './defaults.js';
+import { buildDefaultInputs, normalizeInputs, plantCandidates, NEW_TICKS_36 } from './defaults.js';
 import { hashInputs } from './runlog.js';
 import { ENGINE_VERSION } from './run.js';
 
@@ -110,6 +110,22 @@ export function readStudyFile(text) {
     if (inputs.plants) delete inputs.plants.ticked;
     const i = added.indexOf('plants.ticked'); if (i >= 0) added.splice(i, 1);
   }
+  // Saved before work package 36 (no equipment figures): the technology ticks it added (high-speed gas engines,
+  // combined-cycle turbines, rented HVO) start unticked, so the study searches the classes it was saved with
+  // (OPEN-QUESTIONS 263); the classes it had keep their ids (gas recips are the medium-speed engines, gas turbines the
+  // aeroderivative ones, rented plant the gas sets). The equipment figures are today's, which the notice says.
+  let before36 = null;
+  if (!('equipment' in f.inputs)) {
+    const savedT = isObj(f.inputs.techs) ? f.inputs.techs : {};
+    const off = [];
+    if (isObj(inputs.techs)) for (const k of NEW_TICKS_36) if (!(k in savedT)) {
+      if (inputs.techs[k] !== false) off.push(k);
+      inputs.techs[k] = false;
+      const j = added.indexOf(`techs.${k}`); if (j >= 0) added.splice(j, 1);
+    }
+    const j = added.indexOf('equipment'); if (j >= 0) added.splice(j, 1);
+    before36 = off;
+  }
   const savedChoices = isObj(f.inputs.choices) ? f.inputs.choices : {};
   for (const k of Object.keys(savedChoices)) if (!(k in def.choices)) dropped.push(`choices.${k}`);
   inputs.choices = { ...def.choices, ...Object.fromEntries(Object.entries(savedChoices).filter(([k]) => k in def.choices)) };
@@ -123,6 +139,7 @@ export function readStudyFile(text) {
     const pc = plantCandidates(normalizeInputs(inputs)).plants.filter((p) => !p.manual);
     if (pc.length) warnings.push(`Saved before the plant list: ${pc.length} gas plant${pc.length === 1 ? '' : 's'} near the site from the bundled list now enter the analysis (${pc.map((p) => p.name).join(', ')}); switch them off in section 4 to compare with the saved result.`);
   }
+  if (before36) warnings.push(`Saved before the equipment classes (work package 36): gas engines are now medium-speed (the earlier "gas recips") and high-speed, gas turbines aeroderivative (the earlier "gas turbines") and combined cycle, and rented plant gas and HVO. ${before36.length ? 'The new classes start unticked in section 7, so the study searches the classes it was saved with. ' : ''}The equipment figures are today's (the research of November 2026; section 8), so the results can differ from the saved ones.`);
   if (f.engineVersion && f.engineVersion !== ENGINE_VERSION) warnings.push(`Saved with engine ${f.engineVersion}; this is engine ${ENGINE_VERSION}.`);
   // The summary note (work package 16): kept when it is a text; a damaged note is dropped with a warning.
   // A notes section that is not a set of notes, or a summary note that is not a text, is dropped with a warning (H5, L7);

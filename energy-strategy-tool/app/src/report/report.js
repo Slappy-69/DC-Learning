@@ -28,6 +28,7 @@ import { isRealismOption, isRealismRun, lateInfo, lateLine } from '../engine/lab
 import { nearestFlips, gridDateAt } from '../engine/breakeven.js';
 import { itInstalledByMonth, gridCapByMonth, monthOf } from '../engine/context.js';
 import { recommendations, gapFacts, runnerUp } from '../engine/recommend.js';
+import { equipmentSuggestions } from '../engine/equipment.js';
 import { flagHeadline, inputName, inputApplies } from './plain.js';
 import { noteText } from '../engine/flagnotes.js';
 import { ensureDetail, detailIds } from '../engine/detail.js';
@@ -569,6 +570,29 @@ export function buildReport(run0, view = {}) {
   H1(REPORT_SECTIONS[7], true);
   doc.caption(rec.note, { size: 8, gap: 8 });
   doc.list(rec.items.map((x) => x.text), { numbered: true, size: 9.8, lead: 1.4, gap: 4 });
+  // Work package 36 (OPEN-QUESTIONS 261, 262, 269): the named models that fit the leader's plant best, as advice.
+  const sg = lead ? equipmentSuggestions(lead, run.country || (run.meta && run.meta.country), run.inputs) : null;
+  if (sg && (sg.plants.length || sg.rental)) {
+    doc.heading("The leader's equipment: the named models that fit best", 2);
+    P(`Advice only: worked out from the leader's own sizing after the run; no figure in this report changes. From the bundled catalogue (${sg.asOf}). Models without a 50 Hz rating, standby sets that cannot start in 10 s or take the full load in one step, and running plant with a standby rating only are ruled out; the rest are ranked on the fewest spare MW, then efficiency for plant that runs most of the year, start time for standby and bridging plant, and NOx without SCR. No prices: the makers publish none per model.`, { size: 9 });
+    const ROLE = { bridging: 'Bridging plant', prime: 'Firm plant', standby: 'Standby gensets', battery: 'Battery' };
+    for (const p of sg.plants) {
+      doc.heading(`${ROLE[p.role] || p.role}: ${p.name}`, 3);
+      if (p.picks.length) {
+        doc.table([{ label: '#', w: 0.25, align: 'right' }, { label: 'Model', w: 1.7 }, { label: 'Units', w: 0.4, align: 'right' }, { label: p.role === 'battery' ? 'MW / MWh' : 'MW installed', w: 0.7, align: 'right' }, { label: 'Why', w: 3.4 }],
+          p.picks.map((c) => [String(c.rank), `${c.model.maker} ${c.model.model}`, String(c.units), p.role === 'battery' ? `${sig(c.installedMW, 3)} / ${sig(c.installedMWh, 3)}` : sig(c.installedMW, 3), c.why]),
+          { size: 7.4, headSize: 7.4, zebra: false, headFill: HEAD_FILL });
+      } else P('No model in the catalogue fits this plant.', { size: 9 });
+      if (p.ruledOut.length) doc.caption(`Ruled out: ${p.ruledOut.map((x) => `${x.model.maker} ${x.model.model} (${x.why})`).join('; ')}.`, { size: 7.6, gap: 4 });
+    }
+    if (sg.rental) {
+      doc.heading(`Rented plant: ${sg.rental.name}`, 3);
+      doc.table([{ label: '#', w: 0.25, align: 'right' }, { label: 'Provider', w: 1.6 }, { label: 'Where', w: 1.6 }, { label: 'Units', w: 1.6 }, { label: 'European data centre reference', w: 1.9 }],
+        sg.rental.picks.map((x) => [String(x.rank), x.provider.name, `${x.inCountry ? '' : 'Not listed in this country: '}${x.provider.footprint}`, `${x.provider.unitText[x.fuel]}${x.units ? `; about ${x.units} units with one spare` : ''}`, x.provider.reference || 'none found']),
+        { size: 7.2, headSize: 7.2, zebra: false, headFill: HEAD_FILL });
+      doc.caption(`Rental providers ${sg.rental.asOf}; no prices are published.`, { size: 7.6, gap: 4 });
+    }
+  }
 
   // ---------------- 9 · Limits and what to do next ----------------
   H1(REPORT_SECTIONS[8], true);

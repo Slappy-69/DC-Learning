@@ -52,6 +52,18 @@ const SRC = {
   mcpd500: { source: 'Directive (EU) 2015/2193 (medium combustion plants), Article 6: plants that operate no more than 500 hours a year may be exempted from the emission limit values', year: '2015', url: 'https://www.legislation.gov.uk/eudr/2015/2193/article/6', accessed: '2026-11-11', approved: '2026-11-11' },
   nsip: { source: 'Planning Act 2008, sections 14 and 15 (England: an onshore generating station of more than 50 MW needs a development consent order); Planning Inspectorate and National Grid factsheet: about 16 to 18 months from application to decision, after the pre-application stage', year: '2026', url: 'https://www.gov.uk/government/publications/overarching-national-policy-statement-for-energy-en-1/overarching-national-policy-statement-for-energy-en-1', accessed: '2026-11-11', approved: '2026-11-11' },
   fx: { source: 'European Central Bank euro foreign exchange reference rates', year: '2026-10-22', url: 'https://www.ecb.europa.eu/stats/shared/pdf/eurofxref.pdf', accessed: '2026-10-22', approved: '2026-10-22' },
+  // Work package 36 (owner 2026-11-13, OPEN-QUESTIONS 266, 268): the research on equipment makers of November 2026
+  // (docs/research/generation-equipment-2026-11.md). Mostly United States figures, converted at the ECB rate of 1.1127 $/€
+  // (11 Nov 2026). The central values were approved by the owner; the low and high values are Claude's, from the research.
+  eqEngines: { source: 'Research of November 2026 (generation-equipment-2026-11.md), gas engines: RaboResearch US$1,700–2,000/kW all-in (market, 2026); EIA AEO2023 US$2,240/kW for a 21 MW engine plant (2022 dollars); Datacentres.com US$800–1,200/kW kept as the low end. Unit sizes and efficiencies from the makers\' 50 Hz ratings (Jenbacher, Cat, mtu, MWM: 2.3–4.5 MWe, 43–47 %; Wärtsilä 34SG/31SG/50SG, Jenbacher J920, Everllence 51/60G, Bergen B36:45: 9.8–20 MWe, 48.7–52 %). Lead times: Wärtsilä orders of April and June 2026 (equipment 2028, delivery 2029–30); planning assumption 18–30 months (high-speed) and 24–48 months (medium-speed)', year: '2026', url: 'https://www.rabobank.com/knowledge/d011524694-the-sprint-data-centers-are-building-a-parallel-energy-system-in-the-us', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqTurbines: { source: 'Research of November 2026 (generation-equipment-2026-11.md), aeroderivative and industrial turbines: EIA AEO2026 aeroderivative US$2,275/kW (2025 dollars) = €2,045; new units US$2.0–2.5 m/MW, used US$1.5–1.7 m/MW (Reuters via Decrypt, 2026); 50 Hz ratings 17–62 MWe at 36–41 % simple cycle (GE LM2500XPRESS, LM6000, Siemens SGT-800, Solar Titan 350); 12–24 months new, refurbished about 12–15 months (APR Energy, ProEnergy)', year: '2026', url: 'https://www.eia.gov/outlooks/aeo/assumptions/pdf/EMM_Assumptions.pdf', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqCcgt: { source: 'Research of November 2026 (generation-equipment-2026-11.md), heavy-duty turbines in combined cycle: CCGT US$2,000–2,500/kW (E3 RECOST, Q1 2026); NextEra\'s CEO, US$2,400/kW (Gas Outlook); delivery around 2031 (Mitsubishi Power, October 2026), heavy-duty lead time about three years (GE Vernova); combined cycle above 64 % at full load (GE 9HA)', year: '2026', url: 'https://www.ethree.com/recost-q1-2026-update/', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqFuelCells: { source: 'Research of November 2026 (generation-equipment-2026-11.md), solid oxide fuel cells: Bloom Energy Server 6.5, 325 kW, 65 % falling to 53 % (LHV) over module life (datasheet, February 2026); AEP contract about US$2,944/kW; RaboResearch US$3,000–4,000/kW; "50 MW in 90 days, 100 MW in 120 days" once gas and permits are in place (a United States claim); median module life 4.9 years. No European data centre deployment named (Bloom, October 2026)', year: '2026', url: 'https://www.bloomenergy.com/wp-content/uploads/bloom-energy-server-datasheet-feb-2026.pdf', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqDiesel: { source: 'Research of November 2026 (generation-equipment-2026-11.md), diesel and HVO gensets: about US$1,000/kW (United States, secondary source, scope unclear; Latitude Media); usable 50 Hz data centre continuous rating 2.2–2.7 MWe per set (Cummins, mtu, Cat, Rehlko datasheets); 52–70 weeks for 1.25–3.25 MW sets from United States dealers, new Cummins orders into the second half of 2028; planning assumption 18–24 months or more', year: '2026', url: 'https://www.latitudemedia.com/news/the-data-center-boom-is-a-diesel-generator-boom/', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqRental: { source: 'ESB North Wall temporary emergency generation contract with EirGrid, 200 MW, €508.7 m over five years (BreakingNews.ie): about €42/kW-month (€50 on the three-year basis), availability only, fuel and maintenance on top. No rental company publishes prices. Unit sizes: Aggreko 1.5 MW gas units (grid-code certified in 11 countries, September 2026), 1 MW Stage V diesel/HVO sets; Cat rental units 455 kW–2 MW', year: '2026', url: 'https://www.breakingnews.ie/ireland/emergency-power-plan-for-esb-north-wall-station-to-cost-e508m-over-five-years-1406362.html', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqNox: { source: 'Research of November 2026 (generation-equipment-2026-11.md), NOx limits at 15 % O₂: MCPD new plant, gas engines 95 and diesel or gas-oil engines 190 mg/Nm³ (DieselNet summary of Directive (EU) 2015/2193); IED Annex V, gas engines of 50 MWth or more 75; LCP BAT conclusions, new combined-cycle plant above 50 MWth 10–30 yearly (Environment Agency, Keadby BAT assessment)', year: '2015–2017', url: 'https://dieselnet.com/standards/eu/stationary.php', accessed: '2026-11-13', approved: '2026-11-13' },
+  bimschv: { source: '44. BImSchV §16 (Germany): the engine NOx limit is waived only below 300 hours a year or for emergency-only operation', year: '2019 (as amended)', url: 'https://www.gesetze-im-internet.de/bimschv_44/__16.html', accessed: '2026-11-13', approved: '2026-11-13' },
+  eqBess: { source: 'Modo Energy, Germany battery investment outlook Q2 2026: installed €700k/MW for 2 hours and €935k/MW for 4 hours (2026 operation); €120/kWh + €465/kW is Claude\'s fit of the two. About 18 months to site (Wärtsilä via Energy-Storage.news)', year: '2026', url: 'https://modoenergy.com/research/en/germany-battery-investment-outlook-q2-2026-executive-summary', accessed: '2026-11-13', approved: '2026-11-13' },
 };
 
 // Fill a record's source fields and give it the "sourced" label.
@@ -156,6 +168,11 @@ export const LEGACY_ADDERS = (() => { try { return typeof process !== 'undefined
 // settings.realism then defaults to off and the lead times keep their earlier values. The app and the Windows program
 // always run with the rebuild on; tests/realism-tests.mjs checks it.
 export const LEGACY_ENGINE = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_ENGINE === '1'; } catch { return false; } })();
+// Work package 36 (owner 2026-11-13, OPEN-QUESTIONS 261–269): the equipment classes split and the figures of the research
+// of November 2026. The Node test suite pins figures set with the earlier equipment, so it sets ESTOOL_LEGACY_EQUIPMENT=1
+// (tests/test-env.mjs): the earlier figures stay and the new classes stay out of the default choices. The app and the
+// Windows program always use the new figures; tests/equipment-tests.mjs checks them.
+export const LEGACY_EQUIPMENT = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_EQUIPMENT === '1'; } catch { return false; } })();
 export function realismOn(inputs) {
   const x = inputs && inputs.settings ? inputs.settings.realism : undefined;
   return x === undefined || x === null ? !LEGACY_ENGINE : !!x;
@@ -204,9 +221,12 @@ applySource(REGISTRY['project.fx'], SRC.fx);
 export const CHOICES = [
   { id: 'C1', name: 'Grid strategy', values: [
     ['wait', 'Wait for grid'], ['bridge', 'Bridge until grid'], ['islanded', 'Islanded'], ['export', 'Grid + export']] },
+  // Work package 36 (OPEN-QUESTIONS 263): gas engines split into medium-speed (the earlier "Gas recips", 10–20 MW units)
+  // and high-speed (2–4.5 MW); gas turbines are the aeroderivative or industrial class (the earlier figures); rented plant
+  // split into gas and HVO. Heavy-duty combined-cycle turbines are firm plant only (C4).
   { id: 'C2', name: 'Bridging supply', values: [
-    ['gasRecip', 'Gas recips'], ['gasTurbine', 'Gas turbines'], ['fuelCell', 'Fuel cells'], ['dieselPrime', 'HVO-diesel prime'],
-    ['bessSolar', 'BESS + solar only'], ['rented', 'Rented temporary generation'],
+    ['gasRecip', 'Medium-speed gas engines'], ['gasRecipHs', 'High-speed gas engines'], ['gasTurbine', 'Aeroderivative gas turbines'], ['fuelCell', 'Fuel cells'], ['dieselPrime', 'HVO-diesel prime'],
+    ['bessSolar', 'BESS + solar only'], ['rented', 'Rented gas generation'], ['rentedHvo', 'Rented HVO generation'],
     // Work package 12 (OPEN-QUESTIONS 78–82, 2026-10-24): existing plant near the site, leased; generated only when entered.
     ['existing', 'Existing plant (lease)']] },
   { id: 'C3', name: 'Bridging plant after grid arrives', values: [
@@ -214,10 +234,12 @@ export const CHOICES = [
     // OPEN-QUESTIONS 59 (2026-10-23): the owner's alternative (b) of OPEN-QUESTIONS 42.
     ['split', 'Keep shortfall share as prime, rest as backup']] },
   { id: 'C4', name: 'Primary firm on-site generation', values: [
-    ['none', 'None'], ['chp', 'Gas CHP-trigen'], ['gasRecip', 'Gas recips'], ['fuelCell', 'Fuel cells'], ['smr', 'SMR'], ['hydrogen', 'Hydrogen'],
+    ['none', 'None'], ['chp', 'Gas CHP-trigen'], ['gasRecip', 'Medium-speed gas engines'], ['fuelCell', 'Fuel cells'], ['smr', 'SMR'], ['hydrogen', 'Hydrogen'],
     ['existing', 'Existing plant (lease)'],
     // Realism rebuild (2026-11-11, OPEN-QUESTIONS 252): owned gas turbines as firm plant, not only as bridging plant.
-    ['gasTurbine', 'Gas turbines']] },
+    ['gasTurbine', 'Aeroderivative gas turbines'],
+    // Work package 36 (OPEN-QUESTIONS 263).
+    ['gasRecipHs', 'High-speed gas engines'], ['gasTurbineCc', 'Combined-cycle gas turbines']] },
   // OPEN-QUESTIONS 58 (2026-10-23): each C4 technology sized two ways, so the ranking compares a baseload plant with
   // a top-up plant that closes the permanent shortfall.
   { id: 'C4s', name: 'Firm generation sizing', values: [['average', 'Average load (baseload)'], ['shortfall', 'Permanent shortfall (top-up)']] },
@@ -280,23 +302,31 @@ export function renewPlants(inputs) {
 // searched. The starter set is ticked: grid, backup gensets, on-site gas engines, solar, battery; wind, PPA, fuel cells,
 // hydrogen, small nuclear, heat reuse, flexibility and nearby plants start unticked. Technologies the decision did not
 // name (gas turbines, HVO-diesel prime and rented bridging plant, gas CHP) keep today's default (OPEN-QUESTIONS 241).
+// Work package 36 (OPEN-QUESTIONS 263; Claude's reading, OPEN-QUESTIONS 299): the starter set's "on-site gas engines" is
+// both speeds and "rented temporary generation" both fuels, so the new high-speed engines and rented HVO start ticked;
+// heavy-duty combined-cycle turbines (units of 90 MW and more, four to six years to deliver) start unticked.
 export const TECH_TICKS = [
-  ['grid', 'Grid connection', true], ['gensets', 'Backup gensets', true], ['gasEngines', 'On-site gas engines', true], ['solar', 'Solar', true], ['battery', 'Battery storage', true],
-  ['gasTurbines', 'Gas turbines (bridging)', true], ['dieselPrime', 'HVO-diesel prime (bridging)', true], ['rented', 'Rented temporary generation', true], ['chp', 'Gas CHP-trigen', true],
+  ['grid', 'Grid connection', true], ['gensets', 'Backup gensets', true], ['gasEngines', 'On-site gas engines, medium-speed', true], ['gasEnginesHs', 'On-site gas engines, high-speed', !LEGACY_EQUIPMENT], ['solar', 'Solar', true], ['battery', 'Battery storage', true],
+  ['gasTurbines', 'Gas turbines, aeroderivative', true], ['gasTurbinesCc', 'Gas turbines, combined cycle (firm only)', false], ['dieselPrime', 'HVO-diesel prime (bridging)', true], ['rented', 'Rented generation, gas', true], ['rentedHvo', 'Rented generation, HVO', !LEGACY_EQUIPMENT], ['chp', 'Gas CHP-trigen', true],
   ['wind', 'Wind', false], ['fuelCells', 'Fuel cells', false], ['hydrogen', 'Hydrogen', false], ['smr', 'Small nuclear (SMR)', false], ['heatReuse', 'Heat reuse', false], ['flexibility', 'Demand flexibility', false],
 ];
+// The technology ticks added by work package 36: a study saved before it opens with them unticked (OPEN-QUESTIONS 263).
+export const NEW_TICKS_36 = ['gasEnginesHs', 'gasTurbinesCc', 'rentedHvo'];
 export function techTicked(inputs, k) {
   const t = inputs && inputs.techs;
   if (!t || typeof t !== 'object' || !(k in t)) return LEGACY_ADDERS ? null : (TECH_TICKS.find((x) => x[0] === k) || [0, 0, true])[2];
   return !!t[k];
 }
 // Values a ticked-off technology removes from a choice's default values.
-const TICK_VALUES = { gasEngines: ['gasRecip'], gasTurbines: ['gasTurbine'], dieselPrime: ['dieselPrime'], rented: ['rented'], chp: ['chp'], fuelCells: ['fuelCell'], hydrogen: ['hydrogen'], smr: ['smr'] };
+const TICK_VALUES = { gasEngines: ['gasRecip'], gasEnginesHs: ['gasRecipHs'], gasTurbines: ['gasTurbine'], gasTurbinesCc: ['gasTurbineCc'], dieselPrime: ['dieselPrime'], rented: ['rented'], rentedHvo: ['rentedHvo'], chp: ['chp'], fuelCells: ['fuelCell'], hydrogen: ['hydrogen'], smr: ['smr'] };
 function applyTicks(id, st, inputs) {
   if (!inputs || !st || !Array.isArray(st.values)) return st;
   const off = (k) => techTicked(inputs, k) === false;
   let vals = st.values.slice();
   if (['C2', 'C4'].includes(id)) for (const [k, list] of Object.entries(TICK_VALUES)) if (off(k)) vals = vals.filter((x) => !list.includes(x));
+  // Combined-cycle turbines are firm plant only (OPEN-QUESTIONS 263): ticked, they join the firm plant of a run with the
+  // realism rebuild on (gas engines and turbines are firm plant only then).
+  if (id === 'C4' && techTicked(inputs, 'gasTurbinesCc') === true && realismOn(inputs) && !vals.includes('gasTurbineCc')) vals.push('gasTurbineCc');
   if (id === 'C4' && techTicked(inputs, 'smr') === true && !vals.includes('smr')) vals.push('smr');
   if (id === 'C4' && techTicked(inputs, 'hydrogen') === true && !vals.includes('hydrogen')) vals.push('hydrogen');
   if (id === 'C4' && techTicked(inputs, 'fuelCells') === true && !vals.includes('fuelCell')) vals.push('fuelCell');
@@ -322,7 +352,10 @@ function defaultChoiceState0(id, inputs) {
     // OPEN-QUESTIONS 43 (2026-10-22): every technology is considered for bridging, gas turbines included; turbines and
     // HVO-diesel prime added to the default set after Haiku check H1 (2026-10-23). BESS + solar stays opt-in.
     // Work package 19: every nearby plant's power, leased and bought (the manual plant's lease keeps the value "existing").
-    case 'C2': return { state: 'open', values: ['gasRecip', 'gasTurbine', 'fuelCell', 'dieselPrime', 'rented', ...(inputs ? plantPowerValues(inputs) : [])] };
+    // Work package 36 (OPEN-QUESTIONS 263): high-speed gas engines and rented HVO join the set.
+    case 'C2': return { state: 'open', values: LEGACY_EQUIPMENT
+      ? ['gasRecip', 'gasTurbine', 'fuelCell', 'dieselPrime', 'rented', ...(inputs ? plantPowerValues(inputs) : [])]
+      : ['gasRecip', 'gasRecipHs', 'gasTurbine', 'fuelCell', 'dieselPrime', 'rented', 'rentedHvo', ...(inputs ? plantPowerValues(inputs) : [])] };
     // Retain for grid services is out of the default set (work package 14, OPEN-QUESTIONS 85): with grid-service revenue not
     // modelled it repeats Retain as backup, and revenue options are off by default (walkthrough 2026-10-21).
     // Realism rebuild (2026-11-11, OPEN-QUESTIONS 252): "Retain as prime" keeps the whole bridging plant running after the
@@ -331,7 +364,7 @@ function defaultChoiceState0(id, inputs) {
     // standby sets leave the default set: the same machines as HVO sets, a near-copy of every option.
     case 'C3': return realismOn(inputs) ? { state: 'open', values: ['remove', 'backup', 'split'] } : { state: 'open', values: ['remove', 'backup', 'prime', 'split'] };
     case 'C4': return realismOn(inputs)
-      ? { state: 'open', values: ['none', 'gasRecip', 'gasTurbine', 'chp', 'fuelCell', ...(inputs ? plantPowerValues(inputs) : [])] }
+      ? { state: 'open', values: ['none', 'gasRecip', ...(LEGACY_EQUIPMENT ? [] : ['gasRecipHs']), 'gasTurbine', 'chp', 'fuelCell', ...(inputs ? plantPowerValues(inputs) : [])] }
       : { state: 'open', values: ['none', 'chp', 'fuelCell', ...(inputs ? plantPowerValues(inputs) : [])] };
     case 'C5': return realismOn(inputs) ? { state: 'open', values: ['hvo', 'retained'] } : { state: 'open', values: ['hvo', 'diesel', 'retained'] };
     case 'C5a': return { state: 'open', values: ['perBuilding', 'pooled'] };
@@ -414,32 +447,51 @@ tech('bess', { name: 'BESS (Li-ion, containerised)', role: 'storage', maturity: 
   capexPerKWh: [125, '€/kWh', 100, 180], capexPerKW: [135, '€/kW', 100, 200], fomPct: [0.015, 'fraction of capex/yr', 0.01, 0.025],
   rte: [0.88, 'round-trip efficiency', 0.85, 0.92], life: [15, 'yr', 12, 20], m2PerMWh: [50, 'm²/MWh', 30, 90],
   socInit: [0.5, 'fraction', 0.5, 0.5], procM: [9, 'months', 6, 15], buildM: [6, 'months', 3, 9] });
-tech('gasRecip', { name: 'Gas reciprocating engines', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, verify: 'Danish Energy Agency Technology Catalogue; vendor data' }, {
+// NOx of each combustion class without clean-up (work package 36, OPEN-QUESTIONS 264), in mg/Nm³ at 15 % O₂, the
+// reference of the limits: used only by the "needs SCR" flag and the equipment suggestions, never by a cost.
+tech('gasRecip', { name: 'Gas engines, medium-speed (10–20 MW units)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'gasEngine', verify: 'Danish Energy Agency Technology Catalogue; vendor data' }, {
   capexPerKW: [900, '€/kW', 715, 1075], fomPerKW: [9.75, '€/kW/yr (2015 €)', 7, 20], vomPerMWh: [5.4, '€/MWh (2015 €)', 4, 12], eff: [0.45, 'electrical efficiency (LHV)', 0.38, 0.48],
   msl: [0.3, 'min stable load fraction', 0.2, 0.5], unitMW: [10, 'MW', 4.5, 10.3], life: [25, 'yr', 25, 30], m2PerMW: [200, 'm²/MWe', 120, 300],
-  stackM: [25, 'm', 20, 30], procM: [9, 'months', 6, 15], buildM: [12, 'months', 6, 18] });
-tech('gasTurbine', { name: 'Gas turbines (OCGT / aeroderivative)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, verify: 'Danish Energy Agency Technology Catalogue; vendor data' }, {
+  stackM: [25, 'm', 20, 30], procM: [9, 'months', 6, 15], buildM: [12, 'months', 6, 18], noxMg: [190, 'mg/Nm³ NOx at 15 % O₂, without SCR', 94, 190] });
+// Work package 36 (OPEN-QUESTIONS 263, 268): high-speed gas gensets, 2–4.5 MW, containerised. Running costs, life, footprint
+// and minimum load as the medium-speed engines (judgement: the research gives none apart).
+tech('gasRecipHs', { name: 'Gas engines, high-speed (2–4.5 MW units)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'gasEngine', verify: 'Research of November 2026 (generation-equipment-2026-11.md); vendor data' }, {
+  capexPerKW: [1650, '€/kW', 720, 2015], fomPerKW: [9.75, '€/kW/yr (2015 €)', 7, 20], vomPerMWh: [5.4, '€/MWh (2015 €)', 4, 12], eff: [0.44, 'electrical efficiency (LHV)', 0.43, 0.47],
+  msl: [0.3, 'min stable load fraction', 0.2, 0.5], unitMW: [3, 'MW', 2, 4.5], life: [25, 'yr', 20, 30], m2PerMW: [200, 'm²/MWe', 120, 300],
+  stackM: [12, 'm', 8, 25], procM: [24, 'months', 18, 30], buildM: [6, 'months', 3, 9], noxMg: [190, 'mg/Nm³ NOx at 15 % O₂, without SCR', 94, 190] });
+tech('gasTurbine', { name: 'Gas turbines, aeroderivative or industrial (17–60 MW units)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'turbine', verify: 'Danish Energy Agency Technology Catalogue; vendor data' }, {
   capexPerKW: [1450, '€/kW', 750, 1650], fomPerKW: [12, '€/kW/yr', 8, 16], vomPerMWh: [6, '€/MWh', 4, 9], eff: [0.38, 'electrical efficiency (LHV)', 0.33, 0.42],
   msl: [0.4, 'min stable load fraction', 0.3, 0.5], unitMW: [30, 'MW', 10, 50], life: [25, 'yr', 20, 30], m2PerMW: [120, 'm²/MWe', 80, 200],
-  stackM: [30, 'm', 25, 40], procM: [12, 'months', 9, 24], buildM: [6, 'months', 4, 9] });
-tech('chp', { name: 'Gas CHP / trigeneration', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, verify: 'Vendor data; Danish Energy Agency Technology Catalogue' }, {
+  stackM: [30, 'm', 25, 40], procM: [12, 'months', 9, 24], buildM: [6, 'months', 4, 9], noxMg: [31, 'mg/Nm³ NOx at 15 % O₂, without SCR', 18, 51] });
+// Work package 36 (OPEN-QUESTIONS 263, 268): heavy-duty turbines in combined cycle, firm plant only. Running costs, life,
+// footprint and stack are judgement (the research gives cost, size, efficiency and delivery only).
+tech('gasTurbineCc', { name: 'Gas turbines, heavy-duty combined cycle (90 MW and above)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'turbine', firmOnly: true, verify: 'Research of November 2026 (generation-equipment-2026-11.md); vendor data' }, {
+  capexPerKW: [2150, '€/kW', 1800, 2700], fomPerKW: [20, '€/kW/yr', 15, 30], vomPerMWh: [4, '€/MWh', 3, 6], eff: [0.57, 'electrical efficiency (LHV)', 0.5, 0.62],
+  msl: [0.4, 'min stable load fraction', 0.3, 0.5], unitMW: [150, 'MW', 88, 593], life: [30, 'yr', 25, 35], m2PerMW: [150, 'm²/MWe', 100, 250],
+  stackM: [40, 'm', 30, 60], procM: [48, 'months', 36, 72], buildM: [24, 'months', 18, 36], noxMg: [31, 'mg/Nm³ NOx at 15 % O₂, without SCR', 18, 51] });
+tech('chp', { name: 'Gas CHP / trigeneration', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'gasEngine', verify: 'Vendor data; Danish Energy Agency Technology Catalogue' }, {
   capexPerKW: [1300, '€/kW', 1100, 1600], fomPerKW: [20, '€/kW/yr', 15, 28], vomPerMWh: [10, '€/MWh', 7, 14], eff: [0.42, 'electrical efficiency (LHV)', 0.38, 0.46],
   heatToPower: [1.0, 'MWth recoverable per MWe', 0.8, 1.2], absorptionCOP: [0.7, 'COP', 0.6, 0.8], msl: [0.4, 'min stable load fraction', 0.3, 0.5],
   unitMW: [4.5, 'MW', 2, 10], life: [20, 'yr', 15, 25], m2PerMW: [280, 'm²/MWe (recip + 40 %)', 170, 420], stackM: [25, 'm', 20, 30],
   sizeFraction: [1.0, 'fraction of average facility load', 0.5, 1.0],
-  procM: [12, 'months', 9, 18], buildM: [9, 'months', 6, 12] });
+  procM: [12, 'months', 9, 18], buildM: [9, 'months', 6, 12], noxMg: [190, 'mg/Nm³ NOx at 15 % O₂, without SCR', 94, 190] });
 tech('fuelCell', { name: 'Fuel cells (SOFC)', role: 'firm', maturity: 'Emerging', fuel: 'gas', combustion: false, verify: 'Vendor data' }, {
   capexPerKW: [2800, '€/kW', 2200, 3500], fomPerKW: [40, '€/kW/yr', 30, 60], vomPerMWh: [5, '€/MWh', 3, 8], eff: [0.55, 'electrical efficiency (LHV)', 0.5, 0.6],
   msl: [0.3, 'min stable load fraction', 0.2, 0.4], unitMW: [1, 'MW', 0.3, 2], life: [20, 'yr', 15, 25], stackLife: [7, 'yr', 5, 10], stackFraction: [0.25, 'fraction of capex', 0.2, 0.35],
   m2PerMW: [120, 'm²/MW', 60, 200], procM: [6, 'months', 4, 12], buildM: [3, 'months', 2, 6] });
-tech('dieselPrime', { name: 'HVO-diesel prime gensets', role: 'firm', maturity: 'Commercial', fuel: 'diesel', combustion: true, verify: 'Manufacturer datasheets' }, {
+tech('dieselPrime', { name: 'HVO-diesel prime gensets', role: 'firm', maturity: 'Commercial', fuel: 'diesel', combustion: true, noxKind: 'liquidEngine', verify: 'Manufacturer datasheets' }, {
   capexPerKW: [450, '€/kW', 350, 550], fomPerKW: [10, '€/kW/yr', 6, 14], vomPerMWh: [12, '€/MWh', 8, 16], eff: [0.40, 'electrical efficiency', 0.36, 0.43],
   msl: [0.3, 'min stable load fraction', 0.2, 0.4], unitMW: [2.75, 'MW', 2.5, 3.0], life: [15, 'yr', 10, 20], m2PerMW: [40, 'm²/MW', 28, 56],
-  stackM: [10, 'm', 8, 12], procM: [15, 'months', 12, 16], buildM: [3, 'months', 2, 6] });
-tech('rented', { name: 'Rented temporary generation (gas)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, verify: 'Rental vendor indications' }, {
+  stackM: [10, 'm', 8, 12], procM: [15, 'months', 12, 16], buildM: [3, 'months', 2, 6], noxMg: [750, 'mg/Nm³ NOx at 15 % O₂, without SCR', 500, 1000] });
+tech('rented', { name: 'Rented temporary generation (gas)', role: 'firm', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'gasEngine', verify: 'Rental vendor indications' }, {
   rentalPerKWMonth: [12, '€/kW/month', 8, 18], vomPerMWh: [10, '€/MWh', 6, 14], eff: [0.38, 'electrical efficiency', 0.34, 0.42],
   msl: [0.3, 'min stable load fraction', 0.2, 0.4], unitMW: [2, 'MW', 1, 3], m2PerMW: [150, 'm²/MW', 100, 250], stackM: [10, 'm', 8, 12],
-  procM: [2, 'months', 1, 4], buildM: [2, 'months', 1, 3] });
+  procM: [2, 'months', 1, 4], buildM: [2, 'months', 1, 3], noxMg: [190, 'mg/Nm³ NOx at 15 % O₂, without SCR', 94, 190] });
+// Work package 36 (OPEN-QUESTIONS 263, 266, 268): rented diesel/HVO sets of about 1 MW (Stage V); hire price as rented gas.
+tech('rentedHvo', { name: 'Rented temporary generation (HVO)', role: 'firm', maturity: 'Commercial', fuel: 'hvo', combustion: true, noxKind: 'liquidEngine', verify: 'Research of November 2026 (generation-equipment-2026-11.md); rental vendor indications' }, {
+  rentalPerKWMonth: [42, '€/kW/month', 12, 50], vomPerMWh: [10, '€/MWh', 6, 14], eff: [0.38, 'electrical efficiency', 0.35, 0.42],
+  msl: [0.3, 'min stable load fraction', 0.2, 0.4], unitMW: [1.0, 'MW', 0.455, 2], m2PerMW: [150, 'm²/MW', 100, 250], stackM: [10, 'm', 8, 12],
+  procM: [2, 'months', 1, 4], buildM: [2, 'months', 1, 3], noxMg: [750, 'mg/Nm³ NOx at 15 % O₂, without SCR', 500, 1000] });
 tech('smr', { name: 'Small modular reactor', role: 'firm', maturity: 'Nascent', fuel: 'nuclear', combustion: false, ownConsent: true, verify: 'Vendor and regulator publications' }, {
   capexPerKW: [8000, '€/kW', 7000, 13000], fomPerKW: [120, '€/kW/yr', 80, 160], vomPerMWh: [3, '€/MWh', 2, 5], fuelPerMWhE: [9, '€/MWh_e', 6, 12],
   msl: [0.5, 'min stable load fraction', 0.4, 0.7], unitMW: [80, 'MW', 50, 300], life: [60, 'yr', 40, 80], earliestYear: [2035, 'year', 2032, 2040],
@@ -451,6 +503,10 @@ tech('hydrogen', { name: 'Hydrogen gensets / fuel cells', role: 'firm', maturity
   procM: [18, 'months', 12, 30], buildM: [9, 'months', 6, 12] });
 // Rented plant is hired, not bought: paid by the month from a month before it is first needed (known issue 15).
 TECH.rented.lease = true;
+TECH.rentedHvo.lease = true;
+// Rented plant (gas or HVO, work package 36): hired by the month, temporary plant (buildability test 3).
+TECH.rented.rental = true;
+TECH.rentedHvo.rental = true;
 
 // Existing plant near the site, leased (work package 12, OPEN-QUESTIONS 78–82, 2026-10-24; known issue 12). One plant
 // per study, entered by the engineer in section 4 (inputs.existing). Its record is set from the inputs for every run
@@ -733,18 +789,18 @@ export function applyPlants(inputs) {
   return cands;
 }
 
-tech('backupDiesel', { name: 'Diesel standby gensets', role: 'backup', maturity: 'Commercial', fuel: 'diesel', combustion: true, verify: 'Manufacturer datasheets' }, {
+tech('backupDiesel', { name: 'Diesel standby gensets', role: 'backup', maturity: 'Commercial', fuel: 'diesel', combustion: true, noxKind: 'liquidEngine', verify: 'Manufacturer datasheets' }, {
   capexPerKW: [450, '€/kW', 350, 550], fomPerKW: [8, '€/kW/yr', 5, 12], unitMW: [2.75, 'MW', 2.5, 3.0], eff: [0.38, 'electrical efficiency', 0.35, 0.42],
   life: [25, 'yr', 20, 30], m2PerUnit: [100, 'm² per unit incl. access', 70, 140], stackM: [10, 'm', 8, 12],
-  procM: [15, 'months', 12, 16], buildM: [6, 'months', 3, 9] });
-tech('backupHvo', { name: 'HVO standby gensets', role: 'backup', maturity: 'Commercial', fuel: 'hvo', combustion: true, verify: 'Manufacturer datasheets' }, {
+  procM: [15, 'months', 12, 16], buildM: [6, 'months', 3, 9], noxMg: [750, 'mg/Nm³ NOx at 15 % O₂, without SCR', 500, 1000] });
+tech('backupHvo', { name: 'HVO standby gensets', role: 'backup', maturity: 'Commercial', fuel: 'hvo', combustion: true, noxKind: 'liquidEngine', verify: 'Manufacturer datasheets' }, {
   capexPerKW: [460, '€/kW', 360, 560], fomPerKW: [8, '€/kW/yr', 5, 12], unitMW: [2.75, 'MW', 2.5, 3.0], eff: [0.38, 'electrical efficiency', 0.35, 0.42],
   life: [25, 'yr', 20, 30], m2PerUnit: [100, 'm² per unit incl. access', 70, 140], stackM: [10, 'm', 8, 12],
-  procM: [15, 'months', 12, 16], buildM: [6, 'months', 3, 9] });
-tech('backupGas', { name: 'Gas standby gensets', role: 'backup', maturity: 'Commercial', fuel: 'gas', combustion: true, verify: 'Manufacturer datasheets' }, {
+  procM: [15, 'months', 12, 16], buildM: [6, 'months', 3, 9], noxMg: [750, 'mg/Nm³ NOx at 15 % O₂, without SCR', 500, 1000] });
+tech('backupGas', { name: 'Gas standby gensets', role: 'backup', maturity: 'Commercial', fuel: 'gas', combustion: true, noxKind: 'gasEngine', verify: 'Manufacturer datasheets' }, {
   capexPerKW: [550, '€/kW', 450, 700], fomPerKW: [9, '€/kW/yr', 6, 13], unitMW: [2.0, 'MW', 1.5, 2.5], eff: [0.40, 'electrical efficiency', 0.36, 0.43],
   life: [25, 'yr', 20, 30], m2PerUnit: [110, 'm² per unit incl. access', 80, 150], stackM: [10, 'm', 8, 12],
-  procM: [12, 'months', 9, 18], buildM: [6, 'months', 3, 9] });
+  procM: [12, 'months', 9, 18], buildM: [6, 'months', 3, 9], noxMg: [190, 'mg/Nm³ NOx at 15 % O₂, without SCR', 94, 190] });
 // Resilience reserve battery (UPS ride-through, walkthrough 2026-10-21): the battery energy only; the UPS electronics are
 // part of the electrical fit-out, outside the capex scope.
 tech('upsReserve', { name: 'Resilience reserve battery (UPS)', role: 'backup', maturity: 'Commercial', verify: 'UPS battery cabinet vendor pricing' }, {
@@ -793,6 +849,10 @@ for (const [id, value, reason] of [
   ['chp', 'uncertain', 'Gas CHP needs an IED permit with NOx limits and an air-quality assessment; the use of the heat helps the case'],
   ['rented', 'uncertain', 'Temporary gas generation running for months counts towards the installation and its permit; regulators increasingly scrutinise long-running temporary plant'],
   ['dieselPrime', 'unlikely', 'Diesel or HVO engines running as prime power in normal operation are unlikely to be consented under air-quality rules in most of Europe'],
+  // Work package 36 (Claude's reading, OPEN-QUESTIONS 299): each new class as the class it was split from.
+  ['gasRecipHs', 'uncertain', 'High-speed gas engines running in normal operation need an IED permit with NOx limits and an air-quality assessment; consentable on many sites but site-specific (as the medium-speed engines)'],
+  ['gasTurbineCc', 'uncertain', 'A combined-cycle plant is a large combustion plant: an IED permit with BAT NOx levels (selective catalytic reduction is usual) and an air-quality assessment; consentable on many sites but site-specific'],
+  ['rentedHvo', 'unlikely', 'Rented diesel or HVO sets running as bridging power for months are diesel engines in normal operation, unlikely to be consented under air-quality rules in most of Europe (as HVO-diesel prime)'],
   ['hydrogen', 'uncertain', 'Hydrogen storage above the Seveso threshold adds a major-accident regime and separation distances; few precedents at data centres'],
   ['backup', 'likely', 'Standby gensets tested a few hours a year are routinely permitted at data centres, although they bring the site under the IED'],
 ]) {
@@ -1031,6 +1091,105 @@ if (!LEGACY_ENGINE) {
     Object.assign(REGISTRY[path], { value, low, high, note });
     applySource(REGISTRY[path], src);
   }
+}
+// Work package 36 (owner 2026-11-13, OPEN-QUESTIONS 266, 268): the equipment figures of the research of November 2026
+// (docs/research/generation-equipment-2026-11.md). The central values are the owner's; the low and high values are
+// Claude's, from the research. They replace the realism rebuild's lead times where both set one (gas engines 21 months,
+// turbines 40, fuel cells 12 + 5): the owner approved these on 2026-11-13, after the rebuild.
+{
+  const O = 'Owner 2026-11-13 (OPEN-QUESTIONS 268).';
+  const EQ = [
+    // [path, value, low, high, source, note, new class (always applied)]
+    ['tech.gasRecipHs.capexPerKW', 1650, 720, 2015, SRC.eqEngines, `${O} About US$1,836/kW, between RaboResearch's US$1,700–2,000 and EIA's US$2,240; the US$800–1,200 of an earlier source kept as the low end (the sources conflict).`, true],
+    ['tech.gasRecipHs.unitMW', 3, 2, 4.5, SRC.eqEngines, `${O} High-speed gensets of 2.3–4.5 MWe at 50 Hz (Jenbacher J620/J624, Cat G3520, mtu 20V4000 GS, MWM TCG 3020).`, true],
+    ['tech.gasRecipHs.eff', 0.44, 0.43, 0.47, SRC.eqEngines, `${O} 43–47 % (LHV) at 50 Hz, full load.`, true],
+    ['tech.gasRecipHs.procM', 24, 18, 30, SRC.eqEngines, `${O} Planning assumption 18–30 months order to delivery for containerised gensets (derived from the 2026 orders).`, true],
+    ['tech.gasRecipHs.buildM', 6, 3, 9, SRC.eqEngines, `${O} Containerised units: installation and commissioning.`, true],
+    ['tech.gasRecip.capexPerKW', 1650, 720, 2015, SRC.eqEngines, `${O} As the high-speed engines (no separate figure published). Was €900.`],
+    ['tech.gasRecip.unitMW', 12, 9.8, 20, SRC.eqEngines, `${O} Medium-speed engines of 9.8–20 MWe at 50 Hz (Wärtsilä 34SG 9.8, 31SG 11.8, 50SG 18.4; Jenbacher J920 10.6; Bergen B36:45 11.2–12.5; Everllence 51/60G about 20). Was 10 MW.`],
+    ['tech.gasRecip.eff', 0.48, 0.45, 0.52, SRC.eqEngines, `${O} 48.7–52 % (LHV) at full load; 48 % allows for part load. Was 45 % (Danish Energy Agency, 1–10 MWe engines).`],
+    ['tech.gasRecip.procM', 36, 24, 48, SRC.eqEngines, `${O} Orders of April 2026 deliver equipment in 2028, an order of June 2026 in 2029–30; planning assumption 24–48 months. Was 9 months (21 with the realism rebuild).`],
+    ['tech.gasTurbine.capexPerKW', 2050, 1350, 2250, SRC.eqTurbines, `${O} EIA AEO2026 aeroderivative US$2,275/kW = €2,045, rounded; used units US$1.5 m/MW = €1,350 as the low end, new US$2.5 m/MW = €2,250 as the high end. Was €1,450.`],
+    ['tech.gasTurbine.unitMW', 35, 17, 62, SRC.eqTurbines, `${O} 17–62 MWe at 50 Hz (GE LM2500XPRESS 34.5–36.3, Solar Titan 350 38, Siemens SGT-800 45–62). Was 30 MW.`],
+    ['tech.gasTurbine.eff', 0.38, 0.35, 0.41, SRC.eqTurbines, `${O} 36–41 % (LHV) in simple cycle at full load; 38 % allows for part load.`],
+    ['tech.gasTurbine.procM', 18, 12, 40, SRC.eqTurbines, `${O} 12–24 months new, refurbished about 12–15 months; the 40 months of the realism rebuild's source kept as the high end. Was 12 months (40 with the realism rebuild).`],
+    ['tech.gasTurbineCc.capexPerKW', 2150, 1800, 2700, SRC.eqCcgt, `${O} Combined cycle US$2,000–2,500/kW = €1,800–2,250; NextEra's CEO US$2,400/kW. Firm plant only.`, true],
+    ['tech.gasTurbineCc.unitMW', 150, 88, 593, SRC.eqCcgt, `${O} Heavy-duty units of 88–593 MWe (GE 6F.03 to 9HA.02); 150 MW is a small combined-cycle block.`, true],
+    ['tech.gasTurbineCc.eff', 0.57, 0.5, 0.62, SRC.eqCcgt, `${O} Above 64 % for large H-class blocks at full load; 57 % for a smaller block at part load. Taken as combined cycle because firm plant runs most of the year.`, true],
+    ['tech.gasTurbineCc.procM', 48, 36, 72, SRC.eqCcgt, `${O} Delivery around 2031 for orders of 2026 (Mitsubishi Power); about three years (GE Vernova); six years on average (Wood Mackenzie).`, true],
+    ['tech.gasTurbineCc.buildM', 24, 18, 36, SRC.eqCcgt, `${O} Combined-cycle construction (judgement within the research's range).`, true],
+    ['tech.fuelCell.capexPerKW', 2800, 2600, 3600, SRC.eqFuelCells, `${O} AEP contract about US$2,944/kW = €2,646; RaboResearch US$3,000–4,000/kW = €2,700–3,600.`],
+    ['tech.fuelCell.unitMW', 0.325, 0.325, 0.44, SRC.eqFuelCells, `${O} Bloom Energy Server 6.5, 325 kW. Was 1 MW.`],
+    ['tech.fuelCell.eff', 0.55, 0.53, 0.58, SRC.eqFuelCells, `${O} 65 % new falling to 53 % at the end of module life; a life average of about 53–58 % (LHV).`],
+    ['tech.fuelCell.procM', 6, 3, 12, SRC.eqFuelCells, `${O} "50 MW in 90 days, 100 MW in 120 days" once gas and permits are in place: a United States claim; no European deployment named, so it is flagged (OPEN-QUESTIONS 284 keeps the European allowance open). Was 6 months (12 with the realism rebuild).`],
+    ['tech.fuelCell.buildM', 3, 2, 6, SRC.eqFuelCells, `${O} See tech.fuelCell.procM. Was 3 months (5 with the realism rebuild).`],
+    ['tech.fuelCell.stackLife', 4, 3, 5, SRC.eqFuelCells, `${O} Median module life 4.9 years (2014–15 cohort); stack replacement every 3–5 years. Was 7 years.`],
+    ['tech.dieselPrime.capexPerKW', 900, 720, 1100, SRC.eqDiesel, `${O} About US$1,000/kW = €899 (one United States figure of unclear scope); US$800–1,000 in Tesla's comparison. Was €450.`],
+    ['tech.dieselPrime.unitMW', 2.5, 2.2, 2.7, SRC.eqDiesel, `${O} Data centre continuous rating 2.2–2.7 MWe per set at 50 Hz. Was 2.75 MW.`],
+    ['tech.dieselPrime.procM', 20, 12, 30, SRC.eqDiesel, `${O} 52–70 weeks from United States dealers, new Cummins orders into the second half of 2028; planning assumption 18–24 months or more. Was 15 months.`],
+    ['tech.backupDiesel.capexPerKW', 900, 720, 1100, SRC.eqDiesel, `${O} As HVO-diesel prime. Was €450.`],
+    ['tech.backupDiesel.unitMW', 2.5, 2.2, 2.7, SRC.eqDiesel, `${O} Sized on the data centre continuous rating, 2.2–2.7 MWe per set. Was 2.75 MW.`],
+    ['tech.backupDiesel.procM', 20, 12, 30, SRC.eqDiesel, `${O} As HVO-diesel prime. Was 15 months.`],
+    ['tech.backupHvo.capexPerKW', 910, 730, 1110, SRC.eqDiesel, `${O} As diesel standby sets plus HVO fuel handling (the earlier €10/kW difference kept). Was €460.`],
+    ['tech.backupHvo.unitMW', 2.5, 2.2, 2.7, SRC.eqDiesel, `${O} As diesel standby sets. Was 2.75 MW.`],
+    ['tech.backupHvo.procM', 20, 12, 30, SRC.eqDiesel, `${O} As diesel standby sets. Was 15 months.`],
+    ['tech.rented.rentalPerKWMonth', 42, 12, 50, SRC.eqRental, 'Owner 2026-11-13 (OPEN-QUESTIONS 266): a proxy that probably overstates the hire of modules (availability of a 200 MW emergency plant). Editable in the Equipment section. Was €12 (judgement, no source).'],
+    ['tech.rented.unitMW', 1.5, 1, 2, SRC.eqRental, `${O} Aggreko's 1.5 MW gas units. Was 2 MW.`],
+    ['tech.rentedHvo.rentalPerKWMonth', 42, 12, 50, SRC.eqRental, 'Owner 2026-11-13 (OPEN-QUESTIONS 266): as rented gas.', true],
+    ['tech.rentedHvo.unitMW', 1.0, 0.455, 2, SRC.eqRental, `${O} Aggreko 1 MW Stage V diesel/HVO sets; Cat rental units 455 kW–2 MW.`, true],
+    ['tech.bess.capexPerKWh', 120, 100, 180, SRC.eqBess, `${O} With €465/kW: €700k/MW at 2 hours and €945k/MW at 4 hours, against Modo's €700k and €935k for Germany. Was €125/kWh + €135/kW (BNEF Europe turnkey).`],
+    ['tech.bess.capexPerKW', 465, 300, 600, SRC.eqBess, `${O} See tech.bess.capexPerKWh. Was €135/kW.`],
+    ['tech.bess.procM', 12, 9, 18, SRC.eqBess, `${O} About 18 months to site in all: 12 months procurement and 6 construction. Was 9 months.`],
+  ];
+  for (const [path, value, low, high, src, note, always] of EQ) {
+    if (LEGACY_EQUIPMENT && !always) continue;
+    const [, id, k] = path.split('.');
+    TECH[id].p[k] = value;
+    Object.assign(REGISTRY[path], { value, low, high, note, basis: 'source' });
+    applySource(REGISTRY[path], src);
+  }
+}
+// NOx without clean-up by class (work package 36, OPEN-QUESTIONS 264): judgement from the research's conversions.
+for (const id of Object.keys(TECH)) {
+  const r = REGISTRY[`tech.${id}.noxMg`];
+  if (!r) continue;
+  Object.assign(r, { basis: 'judgement', note: TECH[id].noxKind === 'turbine' ? 'A 15 ppm dry low-NOx turbine emits about 31 mg/Nm³ (research of November 2026); 9–25 ppm gives the range.'
+    : TECH[id].noxKind === 'liquidEngine' ? 'About 2,000 mg/Nm³ at 5 % O₂ for an emissions-optimised diesel or HVO set (Environment Agency BAT guidance), ≈ 750 at 15 % O₂ (× 0.375).'
+      : 'The common "500 mg" tune at 5 % O₂ (Jenbacher Type 6 datasheet) ≈ 188 mg/Nm³ at 15 % O₂ (× 0.375); the "250 mg" tune gives about 94, at 1 point less efficiency.' });
+}
+// NOx limits and the hours below which they do not apply (work package 36, OPEN-QUESTIONS 264): the "needs SCR" flag only.
+export const NOX = {
+  exemptHours: rec('nox.exemptHours', 500, 'h/yr (three-year rolling average)', { dist: 'fixed', ref: '§15', src: SRC.mcpd500, note: 'Owner 2026-11-13 (OPEN-QUESTIONS 264): above this, plant carries the "needs SCR" flag where its NOx would exceed the limit. Member states may exempt plant that runs no more (MCPD Article 6).' }),
+  exemptHoursDE: rec('nox.exemptHoursDE', 300, 'h/yr, Germany', { dist: 'fixed', ref: '§15', src: SRC.bimschv, note: 'Owner 2026-11-13 (OPEN-QUESTIONS 264): Germany waives the engine NOx limit only below 300 h a year or for emergency-only operation.' }),
+  gasEngineMcp: rec('nox.limit.gasEngineMcp', 95, 'mg/Nm³ at 15 % O₂, new gas engines of 1–50 MWth (MCPD)', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'MCPD, new plant.' }),
+  gasEngineIed: rec('nox.limit.gasEngineIed', 75, 'mg/Nm³ at 15 % O₂, gas engines of 50 MWth or more (IED Annex V)', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'IED Annex V.' }),
+  liquidEngine: rec('nox.limit.liquidEngine', 190, 'mg/Nm³ at 15 % O₂, new diesel or gas-oil engines (MCPD)', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'MCPD, new plant. Used for every size: the research gives no figure for engines of 50 MWth or more (judgement).' }),
+  turbineMcp: rec('nox.limit.turbineMcp', 50, 'mg/Nm³ at 15 % O₂, gas turbines of 1–50 MWth', { dist: 'fixed', ref: '§15', basis: 'judgement', note: 'MCPD value for new gas turbines on natural gas (from the directive; not in the research).' }),
+  turbineLcp: rec('nox.limit.turbineLcp', 30, 'mg/Nm³ at 15 % O₂, yearly average, gas turbines above 50 MWth', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'Top of the 10–30 BAT range for new combined-cycle plant above 50 MWth (LCP BAT conclusions, Environment Agency Keadby assessment); a 15 ppm dry low-NOx turbine (about 31) misses it. The IED Annex V limit is 50.' }),
+};
+
+// The equipment classes the engineer can edit (work package 36, OPEN-QUESTIONS 267): every figure of each class, in the
+// Equipment section of the inputs (inputs.equipment = { class: { figure: value } }), folded shut by default. The engine
+// starts each run from these defaults and puts the engineer's figures on top (applyEquipment, called by buildContext);
+// a changed figure is flagged on every option that uses it (evaluate.js).
+export const EQUIPMENT_CLASSES = ['gasRecipHs', 'gasRecip', 'gasTurbine', 'gasTurbineCc', 'chp', 'fuelCell', 'dieselPrime', 'rented', 'rentedHvo', 'backupHvo', 'backupDiesel', 'backupGas', 'bess', 'smr', 'hydrogen'];
+export const EQUIPMENT_BASE = Object.fromEntries(EQUIPMENT_CLASSES.map((id) => [id, Object.freeze({ ...TECH[id].p })]));
+const finiteNum = (x) => x !== null && x !== undefined && x !== '' && typeof x !== 'boolean' && Number.isFinite(Number(x));
+// The engineer's figures that differ from the defaults: [{ id, k, value, def }].
+export function equipmentEdits(inputs) {
+  const eq = inputs && inputs.equipment && typeof inputs.equipment === 'object' ? inputs.equipment : {};
+  const out = [];
+  for (const id of EQUIPMENT_CLASSES) {
+    const e = eq[id];
+    if (!e || typeof e !== 'object') continue;
+    for (const [k, x] of Object.entries(e)) if (k in EQUIPMENT_BASE[id] && finiteNum(x) && Number(x) !== EQUIPMENT_BASE[id][k]) out.push({ id, k, value: Number(x), def: EQUIPMENT_BASE[id][k] });
+  }
+  return out;
+}
+// Sets every equipment class's figures for a run: the default, or the engineer's figure where one is entered.
+export function applyEquipment(inputs) {
+  for (const id of EQUIPMENT_CLASSES) Object.assign(TECH[id].p, EQUIPMENT_BASE[id]);
+  for (const e of equipmentEdits(inputs)) TECH[e.id].p[e.k] = e.value;
 }
 // Gas engine minimum stable load (owner 2026-11-07, OPEN-QUESTIONS 230): kept at 30 % as judgement.
 Object.assign(REGISTRY['tech.gasRecip.msl'], { basis: 'judgement', note: 'Owner 2026-11-07 (OPEN-QUESTIONS 230): 30 % kept as judgement, the lower end of the Danish Energy Agency\'s 30–50 % range; its central value 50 % shown for comparison.' });
@@ -1399,6 +1558,8 @@ export function buildDefaultInputs(opts = {}) {
   };
   // Technologies ticked into existence (work package 31, OPEN-QUESTIONS 181, 182).
   inputs.techs = rec('techs', LEGACY_ADDERS ? null : Object.fromEntries(TECH_TICKS.map(([k, , on]) => [k, on])), 'technologies ticked into the search', { basis: 'judgement', ref: '§8', note: 'Owner, 2026-11-07 (OPEN-QUESTIONS 181, 182): a starter set ticked (grid, backup gensets, on-site gas engines, solar, battery); every other technology one click away.' });
+  // The engineer's equipment figures (work package 36, OPEN-QUESTIONS 267): none by default.
+  inputs.equipment = rec('equipment', {}, 'the engineer\'s equipment figures { class: { figure: value } }', { basis: 'judgement', ref: '§6', note: 'Owner 2026-11-13 (OPEN-QUESTIONS 267): every figure of each equipment class can be changed in the Equipment section (folded shut by default); each shows its default and source, and a changed figure is flagged on every option that uses it as the engineer\'s value.' });
   // The engineer's comments on flags (work package 27, OPEN-QUESTIONS 170–176): applied after the run, no re-run.
   inputs.flagNotes = rec('flagNotes', { byOption: {}, byType: {} }, 'comments on flags { byOption, byType }', { basis: 'judgement', ref: '§15', note: 'None by default. A comment can mark a flag mitigated and lower its severity; a lowered permitting flag changes the deliverability score (OPEN-QUESTIONS 172–174).' });
   // Ireland's de-rating factors (work package 26, OPEN-QUESTIONS 213): the bundled T-4 table unless the engineer
@@ -1463,6 +1624,8 @@ export function normalizeInputs(inputs) {
   out.grid = { perMWInclude: false, perMWCharge: 'by country', lumpSumPerYear: 'by country', flatLoadDiscount: false, dcReducedRate: false, gbFeeInclude: false, gbFeePerMW: null, ...out.grid };
   out.ireland = { derating: {}, ...(out.ireland || {}) };
   out.flagNotes = { byOption: {}, byType: {}, ...(out.flagNotes || {}) };
+  // Inputs saved before work package 36 have no equipment figures: the defaults.
+  if (!out.equipment || typeof out.equipment !== 'object' || Array.isArray(out.equipment)) out.equipment = {};
   if (out.plants) { if (!Array.isArray(out.plants.renewables)) out.plants.renewables = []; if (!out.plants.renewEdits) out.plants.renewEdits = {}; }
   // Inputs saved before the weather work have none: the synthetic profile.
   if (!out.weather || typeof out.weather !== 'object') out.weather = { source: 'none' };

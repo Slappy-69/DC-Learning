@@ -35,7 +35,7 @@ const techName = (t) => (TECH[t] ? TECH[t].name : t);
 export const capexOf = (o, re) => ((o.eco && o.eco.capexLines) || []).filter((c) => re.test(c.item)).reduce((t, c) => t + c.amount, 0);
 // The largest yearly hire of rented plant in the option's ledger (real terms).
 export const hirePerYear = (o) => Math.max(0, ...((o.eco && o.eco.ledger) || []).map((y) => y.rental || 0));
-const GAS_TECH = new Set(['gasRecip', 'gasTurbine', 'chp', 'fuelCell', 'rented', 'backupGas']);
+const GAS_TECH = new Set(['gasRecip', 'gasRecipHs', 'gasTurbine', 'gasTurbineCc', 'chp', 'fuelCell', 'rented', 'backupGas']);
 // Peak gas the option's running plant can burn (MW thermal): each plant's MW × its fuel per MWh from the dispatch.
 export function gasNeed(o) {
   const sz = o.sizing || {};
@@ -106,7 +106,7 @@ export function recommendations(run, opts = {}) {
   if (br && br.mw > 0 && g && g.temporary && g.temporary.months > 0) {
     const permit = br.permitRegimes && br.permitRegimes.length ? ` It needs ${br.permitRegimes.length === 1 ? 'a permit' : 'permits'} under ${listText(br.permitRegimes)}; the programme allows ${plural(br.permitM || 0, 'month')} for ${br.permitRegimes.length === 1 ? 'it' : 'them'}.` : '';
     const after = { remove: 'removed when the grid is ready', backup: 'kept as the campus backup', prime: 'kept running as prime power', split: 'kept for the permanent shortfall, the rest as backup', gridServices: 'kept for grid services' }[L.v.C3] || '';
-    const hire = br.tech === 'rented' ? hirePerYear(L) : 0;
+    const hire = TECH[br.tech] && TECH[br.tech].rental ? hirePerYear(L) : 0;
     const bought = capexOf(L, /\((bridging|retained as backup)\)$/);
     const budget = hire > 0 ? ` Budget about ${money(hire, 2)} a year of hire while it runs, with fuel and carbon on top.` : bought > 0 ? ` Budget about ${money(bought, 2)} of capex for it, with fuel and carbon on top.` : '';
     add('bridge', `**Secure the bridging plant now.** ${sig(br.mw, 3)} MW of ${techName(br.tech).toLowerCase()}${br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : ''}, needed from ${monthText(start, g.temporary.firstMonth)} for ${plural(g.temporary.months, 'month')} until the grid carries the design load${g.fullGridMonth != null ? ` (${monthText(start, g.fullGridMonth)})` : ''}${after ? `, then ${after}` : ''}.${budget}${permit}`);

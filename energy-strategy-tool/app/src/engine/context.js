@@ -4,7 +4,7 @@
 import { LEGACY_ADDERS } from './defaults.js';
 import { CONDITIONAL_RATE, researchedAdder, gridChargeData, GB_RESIDUAL, FLAT_LOAD_MWH_PER_MW, DE_DISCOUNT } from './countryrules.js';
 import { applyWeather } from './weather.js';
-import { COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, plantOf, PLANT_DEFAULTS } from './defaults.js';
+import { COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, PLANT_DEFAULTS } from './defaults.js';
 import { parsePlantValue, isTakeover } from './plants.js';
 import { getProfiles, pueProfile, nearestCountry, H } from './profiles.js';
 import { monthsBetween, yearOf, parseYM } from './dates.js';
@@ -177,6 +177,8 @@ export function buildContext(inputs, opts = {}) {
   const gridFullM0 = inputs.grid.fullDate ? monthOf(inputs, inputs.grid.fullDate) : 0;
   const needM = Math.max(phaseMs.length ? Math.max(...phaseMs) + (inputs.load.rampMonths || 0) : 0, Number.isFinite(gridFullM0) ? gridFullM0 : 0) + 12;
   const nMonthsTimeline = Math.max(inputs.settings.timelineMonths, Math.ceil(needM / 12) * 12);
+  // The equipment figures (work package 36, OPEN-QUESTIONS 267): the defaults with the engineer's figures on top.
+  applyEquipment(inputs);
   // Existing plant near the site (work package 12): its technology record follows this run's inputs.
   const existing = applyExistingPlant(inputs, (d) => monthOf(inputs, d));
   // Existing gas plants from the bundled list (work package 19): their technology records follow this run's inputs.

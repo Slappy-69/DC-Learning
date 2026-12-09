@@ -152,7 +152,7 @@ export const RULES = [
   // settings.realism on; each one is counted in the generation summary like the rules above.
   { id: 'R1', name: '(R1) Rented generation is temporary plant',
     detail: 'C2 = Rented generation is generated only as a bridge that leaves when the grid arrives (C1 = Bridge with C3 = Remove): never for an islanded campus, and never kept as backup, as prime or in part. Before, the leading option at Pego kept 110 rented sets for 20 years.',
-    fails: (v, inputs) => realismOn(inputs) && v.C2 === 'rented' && (v.C1 === 'islanded' || (v.C1 === 'bridge' && v.C3 !== 'remove')) },
+    fails: (v, inputs) => realismOn(inputs) && (v.C2 === 'rented' || v.C2 === 'rentedHvo') && (v.C1 === 'islanded' || (v.C1 === 'bridge' && v.C3 !== 'remove')) },
   { id: 'R2', name: '(R2) The whole bridging plant is not kept running beside a top-up plant',
     detail: 'C3 = Retain as prime is not generated with a firm plant sized to the permanent shortfall (C4 sizing = Permanent shortfall): two plants would cover the same shortfall, and one of them would stand idle in a running role.',
     fails: (v, inputs) => realismOn(inputs) && v.C1 === 'bridge' && v.C3 === 'prime' && v.C4 !== 'none' && v.C4s === 'shortfall' },

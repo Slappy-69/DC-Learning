@@ -17,6 +17,7 @@ import { PLANT_SOURCE } from './plants.js';
 import { utilitiesText } from './utilities.js';
 import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
 import { plantCandidates, PLANT_DEFAULTS } from './defaults.js';
+import { equipmentFlags } from './equipment.js';
 
 const PERMIT_NOTE = 'Screening flag, not a permitting determination.';
 const PROXY_NOTE = 'EU threshold used as a proxy; national equivalent not checked by this tool.';
@@ -677,7 +678,7 @@ export function resilience(ctx, v, sz) {
   const fuelFirm = firmMW - bessMW;
   let autonomyH;
   if (fuelFirm + 1e-9 >= crit && sz.backup.tech && TECH[sz.backup.tech].fuel !== 'gas') autonomyH = sz.backup.autonomyH;
-  else if (fuelFirm + 1e-9 >= crit && v.C5 === 'retained' && bridgeRetained && TECH[sz.bridge.tech].fuel === 'diesel') autonomyH = sz.backup.autonomyH;
+  else if (fuelFirm + 1e-9 >= crit && v.C5 === 'retained' && bridgeRetained && ['diesel', 'hvo'].includes(TECH[sz.bridge.tech].fuel)) autonomyH = sz.backup.autonomyH;
   else if (fuelFirm + 1e-9 >= crit && gasDependent) autonomyH = Infinity;
   else autonomyH = bessMW > 0 && crit > 0 ? (sz.storage.mwh + sz.backup.bessMWh) / crit : 0;
   const autOK = autonomyH + 1e-9 >= req.autonomyH;
@@ -919,6 +920,9 @@ export function optionFlags(ctx, v, sz, disp, ttp, eco, carb, res) {
   if (fee) flags.push(flag('grid-gb-fee', 'minor', 'Grid', fee.applies
     ? `Data Centre Commitment Fee: €${Math.round(fee.perMW).toLocaleString('en-GB')} per MW × ${Math.round(fee.mw)} MW = €${(fee.deposit / 1e6).toFixed(1)} m paid on day 1, returned stage by stage as the grid capacity comes (cost: the money tied up, €${(fee.pvCost / 1e6).toFixed(1)} m at the discount rate). ${GB_FEE.source}. Ofgem's text returns the deposit at energisation in one sum; stage-by-stage return is not confirmed (OPEN-QUESTIONS 208)`
     : fee.reason, { value: fee.pvCost || 0 }));
+  // Equipment (work package 36, OPEN-QUESTIONS 264, 265, 267, 268): needs SCR, step loads, fuel cells in Europe, the
+  // engineer's equipment figures. Flags only.
+  flags.push(...equipmentFlags(ctx, v, sz, disp, flag));
   // Site fit flags come from the layout (sitefit.js) and are added in the flags stage of the run.
   return flags;
 }

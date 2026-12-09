@@ -48,8 +48,8 @@ export function fuelAvailMonth(ctx, fuel) {
   return 0;
 }
 
-const BRIDGE_TECH = { gasRecip: 'gasRecip', gasTurbine: 'gasTurbine', fuelCell: 'fuelCell', dieselPrime: 'dieselPrime', rented: 'rented', existing: 'existing' };
-const PRIME_TECH = { chp: 'chp', gasRecip: 'gasRecip', gasTurbine: 'gasTurbine', fuelCell: 'fuelCell', smr: 'smr', hydrogen: 'hydrogen', existing: 'existing' };
+const BRIDGE_TECH = { gasRecip: 'gasRecip', gasRecipHs: 'gasRecipHs', gasTurbine: 'gasTurbine', fuelCell: 'fuelCell', dieselPrime: 'dieselPrime', rented: 'rented', rentedHvo: 'rentedHvo', existing: 'existing' };
+const PRIME_TECH = { chp: 'chp', gasRecip: 'gasRecip', gasRecipHs: 'gasRecipHs', gasTurbine: 'gasTurbine', gasTurbineCc: 'gasTurbineCc', fuelCell: 'fuelCell', smr: 'smr', hydrogen: 'hydrogen', existing: 'existing' };
 // Existing plant (work package 12): exactly the units entered, no redundancy added. A plant from the bundled list
 // (work package 19, capUnits): the units the need takes, up to the plant's units, no redundancy added.
 const fixedNote = (t) => (!t.existingPlant ? '' : t.capUnits
@@ -324,7 +324,7 @@ function sizeOn(ctx, v, hint = null) {
           bridge.mw = bridge.units * t.p.unitMW;
           sentences.push(`Bought in step with the buildings: ${bridgingUnits} units for bridging, then ${cumUnitsByPhase.map((u, k) => `${Math.max(0, u - Math.max(bridgingUnits, k ? cumUnitsByPhase[k - 1] : 0))} with building ${k + 1}`).filter((x) => !x.startsWith('0 ')).join(', ') || 'none later'}.`);
         }
-        if (t.fuel === 'diesel') {
+        if (t.fuel === 'diesel' || t.fuel === 'hvo') {
           const fs = TECH.fuelStorage.p;
           backup.fuelM3 = Math.max(0, criticalMW * req.autonomyH * fs.dieselLPerKWh - fs.bellyTankM3);
           backup.autonomyH = req.autonomyH;
@@ -564,7 +564,7 @@ function sizeOn(ctx, v, hint = null) {
     if (need != null) {
       const hire = Math.max(bridge.availMonth, need - lead);
       if (hire > bridge.availMonth) {
-        sentences.push(bridge.tech === 'rented'
+        sentences.push(TECH[bridge.tech] && TECH[bridge.tech].rental
           ? `Rented generation could be on site from month ${bridge.availMonth}; it is hired from month ${hire}, ${leadTxt} before it is first needed (month ${need}).`
           : `${TECH[bridge.tech].name} could be available from month ${bridge.availMonth}; the ${TECH[bridge.tech].bought ? 'purchase' : 'lease'} starts in month ${hire}, ${leadTxt} before it is first needed (month ${need}).`);
         bridge.earliestMonth = bridge.availMonth;

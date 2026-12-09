@@ -484,17 +484,17 @@ export async function realismTests(test, ctxRuns) {
     const nb = evaluateOption(ctx, vNoBridge, { skipLayout: true });
     assert.ok(!nb.sz.bridge && nb.sz.bridgeDropped && nb.sz.bridgeDropped.reason === 'none');
     const nbName = optionName(nb.v, nb.sz);
-    assert.ok(/^Grid \(no bridge needed\) · /.test(nbName) && !/gas recips/i.test(nbName), nbName);
+    assert.ok(/^Grid \(no bridge needed\) · /.test(nbName) && !/medium-speed gas engines/i.test(nbName), nbName);
     assert.ok(near(nb.eco.lcoe, et.eco.lcoe), 'the same figures as the plain grid option');
     assert.equal(supplyKey({ v: nb.v, sizing: nb.sz }), supplyKey({ v: et.v, sizing: et.sz }), 'one strategy');
     const vTop = find(gen, (x) => plain(x) && x.C1 === 'wait' && x.C4 === 'gasRecip' && x.C4s === 'shortfall' && x.C21 === TK);
     const tp = evaluateOption(ctx, vTop, { skipLayout: true });
-    assert.ok(!tp.sz.prime && tp.sz.topUpDropped && !/top-up/.test(optionName(tp.v, tp.sz)) && /Gas recips top-up/.test(optionName(vTop, null)), optionName(tp.v, tp.sz));
+    assert.ok(!tp.sz.prime && tp.sz.topUpDropped && !/top-up/.test(optionName(tp.v, tp.sz)) && /Medium-speed gas engines top-up/.test(optionName(vTop, null)), optionName(tp.v, tp.sz));
     assert.ok(tp.sz.sentences.some((x) => /no permanent shortfall on this option's grid/.test(x)));
     assert.equal(supplyKey({ v: tp.v, sizing: tp.sz }), supplyKey({ v: et.v, sizing: et.sz }));
     const vTop0 = find(gen, (x) => plain(x) && x.C1 === 'wait' && x.C4 === 'gasRecip' && x.C4s === 'shortfall' && x.C21 === 'none');
     const tp0 = evaluateOption(ctx, vTop0, { skipLayout: true });
-    assert.ok(tp0.sz.prime && tp0.sz.prime.units > 0 && /Gas recips top-up/.test(optionName(tp0.v, tp0.sz)), 'without the takeover the shortfall stands and the top-up is bought');
+    assert.ok(tp0.sz.prime && tp0.sz.prime.units > 0 && /Medium-speed gas engines top-up/.test(optionName(tp0.v, tp0.sz)), 'without the takeover the shortfall stands and the top-up is bought');
     out.push(`"${nbName.split(' · ')[0]}" and no top-up beside a connection that covers the load`);
     // A run: the standby wait, the fallback card.
     const r = runModel(eem());

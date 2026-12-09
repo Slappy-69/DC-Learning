@@ -104,7 +104,7 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   }
 
   // 3. Rented generation is temporary plant.
-  if (bridge && bridge.tech === 'rented') {
+  if (bridge && TECH[bridge.tech] && TECH[bridge.tech].rental) {
     const end = v.C1 === 'islanded' || v.C3 !== 'remove' ? inputs.economics.periodYears * 12 : sz.T;
     const months = Math.max(0, end - bridge.availMonth);
     if (months > req.rentalUnlikelyM) U('rental-long', `Rented generation stays on site for ${months} months (${(months / 12).toFixed(1)} years): rented sets are temporary plant; longer than ${req.rentalUnlikelyM} months is treated as unlikely`);
@@ -120,7 +120,7 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
 
   // 4. Number of running units.
   // Engines and turbines the campus owns (rented sets and fuel-cell modules are built to be many).
-  const counted = [prime, bridge].filter((p) => onSite(p) && TECH[p.tech].combustion && p.tech !== 'rented');
+  const counted = [prime, bridge].filter((p) => onSite(p) && TECH[p.tech].combustion && !TECH[p.tech].rental);
   const units = counted.reduce((a, p) => a + (p.units || 0), 0);
   if (units > req.unitCountCondition) C('unit-count', `${units} engines or turbines on site (${counted.map((p) => `${p.units} × ${p.unitMW} MW ${TECH[p.tech].name}`).join(', ')}): a plant of more than ${req.unitCountCondition} units is rare`);
 

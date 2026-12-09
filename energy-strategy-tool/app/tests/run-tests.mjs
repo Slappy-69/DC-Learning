@@ -104,6 +104,7 @@ import { realismTests } from './realism-tests.mjs';
 import { resolveTests } from './resolve-tests.mjs';
 import { correctnessTests } from './correctness-tests.mjs';
 import { visualReworkTests } from './visual-rework-tests.mjs';
+import { equipmentTests } from './equipment-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1346,6 +1347,8 @@ await resolveTests(test);
 // 83 onwards. Work package 41: correctness fixes from the numbers audit and the realism review (tests/correctness-tests.mjs).
 await correctnessTests(test, siteRuns);
 await visualReworkTests(test, siteRuns);
+// 96 onwards. Work package 36: equipment classes, the engineer's equipment figures and the catalogue (tests/equipment-tests.mjs).
+await equipmentTests(test, siteRuns);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

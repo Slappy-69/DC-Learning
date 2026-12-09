@@ -8,7 +8,7 @@ import { contractLimit } from '../engine/context.js';
 import { parsePlantValue } from '../engine/plants.js';
 
 // Short names of the firm plant (the phasing chart's blocks, the cards' supply bar).
-export const SHORT = { gasRecip: 'Gas engines', gasTurbine: 'Gas turbines', chp: 'Gas CHP', fuelCell: 'Fuel cells', dieselPrime: 'HVO-diesel gensets', rented: 'Rented gas generation', smr: 'SMR', hydrogen: 'Hydrogen plant' };
+export const SHORT = { gasRecip: 'Medium-speed gas engines', gasRecipHs: 'High-speed gas engines', gasTurbine: 'Aeroderivative turbines', gasTurbineCc: 'Combined-cycle turbines', chp: 'Gas CHP', fuelCell: 'Fuel cells', dieselPrime: 'HVO-diesel gensets', rented: 'Rented gas generation', rentedHvo: 'Rented HVO generation', smr: 'SMR', hydrogen: 'Hydrogen plant' };
 const STANDBY = { backupHvo: 'HVO', backupDiesel: 'diesel', backupGas: 'gas' };
 export const techShort = (t) => SHORT[t] || (TECH[t] ? TECH[t].name : String(t));
 export const sourceOf = (t) => SOURCE_OF_TECH[t] || 'gas';
