@@ -148,11 +148,11 @@ Selecting an option's name opens its detail. It is the most useful single view i
 
 **At the top:** the rank (of how many options), whether another option dominates it, the strategy in bold and the variant beside it, the score, **Add to compare**, **Dispatch ▸** and **Close**; the status marks (power adequacy, resilience, the IT powered and the tier with the realism rebuild on, late or on plan, major flags), each with its mark and its word; and **five key figures**: LCOE (with the other evaluation periods), capex (with its range), location-based carbon (with market-based), first power (with full load and building 1's planned date) and the hourly carbon-free share (with the PPA).
 
-**Section buttons:** Overview, Programme, Cost, Carbon and energy, Resilience and permitting, Sizing, Flags (with the number of flags), Defaults (with the number of assumed defaults) and Choices. Each opens its section and brings it into view.
+**Section buttons:** Overview, Programme, Cost, Carbon and energy, Resilience and permitting, Sizing, Equipment (since 9 December 2026), Flags (with the number of flags), Defaults (with the number of assumed defaults) and Choices. Each opens its section and brings it into view.
 
 **Overview:** *What it is*: where a steady year's energy comes from (one bar with GWh and shares) and the plant in the last month of the timeline, as on the cards; *What needs attention*: the major flags first, then the minor ones, the first sentence of each; *Score: how it is made up*: the four axis marks as bars, with the weights in use; and *Cost by evaluation period*.
 
-**The rest is one click away**, in eight folds that each say what they hold in one line. Their content is the detail of before, unchanged (below). With every fold closed the detail of the T1 leader is about 1,400 px tall; before, it was about 4,000 px.
+**The rest is one click away**, in nine folds (eight before 9 December 2026) that each say what they hold in one line. Their content is the detail of before, unchanged (below). With every fold closed the detail of the T1 leader is about 1,400 px tall; before, it was about 4,000 px.
 
 On the Trade-offs tab and in Compare the detail still opens under the chart or the table, with the same layout: there the chart keeps the keyboard.
 :::
@@ -187,6 +187,8 @@ The note under the table restates the capex scope: energy, backup, grid connecti
 ![The folds "Sizing" and "All flags" open for the T1 leader: the sizing sentences, and each flag with "Add comment".](img/s16-detail-c.png)
 
 **Sizing** (fold). Plain-English sentences, one per sizing step, each with the arithmetic. These are the quickest way to see why an option is the size it is (chapter 35 explains every rule).
+
+**Equipment** (fold; built 9 December 2026, work package 36). For each plant of the option (bridging, firm, standby gensets, battery), the three named models from the bundled catalogue (November 2026) that fit it best, with the units needed, the MW installed, the efficiency, the start time, the NOx without clean-up and why each is ranked where it is; and for rented plant the three rental providers that fit best for the site's country, with their unit sizes, a European data centre reference and any delivery claim. Models with no 50 Hz rating, standby sets that cannot start in 10 s or take the full load in one step, and running plant with a standby rating only are ruled out, each with its reason. The rest are ranked on the fewest spare MW, then efficiency for plant that runs most of the year, start time for standby and bridging plant, and NOx without SCR (OPEN-QUESTIONS 262, 299). **Advice only:** nothing in the option changes and nothing re-runs. No prices: the makers publish none per model.
 
 **All flags** (fold). Every flag, with its severity (major, minor or info), category and message (chapter 42), and "Add comment" for the engineer's comment.
 
@@ -414,7 +416,7 @@ The sections (OPEN-QUESTIONS 141 and 147, the owner's answers of 2 November 2026
 | 5 · Energy and carbon over the years | Where the leader's energy comes from at full load; figure 5, energy by source each modelled year; figure 6, location-based carbon intensity each year of the evaluation period for the leader, the runner-up and waiting |
 | 6 · Permitting, land and resilience | The leader's resilience and adequacy, its major and minor flags by subject, each in one plain line (the full wording is in Appendix F), and the main issue of each other strategy. Land fit is not checked (Site tab, Beta) |
 | 7 · How robust is the answer? | What would change the answer and the confidence (from the summary); the tornado (figure 7 and its table), the breakevens and the Monte Carlo when they were run for this run |
-| 8 · Recommendations | A numbered list written by fixed rules from the run's figures (below) |
+| 8 · Recommendations | A numbered list written by fixed rules from the run's figures (below); since 9 December 2026, the named models that fit the leader's plant best and, for rented plant, the rental providers (advice only; chapter 23) |
 | 9 · Limits of this report and what to do next | The guardrail, the defaults, the weather, the Site tab, what is not modelled or not run |
 | Appendix A · Inputs | The inputs that apply to this run, by plain name, with "Entered", "Entered (required)" or "Default" and its basis; the gas plants near the site; the technology choices generated. The study file keeps every input |
 | Appendix B · Defaults used | How many inputs and registry records are defaults, and the key inputs the leader takes from them |

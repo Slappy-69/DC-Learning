@@ -320,20 +320,28 @@ Lithium-ion batteries in containers. Sized as a share of the design load (25 or 
 
 "Firm" means it can run whenever needed, unlike solar and wind.
 
-- **Gas reciprocating engines** ("recips"): large gas engines, 4.5 MW units by default, 44 % efficient. Quick to start; good for bridging.
-- **Gas turbines**: open-cycle or aeroderivative, 30 MW units, 38 % efficient.
+::: {.callout .built}
+**Built 2026-12-09 (work package 36, branch `feature/packages-36-42`, not merged).** The engine and turbine classes are split, the figures come from the research of November 2026 (chapter 50), every figure can be changed in section 8 of the inputs (chapter 20), and the option detail suggests named models (chapter 23).
+:::
+
+- **Gas engines, medium-speed** (the earlier "gas recips"): 12 MW units by default (Wärtsilä 34SG and 31SG, Jenbacher J920, Bergen B36:45), 48 % efficient, €1,650/kW, 36 months to order and 12 to build.
+- **Gas engines, high-speed**: containerised gensets of 2–4.5 MW (3 MW by default; Jenbacher J620 and J624, Caterpillar G3520, mtu 20V4000), 44 % efficient, €1,650/kW, 24 + 6 months. Quick to start; good for bridging.
+- **Gas turbines, aeroderivative or industrial**: 35 MW units (17–62 MW), 38 % efficient, €2,050/kW, 18 + 6 months.
+- **Gas turbines, heavy-duty combined cycle**: 150 MW blocks and more, 57 % efficient, €2,150/kW, 48 + 24 months. Firm plant only, never bridging; off by default (tick it in section 7).
 - **Gas CHP / trigeneration**: gas engines whose waste heat drives absorption chillers, displacing some electric cooling. The tool credits the cooling they displace.
-- **Fuel cells (SOFC)**: solid oxide fuel cells running on natural gas, 55 % efficient, with stacks replaced every 7 years. Emerging.
-- **HVO-diesel prime gensets**: diesel-type gensets run as a main supply on HVO. Flagged.
-- **Rented temporary generation**: hired gas gensets, paid for by the month; quick to deploy.
+- **Fuel cells (SOFC)**: solid oxide fuel cells running on natural gas, 325 kW modules, 55 % efficient, with stacks replaced every 4 years. Emerging. The maker's "50 MW in 90 days" is a United States claim: no European data centre deployment was named in October 2026, and each option with fuel cells says so.
+- **HVO-diesel prime gensets**: diesel-type gensets of 2.5 MW run as a main supply on HVO. Flagged.
+- **Rented generation, gas and HVO**: hired sets of 1.5 MW (gas) or 1 MW (HVO), paid for by the month (€42 per kW a month by default, from ESB's emergency generation contract in Dublin; change it in section 8); quick to deploy. Rented HVO is diesel plant that runs, flagged as HVO-diesel prime.
 - **Small modular reactor (SMR)**: nascent; placed off site by default; not available before 2035 in the defaults.
 - **Hydrogen gensets / fuel cells**: nascent; need a hydrogen supply (off by default) and large separation distances.
 
-When chosen as the site's main ("prime") supply, any of these is sized to the site's average facility load in the steady-state year. Each firm plant has a **minimum stable load**: below it, a unit cannot run steadily (30 % of rating for recips, for example).
+**Flags for running plant** (flags only: no cost, no change to the ranking). Combustion plant that runs more than 500 hours a year (300 in Germany) and whose NOx without clean-up is above the limit for its size is flagged "Needs SCR" (selective catalytic reduction). Gas engines, turbines and fuel cells whose batteries are below 30 % of the plant's MW are flagged: AI loads change in steps that such plant cannot follow alone.
+
+When chosen as the site's main ("prime") supply, any of these is sized to the site's average facility load in the steady-state year. Each firm plant has a **minimum stable load**: below it, a unit cannot run steadily (30 % of rating for gas engines, for example).
 
 ## Standby generators
 
-Diesel, HVO or gas gensets of 2.75 MW (2 MW for gas) installed only for backup. In the current version they do not take part in normal supply; they run only for testing (and that test fuel, cost and carbon is counted).
+Diesel, HVO or gas gensets of 2.5 MW (2 MW for gas; 2.75 MW before 9 December 2026) installed only for backup. In the current version they do not take part in normal supply; they run only for testing (and that test fuel, cost and carbon is counted).
 
 ## Bridging
 

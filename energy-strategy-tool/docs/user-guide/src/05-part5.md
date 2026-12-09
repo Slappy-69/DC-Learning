@@ -70,6 +70,25 @@ A check here is not a verification in the brief's sense. Values should be verifi
 | Genset fuel use | 0.26 L/kWh | 0.24–0.25 L/kWh at full load (3 MW unit) | Consistent (slightly cautious) |
 | SMR | €7,000/kW, 80 MW units, from 2035 | Darlington BWRX-300 (Canada): 300 MWe units, about CAD 17,400/kW (first unit about CAD 20,300/kW), first unit in service 2030; EIA 2025: $8,936/kW (2023 $) | **Updated (batch 2)**: €8,000/kW (EIA); 80 MW units and 2035 kept |
 
+## Equipment classes (research of November 2026; built 9 December 2026)
+
+The owner approved these figures on 13 November 2026 (OPEN-QUESTIONS 266 and 268); work package 36 put them in the program on 9 December 2026, each with its source, range and the label "sourced — not independently checked". Costs in US dollars were converted at the ECB rate of 1.1127 $/€ (11 November 2026). The table's earlier rows on gas engines, turbines, diesel sets and batteries show the values before this update. Every figure can be changed in section 8 of the inputs (chapter 20).
+
+| Class | Capex | Unit | Efficiency (LHV) | Months to order + build | Main sources |
+|---|---|---|---|---|---|
+| Gas engines, high-speed (new) | €1,650/kW (720–2,015) | 3 MW (2–4.5) | 44 % | 24 + 6 | RaboResearch US$1,700–2,000/kW; EIA US$2,240/kW; the 2026 orders |
+| Gas engines, medium-speed | €1,650/kW (was 900) | 12 MW (was 10) | 48 % (was 45) | 36 + 12 (was 9, 21 with the realism rebuild) | Wärtsilä, INNIO Jenbacher, Bergen datasheets; orders of April and June 2026 delivering in 2028–30 |
+| Gas turbines, aeroderivative or industrial | €2,050/kW (was 1,450) | 35 MW (was 30) | 38 % | 18 + 6 (was 12, 40 with the realism rebuild) | EIA AEO2026 aeroderivative US$2,275/kW; used units about US$1.5 m/MW |
+| Gas turbines, combined cycle (new; firm plant only) | €2,150/kW | 150 MW | 57 % | 48 + 24 | US$2,000–2,500/kW; Mitsubishi Power (delivery about 2031), GE Vernova, Wood Mackenzie |
+| Fuel cells (SOFC) | €2,800/kW | 0.325 MW (was 1) | 55 % | 6 + 3 (was 12 + 5 with the realism rebuild) | AEP contract about US$2,944/kW; Bloom Energy Server 6.5; a United States delivery claim, flagged |
+| HVO-diesel prime and standby gensets | €900/kW (HVO standby €910; was 450 / 460) | 2.5 MW (was 2.75) | 40 % prime, 38 % standby | 20 + 3 prime, 20 + 6 standby (was 15) | United States dealers 52–70 weeks; Cummins orders into 2028 |
+| Rented gas / rented HVO (new) | €42 per kW a month (was €12) | 1.5 MW / 1 MW | 38 % | 2 + 2 | ESB North Wall: 200 MW of temporary emergency generation for €508.7 m over five years |
+| Batteries | €120/kWh + €465/kW (was 125 + 135) | | 88 % | 12 + 6 (was 9) | Modo Energy, German installed costs at 2 and 4 hours |
+
+**NOx without clean-up** (judgement from the research's conversions, at 15 % O₂): gas engines about 190 mg/Nm³ (the common "500 mg" tune at 5 % O₂), turbines with dry low-NOx burners about 31, diesel and HVO sets about 750. **Limits used by the "Needs SCR" flag:** new gas engines 95 (MCPD), 75 at 50 MWth or more (IED Annex V); diesel engines 190 (MCPD); gas turbines 50 below 50 MWth (MCPD, judgement), 30 above (top of the BAT range); none applies below 500 hours a year (300 in Germany).
+
+**Weak points** (stated to the owner on 13 November 2026): the gas engine sources conflict (the market's US$1,700–2,000/kW against an earlier US$800–1,200, kept as the low end); the diesel figure rests on one United States figure of unclear scope; heavy-duty turbines are taken as combined cycle because firm plant runs most of the year; the rental price is a proxy that probably overstates the hire of modules. Left out until researched (OPEN-QUESTIONS 284): a European delivery allowance for fuel cells and a first-of-a-kind cost for the SMR.
+
 ## Fuels and emission factors
 
 | Default | App | Published | Status |

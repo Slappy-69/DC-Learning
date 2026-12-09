@@ -280,9 +280,9 @@ The table lists every choice, its values, and the values included by default (ma
 | Choice | Values (default in bold) |
 |---|---|
 | C1 Grid strategy | **Wait for grid**, **Bridge until grid**, **Islanded**, Grid + export |
-| C2 Bridging supply | **Gas recips**, Gas turbines, **Fuel cells**, HVO-diesel prime, BESS + solar only, **Rented temporary generation**, and **each nearby existing plant, leased and bought** (work package 19) |
+| C2 Bridging supply | **Medium-speed gas engines** (the earlier "Gas recips"), **High-speed gas engines**, Aeroderivative gas turbines, **Fuel cells**, HVO-diesel prime, BESS + solar only, **Rented gas generation**, **Rented HVO generation**, and **each nearby existing plant, leased and bought** (work package 19); the classes of work package 36 (9 December 2026), each one tick in the technology list |
 | C3 Bridging plant after grid arrives | **Remove**, **Retain as backup**, **Retain as prime**, **Retain for grid services**, **Keep shortfall share as prime, rest as backup** (built 23 October 2026; only with generating plant and a permanent shortfall) |
-| C4 Primary firm on-site generation | **None**, **Gas CHP-trigen**, Gas recips, **Fuel cells**, SMR, Hydrogen, and **each nearby existing plant, leased and bought** (work package 19) |
+| C4 Primary firm on-site generation | **None**, **Gas CHP-trigen**, Medium-speed gas engines, High-speed gas engines, Aeroderivative gas turbines, Combined-cycle gas turbines (only when ticked), **Fuel cells**, SMR, Hydrogen, and **each nearby existing plant, leased and bought** (work package 19) |
 | C4s Firm generation sizing | **Average load (baseload)**, **Permanent shortfall (top-up)**; the top-up only when the design load leaves a permanent shortfall, or islanded (built 23 October 2026) |
 | C5 Backup power technology | **Diesel gensets**, **HVO gensets**, Gas gensets, BESS-augmented UPS + reduced gensets, **Retained bridging plant**, None |
 | C5a Backup arrangement | **Per building**, **Pooled across the campus** (built 23 October 2026; not applicable with no backup or retained-plant backup) |
@@ -317,6 +317,15 @@ The table lists every choice, its values, and the values included by default (ma
 ::: {.callout .agreed}
 **Built 2 November 2026:** the cooling approach is gone; the engineer enters the annual and maximum PUE (chapter 6). **Agreed, not built yet:** the flexibility and battery choices are replaced by the parameters described in chapters 16 and 18.
 :::
+
+## Section 8: equipment figures (built 9 December 2026)
+
+Section 8, **Equipment**, is closed at first; its line says how many figures you have changed. Inside, each of the 15 equipment classes (two speeds of gas engine, two kinds of gas turbine, gas CHP, fuel cells, HVO-diesel prime, rented gas and HVO sets, three kinds of standby genset, batteries, SMR and hydrogen) is a closed fold. Opened, it lists every figure of the class: capital cost, operating costs, efficiency, minimum stable load, unit size, life, footprint, stack height, NOx without clean-up, procurement and construction months, and for rented plant the hire price. Each row shows your value (empty = the default), the default, its unit and its source, with the usual ring for a default not yet verified.
+
+Type a figure and press Enter (or leave the field) to use it. The row is marked "your value", the section line counts it, the next run uses it, and every option that uses the class carries an information flag naming your figure and the default it replaced. "Use the defaults for …" under the class removes your figures for that class. Your figures are saved with the study.
+
+A study saved before 9 December 2026 opens with the three new classes (high-speed gas engines, combined-cycle turbines, rented HVO) unticked, so it searches the classes it was saved with, and a notice says the figures are today's.
+
 
 # 21. Running: progress, run summary and run flags {#ch21}
 

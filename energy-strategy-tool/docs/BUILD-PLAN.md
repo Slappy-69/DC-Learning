@@ -267,7 +267,7 @@ The owner, 2026-11-08, 00:04 local: "Update the app with everything we've discus
 - **Description and study results:** `docs/REALISM-REBUILD-2026-11-11.md`.
 - **Progress:** built 2026-11-11; Node 121 of 121, browser 44 of 44 (in four parts). **Merged into `main` on 2026-11-12** with the owner's yes, "Merge into main when everything is passing and ready" (2026-11-12, 09:39 local), after GitHub's checks passed. No Haiku or Opus round. The user guide has a note only.
 
-### 36. Equipment classes, editable equipment figures and the equipment catalogue (added 2026-11-13; not built)
+### 36. Equipment classes, editable equipment figures and the equipment catalogue (added 2026-11-13; built 2026-12-09, not merged)
 
 (Work package 35, the condition resolver, is recorded in `STATUS.md` and OPEN-QUESTIONS 258–259.)
 
@@ -275,7 +275,7 @@ The owner, 2026-11-08, 00:04 local: "Update the app with everything we've discus
 - **What:** (a) the class split (OPEN-QUESTIONS 263): new records for high-speed gas engines, heavy-duty combined-cycle turbines (firm plant only) and rented HVO; the choices C2 and C4 and the starter set updated; saved studies mapped as row 263 says. (b) The default figures of row 268 and the rental price of row 266, each with its source, range and note in `defaults.js` and `app/BUILD-NOTES.md`, and in chapter 50 of the user guide. (c) An "Equipment" section in the inputs, folded shut, with every class figure editable and flagged when changed (267). (d) The SCR flag (264) and the step-load battery flag (265). (e) The catalogue: a bundled data file of named models with their figures and source links, a best-fit step after the run (262), the rental providers by country (269), a panel in the option detail and a section in the PDF report.
 - **Questions to ask first:** none open. Claude's readings made during the build go in OPEN-QUESTIONS as "Claude's reading", each reversible.
 - **Acceptance tests:** Node tests from 83 (class split and old-study mapping; edited figures reach the ledger and are flagged; the two flags; best fit ranks and rules out as row 262 says; no option figure changes when the suggestions are made); a browser check for the Equipment section and the suggestions panel; the existing suites pass.
-- **Progress:** decisions recorded 2026-11-13 on `feature/equipment-plan`. Not built.
+- **Progress:** decisions recorded 2026-11-13 on `feature/equipment-plan`. **Built 2026-12-09** on `feature/packages-36-42` (Node tests 96 to 101, numbers 83 to 95 being taken; browser check B53); Claude's readings in OPEN-QUESTIONS 299; not merged.
 
 ### 37. Visual rework, phase 1: foundations (added 2026-11-13; built 2026-12-07 on `feature/visual-rework`, merged into `main` 2026-12-09 with the owner's yes)
 

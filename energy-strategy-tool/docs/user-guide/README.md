@@ -66,3 +66,7 @@ Work package 40 (2026-12-09) is in chapter 3 (the inputs column, the Settings bu
 ## Fonts and data
 
 The PDF uses Source Serif 4, Inter and JetBrains Mono, all under the SIL Open Font Licence, fetched from npm into `build/fonts`. The data files are outputs of the tool's own engine; the country data in them are the program's synthetic calibration targets, labelled indicative and unverified.
+
+## Work package 36: equipment classes (2026-12-09, branch `feature/packages-36-42`, not merged)
+
+In the text of chapters 8 (the classes and their figures), 20 (the new choice values and section 8, Equipment), 23 (the Equipment fold of the option detail), 29 (the leader's equipment in section 8 of the PDF), 50 (the figures against their sources) and 56 (status). No new screenshots. The registry appendices were last regenerated with work package 20 and are not regenerated here: `node dump-registry.mjs` and `python3 make_appendices.py` would bring in every default changed since (packages 24 to 36 and the realism rebuild).
