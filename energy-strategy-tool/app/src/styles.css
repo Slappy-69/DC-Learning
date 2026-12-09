@@ -1482,3 +1482,11 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 /* The Sensitivity tab's selects in their own row (package 39) take the app's control style, not the browser's (dark mode
    drew the option list on #6b6b6b: 4.42:1, browser check B27 in the full run of 2026-12-09). */
 .sens-tools select { min-height: 32px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 6px; font: inherit; }
+/* Twelve compact rows on a 900 px screen with GitHub's wider font too (DejaVu Sans: 1,122 px before, 852 px after;
+   browser check B48 failed on GitHub, 2026-12-09): the dates wrap after the arrow, the status marks wrap to two lines,
+   the option's name takes the width they free, and the row's tags follow the variant on its line where they fit. */
+.rank-compact .rl-dates { white-space: normal; width: 6.6em; min-width: 6.6em; }
+.rank-compact .rl-marks { flex-wrap: wrap; max-width: 100px; white-space: normal; }
+.rank-compact .name-cell.rl-name { max-width: none; }
+.rank-compact .rl-variant { display: inline; }
+.rank-compact .rl-tags { display: inline; margin-left: 6px; }

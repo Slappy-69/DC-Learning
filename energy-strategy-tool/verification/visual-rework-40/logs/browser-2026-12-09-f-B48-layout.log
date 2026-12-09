@@ -1,0 +1,20 @@
+
+> dc-energy-optioneering-core@0.1.0 test:browser
+> node tests/browser-tests.mjs
+
+Browser tests on file:///home/claude/dc-learning/energy-strategy-tool/app/dist/energy-tool-single-file.html
+Chromium 158.0.8127.107, Playwright 1.63.0, axe-core 4.10.2
+PASS  B19. Phone width (375 px, touch): after the run, the tab bar and the start of the active tab are within the first 1,000 px; the run progress, event log, run notes and run summary sit in a closed "Run details" line under a one-line status; during a run "Run details" opens by itself with the progress panel and closes again when the run ends (work package 37)  (32.9 s)
+      verdict 253–694 px, status line 43 px ("Options updated. Leader unchanged. Last run 17 s on 1 worker…"), "Run details" (closed) at 772 px: "Run details Complete · 13 of 13 stages · 6,170 of 6,170 screened in 17 s · ▲ 5 warnings · 9 run notes (1 to check) · event log, rules applied, values not generated"; tab bar 865–902 px, first content of the active tab (p "No gas plant of 50 MW or more within 10 ") at 942 px (was about 5,400 px); one tap opens the progress panel (13/13 stages done); during a new run "Run details" opens by itself with the panel (902 px), and closes again when it finishes (tab bar at 838 px)
+      Phone, "Run details" closed: 36 rules passed, violations {}, needs review color-contrast ×384
+      Phone, "Run details" open: 36 rules passed, violations {}, needs review color-contrast ×1154.
+PASS  B48. Visual rework, package 38 item 5: the options table opens in compact rows with no sideways scroll at 1440 px and twelve rows within a screen; Compact and Full show the same rows in the same order (rank order, after a sort and on page 2), Full with every column as before; each compact row keeps its badges as marks with their words on hover; a fact said once above the table is true of every row; the Filters and Columns panels open and close by keyboard; below 1,360 px the axis bars start in the Columns menu  (44.7 s)
+      1440 px: 1006 px wide, no sideways scroll; twelve rows 828 px; every row's marks carry words; 50 late rows, the late start in words (18 in the row, the rest in the sentence above); same rows in Compact and Full (rank order, by score, page 2, Not dominated: 50); Full has its 14 columns; said once: "▲Every option on this page: Late · up to 9 months. Building 1 starts 9 months late, in 202…"
+      Options, compact table with the Filters panel open (light): 38 rules passed, violations {}, needs review color-contrast ×428
+      Options, compact table with the Filters panel open (dark): 38 rules passed, violations {}, needs review color-contrast ×428
+      1300 px: 946 px wide, no sideways scroll; the axis bars wait in the Columns menu
+PASS  B49. Visual rework, package 38 item 6: the option detail opens as a panel the width of the results column, with the row's name and score, the status marks and five key figures on top, at most 1,700 px of content (the plan: about 1,500), and the rest folded; it holds keyboard focus (Tab stays inside, the page behind is inert), a section button opens its fold, "Add comment" on a flag still opens the comment editor (Escape there closes the editor only), and Escape gives focus back to the row, card or verdict button that opened it  (19.4 s)
+      panel 1040 px wide at 400 px, as the results column; 5 key figures, 6 status marks, 8 folds closed; 1497 px of content; 45 Tab and Shift+Tab presses stayed inside; "Flags" opened its fold and "Add comment" its editor; Escape in the comment box closed the editor only; a second Escape closed the panel and focus went back to the row; the verdict's button opened "#1 · Grid + gas recips bridge → keep sho…" and Close gave focus back.
+
+3/3 browser checks passed.
+Phone (375 px): tab bar ends at 902 px; active tab content starts at 942 px (bound 1,000 px).
