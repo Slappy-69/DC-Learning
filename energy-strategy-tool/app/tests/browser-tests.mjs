@@ -127,7 +127,19 @@ async function openSite(page) {
   await page.waitForFunction(() => !document.querySelector('.mult-wait'), null, { timeout: 60000, polling: 200 });
 }
 const openAllSiteDetails = (page) => page.evaluate(() => document.querySelectorAll('.site details').forEach((d) => { d.open = true; }));
+// Work package 42 (OPEN-QUESTIONS 290 and 300): changing an input starts no run. A check that needs the results of its
+// change presses "Run simulation" and waits for that run to start and to finish.
+async function runNow(page) {
+  await page.locator('#run-now').click();
+  await page.waitForFunction(() => /Screening options/.test((document.querySelector('.status') || {}).textContent || ''), null, { timeout: 30000, polling: 50 });
+  await page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
+}
 async function waitSiteRerun(page, editorText) {
+  // The edit shows on the plan at once; the results are out of date until "Run simulation" (work package 42).
+  await page.waitForFunction((t) => { const ed = document.querySelector('.site-editor'); return ed && ed.textContent.includes(t); }, editorText, { timeout: 30000, polling: 100 });
+  await page.waitForSelector('.site-stale', { timeout: 10000 });
+  ok(/press Run simulation/.test(await page.locator('.site-stale').innerText()), 'the site notice does not ask for a run');
+  await runNow(page);
   await page.waitForFunction((t) => {
     const ed = document.querySelector('.site-editor');
     const st = document.querySelector('.status');
@@ -759,7 +771,7 @@ await check('B35. Dispatch for any period (work package 8, AC 25): a start day a
   return `days 100–102: ${rows} hourly rows; back to the week view.`;
 });
 
-await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1° and the latitude field follows; the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
+await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1° and the latitude field follows; the results are out of date while the pin is moved and up to date again when it is back, with no run (work package 42); the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
   const { page, errors } = main;
   const map = page.locator('#map-picker');
   ok(await map.count() === 1 && (await map.getAttribute('role')) === 'application', 'no map');
@@ -772,18 +784,22 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   await page.waitForTimeout(200);
   const after = Number(await lat.inputValue());
   ok(Math.abs(after - before - 0.1) < 1e-9, `latitude ${before} → ${after}`);
+  // Work package 42: the moved pin makes the results out of date and starts no run; moved back, the notice goes.
+  const pillOut = await page.locator('.run-pill.pill-stale').count();
+  ok(pillOut === 1 && await page.locator('#stale-note').count() === 1, 'no out-of-date notice after the pin moved');
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(500);
-  await page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 180000, polling: 250 });
+  ok(!/Screening options/.test(await page.locator('.status').innerText()), 'a pin move started a run');
+  ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the notice stayed with the pin back where the run had it');
   ok(Number(await lat.inputValue()) === before, 'pin did not return');
   await page.getByRole('tab', { name: /^Options/ }).click();
   const lcoe = await page.locator('.top5 dd').first().innerText();
   ok(/^£[\d.,]+\/MWh$/.test(lcoe), `card LCOE "${lcoe}"`);
   ok(errors.length === 0, errors.join(' | '));
-  return `pin ${before} → ${after} → ${before} with the arrow keys; country named; card LCOE "${lcoe}".`;
+  return `pin ${before} → ${after} → ${before} with the arrow keys (out of date, then up to date again, no run); country named; card LCOE "${lcoe}".`;
 });
 
-await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): the field shows the expected figure; "Use the expected figure" copies it into the field and re-runs; the contracted-capacity fields start blank (the full offer)', async () => {
+await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): the field shows the expected figure; "Use the expected figure" copies it into the field, the results say they are out of date and "Run simulation" re-runs (work package 42); the contracted-capacity fields start blank (the full offer)', async () => {
   const { page, errors } = main;
   const wait = page.getByLabel(/^Wait for grid \(C1\)/);
   ok((await wait.inputValue()) === '', 'contracted capacity not blank by default');
@@ -793,13 +809,16 @@ await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): th
   const label = await btn.innerText();
   const exp = Number(label.match(/€([\d.]+) m/)[1]);
   await btn.click();
-  await page.waitForFunction(() => { const st = document.querySelector('.status'); const t = st ? st.textContent : ''; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 180000, polling: 250 });
+  // Work package 42: the copied figure makes the results out of date; "Run simulation" runs it.
+  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  await runNow(page);
+  ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
   const field = page.getByLabel(/^Grid connection charge/);
   const v = Number(await field.inputValue());
   ok(Math.abs(v - exp) < 0.05, `charge field ${v} vs expected ${exp}`);
   ok(await btn.count() === 0, 'button still shown after use');
   ok(errors.length === 0, errors.join(' | '));
-  return `expected €${exp} m copied into the field (${v}); re-run done; contracted fields blank by default.`;
+  return `expected €${exp} m copied into the field (${v}); results out of date until "Run simulation", then run; contracted fields blank by default.`;
 });
 
 await main.ctx.close();
@@ -1487,7 +1506,7 @@ await check('B30. Site tab (Beta): hidden by default; turned on in the general s
   return `default tabs: ${off1.tabs.join(', ')}; on: ${on.tabs.join(', ')} (no re-run); top ${off1.rows.length} rows and leader identical off → on → off; site fit in the verdict, Run details and the table only when on; turning it off from the Site tab returns to Options.`;
 });
 
-await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in section 1 reads the file on this computer, says what it loaded (station, distance, design temperatures), re-runs, and the options carry the weather; "Use the synthetic profile" removes it; no outside request, no console error', async () => {
+await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in section 1 reads the file on this computer, says what it loaded (station, distance, design temperatures), the results say they are out of date until "Run simulation" (work package 42), and the options carry the weather; "Use the synthetic profile" removes it; no outside request, no console error', async () => {
   const { ctx, page, errors } = await openPage();
   const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
@@ -1504,10 +1523,10 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   unlinkSync(path);
   const txt = (await page.locator('.weather-field').innerText()).replace(/\s+/g, ' ');
   ok(/Measured: uploaded EPW file "b42-test\.epw".*km from the pin; sized to n = 20: 36 °C dry bulb and 20 °C wet bulb; check at n = 50: 37 °C/.test(txt), txt.slice(0, 300));
-  // Wait for the re-run to start, then to finish: the status still shows the previous run's "Last run" for a moment after
-  // the upload (2026-11-08: with the starter set of technologies the first run ends sooner, which exposed the race).
-  await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 60000, polling: 100 });
-  await page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 180000, polling: 250 });
+  // Work package 42: the upload makes the results out of date and starts no run; "Run simulation" runs it.
+  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  ok(await shot() === before, 'the results changed before the run');
+  await runNow(page);
   // The hotter year moves the results shown in the header (the option flags are checked in Node test 48b).
   const after = await shot();
   ok(after !== before, `the results did not change: ${after.slice(0, 200)}`);
@@ -1516,14 +1535,15 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   ok(!outside.length, `outside requests: ${outside.slice(0, 3).join(', ')}`);
   ok(!errors.length, errors.join(' | '));
   await ctx.close();
-  return `loaded: "${txt.slice(0, 160)}…"; re-run, header changed; removed again`;
+  return `loaded: "${txt.slice(0, 160)}…"; out of date with the results unchanged until "Run simulation", then run, header changed; removed again`;
 });
 
-await check('B43. Existing gas plants (work packages 19 and 28): with the pin at Eemshaven the first run leaves the plants out; "Nearby plants" on the results offers them with the credit; adding Magnum Centrale re-runs and its inputs appear in section 4; removing it re-runs; axe finds no serious or critical issue; no outside request', async () => {
+await check('B43. Existing gas plants (work packages 19 and 28): with the pin at Eemshaven the first run leaves the plants out; "Nearby plants" on the results offers them with the credit; adding Magnum Centrale puts its inputs in section 4 and, after "Run simulation" (work package 42), in the run; removing it likewise; axe finds no serious or critical issue; no outside request', async () => {
   const { ctx, page, errors } = await openPage();
   const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
-  const ran = () => page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
+  // Work package 42: each change makes the results out of date; "Run simulation" runs it.
+  const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000 }); await runNow(page); };
   for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await reveal(f); await f.fill(v); await f.press('Tab'); }
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
   await ran();
@@ -1534,7 +1554,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   ok((await page.locator('.plants-field tbody tr').count()) === 0, 'no plant in the first run');
   const val = await page.locator('#nearby-plant-select option', { hasText: 'Magnum Centrale' }).getAttribute('value');
   await page.locator('#nearby-plant-select').selectOption(val);
-  await page.getByRole('button', { name: 'Add and run again' }).click();
+  await page.getByRole('button', { name: 'Add to the inputs' }).click();
   await ran();
   await reveal(page.locator('.plants-field')); // section 4 starts closed (work package 40)
   ok((await page.locator('.plants-field tbody tr').count()) === 1 && /Magnum/.test(await page.locator('.plants-field').innerText()), 'Magnum in section 4');
@@ -1546,7 +1566,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   ok(!outside.length, `outside requests: ${outside.slice(0, 3).join(', ')}`);
   ok(!errors.length, errors.join(' | '));
   await ctx.close();
-  return `nearby plants: ${box.slice(0, 160)}…; Magnum added, re-run, removed; ${axeLine(ax)}`;
+  return `nearby plants: ${box.slice(0, 160)}…; Magnum added and run, removed and run; ${axeLine(ax)}`;
 });
 
 await check('B41. Phone version (owner 2026-10-30): the hosted page inside a host-like document with the host\'s downloads capability, on a 390 × 844 touch screen: runs T1; no sideways page scroll with the run details open; "Save PDF report", "Save study" and the run log save through the host (a declined save says so and saves nothing); the saved study reopens through the file field and matches; fields at 16 px or more; the inputs drawer closes from its own "Done" button (focus back on "Inputs") and from a tap beside it; no browser download, no outside request, no console error', async () => {
@@ -2155,8 +2175,7 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
     await reveal(f);
     await f.scrollIntoViewIfNeeded();
     await f.fill(String(v)); await f.press('Enter'); await f.blur();
-    await page.waitForFunction(() => /Screening options|Running/.test(document.querySelector('.status').textContent), null, { timeout: 15000 }).catch(() => {});
-    await page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 240000, polling: 250 });
+    await runNow(page); // work package 42: a changed input starts no run
   };
   const read = () => page.evaluate(() => ({
     cards: [...document.querySelectorAll('.top5-card .late-block .badge-late')].map((b) => ({ beyond: b.classList.contains('badge-late-beyond'), mk: (b.querySelector('.mk') || {}).textContent })),
@@ -2237,13 +2256,12 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
   return out.join('\n      ');
 });
 
-// Work package 36: the Equipment section of the inputs and the equipment suggestions in the option detail.
+// Work package 36: the Equipment section of the inputs and the equipment suggestions in the option detail. Since work
+// package 42 the change makes the results out of date and "Run simulation" runs it.
 async function waitRunAfter(page, act) {
-  const before = await page.evaluate(() => (document.querySelector('.status') || {}).textContent || '');
   await act();
-  // A run starts (by itself, or from the Run button where package 42 has added one), then ends.
-  await page.waitForFunction((b) => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Screening options/.test(t) || (t !== b && /Last run/.test(t)); }, before, { timeout: 30000, polling: 100 });
-  await page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
+  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  await runNow(page);
 }
 await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section 8 lists every equipment class folded shut, each figure with its default, unit and source; a figure entered is marked as your value and counted in the section line, the next run uses it and flags it on the options that use the class as the engineer\'s value, and "Use the defaults" removes it; the option detail has an Equipment fold with the named models that fit best, marked as advice only; axe passes in light and dark', async () => {
   const out = [];
@@ -2300,6 +2318,92 @@ await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section
       ok(bad.length === 0, bad.join(' | '));
       ok(errors.length === 0, errors.join(' | '));
       out.push(`${colorScheme}: ${classes} classes closed; ${rows} HVO standby figures with default and source${flagged ? `; flagged: "${flagged}"; back to the defaults` : ''}; the leader's Equipment fold: ${tables} tables of named models`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
+});
+
+await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 300): changing an input starts no run and leaves the results figure for figure; at once the pill and a notice say the results are out of date, with a mark and words; after "Skip to results" the first Tab reaches the notice\'s "Run simulation" and the header\'s is in the first Tab stops; the notice is repeated on the Compare and Sensitivity tabs and on the PDF\'s first page; the input changed back clears it with no run; "Run simulation" runs the inputs as they are and the notice goes when it ends; axe passes in light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    try {
+      await optionsTab(page).click();
+      const snap = () => page.evaluate(() => ({
+        verdict: document.querySelector('.verdict').innerText,
+        rows: [...document.querySelectorAll('table.rank-table tbody tr[data-row-id]')].slice(0, 10).map((r) => r.innerText),
+        status: document.querySelector('.status').textContent,
+      }));
+      ok(await page.locator('.run-pill.pill-ok').count() === 1 && await page.locator('#stale-note').count() === 0, 'not up to date after opening');
+      ok(/Run simulation/.test(await page.locator('#run-now').innerText()), 'the header button is not "Run simulation"');
+      const before = await snap();
+      const it = page.getByLabel(/^WACC \(real\)/); // every option's cost moves with it
+      await reveal(it);
+      const was = await it.inputValue();
+      const t0 = Date.now();
+      await it.fill(String(Number(was) + 2)); await it.press('Tab');
+      await page.waitForSelector('#stale-note', { timeout: 2000 });
+      const noticeMs = Date.now() - t0;
+      let started = false;
+      for (let k = 0; k < 6; k++) { await page.waitForTimeout(250); if (/Screening options/.test(await page.locator('.status').innerText())) started = true; }
+      ok(!started, 'a changed input started a run');
+      const pill = await page.locator('.run-pill').innerText();
+      ok(await page.locator('.run-pill.pill-stale').count() === 1 && /▲/.test(pill) && /out of date/i.test(pill), `pill "${pill}"`);
+      const note = (await page.locator('#stale-note').innerText()).replace(/\s+/g, ' ');
+      ok(/Results out of date: inputs changed since the last run/.test(note) && /Press Run simulation/.test(note), `notice "${note}"`);
+      const same = await snap();
+      ok(same.verdict === before.verdict && JSON.stringify(same.rows) === JSON.stringify(before.rows) && same.status === before.status, 'the results on screen changed without a run');
+      // Keyboard: "Skip to results", Enter, then Tab reaches the notice's button; the header's is among the first stops.
+      await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
+      const stops = [];
+      for (let k = 0; k < 8; k++) { await page.keyboard.press('Tab'); stops.push(await active(page)); }
+      ok(stops.some((s) => s.id === 'run-now' && s.visible), `the header's Run simulation is not in the first Tab stops: ${stops.map((s) => s.id || s.text.slice(0, 20)).join(' | ')}`);
+      await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
+      await page.keyboard.press('Tab');
+      ok(/Skip to results/.test((await active(page)).text), 'the first Tab stop is not "Skip to results"');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      const a1 = await active(page);
+      ok(a1.id === 'stale-run' && a1.visible && a1.focusVisible, `after "Skip to results", Tab reached ${a1.tag}#${a1.id} "${a1.text}"`);
+      const ax = await runAxe(page, `Options with the out-of-date notice (${colorScheme})`);
+      // The notice repeated on the Compare and Sensitivity tabs.
+      const repeat = {};
+      for (const [name, re] of [['Compare', /this comparison is of the last run's options/], ['Sensitivity', /the test uses the last run's options and inputs/]]) {
+        await page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+        const r = page.locator('.stale-repeat');
+        ok(await r.count() === 1 && re.test(await r.innerText()), `no out-of-date notice on the ${name} tab`);
+        repeat[name] = true;
+      }
+      const axRepeat = await runAxe(page, `Sensitivity tab with the notice (${colorScheme})`);
+      await optionsTab(page).click();
+      const bad = [ax, axRepeat].flatMap((a) => (a.skipped ? [] : serious(a).map((v) => `${a.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target})`)));
+      ok(bad.length === 0, bad.join(' | '));
+      let pdfLine = '', runLine = '';
+      if (colorScheme === 'light') {
+        // The PDF of out-of-date results says so on its first page and the status line says so.
+        const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.locator('#save-pdf').click()]);
+        const pdf = readFileBytes(await dl.path()).toString('latin1');
+        ok(/Results out of date\./.test(pdf) && /Results out of date · /.test(pdf.replace(/\xb7/g, '·')), 'the PDF does not say the results are out of date');
+        ok(/Its first page says the results are out of date/.test(await page.locator('.status').innerText()), 'the status line does not say the PDF is of out-of-date results');
+        pdfLine = '; the PDF says so on page 1 and in its footers';
+        // Changed back: the notice goes, with no run.
+        await it.fill(was); await it.press('Tab');
+        await page.waitForFunction(() => !document.querySelector('#stale-note') && !!document.querySelector('.run-pill.pill-ok'), null, { timeout: 2000 });
+        ok(!/Screening options/.test(await page.locator('.status').innerText()), 'changing the input back started a run');
+        // Changed again, then the notice's "Run simulation": one run with the inputs as they are; the notice goes when it ends.
+        await it.fill(String(Number(was) + 2)); await it.press('Tab');
+        await page.waitForSelector('#stale-note', { timeout: 2000 });
+        await page.locator('#stale-run').click();
+        await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
+        ok(await page.locator('#stale-note').count() === 0 && await page.locator('#run-now').isDisabled(), 'during the run of the inputs as they are: notice shown or Run open');
+        await page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Run failed|Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 240000, polling: 250 });
+        ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'still out of date after the run');
+        const after = await snap();
+        ok(after.verdict !== before.verdict || JSON.stringify(after.rows) !== JSON.stringify(before.rows), 'the run with the WACC 2 points higher left every figure the same');
+        runLine = `; changed back: up to date, no run; changed again and run from the notice: up to date, results changed`;
+      }
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: notice in ${noticeMs} ms, no run, results unchanged; Tab after "Skip to results" → #stale-run; repeated on ${Object.keys(repeat).join(' and ')}${pdfLine}${runLine}; ${axeLine(ax)}`);
     } finally { await ctx.close(); }
   }
   return out.join('\n      ');
