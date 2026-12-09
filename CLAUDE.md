@@ -30,7 +30,7 @@ Read these before doing anything, in this order:
 ## Rules for the work
 
 - **Branches.** Work on a `feature/<short-name>` branch and push it as the work goes. Never merge into `main` or change repository settings without the owner's yes.
-- **Verification.** Builder and reviewer: Claude Opus. Verifier: Claude Haiku. (The realism rebuild had no Haiku or Opus round: `verification/realism-rebuild/`.) After every three Haiku checks, one Opus review. Reports go in `energy-strategy-tool/verification/<slice>/`, with a line in `verification/HISTORY.md`.
+- **Verification.** Builder: Claude Opus. Reviewer: Claude Sonnet (the owner, 2026-12-09: "Just do sonnet reviews instead of opus"; reviews before that date were by Claude Opus). Verifier: Claude Haiku. (The realism rebuild had no Haiku or Opus round: `verification/realism-rebuild/`.) After every three Haiku checks, one Sonnet review. Reports go in `energy-strategy-tool/verification/<slice>/`, with a line in `verification/HISTORY.md`.
 - **Defaults.** Every default has a source record (brief §18). Until it is researched it stays labelled "indicative — unverified" (on 2026-11-11, with the realism rebuild on, 589 of 644 records are; 55 carry a source and the label "sourced — not independently checked"); once researched it carries its source, year, link and access date, or the label "judgement" with a reason. Never present an indicative value as verified. Every value the engineer did not enter is flagged on each option that uses it, with its source.
 - **Flag, never enforce** (brief §2, principle 5): a breached constraint raises a flag. It never hides, demotes or resizes an option.
 - **One ledger.** LCOE, NPV and every cost breakdown come from the same yearly cash-flow ledger.

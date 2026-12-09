@@ -114,7 +114,7 @@ Also merged: the fixes from the Opus review of checks H4â€“H6 (known issues 22â€
 
 ## Verification
 
-Builder and reviewer: Claude Opus. Verifier: Claude Haiku. After every three Haiku checks, one Opus review. Full record: `verification/HISTORY.md`.
+Builder: Claude Opus. Reviewer: Claude Sonnet, from 2026-12-09 (the owner: "Just do sonnet reviews instead of opus"); the reviews before that were by Claude Opus. Verifier: Claude Haiku. After every three Haiku checks, one Sonnet review. Full record: `verification/HISTORY.md`.
 
 | Slice | Checks |
 |---|---|
