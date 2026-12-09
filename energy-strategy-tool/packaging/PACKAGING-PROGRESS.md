@@ -110,3 +110,10 @@ Report: `../verification/packaging/H1-packaging.md` (commit f797cca).
 - **Opus review of the packaging:** started, stopped at the weekly usage limit (resets 2026-10-23 15:00 La Paz time)
   without a report. Not resumed: the owner asked to stop development. Recorded as not done.
 - Merged to `main` with the owner's approval of 2026-10-18.
+
+## Rebuild of 2026-12-09
+
+- The owner, 2026-12-09 (14:51 local), asked for the Windows program to be rebuilt now that the visual rework (work
+  packages 37 to 40) is on `main` (452fea5). A Claude session cannot press "Run workflow" (no GitHub sign-in), so this
+  note, on branch `feature/windows-build-2026-12-09` (`main` plus this note only), starts the "Desktop builds"
+  workflow, as the rebuild of 2026-10-30 did. The program built from it is `main` at 452fea5.
