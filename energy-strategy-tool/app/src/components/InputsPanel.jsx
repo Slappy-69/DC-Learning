@@ -33,7 +33,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
     load: `${norm.load.itMW} MW IT · ${norm.load.phases.length} phase${norm.load.phases.length === 1 ? '' : 's'} · PUE ${norm.load.pueAnnual} (max ${norm.load.pueMax})`,
     grid: `grid ${norm.grid.nowMW} MW now, ${norm.grid.fullMW} MW from ${norm.grid.fullDate}`,
     economics: `WACC ${Math.round(norm.economics.wacc * 1000) / 10} % · ${norm.economics.periodYears} years`,
-    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start +${norm.requirements.lateAllowanceM} months`,
+    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start ${norm.requirements.lateAllowanceM} months after plan`,
     run: `cap ${Number(norm.settings.generationCap).toLocaleString('en-GB')} options`,
   };
 

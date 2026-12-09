@@ -11,6 +11,9 @@ import { runModel } from '../src/engine/run.js';
 import { fullBuildSupply } from '../src/components/optionParts.js';
 import { eemSmall } from './plants-tests.mjs';
 import { buildReport } from '../src/report/report.js';
+import { inspectOption } from '../src/engine/inspect.js';
+import { tightestMonth } from '../src/components/phasing.js';
+import { addMonths } from '../src/engine/dates.js';
 import { pdfPageTexts } from '../src/report/pdf.js';
 
 function realism(i, cap) { i.settings.realism = true; if (cap) i.settings.generationCap = cap; return i; }
@@ -44,7 +47,7 @@ export async function visualReworkTests(test, ctxRuns) {
     return out.join('; ');
   });
 
-  await test('95. Visual rework, package 40 (item 12): the PDF report uses the screens\' technology colours (grid blue, PPA green, gas orange; the old grey-blue grid and pale-green PPA gone), draws the status marks as shapes with the word kept (no control character in the text), and has the leader\'s phasing figure as on the Dispatch tab', async () => {
+  await test('95. Visual rework, package 40 (item 12): the PDF report uses the screens\' technology colours (grid blue, PPA green, gas orange; the old grey-blue grid and pale-green PPA gone), draws the status marks as shapes with the word kept (a tick stroked in the status green; no control character in the text), and has the leader\'s phasing figure with the tightest month the Dispatch tab\'s rule gives', async () => {
     const run = runModel(realism(referenceT1({ analysisStart: START }), 400));
     const rep = buildReport(run, { created: new Date('2026-12-09T12:00:00Z') });
     const raw = Buffer.from(rep.bytes).toString('latin1');
@@ -58,7 +61,16 @@ export async function visualReworkTests(test, ctxRuns) {
     assert.ok(!/\u0001/.test(texts), 'a mark prefix reached the text');
     assert.ok(/The leading option month by month\./.test(texts) && /The leader's firm supply against the design load, month by month/.test(texts), 'no phasing figure');
     assert.ok(/Tightest month|Largest gap/.test(texts), 'the phasing figure has no tightest month');
+    // Haiku check H5: the marks are drawn (a tick is a stroked path in the "ok" green: "0.12 0.42 0.23 RG"), and the
+    // figure's tightest month is the one the Dispatch tab's rule gives for the leader's timeline.
+    assert.ok(raw.includes('0.12 0.42 0.23 RG'), 'no tick drawn in the status green');
+    const lead = run.options.slice().sort((a, b) => a.rank - b.rank)[0];
+    const t = tightestMonth(inspectOption(run.inputs, lead.v).timeline);
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ym = addMonths(run.inputs.project.analysisStart, t.m).split('-').map(Number);
+    const want = `${t.spare >= 0 ? 'Tightest month' : 'Largest gap'}: ${MON[ym[1] - 1]} ${ym[0]}`;
+    assert.ok(texts.includes(want), `the figure does not call out "${want}"`);
     const fig = (texts.match(/Figure (\d+)\. The leader's firm supply/) || [])[1];
-    return `${rep.pages || '?'} pages; grid blue, PPA green and gas orange fills present, the old grid and PPA fills gone; marks drawn, no control character in the text; the phasing figure is figure ${fig}.`;
+    return `${rep.pages || '?'} pages; grid blue, PPA green and gas orange fills present, the old grid and PPA fills gone; marks drawn, no control character in the text; the phasing figure is figure ${fig}, calling out "${want}".`;
   });
 }

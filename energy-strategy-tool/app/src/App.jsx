@@ -25,7 +25,6 @@ import { FlagNotesContext } from './components/FlagNotes.jsx';
 import { ResolveContext } from './components/Realism.jsx';
 import NearbyPlantsBox from './components/NearbyPlantsBox.jsx';
 import { viewSetting, withoutSiteFilters } from './engine/view.js';
-import { UnverifiedTag } from './components/Field.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import { scoreOptions, effectiveWeights, applyView } from './engine/scoring.js';
 import { describeWeightChange } from './engine/cards.js';

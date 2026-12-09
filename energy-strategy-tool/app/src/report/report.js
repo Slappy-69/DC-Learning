@@ -373,7 +373,7 @@ export function buildReport(run0, view = {}) {
   fig.n++;
   doc.space(8);
   doc.figure(230, (x0, y0, w, h) => drawGap(doc, gs, start, x0, y0, w, h, g));
-  doc.caption(`Figure ${fig.n}. The grid import available (blue), the facility load at design (black: IT in use × maximum PUE ${sig(gs.perMWIT, 3)}, each phase ramping as entered) and the IT handed over on the programme (grey, dashed). The shaded area is the gap. The colours are the screens'.`);
+  doc.caption(`Figure ${fig.n}. The grid import available (blue), the facility load at design (black: IT in use × maximum PUE ${sig(gs.perMWIT, 3)}, each phase ramping as entered) and the IT handed over on the programme (grey, dashed). The shaded area is the gap. The colours are those of the tool's screens.`);
   if (g && g.gridMatched && g.gridMatched.length) {
     P('If the programme waited for the grid instead, each phase could be energised only when the grid alone carries the cumulative design load:', { gap: 5 });
     doc.table([{ label: 'Phase', w: 0.45 }, { label: 'IT, cumulative', w: 0.8, align: 'right' }, { label: 'Design load', w: 0.8, align: 'right' }, { label: 'Programme', w: 0.8 }, { label: 'Grid alone carries it from', w: 1.2 }, { label: 'Delay', w: 0.7, align: 'right' }],
@@ -401,7 +401,7 @@ export function buildReport(run0, view = {}) {
       P(`**The leading option month by month.** ${PH.sentence}`, { gap: 5 });
       fig.n++;
       doc.figure(205, (x0, y0, w, h) => drawPhasing(doc, PH, start, x0, y0, w, h));
-      doc.caption(`Figure ${fig.n}. The leader's firm supply against the design load, month by month over the build period: the grid connection offered and each on-site plant stacked, the part in use in full colour and the spare part pale, the design load as the black line${PH.anyGap ? ', a power gap in red' : ''}. The same timeline, colours and tightest month as the Dispatch tab's phasing chart.`);
+      doc.caption(`Figure ${fig.n}. The leader's firm supply against the design load, month by month over the build period: the grid connection offered and each on-site plant stacked, the part in use in full colour and the spare part pale, the design load as the black line${PH.anyGap ? ', a power gap in red' : ''}. Drawn as the tool's phasing chart draws it, with the same timeline, colours and tightest month.`);
     }
   }
 

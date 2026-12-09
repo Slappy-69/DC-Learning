@@ -2185,7 +2185,7 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
   } finally { await ctx.close(); }
 });
 
-await check('B52. Visual rework, package 40 (item 13): every input section opens as one closed line showing its main values; each field\'s "?" sits beside its label; the Settings panel gathers the currency shown, Compact / Full, "Sample above cap", the rows a page, the Site tab (Beta), "Load T1 example" and "Reset to defaults", holds the keyboard focus while open (the page behind is inert) and gives it back to the Settings button on Escape and on "Close settings"; the currency chosen there changes the results; axe passes with the panel open in light and dark', async () => {
+await check('B52. Visual rework, package 40 (item 13): every input section opens as one closed line showing its main values; each field\'s "?" sits beside its label; the Settings panel gathers the currency shown, Compact / Full, "Sample above cap", the rows per page, the Site tab (Beta), "Load T1 example" and "Reset to defaults", holds the keyboard focus while open (the page behind is inert) and gives it back to the Settings button on Escape and on "Close settings"; the currency chosen there changes the results; axe passes with the panel open in light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
@@ -2194,7 +2194,8 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
       ok(sec.length >= 7 && sec.every((x) => !x.open), `sections open at first: ${sec.filter((x) => x.open).map((x) => x.title).join(', ')}`);
       ok(sec.filter((x) => !/Choices/.test(x.title)).every((x) => x.sum.length > 3), `a section has no summary: ${JSON.stringify(sec).slice(0, 200)}`);
       ok(/100 MW IT/.test(sec.find((x) => /Load/.test(x.title)).sum), 'the load section does not show the IT load');
-      const help = await page.evaluate(() => { const fs = [...document.querySelectorAll('#inputs-panel .field')].filter((f) => f.querySelector('.help-btn') && f.querySelector('input:not([type=checkbox]), select')); return { n: fs.length, beside: fs.filter((f) => { const b = f.querySelector('.help-btn').getBoundingClientRect(), l = f.querySelector('.field-label').getBoundingClientRect(), i = f.querySelector('input:not([type=checkbox]), select').getBoundingClientRect(); return b.height > 0 ? b.top < i.top && Math.abs(b.top - l.top) < 12 : true; }).length }; });
+      // Haiku check H5: every section opened for the measurement (a hidden field would pass by default), then closed again.
+      const help = await page.evaluate(() => { const ds = [...document.querySelectorAll('#inputs-panel details.section')]; ds.forEach((d) => { d.open = true; }); const fs = [...document.querySelectorAll('#inputs-panel .field')].filter((f) => f.querySelector('.help-btn') && f.querySelector('input:not([type=checkbox]), select') && f.getClientRects().length); const r = { n: fs.length, beside: fs.filter((f) => { const b = f.querySelector('.help-btn').getBoundingClientRect(), l = f.querySelector('.field-label').getBoundingClientRect(), i = f.querySelector('input:not([type=checkbox]), select').getBoundingClientRect(); return b.height > 0 && b.top < i.top && Math.abs(b.top - l.top) < 12; }).length }; ds.forEach((d) => { d.open = false; }); return r; });
       ok(help.n >= 6 && help.beside === help.n, `"?" beside the label in ${help.beside} of ${help.n} fields`);
       const btn = page.getByRole('button', { name: 'Settings', exact: true });
       await btn.click();
@@ -2203,7 +2204,7 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
       const inside = await page.evaluate(() => ({ focus: !!document.activeElement.closest('.od-panel'), inert: document.getElementById('root').hasAttribute('inert') }));
       ok(inside.focus && inside.inert, `on opening: ${JSON.stringify(inside)}`);
       for (const want of ['Currency shown', 'Sample above cap', 'Site tab']) ok(await panel.getByLabel(new RegExp(`^${want}`)).count() === 1, `no "${want}" in the panel`);
-      ok(await panel.getByRole('group', { name: 'Options table' }).count() === 1 && /\d+ rows a page/.test(await panel.innerText()), 'no Compact / Full or rows a page');
+      ok(await panel.getByRole('group', { name: 'Options table' }).count() === 1 && /\d+ rows per page/.test(await panel.innerText()), 'no Compact / Full or rows per page');
       for (const b of ['Load T1 example', 'Reset to defaults']) ok(await panel.getByRole('button', { name: b }).count() === 1, `no "${b}" in the panel`);
       // Tab and Shift+Tab stay in the panel.
       let stayed = 0;

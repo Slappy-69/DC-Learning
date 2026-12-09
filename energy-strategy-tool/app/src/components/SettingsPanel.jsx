@@ -7,7 +7,7 @@ import { viewSetting, tablePageSize } from '../engine/view.js';
 // Visual rework, work package 40 (item 13, accepted point 6; docs/visual-rework/shots/09-general-settings.png): one side
 // panel for every setting that is not an input of the study. It gathers the settings that lived in four places: the
 // Site tab (Beta) switch (the old general settings), the currency shown and "Sample above cap" (the inputs column), the
-// Compact / Full choice of the options table (its tool row, where it also stays) and the rows a page (a note under each
+// Compact / Full choice of the options table (its tool row, where it also stays) and the rows per page (a note under each
 // table); "Load T1 example" and "Reset to defaults" move here from the "More actions" menu. The panel holds the
 // keyboard focus while it is open and gives it back to the Settings button when it closes (DetailPanel). There is no
 // colour theme switch: the app follows the computer's light or dark setting (checked on 2026-11-13; none is added).
@@ -19,7 +19,7 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
   const pageSize = tablePageSize();
   return (
     <DetailPanel label="Settings" onClose={onClose} side="right">
-      <section id="general-settings" className="general-settings sp" aria-labelledby="gs-title">
+      <section id="general-settings" className="sp" aria-labelledby="gs-title">
         <div className="sp-head">
           <h2 id="gs-title" tabIndex={-1} data-autofocus>Settings</h2>
           <button type="button" className="chip-btn" onClick={onClose}><span aria-hidden="true">✕ </span>Close settings</button>
@@ -41,7 +41,7 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
               <button type="button" aria-pressed={tableMode === 'compact'} onClick={() => setTableMode('compact')}>Compact</button>
               <button type="button" aria-pressed={tableMode === 'full'} onClick={() => setTableMode('full')}>Full</button>
             </div>
-            <p className="sp-hint">Compact: one short row an option, its marks with their words on hover. Full: every column and badge in words, as before the visual rework. The same switch is in the table's tool row.</p>
+            <p className="sp-hint">Compact: one short row for each option, its marks with their words on hover. Full: every column, and every badge in words. The same switch is in the table's tool row.</p>
           </div>
         </div>
 
@@ -53,8 +53,8 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
             <p id="gs-sample-desc" className="sp-hint">Above the generation cap ({Number(inputs.settings.generationCap).toLocaleString('en-GB')} options) and above "Screen every combination below", the run samples; off screens every combination (slow above the cap). Kept with the study. The cap and the other run settings are in "Run and dispatch settings" at the end of the inputs.</p>
           </div>
           <div className="sp-row">
-            <span className="sp-k">Rows a page <UnverifiedTag path="view.table.pageSize" compact ring /></span>
-            <p className="sp-hint">{pageSize} rows a page in the options table and in the trade-off table. A view setting of the program (the registry's <code>view.table.pageSize</code>), not set from the screen.</p>
+            <span className="sp-k">Rows per page <UnverifiedTag path="view.table.pageSize" compact ring /></span>
+            <p className="sp-hint">{pageSize} rows per page in the options table and in the trade-off table. Set in the program, not from the screen; its source shows on the ring.</p>
           </div>
         </div>
 
