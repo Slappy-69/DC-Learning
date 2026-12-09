@@ -1,0 +1,22 @@
+
+> dc-energy-optioneering-core@0.1.0 test:browser
+> node tests/browser-tests.mjs
+
+Browser tests on file:///home/claude/dc-learning/energy-strategy-tool/app/dist/energy-tool-single-file.html
+Chromium 158.0.8127.107, Playwright 1.63.0, axe-core 4.10.2
+PASS  B23. Phone width (375 px, touch): the Sensitivity tab runs the tornado for the leader without horizontal page scroll; arrow keys on the tornado give a readout (the live region repeats the on-screen readout); one table row per driver; the base re-run matches the ranking  (1.5 s)
+      tornado (15 re-runs) in 0.8 s; 375/375 px; readout "1 of 7: Carbon price (Scope 1). Low × 0.5: LCOE £169/MWh. High × 1.5: LCOE £182/…"; End → "7 of 7: Capacity factors (on-s…"; 7 drivers; base re-run matches the ranking.
+PASS  B26. axe, light theme: Dispatch tab (charts, legend, readout, every table open; the leader and an option with firm plant and a battery) and Sensitivity tab (tornado, readout, table) have no serious or critical violation  (38.6 s)
+      Dispatch tab, tables open, readout shown (light): 36 rules passed, violations {}, needs review color-contrast ×2183
+      Dispatch tab, an option with firm plant and a battery (light): 36 rules passed, violations {}, needs review color-contrast ×2200
+      Sensitivity tab with the tornado and readout (light): 34 rules passed, violations {}, needs review color-contrast ×79
+      Dispatch tab (light): 2164 "needs review" text nodes checked from computed styles, lowest 5.69:1 (.mc-sub, rgb(98, 103, 111), 12px), 0 below the minimum; 19 icon-only glyphs (decorative, beside text)
+      Sensitivity tab (light): 65 "needs review" text nodes checked from computed styles, lowest 5.69:1 (.mc-sub, rgb(98, 103, 111), 12px), 0 below the minimum; 14 icon-only glyphs (decorative, beside text)
+PASS  B27. axe, dark theme: Dispatch tab (charts, legend, readout, every table open; the leader and an option with firm plant and a battery) and Sensitivity tab (tornado, readout, table) have no serious or critical violation  (39.9 s)
+      Dispatch tab, tables open, readout shown (dark): 36 rules passed, violations {}, needs review color-contrast ×2183
+      Dispatch tab, an option with firm plant and a battery (dark): 36 rules passed, violations {}, needs review color-contrast ×2200
+      Sensitivity tab with the tornado and readout (dark): 34 rules passed, violations {}, needs review color-contrast ×79
+      Dispatch tab (dark): 2164 "needs review" text nodes checked from computed styles, lowest 5.59:1 (.mc-sub, rgb(154, 152, 144), 12px), 0 below the minimum; 19 icon-only glyphs (decorative, beside text)
+      Sensitivity tab (dark): 65 "needs review" text nodes checked from computed styles, lowest 5.59:1 (.mc-sub, rgb(154, 152, 144), 12px), 0 below the minimum; 14 icon-only glyphs (decorative, beside text)
+
+3/3 browser checks passed.

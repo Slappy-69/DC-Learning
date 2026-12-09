@@ -26,12 +26,22 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
   const countryNow = inputs.project.country && COUNTRIES[inputs.project.country] ? inputs.project.country : countryAuto;
   const countryOptions = [['', `From location (${COUNTRIES[countryAuto].name})`], ...Object.entries(COUNTRIES).map(([k, c]) => [k, c.name])];
   const { w, equal } = effectiveWeights(inputs.weights);
+  // The main values each closed section shows (work package 40, item 13).
+  const sums = {
+    project: `${norm.project.name || 'Untitled'} · ${COUNTRIES[countryNow].name} · from ${norm.project.analysisStart}`,
+    site: `${Math.round(norm.site.areaHa * 100) / 100} ha`,
+    load: `${norm.load.itMW} MW IT · ${norm.load.phases.length} phase${norm.load.phases.length === 1 ? '' : 's'} · PUE ${norm.load.pueAnnual} (max ${norm.load.pueMax})`,
+    grid: `grid ${norm.grid.nowMW} MW now, ${norm.grid.fullMW} MW from ${norm.grid.fullDate}`,
+    economics: `WACC ${Math.round(norm.economics.wacc * 1000) / 10} % · ${norm.economics.periodYears} years`,
+    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start +${norm.requirements.lateAllowanceM} months`,
+    run: `cap ${Number(norm.settings.generationCap).toLocaleString('en-GB')} options`,
+  };
 
   return (
     <div className="inputs">
       <p className="unv-key"><span><span className="unv-ring" aria-hidden="true" /> default not yet verified (indicative — unverified; the source shows on hover)</span><span><span className="unv-ring unv-sourced" aria-hidden="true" /> sourced — not independently checked</span></p>
       <FirstRun inputs={inputs} norm={norm} set={set} update={update} />
-      <Section title="1 · Project and location" defaultOpen>
+      <Section title="1 · Project and location" sum={sums.project}>
         <TextField label="Project name" value={inputs.project.name} onCommit={set('project.name')} path="project.name" inputs={inputs} />
         {onReport ? (
           <details className="report-details">
@@ -50,15 +60,13 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <SelectField label="Country profile" value={inputs.project.country || ''} options={countryOptions}
           onCommit={(v) => update('project.country', v || null)} path="project.country" inputs={inputs}
           hint={`Selects the synthetic country profile and price, carbon and gas defaults. From the pin: ${pin.inside ? `${COUNTRIES[countryAuto].name} (the pin is inside its outline)` : `${pin.mapName ? `${pin.mapName} has no built-in profile` : 'the pin is at sea or outside the map'}, so the nearest built-in country, ${COUNTRIES[countryAuto].name}, is used and flagged`}.`} />
-        <SelectField label="Currency shown" value={inputs.project.currency || 'by country'} path="project.currency" inputs={inputs} onCommit={set('project.currency')}
-          options={[['by country', `By country (${COUNTRIES[countryNow].currency})`], ['EUR', 'Euro (€)'], ...Object.keys(FX).filter((c) => c !== 'EUR').map((c) => [c, c])]}
-          hint={`Results and the PDF are shown in this currency at the fixed ECB reference rate of the release (1 € = ${FX[!inputs.project.currency || inputs.project.currency === 'by country' ? COUNTRIES[countryNow].currency : inputs.project.currency] ?? 1} ${!inputs.project.currency || inputs.project.currency === 'by country' ? COUNTRIES[countryNow].currency : inputs.project.currency}). Inputs stay in euro.`} />
+        <p className="note">The currency shown is in Settings (⚙ in the top bar), with the other settings that are not inputs.</p>
         <TextField label="Analysis start (YYYY-MM)" value={inputs.project.analysisStart} onCommit={set('project.analysisStart')} pattern={YM} path="project.analysisStart" inputs={inputs} />
         <NumberField label="Seed" value={inputs.project.seed} onCommit={(v) => update('project.seed', Math.round(v))} path="project.seed" inputs={inputs} step={1} />
         <WeatherField inputs={inputs} update={update} />
       </Section>
 
-      <Section title="2 · Site" defaultOpen>
+      <Section title="2 · Site" sum={sums.site}>
         {norm.site.areaFromBoundary ? (
           <p className="note">Site area {norm.site.areaHa.toFixed(2)} ha, from the {inputs.site.boundary.source || 'drawn'} boundary polygon. Use the Site tab to change or remove it.</p>
         ) : (
@@ -93,7 +101,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <p className="note">Boundary polygon, per-edge setbacks, exclusion zones, height zones, grid point of connection, gas main, access and noise receptors are edited on the Site tab (draw on the plan, type coordinates or import GeoJSON/KML). {inputs.site.exclusions.length} exclusion zone{inputs.site.exclusions.length === 1 ? '' : 's'}, {inputs.site.heightZones.length} height zone{inputs.site.heightZones.length === 1 ? '' : 's'}, {inputs.site.receptors.length} receptor{inputs.site.receptors.length === 1 ? '' : 's'}.</p>
       </Section>
 
-      <Section title="3 · Load and building" defaultOpen>
+      <Section title="3 · Load and building" sum={sums.load}>
         <NumberField label="IT load at full build" unit="MW" value={inputs.load.itMW} onCommit={(v) => update('load.itMW', v)} path="load.itMW" inputs={inputs} nullable min={1} max={2000}
           placeholder={`Not known (estimate ${norm.load.itMW} MW)`} hint={norm.assumedInputs && norm.assumedInputs['load.itMW'] ? `Blank = not known: ${norm.assumedInputs['load.itMW']}. Every option is flagged "assumed" while it is blank.` : 'Blank = not known: estimated from the site area and flagged "assumed" on every option.'} />
         <PhasesEditor inputs={inputs} norm={norm} update={update} />
@@ -175,7 +183,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <NumberField label="Load outside the PUE" unit="% of IT" scale={100} value={inputs.load.ancillaryFrac} onCommit={set('load.ancillaryFrac')} path="load.ancillaryFrac" inputs={inputs} min={0} max={0.2} hint="Only loads the PUE does not already cover." />
       </Section>
 
-      <Section title="4 · Utilities and grid" defaultOpen>
+      <Section title="4 · Utilities and grid" sum={sums.grid}>
         <div className="row2">
           <NumberField label="Grid import now" unit="MW" value={inputs.grid.nowMW} onCommit={set('grid.nowMW')} path="grid.nowMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.nowMW})`} />
           <NumberField label="Grid import at full connection" unit="MW" value={inputs.grid.fullMW} onCommit={set('grid.fullMW')} path="grid.fullMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.fullMW})`} />
@@ -275,7 +283,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           options={[['No', 'No'], ['Yes', 'Yes']]} hint="Heat reuse is not costed in this slice." />
       </Section>
 
-      <Section title="5 · Economics" defaultOpen>
+      <Section title="5 · Economics" sum={sums.economics}>
         <div className="row2">
           <NumberField label="WACC (real)" unit="%" scale={100} value={inputs.economics.wacc} onCommit={set('economics.wacc')} path="economics.wacc" inputs={inputs} min={0} max={0.3}
             hint="The blended return the investors require, used as the discount rate for every cost and every MWh." />
@@ -298,7 +306,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <p className="note">Currency: euro ({COUNTRIES[countryNow].name} profile; prices are converted to € in the country data). Revenue options are off by default and are opened in the choices below: export income (C1 = Grid + export), battery grid services (C12r role) and heat reuse (C15). The gas price is in section 4; the grid connection charge is with the grid.</p>
       </Section>
 
-      <Section title="6 · Requirements and priorities" defaultOpen>
+      <Section title="6 · Requirements and priorities" sum={sums.requirements}>
         <div className="row2">
           <NumberField label="Backed critical load" unit="%" scale={100} value={inputs.requirements.backedPct} onCommit={set('requirements.backedPct')} path="requirements.backedPct" inputs={inputs} min={0} max={1} />
           <SelectField label="Backup topology" value={inputs.requirements.topology} onCommit={(v) => { update('requirements.topology', v); update('choices.C6', null); }} path="requirements.topology" inputs={inputs}
@@ -350,12 +358,12 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         </fieldset>
       </Section>
 
-      <Section title="7 · Choices (C1–C20)" defaultOpen badge={<ProjectedCount norm={norm} />}>
+      <Section title="7 · Choices (C1–C20)" badge={<ProjectedCount norm={norm} />}>
         <TechTicks inputs={inputs} update={update} />
         <ChoicesPanel inputs={inputs} norm={norm} update={update} />
       </Section>
 
-      <Section title="Run and dispatch settings">
+      <Section title="Run and dispatch settings" sum={sums.run}>
         <SelectField label="Grid capacity handling" value={inputs.settings.gridHandling} onCommit={set('settings.gridHandling')} path="settings.gridHandling" inputs={inputs}
           options={[['unmet', 'Show unmet load'], ['exceedance', 'Show exceedance']]} />
         <SelectField label="Run-hour limit handling" value={inputs.settings.runHourHandling} onCommit={set('settings.runHourHandling')} path="settings.runHourHandling" inputs={inputs}
@@ -387,8 +395,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <NumberField label="Generation cap" unit="options" value={inputs.settings.generationCap} onCommit={(v) => update('settings.generationCap', Math.round(v))} path="settings.generationCap" inputs={inputs} min={20} step={1} />
         <NumberField label="Screen every combination below" unit="combinations" value={inputs.settings.screenAllBelow} onCommit={(v) => update('settings.screenAllBelow', Math.max(0, Math.round(v)))} path="settings.screenAllBelow" inputs={inputs} min={0} step={1000}
           hint="Up to this many valid combinations, the run screens all of them, so the best option is never missed by sampling (T1's 17,344 take about a minute). Above it, the run samples up to the generation cap. 0 always samples (quick look)." />
-        <ToggleField label="Sample above cap" checked={inputs.settings.sampleAboveCap} onCommit={set('settings.sampleAboveCap')} path="settings.sampleAboveCap" inputs={inputs}
-          hint="Off screens every combination (slow above the cap)." />
+        <p className="note">"Sample above cap" is in Settings (⚙ in the top bar).</p>
         <NumberField label="Wind default site threshold" unit="ha" value={inputs.settings.windSiteThresholdHa} onCommit={(v) => { update('settings.windSiteThresholdHa', v); update('choices.C11', null); }} path="settings.windSiteThresholdHa" inputs={inputs} min={0} />
         <div className="row2">
           <NumberField label="Layout raster cell" unit="m" value={inputs.settings.layoutCellM} onCommit={set('settings.layoutCellM')} path="settings.layoutCellM" inputs={inputs} min={1} max={10} />

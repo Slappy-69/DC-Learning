@@ -46,8 +46,8 @@ const inPlace = (p, m) => !!p && m >= (p.availMonth ?? 0) && m >= (p.fuelMonth ?
 // that can recharge on the design day; then solar (MWp), wind and a nearby renewable plant. Plant the option orders that
 // is not in place by then is listed apart, with the month it arrives or stops. Then the standby plant (backup only):
 // the standby gensets, any bridging plant kept as backup or for grid services, and new standby gensets that replace it.
-// Read from the option's own record; nothing is re-run. A grid connection taken over (work package 19) changes the
-// grid in a way the record does not hold, so the grid entry of such an option says what it covers.
+// Read from the option's own record; nothing is re-run. A grid connection taken over (work package 19) is added from
+// the option's takeover flag.
 export function fullBuildSupply(o, run) {
   const s = o && o.sizing;
   if (!s) return null;
@@ -60,8 +60,21 @@ export function fullBuildSupply(o, run) {
     const cap = gridCap && gridCap.length > m ? gridCap[m] : (s.grid && Number(s.grid.fullMW)) || 0;
     const pv = parsePlantValue(v.C21);
     const take = pv && pv.mode === 'takeover';
-    const mw = take && !pv.add ? cap : Math.min(cap, run && run.inputs ? contractLimit(run.inputs, v.C1) : Infinity);
-    if (mw > 0) supply.push({ key: 'grid', firm: true, src: 'grid', label: take ? (pv.add ? 'Grid, new connection (the one taken over adds to it: detail)' : 'Grid, new and taken-over connections') : 'Grid', mw, unit: 'MW' });
+    const lim = run && run.inputs ? contractLimit(run.inputs, v.C1) : Infinity;
+    // A grid connection taken over (work package 19; context.js takeoverCtx): from its month the option's grid is the
+    // new connection plus the MW taken over (as well as the new one: the contract caps the total; in place of part of
+    // it: the new connection is reduced by those MW and capped by the contract, then the MW taken over are added). The
+    // MW and the month come from the option's "plant-takeover" flag. Sonnet review N-8 (2026-12-09): before this the
+    // card left the connection taken over out (Eemshaven: 220 MW on the card against 347 MW in the timeline).
+    const tk = take ? (o.flags || []).find((f) => f.id === 'plant-takeover') : null;
+    const tkMW = tk && Number.isFinite(tk.value) ? tk.value : 0;
+    const tkM = tk ? Number((String(tk.message).match(/from month (\d+)/) || [])[1]) : NaN;
+    let mw;
+    if (take && tkMW > 0 && Number.isFinite(tkM) && m >= tkM) {
+      const full0 = run && run.inputs && run.inputs.grid ? Number(run.inputs.grid.fullMW) || 0 : cap;
+      mw = pv.add ? Math.min(cap + tkMW, lim) : Math.min(cap, Math.max(0, full0 - tkMW), lim) + tkMW;
+    } else mw = Math.min(cap, lim);
+    if (mw > 0) supply.push({ key: 'grid', firm: true, src: 'grid', label: take && tkMW > 0 && m >= tkM ? 'Grid, new and taken-over connections' : 'Grid', mw, unit: 'MW' });
   }
   const firm = (p, role, mwAt) => {
     if (!p || !(p.mw > 0)) return;

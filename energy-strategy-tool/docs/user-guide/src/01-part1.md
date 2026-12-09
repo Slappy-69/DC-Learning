@@ -137,6 +137,8 @@ Under them, **Run details** is one closed line: the stages done, the options scr
 
 On a narrow screen the verdict and the map sit one above the other. On a phone-width screen the map folds into one line, and so do "Why it leads" and "Watch out" (the line says how many major flags the leader has).
 
+**The full-screen map** ("Full-screen map" under the map) opens zoomed to the site, so roads, towns and the grid near it show at once; "All of Europe" zooms out. Its layers and key stay closed until you select "Layers and key", in the card and in full screen, and the sources are behind "About this map". The site is marked with rings in dark ink (red until 9 December 2026, which read as a problem); the grid voltages keep their usual map colours, as the key says (work package 40, item 14).
+
 ![The first screen after the T1 run (7 December 2026): the top bar with the status pill, Run and the study buttons; the verdict beside the site map; the Run details line; and the results tabs. The inputs are on the left.](img/s01-results-first-screen.png)
 
 ::: {.callout .built}
@@ -181,11 +183,14 @@ Move the **weights** (cost, carbon, time-to-power, deliverability) or pick a pre
 - The **status pill**: "Results up to date" with the number of options and the run time; "Running" with the stage during a run; "Run failed" if a run failed.
 - **Run**: starts a run now with the inputs as they are (runs also start by themselves after each change).
 - **Study: Open…, Save, PDF report**: open a study file, save your inputs to one (built 24 October 2026; chapter 29), and save the PDF report.
-- **Settings**: the general settings (the Site tab, Beta).
-- **⋯** (More actions): **Load T1 example** replaces your inputs with the T1 example; **Reset to defaults** replaces them with the defaults (required fields keep the example values, marked as such).
+- **Settings**: a panel at the right with every setting that is not an input of the study (chapter 30), and **Load T1 example** (replaces your inputs with the T1 example) and **Reset to defaults** (replaces them with the defaults; required fields keep the example values, marked as such). These two were behind a "⋯ More actions" button until 9 December 2026.
 
 ::: {.callout .built}
-**Built 7 December 2026** (work package 37). The top bar was regrouped: the status pill, the Run button, the three study buttons as one group, Settings, and the two actions that replace your inputs behind "More actions".
+**Built 7 December 2026** (work package 37). The top bar was regrouped: the status pill, the Run button, the three study buttons as one group, Settings, and the two actions that replace your inputs behind "More actions" (moved into the Settings panel by work package 40, 9 December 2026).
+:::
+
+::: {.callout .built}
+**Built 9 December 2026** (work package 40, visual rework, item 13; not merged). **The inputs column:** the six first-run fields, then each section as **one closed line that shows its main values** (for T1: "100 MW IT · 4 phases · PUE 1.3 (max 1.5)" under "3 · Load and building"); select a line to open it. Each field's **"?"** sits beside its label; its text opens under the field. The currency shown and "Sample above cap" moved to the Settings panel.
 :::
 
 ::: {.callout .built}

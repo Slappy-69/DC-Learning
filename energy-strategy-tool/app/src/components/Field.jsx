@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { HelpButton } from './Help.jsx';
+import { HelpButton, useHelp } from './Help.jsx';
 import { getRegistry, registryValue, isAtDefault, LABEL, isSourced } from '../engine/defaults.js';
 
 // The §18 record of a path; input records are created by buildDefaultInputs, so fill the registry on first use.
@@ -88,14 +88,15 @@ export function NumberField({ label, unit, value, onCommit, path, inputs, requir
     if (String(v) !== String(value)) onCommit(v);
     else setDraft(shown);
   };
+  const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <Label id={id} label={label} unit={unit} path={path} atDefault={atDefault} required={required} hint={hint} />
+      <div className="field-top"><Label id={id} label={label} unit={unit} path={path} atDefault={atDefault} required={required} hint={hint} />{helpBtn}</div>
       <input id={id} type="number" inputMode="decimal" step={step} value={draft} aria-describedby={atDefault ? basisId(id) : undefined}
         placeholder={placeholder ?? (nullable ? 'none' : undefined)}
         onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); } }} />
-      <HelpButton path={path} label={label} />
+      {helpPanel}
     </div>
   );
 }
@@ -110,12 +111,13 @@ export function TextField({ label, value, onCommit, path, inputs, required, patt
     if (pattern && !new RegExp(pattern).test(draft)) { setDraft(value ?? ''); return; }
     if (draft !== value) onCommit(draft);
   };
+  const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <Label id={id} label={label} path={path} atDefault={atDefault} required={required} hint={hint} />
+      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} required={required} hint={hint} />{helpBtn}</div>
       <input id={id} type="text" value={draft} placeholder={placeholder} aria-describedby={atDefault ? basisId(id) : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-      <HelpButton path={path} label={label} />
+      {helpPanel}
     </div>
   );
 }
@@ -123,13 +125,14 @@ export function TextField({ label, value, onCommit, path, inputs, required, patt
 export function SelectField({ label, value, options, onCommit, path, inputs, hint }) {
   const id = useId();
   const atDefault = path && inputs ? isAtDefault(inputs, path) : false;
+  const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <Label id={id} label={label} path={path} atDefault={atDefault} hint={hint} />
+      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} hint={hint} />{helpBtn}</div>
       <select id={id} value={value ?? ''} onChange={(e) => onCommit(e.target.value)} aria-describedby={atDefault ? basisId(id) : undefined}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
-      <HelpButton path={path} label={label} />
+      {helpPanel}
     </div>
   );
 }
@@ -148,10 +151,11 @@ export function ToggleField({ label, checked, onCommit, path, inputs, hint }) {
   );
 }
 
-export function Section({ title, children, defaultOpen = false, badge }) {
+// Visual rework, work package 40 (item 13): each section is one closed line that shows its main values (sum).
+export function Section({ title, children, defaultOpen = false, badge, sum = null }) {
   return (
     <details className="section" open={defaultOpen}>
-      <summary><span className="section-title">{title}</span>{badge ? <span className="section-badge">{badge}</span> : null}</summary>
+      <summary><span className="section-title">{title}</span>{sum ? <span className="section-sum">{sum}</span> : null}{badge ? <span className="section-badge">{badge}</span> : null}</summary>
       <div className="section-body">{children}</div>
     </details>
   );

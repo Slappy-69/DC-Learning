@@ -12,7 +12,9 @@
 // The Site tab (Beta) is never included: no site plan, no site-fit figures, no site geometry inputs.
 // Pure: built from the run and the view state handed in; no browser APIs.
 
-import { PdfDoc, A4, INK, MUTED, ACCENT, FLAG, LINE, ORANGE, PALE, HEAD_FILL, textWidth, wrap, toWinAnsi } from './pdf.js';
+import { PdfDoc, A4, INK, MUTED, ACCENT, FLAG, LINE, ORANGE, PALE, HEAD_FILL, TECH_RGB, STATUS_RGB, paleOf, MARK, textWidth, wrap, toWinAnsi } from './pdf.js';
+import { inspectOption, plantSource } from '../engine/inspect.js';
+import { tightestMonth, buildPeriod } from '../components/phasing.js';
 const toWinAnsiSafe = (t) => toWinAnsi(t);
 import { getRegistry, normalizeInputs, CHOICES, choiceLabel, LABEL, LABEL_SOURCED, REQUIRED_EXAMPLE, plantCandidates, PLANT_DEFAULTS, TECH, COUNTRIES } from '../engine/defaults.js';
 import { PLANT_SOURCE } from '../engine/plants.js';
@@ -103,6 +105,9 @@ function choiceRows(inputs) {
 
 const resText = (o) => (o.resilience ? o.resilience.status : '—');
 const adeqText = (o) => (o.adequacy ? o.adequacy.status : '—');
+// The same, with the status mark drawn before the word (table cells only; work package 40, item 12).
+const resCell = (o) => (o.resilience ? `${MARK[o.resilience.status === 'Meets' ? 'ok' : o.resilience.status === 'Meets with flags' ? 'warn' : 'bad']}${o.resilience.status}` : '—');
+const adeqCell = (o) => (o.adequacy ? `${MARK[o.adequacy.status === 'Adequate' ? 'ok' : 'bad']}${o.adequacy.status}` : '—');
 // Known issue 51: the reference is the best option with no bridging plant (it waits for the grid). The comparison is
 // on the months the buildings start, not on the "full load" month, and it says where a cost difference comes from.
 export function againstNoBridge(lead, W) {
@@ -368,7 +373,7 @@ export function buildReport(run0, view = {}) {
   fig.n++;
   doc.space(8);
   doc.figure(230, (x0, y0, w, h) => drawGap(doc, gs, start, x0, y0, w, h, g));
-  doc.caption(`Figure ${fig.n}. IT handed over on the programme (blue), the facility load at design (orange: IT in use × maximum PUE ${sig(gs.perMWIT, 3)}, each phase ramping as entered) and the grid import available (dashed). The shaded area is the gap.`);
+  doc.caption(`Figure ${fig.n}. The grid import available (blue), the facility load at design (black: IT in use × maximum PUE ${sig(gs.perMWIT, 3)}, each phase ramping as entered) and the IT handed over on the programme (grey, dashed). The shaded area is the gap. The colours are the screens'.`);
   if (g && g.gridMatched && g.gridMatched.length) {
     P('If the programme waited for the grid instead, each phase could be energised only when the grid alone carries the cumulative design load:', { gap: 5 });
     doc.table([{ label: 'Phase', w: 0.45 }, { label: 'IT, cumulative', w: 0.8, align: 'right' }, { label: 'Design load', w: 0.8, align: 'right' }, { label: 'Programme', w: 0.8 }, { label: 'Grid alone carries it from', w: 1.2 }, { label: 'Delay', w: 0.7, align: 'right' }],
@@ -382,7 +387,21 @@ export function buildReport(run0, view = {}) {
       P(`**What drives the dates.** Figure ${fig.n + 1} sets the programme beside the grid and the on-site plant of each strategy: when its plant could be ready (the tool orders it from day one and allows its permits and delivery) and when the programme needs it.`, { gap: 5 });
       fig.n++;
       doc.figure(32 + rowsT.reduce((a, r) => a + r.h, 0), (x0, y0, w, h) => drawTimeline(doc, rowsT, gs, I, start, x0, y0, w, h));
-      doc.caption(`Figure ${fig.n}. Programme timeline. Diamonds: IT handovers. Grid: light until the full connection, dark after it. Each strategy: a thin line while its plant is being permitted and delivered, a thick bar once it is ready (orange bridging, blue permanent, grey backup); a tick where the programme needs it (red when the plant is late); a dot at full load.`);
+      doc.caption(`Figure ${fig.n}. Programme timeline. Diamonds: IT handovers. Grid: light until the full connection, dark after it. Each strategy: a thin line while its plant is being permitted and delivered, a thick bar once it is ready, in its technology's colour as on the screens (gas orange, fuel cells violet, SMR pink; bridging plant pale, permanent plant full colour, backup grey); a tick where the programme needs it (red when the plant is late); a dot at full load.`);
+    }
+  }
+
+  // Work package 40 (item 12): the leader's firm supply against the design load, month by month, drawn as the Dispatch
+  // tab's phasing chart draws it (the same timeline, colours and tightest month).
+  if (lead) {
+    let PH = null;
+    try { PH = leaderPhasing(run, lead, start); } catch { PH = null; }
+    if (PH) {
+      doc.ensure(285);
+      P(`**The leading option month by month.** ${PH.sentence}`, { gap: 5 });
+      fig.n++;
+      doc.figure(205, (x0, y0, w, h) => drawPhasing(doc, PH, start, x0, y0, w, h));
+      doc.caption(`Figure ${fig.n}. The leader's firm supply against the design load, month by month over the build period: the grid connection offered and each on-site plant stacked, the part in use in full colour and the spare part pale, the design load as the black line${PH.anyGap ? ', a power gap in red' : ''}. The same timeline, colours and tightest month as the Dispatch tab's phasing chart.`);
     }
   }
 
@@ -620,7 +639,7 @@ export function buildReport(run0, view = {}) {
     doc.ensure(110);
     doc.para(`#${o.rank} ${o.name}`, { bold: true, size: 9.5, gap: 2 });
     doc.table([{ label: 'Score' }, { label: `LCOE ${cur().trim()}/MWh` }, { label: 'Capex' }, { label: 'Carbon g/kWh' }, { label: 'First power' }, { label: 'Full load' }, { label: 'Resilience' }, { label: 'Adequacy' }],
-      [[sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.firstPowerM), monthLabel(start, o.ttp.fullLoadM), resText(o), adeqText(o)]], { size: 7.3, headSize: 7.3, zebra: false, headFill: HEAD_FILL });
+      [[sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.firstPowerM), monthLabel(start, o.ttp.fullLoadM), resCell(o), adeqCell(o)]], { size: 7.3, headSize: 7.3, zebra: false, headFill: HEAD_FILL });
     if (c.pros.length) doc.bullets(c.pros.map((p) => `Pro: ${p.text}`), { size: 8 });
     if (c.cons.length) doc.bullets(c.cons.map((p) => `Con: ${p.text}`), { size: 8 });
     const major = c.majorFlags.filter((f) => !isSiteFlag(f));
@@ -628,7 +647,7 @@ export function buildReport(run0, view = {}) {
   }
   doc.heading('Ranked list (top 20)', 3);
   doc.table([{ label: '#', w: 0.3, align: 'right' }, { label: 'Option', w: 3 }, { label: 'Score', w: 0.55, align: 'right' }, { label: `LCOE ${cur().trim()}/MWh`, w: 0.55, align: 'right' }, { label: 'Capex', w: 0.7, align: 'right' }, { label: 'g/kWh', w: 0.55, align: 'right' }, { label: 'Full load', w: 0.75 }, { label: 'Adequate', w: 0.6 }],
-    ranked.slice(0, 20).map((o) => [String(o.rank), `${o.name}${tcAll.identical.has(o.id) ? ' (same results as a better-ranked option)' : ''}`, sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.fullLoadM), o.adequacy && o.adequacy.status === 'Adequate' ? 'yes' : 'no']), { size: 6.8, headSize: 7.3, headFill: HEAD_FILL });
+    ranked.slice(0, 20).map((o) => [String(o.rank), `${o.name}${tcAll.identical.has(o.id) ? ' (same results as a better-ranked option)' : ''}`, sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.fullLoadM), o.adequacy && o.adequacy.status === 'Adequate' ? `${MARK.ok}yes` : `${MARK.bad}no`]), { size: 6.8, headSize: 7.3, headFill: HEAD_FILL });
   doc.ensure(330); // keep the heading, its line and the chart together
   doc.heading('Trade-offs: cost against carbon', 3);
   doc.para('Cost (LCOE, up) against carbon (location-based, across) for every option. Filled dots are adequate options, hollow dots are not; the top five are numbered by rank.', { size: 8.5 });
@@ -749,12 +768,14 @@ function drawGap(doc, gs, start, x0, y0, w, h, g = null) {
   // Gap: where the design load is above the grid import.
   for (let m = m0; m <= m1; m++) {
     const d = design[m] || 0, gr = grid[m] || 0;
-    if (d > gr + 1e-6) doc.rect(X(m), Y(gr), X(m + 1) - X(m), Y(d) - Y(gr), { fill: [0.98, 0.86, 0.79] });
+    if (d > gr + 1e-6) doc.rect(X(m), Y(gr), X(m + 1) - X(m), Y(d) - Y(gr), { fill: paleOf(STATUS_RGB.bad, 0.22) });
   }
+  // Work package 40 (item 12): as on the screens, the grid blue, the design load the black line, the gap shaded red; the
+  // IT handed over is a grey dashed line.
   const step = (arr) => { const pts = []; for (let m = m0; m <= m1; m++) { const v = arr[m] || 0; pts.push([X(m), Y(v)], [X(m + 1), Y(v)]); } return pts; };
-  doc.path(step(grid), { stroke: INK, lw: 0.9, dash: [3, 2] });
-  doc.path(step(handed), { stroke: ACCENT, lw: 1.4 });
-  doc.path(step(design), { stroke: ORANGE, lw: 1.4 });
+  doc.path(step(grid), { stroke: TECH_RGB.grid, lw: 1.4 });
+  doc.path(step(handed), { stroke: MUTED, lw: 0.9, dash: [3, 2] });
+  doc.path(step(design), { stroke: INK, lw: 1.4 });
   // Call-outs: the bridging gap and a permanent shortfall.
   const callout = (m, v, text) => {
     const px = X(m), py = Y(v);
@@ -772,7 +793,7 @@ function drawGap(doc, gs, start, x0, y0, w, h, g = null) {
   // Legend, lower right.
   const lx = x0 + L + pw - 190, ly = y0 + B + 10;
   doc.rect(lx - 6, ly - 6, 192, 42, { fill: [1, 1, 1], stroke: [0.88, 0.87, 0.84], lw: 0.4 });
-  [[ORANGE, null, 'Facility load at design (IT in use × maximum PUE)'], [ACCENT, null, 'IT handed over (programme)'], [INK, [3, 2], 'Grid import available']].forEach(([c, dash, t], i) => {
+  [[INK, null, 'Facility load at design (IT in use × maximum PUE)'], [MUTED, [3, 2], 'IT handed over (programme)'], [TECH_RGB.grid, null, 'Grid import available']].forEach(([c, dash, t], i) => {
     const yy = ly + 26 - i * 11;
     doc.line(lx, yy + 2, lx + 16, yy + 2, { color: c, lw: 1.3, dash });
     doc.label(lx + 21, yy, t, 6.6, 'F1', INK);
@@ -903,6 +924,104 @@ function frontTiles({ lead, g, Wref, gs, ml, I, lastPhase }) {
   return out;
 }
 
+// The leader's phasing (work package 40, item 12): its timeline from the same re-run the Dispatch tab makes, grouped as
+// the Dispatch tab groups it (the grid, each on-site source, battery bridging), over the Dispatch tab's build period.
+const SOURCE_NAME_PDF = { gas: 'Gas plant', fuelCell: 'Fuel cells', diesel: 'HVO-diesel plant', hydrogen: 'Hydrogen plant', nuclear: 'Nuclear (SMR)' };
+function leaderPhasing(run, lead, start) {
+  const I = inspectOption(run.inputs, lead.v);
+  const tl = I.timeline;
+  if (!tl || !tl.months) return null;
+  const groups = [];
+  for (const p of tl.plants) {
+    let g = groups.find((x) => x.source === p.source);
+    if (!g) { g = { key: `firm-${p.source}`, source: p.source, name: SOURCE_NAME_PDF[p.source] || p.source, color: TECH_RGB[p.source] || TECH_RGB.gas, values: new Float64Array(tl.months) }; groups.push(g); }
+    for (let m = 0; m < tl.months; m++) g.values[m] += p.values[m];
+  }
+  const blocks = [
+    { key: 'grid', name: I.islanded ? 'Grid (islanded: not counted)' : 'Grid connection (offered)', color: TECH_RGB.grid, values: tl.grid },
+    ...groups,
+    { key: 'bess', name: 'Battery bridging', color: TECH_RGB.bess, values: tl.bess },
+  ].filter((b) => Array.from(b.values).some((v) => v > 1e-9));
+  const en = lead.sizing && lead.sizing.energise ? lead.sizing.energise : null;
+  const [lo, hi] = buildPeriod(tl, blocks, en, I.ttp);
+  const tight = tightestMonth(tl);
+  let anyGap = false;
+  for (let m = lo; m < hi; m++) if (tl.design[m] > tl.supply[m] + 1e-6) anyGap = true;
+  const endM = hi - 1;
+  const ml = (m) => monthName(addMonths(start, m));
+  const sentence = tight
+    ? `${tight.spare >= 0 ? `The leader has firm supply above the design load in every month with load. The tightest month is ${ml(tight.m)}, with ${sig(tight.spare, 3)} MW spare.` : `The largest gap is in ${ml(tight.m)}: ${sig(-tight.spare, 3)} MW short of the design load.`} In ${ml(endM)} the firm supply is ${sig(tl.supply[endM], 3)} MW against a design load of ${sig(tl.design[endM], 3)} MW.`
+    : `In ${ml(endM)} the firm supply is ${sig(tl.supply[endM], 3)} MW against a design load of ${sig(tl.design[endM], 3)} MW.`;
+  return { tl, blocks, lo, hi, tight, anyGap, sentence };
+}
+function drawPhasing(doc, PH, start, x0, y0, w, h) {
+  const { tl, blocks, lo, hi, tight } = PH;
+  const L = 38, R = 8, T = 12, B = 44;
+  const pw = w - L - R, ph = h - B - T;
+  let ymax = 0;
+  for (let m = lo; m < hi; m++) ymax = Math.max(ymax, tl.design[m] || 0, blocks.reduce((a, b) => a + (b.values[m] || 0), 0));
+  const tk = ticks(0, ymax * 1.06 || 1, 5);
+  const yTop = Math.max(tk.values[tk.values.length - 1], ymax * 1.06);
+  const X = (m) => x0 + L + ((m - lo) / (hi - lo)) * pw;
+  const Y = (v) => y0 + B + (Math.min(v, yTop) / yTop) * ph;
+  for (const v of tk.values) {
+    doc.line(x0 + L, Y(v), x0 + L + pw, Y(v), { color: [0.91, 0.905, 0.89], lw: 0.4 });
+    doc.labelRight(x0 + L - 4, Y(v) - 2.4, sig(v, 3), 6.8, 'F1', MUTED);
+  }
+  doc.label(x0 + L - 18, y0 + h - 8, 'MW', 6.8, 'F1', MUTED);
+  // Stacked blocks: the part in use (up to the design load) in full colour, the spare part pale; a gap in red.
+  for (let m = lo; m < hi; m++) {
+    let base = 0;
+    const d = tl.design[m] || 0;
+    for (const b of blocks) {
+      const v = b.values[m] || 0;
+      if (!(v > 1e-9)) continue;
+      const used = Math.max(0, Math.min(v, d - base));
+      if (used > 1e-9) doc.rect(X(m), Y(base), X(m + 1) - X(m) + 0.15, Y(base + used) - Y(base), { fill: b.color });
+      if (v - used > 1e-9) doc.rect(X(m), Y(base + used), X(m + 1) - X(m) + 0.15, Y(base + v) - Y(base + used), { fill: paleOf(b.color) });
+      base += v;
+    }
+    if (d > base + 1e-6) doc.rect(X(m), Y(base), X(m + 1) - X(m) + 0.15, Y(d) - Y(base), { fill: STATUS_RGB.bad });
+  }
+  // The design load as a black step line.
+  const pts = [];
+  for (let m = lo; m < hi; m++) { const v = tl.design[m] || 0; pts.push([X(m), Y(v)], [X(m + 1), Y(v)]); }
+  doc.path(pts, { stroke: INK, lw: 1.3 });
+  // Years along the bottom.
+  const p = String(start).split('-').map(Number);
+  for (let m = lo; m <= hi; m++) {
+    if (((p[1] - 1 + m) % 12 + 12) % 12 !== 0) continue;
+    doc.line(X(m), y0 + B, X(m), y0 + B - 3, { color: MUTED, lw: 0.5 });
+    doc.labelCentre(X(m), y0 + B - 11, String(p[0] + Math.floor((p[1] - 1 + m) / 12)), 6.8, 'F1', MUTED);
+  }
+  doc.line(x0 + L, y0 + B, x0 + L + pw, y0 + B, { color: MUTED, lw: 0.6 });
+  // The tightest month (or the largest gap), called out as on the Dispatch tab.
+  if (tight && tight.m >= lo && tight.m < hi) {
+    const px = X(tight.m + 0.5), py = Y(tl.design[tight.m] || 0);
+    const t1 = tight.spare >= 0 ? `Tightest month: ${monthName(addMonths(start, tight.m))}` : `Largest gap: ${monthName(addMonths(start, tight.m))}`;
+    const t2 = tight.spare >= 0 ? `${sig(tight.spare, 3)} MW spare` : `${sig(-tight.spare, 3)} MW short`;
+    const tw = Math.max(textWidth(toWinAnsiSafe(t1), 6.8, 'F2'), textWidth(toWinAnsiSafe(t2), 6.6, 'F1'));
+    const tx = Math.min(Math.max(x0 + L + 4, px - tw / 2), x0 + L + pw - tw - 6), ty = Math.min(py + 30, y0 + h - T - 14);
+    doc.line(px, py + 2, px, ty - 3, { color: INK, lw: 0.5 });
+    doc.circle(px, py, 1.6, { fill: INK });
+    doc.rect(tx - 3, ty - 3.5, tw + 6, 20, { fill: [1, 1, 1], stroke: [0.8, 0.8, 0.8], lw: 0.4 });
+    doc.label(tx, ty + 8, t1, 6.8, 'F2', INK);
+    doc.label(tx, ty - 0.5, t2, 6.6, 'F1', tight.spare >= 0 ? STATUS_RGB.ok : STATUS_RGB.bad);
+  }
+  // Key under the chart.
+  let lx = x0 + L, ly = y0 + 4;
+  const keyItem = (draw, text) => {
+    const iw = textWidth(toWinAnsi(text), 6.4, 'F1') + 26;
+    if (lx + iw > x0 + w - R && lx > x0 + L) { lx = x0 + L; ly -= 9; }
+    draw(lx, ly); doc.label(lx + 12, ly, text, 6.4, 'F1', INK); lx += iw;
+  };
+  ly = y0 + 13;
+  for (const b of blocks) keyItem((x, y) => doc.rect(x, y - 0.5, 8, 6, { fill: b.color }), b.name);
+  keyItem((x, y) => doc.line(x, y + 2.5, x + 9, y + 2.5, { color: INK, lw: 1.3 }), 'Design load');
+  keyItem((x, y) => doc.rect(x, y - 0.5, 8, 6, { fill: paleOf(TECH_RGB.grid) }), 'pale = spare');
+  if (PH.anyGap) keyItem((x, y) => doc.rect(x, y - 0.5, 8, 6, { fill: STATUS_RGB.bad }), 'power gap');
+}
+
 // Rows of the programme timeline: the handovers, the grid, then each strategy with its plant (from the permit outlook).
 function timelineRows(alts, lead, Wref) {
   const rows = [{ kind: 'handovers', h: 22 }, { kind: 'grid', h: 20 }];
@@ -950,7 +1069,10 @@ function drawTimeline(doc, rows, gs, I, start, x0, y0, w, h) {
       lab.slice(0, 2).forEach((l, j) => doc.text(x0, yc + (lab.length > 1 ? 1.5 - j * 7.5 : -2.4), j === 1 && lab.length > 2 ? `${l.replace(/\s*\S{0,2}$/, '')}\x85` : l, 6.6, r.lead ? 'F2' : 'F1', INK));
       r.plants.forEach((q, j) => {
         const yy = yc + (r.plants.length - 1) * 3 - j * 6;
-        const c = ROLE[q.role] || MUTED;
+        // Work package 40 (item 12): each plant in its technology's colour, as on the screens (bridging plant pale,
+        // permanent plant full colour); backup grey.
+        const tc = TECH_RGB[plantSource(q.tech)];
+        const c = q.role === 'backup' ? TECH_RGB.diesel : tc ? (q.role === 'bridge' ? paleOf(tc, 0.55) : tc) : ROLE[q.role] || MUTED;
         doc.line(X(m0), yy, X(q.readyMonth), yy, { color: [0.7, 0.7, 0.72], lw: 0.6 });
         doc.rect(X(q.readyMonth), yy - 2, Math.max(0.8, X(m1 + 1) - X(q.readyMonth)), 4, { fill: c });
         const nx = X(q.neededMonth);
@@ -966,8 +1088,8 @@ function drawTimeline(doc, rows, gs, I, start, x0, y0, w, h) {
 // The LCOE split by cost, from the option's ledger: each cost's present value ÷ the present value of energy supplied
 // (the same sums as the LCOE, so the parts add up to it exactly).
 export const BUILD_UP = [
-  ['capex', 'Capex', ACCENT], ['om', 'O&M', PALE], ['grid', 'Grid import and network charges', [0.4, 0.45, 0.55]], ['ppa', 'PPA', [0.36, 0.62, 0.42]],
-  ['fuel', 'Fuel', ORANGE], ['rental', 'Hire of rented plant', [0.96, 0.72, 0.42]], ['carbon', 'Carbon', [0.55, 0.55, 0.57]], ['other', 'Tests and flexibility', [0.82, 0.82, 0.8]], ['revenue', 'Revenue', [0.75, 0.86, 0.75]],
+  ['capex', 'Capex', ACCENT], ['om', 'O&M', PALE], ['grid', 'Grid import and network charges', TECH_RGB.grid], ['ppa', 'PPA', TECH_RGB.ppa],
+  ['fuel', 'Fuel', TECH_RGB.gas], ['rental', 'Hire of rented plant', [0.96, 0.72, 0.42]], ['carbon', 'Carbon', [0.55, 0.55, 0.57]], ['other', 'Tests and flexibility', [0.82, 0.82, 0.8]], ['revenue', 'Revenue', [0.75, 0.86, 0.75]],
 ];
 export function costBuildUp(o) {
   const L = o.eco && o.eco.ledger;
@@ -1025,7 +1147,9 @@ function drawBuildUp(doc, opts, lead, Wref, x0, y0, w, h) {
 }
 
 // Energy supplied by source in each modelled year with load (GWh).
-const MIX = [['grid', 'Grid', [0.4, 0.45, 0.55]], ['ppa', 'PPA', [0.36, 0.62, 0.42]], ['re', 'On-site solar and wind', [0.95, 0.78, 0.3]], ['plant', 'On-site plant', ORANGE], ['battery', 'Battery', PALE], ['unmet', 'Not served', FLAG]];
+// The screens' technology colours (work package 40, item 12): grid blue, PPA green, solar yellow, on-site plant in the gas
+// colour (orange), battery teal; red only for energy not served.
+const MIX = [['grid', 'Grid', TECH_RGB.grid], ['ppa', 'PPA', TECH_RGB.ppa], ['re', 'On-site solar and wind', TECH_RGB.solar], ['plant', 'On-site plant', TECH_RGB.gas], ['battery', 'Battery', TECH_RGB.bess], ['unmet', 'Not served', STATUS_RGB.bad]];
 function drawMix(doc, ys, start, x0, y0, w, h) {
   const L = 40, R = 8, T = 16, B = 34;
   const vals = ys.map(({ y }) => ({ grid: y.gridMWh || 0, ppa: y.ppaDeliveredMWh || 0, re: y.reUsedMWh || 0, plant: (y.plants || []).reduce((a, q) => a + (q.mwh || 0), 0), battery: y.bessDischargeMWh || 0, unmet: y.unmetMWh || 0 }));

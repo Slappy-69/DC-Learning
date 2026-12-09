@@ -337,7 +337,7 @@ The common points, rule and tests are under package 37.
 - **Files likely to change** (checked 2026-11-13): `app/src/components/Realism.jsx` (`PlanCheck`), `RankedList.jsx` (correction to the review: it draws the plan check, about line 132), `App.jsx` (the run notes); `SensitivityView.jsx`, `BreakevenPanel.jsx`, `UncertaintyPanel.jsx`; `CompareView.jsx`; `ParetoChart.jsx`, `ParetoView.jsx`; `app/src/styles.css`; `app/tests/browser-tests.mjs`.
 - **Progress:** recorded 2026-11-13; **built 2026-12-09** by Claude Opus 5.5 on `feature/visual-rework`, not merged: items 8 to 11 as above (the plan check's flag lines keep the engine's words; the Monte Carlo shows all 20 rows). New browser checks B50 and B51 (B51 for the Sonnet review's N-3). Records: `app/BUILD-NOTES.md` ("Work package 39"), `verification/visual-rework-39/`.
 
-### 40. Visual rework, phase 4: consistency and the edges (added 2026-11-13; not built)
+### 40. Visual rework, phase 4: consistency and the edges (added 2026-11-13; built 2026-12-09 on `feature/visual-rework`, not merged)
 
 The common points, rule and tests are under package 37.
 
@@ -351,7 +351,7 @@ The common points, rule and tests are under package 37.
 - **Effort:** item 12 M, item 13 M, item 14 S for the map and M for the user guide: about 7 to 13 days.
 - **Risk:** item 12 medium (three report test files check layout and page count); item 13 low to medium (focus handling); item 14 low.
 - **Files likely to change** (checked 2026-11-13): `app/src/report/report.js` (its colour list, `MIX`) and `app/src/report/pdf.js` (correction to the review's paths: the report code is in `app/src/report/`); `app/tests/report-tests.mjs`, `report-design-tests.mjs`, `report-review-tests.mjs`; `app/src/components/InputsPanel.jsx`, `Field.jsx` (the "unverified" tag), `Help.jsx`, `App.jsx` (General settings, header buttons); `RankedList.jsx` and `ParetoView.jsx` (correction to the review: "rows per page" sits under both tables); `MapPicker.jsx`; `app/src/styles.css` (the site ring, `--m-ring`); `docs/user-guide/` (chapters and `mock/m06` to `m11`, including `m09-pdf.html`).
-- **Progress:** recorded 2026-11-13; not built.
+- **Progress:** recorded 2026-11-13; **built 2026-12-09** by Claude Opus 5.5 on `feature/visual-rework`, not merged: items 12 to 14 as above, with these readings: the rows a page are shown in the panel with their source but not set from the screen (a registry view setting today); the currency shown and "Sample above cap" moved from the inputs into the panel; Load T1 example and Reset to defaults moved there from the "More actions" menu, which is gone; the remaining mock-ups (m06 to m11) were replaced by screenshots and deleted. Also from the Sonnet review: the cards' supply with a grid connection taken over (N-8, Node test 94). New tests: Node 94 and 95, browser B52. Records: `app/BUILD-NOTES.md` ("Work package 40"), `verification/visual-rework-40/`.
 
 ### 41. Correctness fixes from the numbers audit and the realism review (added 2026-11-14; not built; build before 36 to 40)
 

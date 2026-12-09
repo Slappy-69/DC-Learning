@@ -135,6 +135,8 @@ async function waitSiteRerun(page, editorText) {
   }, editorText, { timeout: 180000, polling: 250 });
 }
 const pageWidths = (page) => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+// Work package 40 (item 13): the input sections start closed; open the ones around a field before using it, as a user would.
+const reveal = (loc) => loc.first().evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; });
 const optionsTab = (page) => page.getByRole('tab', { name: 'Options', exact: true });
 async function active(page) {
   return page.evaluate(() => {
@@ -524,6 +526,7 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   ok(!/Screening options/.test(await page.locator('.status').innerText()), 'a weight change started a re-run');
   const med = samples.slice().sort((a, b) => a - b)[1];
   report.weightMs = med;
+  await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
   ok(med <= B9_BOUND_MS, `median repaint ${med.toFixed(0)} ms is above the ${B9_BOUND_MS} ms regression bound (samples ${samples.map((x) => x.toFixed(0)).join(', ')} ms)`);
   return `"${preset}": pick "${before.slice(0, 40)}…" → "${after.slice(0, 40)}…"; click to repaint of the pick line ${samples.map((x) => x.toFixed(0)).join(', ')} ms, median ${med.toFixed(0)} ms ≤ ${B9_BOUND_MS} ms (asserted); §17 target ≤ 100 ms on the 4-core reference machine: ${med <= 100 ? 'also met on this sandbox' : `not met on this 2-core sandbox (median ${(med - 100).toFixed(0)} ms over; open performance item)`}; no re-run; header leader = pick before (${leaderBefore.includes(before.replace(/^#\d+ /, '')) ? 'yes' : 'no'}) and after (yes).`;
@@ -548,9 +551,13 @@ await check('B31. Top five cards, Compare and the weight-change description (wor
   await page.getByRole('group', { name: 'Rows shown' }).getByRole('button', { name: 'All rows' }).click();
   const allRows = await page.locator('.compare-table').first().locator('tbody tr').count();
   const diffRows = await page.locator('.compare-table').nth(1).locator('tr').count().catch(() => 0);
-  ok(allRows >= 16, `All rows shows ${allRows} rows`);
+  // Haiku check H4: the counts themselves. T1 runs with the realism rebuild in the app: 3 + 16 rows in All rows.
+  ok(allRows === 19, `All rows shows ${allRows} rows (19 expected)`);
+  // Differences first: the 19 figure rows less one (rank and score share a row), plus a row a differing choice.
+  ok(differ >= 1 && same >= 1 && differ + same === 18 + Math.max(1, diffRows), `differences first: ${differ} rows that differ and ${same} the same, for 18 figure rows and ${diffRows} differing choices`);
   await page.getByRole('group', { name: 'Rows shown' }).getByRole('button', { name: 'Differences first' }).click();
   await page.getByRole('button', { name: 'Clear the comparison' }).click();
+  await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
   await page.locator('.preset-row button', { hasText: 'Lowest carbon' }).click();
   await page.waitForFunction(() => /Weights changed/.test(document.querySelector('.status').textContent), null, { timeout: 5000 });
   const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ');
@@ -628,6 +635,7 @@ await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Op
   });
   ok(ms >= 0 && ms <= B9_BOUND_MS, `summary updated in ${ms.toFixed(0)} ms (bound ${B9_BOUND_MS} ms)`);
   ok(/carbon 60 %/.test(await panel.locator('p[data-part=leader]').innerText()), 'the weights in the summary did not follow the preset');
+  await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
   await page.waitForFunction(() => /cost 35 %/.test(document.querySelector('.sum-text p[data-part=leader]').textContent), null, { timeout: 5000 });
   // Edit, save, see "edited"; change the weights: the note says it was written for an earlier result; back: it does not.
@@ -780,6 +788,7 @@ await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): th
   const wait = page.getByLabel(/^Wait for grid \(C1\)/);
   ok((await wait.inputValue()) === '', 'contracted capacity not blank by default');
   const btn = page.locator('#use-expected-charge');
+  await reveal(btn);
   ok(await btn.isVisible(), 'no "Use the expected figure" button');
   const label = await btn.innerText();
   const exp = Number(label.match(/€([\d.]+) m/)[1]);
@@ -1088,9 +1097,10 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   const badAxe = [axeClosed, axeOpen].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target})`));
   ok(badAxe.length === 0, badAxe.join(' | '));
   await page.locator('details.run-details > summary').tap();
-  // A new run ("Reset to defaults", in the More actions menu): "Run details" opens by itself with the progress panel
+  // A new run ("Reset to defaults", in the Settings panel since package 40): "Run details" opens by itself with the progress panel
   // while it runs (work package 37), then closes again.
-  await page.getByRole('button', { name: 'More actions' }).tap();
+  // Work package 40: "Reset to defaults" is in the Settings panel (it was in the "More actions" menu).
+  await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('button', { name: 'Reset to defaults' }).tap();
   await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
   const during = await page.evaluate(() => { const rp = document.querySelector('.run-progress'); const det = document.querySelector('details.run-details'); return { open: !!(det && det.open), inDetails: !!(det && rp && det.contains(rp)), h: rp ? Math.round(rp.getBoundingClientRect().height) : 0 }; });
@@ -1487,6 +1497,7 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   const before = await shot();
   const path = join(tmpdir(), 'b42-test.epw');
   writeFileSync(path, fakeEpw({ offset: 6, lat: 52.0, lon: -0.5 }));
+  await reveal(page.locator('.weather-field')); // section 1 starts closed (work package 40)
   await page.locator('input[aria-label="EPW weather file"]').setInputFiles(path);
   // The file is removed only after the page has read it (removing it at once raced the browser's read).
   await page.waitForFunction(() => /Measured: uploaded EPW file "b42-test\.epw"/.test(document.querySelector('.weather-field').textContent), null, { timeout: 30000 });
@@ -1513,7 +1524,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   const ran = () => page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
-  for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await f.fill(v); await f.press('Tab'); }
+  for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await reveal(f); await f.fill(v); await f.press('Tab'); }
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
   await ran();
   await page.locator('.nearby-plants > summary').click();
@@ -1525,6 +1536,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   await page.locator('#nearby-plant-select').selectOption(val);
   await page.getByRole('button', { name: 'Add and run again' }).click();
   await ran();
+  await reveal(page.locator('.plants-field')); // section 4 starts closed (work package 40)
   ok((await page.locator('.plants-field tbody tr').count()) === 1 && /Magnum/.test(await page.locator('.plants-field').innerText()), 'Magnum in section 4');
   const ax = await runAxe(page, 'section 4 with the plant table and nearby plants');
   ok(!serious(ax).length, axeLine(ax));
@@ -1717,8 +1729,13 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       }
       // The layers and key (owner, 2026-11-12: "I want legend and being able to turn off layers"): open on the map in
       // full screen, a switch and a symbol per layer; 380 kV off and on, everything off and back.
+      // Work package 40 (item 14): the full-screen map opens zoomed to the pin (roads drawn at once), with the layers and
+      // key closed until asked for.
+      ok(await n('path.map-road') >= 1, 'the full-screen map did not open zoomed to the site');
+      ok(await full.locator('.map-panel-body').count() === 0, 'the layers and key are open before they are asked for');
+      await full.getByRole('button', { name: 'Layers and key' }).click();
       const panel = full.locator('.map-panel-body');
-      ok(await panel.isVisible(), 'the layers and key are not open in full screen');
+      ok(await panel.isVisible(), 'the layers and key did not open in full screen');
       const rows = await panel.locator('.map-panel-row').count(), sws = await panel.locator('.map-panel-row svg.map-sw').count();
       ok(rows >= 18 && sws === rows, `${rows} layer rows, ${sws} symbols`);
       const v380 = full.getByLabel('Grid 380–750 kV');
@@ -2087,14 +2104,18 @@ await check('B50. Visual rework, package 39: the plan check states its finding i
       const axPlan = await runAxe(page, `Options tab with the plan check (${colorScheme})`);
       // Trade-off chart: the leaders are the top-five cards, in order.
       const cards = (await page.locator('.top5-card .tc-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+      const cardIds = await page.$$eval('.top5-card[data-option]', (els) => els.map((e) => e.dataset.option));
       await tradeoffsTab(page).click();
       await page.waitForSelector('.pc-leaders-list li');
       const lead = await page.evaluate(() => ({
         keys: [...document.querySelectorAll('.pc-leaders-list li')].map((li) => li.querySelector('.link-btn').textContent.trim()),
+        ids: [...document.querySelectorAll('.pc-leaders-list li')].map((li) => li.dataset.option),
         marks: [...document.querySelectorAll('.pc-leader')].map((g) => Number(g.dataset.leader)).sort(),
         menuClosed: !document.querySelector('.pareto-menu').open,
       }));
       ok(lead.keys.length === Math.min(5, cards.length) && lead.marks.join() === lead.keys.map((_, k) => k + 1).join(), `key ${lead.keys.length}, marks ${lead.marks.join()}`);
+      // Haiku check H4: the key's order is the cards' order (by option id).
+      ok(JSON.stringify(lead.ids) === JSON.stringify(cardIds.slice(0, lead.ids.length)), `key ${lead.ids.join(',')} against the cards ${cardIds.join(',')}`);
       ok(lead.menuClosed, 'the chart options menu is open at first');
       // The Canvas has no DOM nodes: check the grey the chart reads for dominated options.
       const dom = await page.evaluate(() => getComputedStyle(document.querySelector('.pareto-chart')).getPropertyValue('--pc-dom').trim());
@@ -2130,7 +2151,8 @@ await check('B50. Visual rework, package 39: the plan check states its finding i
 await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 2026-12-09): with the latest acceptable start set to 6 months, T1\'s nine-month late start turns red with ✕ on every card, in the verdict, in every compact row and on the phasing chart, and the plan check counts no option late within the window; at 24 months it is amber with ▲ again', async () => {
   const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
   const setAllowance = async (v) => {
-    const f = page.getByLabel(/Latest acceptable start/).first();
+    const f = page.getByLabel(/^Latest acceptable start/).first();
+    await reveal(f);
     await f.scrollIntoViewIfNeeded();
     await f.fill(String(v)); await f.press('Enter'); await f.blur();
     await page.waitForFunction(() => /Screening options|Running/.test(document.querySelector('.status').textContent), null, { timeout: 15000 }).catch(() => {});
@@ -2161,6 +2183,57 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
     ok(errors.length === 0, errors.join(' | '));
     return `6 months: ${r6.cards.length} cards, the verdict chip, ${r6.rows.length} row marks and ${arrows6.length} phasing arrow(s) red with ✕; plan check ${r6.split.lateBeyond} beyond and ${r6.split.lateWithin} within the window; 24 months: amber with ▲ again (${r24.split.lateWithin} within).`;
   } finally { await ctx.close(); }
+});
+
+await check('B52. Visual rework, package 40 (item 13): every input section opens as one closed line showing its main values; each field\'s "?" sits beside its label; the Settings panel gathers the currency shown, Compact / Full, "Sample above cap", the rows a page, the Site tab (Beta), "Load T1 example" and "Reset to defaults", holds the keyboard focus while open (the page behind is inert) and gives it back to the Settings button on Escape and on "Close settings"; the currency chosen there changes the results; axe passes with the panel open in light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    try {
+      const sec = await page.evaluate(() => [...document.querySelectorAll('#inputs-panel details.section')].map((d) => ({ open: d.open, title: d.querySelector('.section-title').textContent, sum: (d.querySelector('.section-sum') || {}).textContent || '' })));
+      ok(sec.length >= 7 && sec.every((x) => !x.open), `sections open at first: ${sec.filter((x) => x.open).map((x) => x.title).join(', ')}`);
+      ok(sec.filter((x) => !/Choices/.test(x.title)).every((x) => x.sum.length > 3), `a section has no summary: ${JSON.stringify(sec).slice(0, 200)}`);
+      ok(/100 MW IT/.test(sec.find((x) => /Load/.test(x.title)).sum), 'the load section does not show the IT load');
+      const help = await page.evaluate(() => { const fs = [...document.querySelectorAll('#inputs-panel .field')].filter((f) => f.querySelector('.help-btn') && f.querySelector('input:not([type=checkbox]), select')); return { n: fs.length, beside: fs.filter((f) => { const b = f.querySelector('.help-btn').getBoundingClientRect(), l = f.querySelector('.field-label').getBoundingClientRect(), i = f.querySelector('input:not([type=checkbox]), select').getBoundingClientRect(); return b.height > 0 ? b.top < i.top && Math.abs(b.top - l.top) < 12 : true; }).length }; });
+      ok(help.n >= 6 && help.beside === help.n, `"?" beside the label in ${help.beside} of ${help.n} fields`);
+      const btn = page.getByRole('button', { name: 'Settings', exact: true });
+      await btn.click();
+      const panel = page.locator('.od-panel-right #general-settings');
+      await panel.waitFor();
+      const inside = await page.evaluate(() => ({ focus: !!document.activeElement.closest('.od-panel'), inert: document.getElementById('root').hasAttribute('inert') }));
+      ok(inside.focus && inside.inert, `on opening: ${JSON.stringify(inside)}`);
+      for (const want of ['Currency shown', 'Sample above cap', 'Site tab']) ok(await panel.getByLabel(new RegExp(`^${want}`)).count() === 1, `no "${want}" in the panel`);
+      ok(await panel.getByRole('group', { name: 'Options table' }).count() === 1 && /\d+ rows a page/.test(await panel.innerText()), 'no Compact / Full or rows a page');
+      for (const b of ['Load T1 example', 'Reset to defaults']) ok(await panel.getByRole('button', { name: b }).count() === 1, `no "${b}" in the panel`);
+      // Tab and Shift+Tab stay in the panel.
+      let stayed = 0;
+      for (let k = 0; k < 24; k++) { await page.keyboard.press(k % 3 === 2 ? 'Shift+Tab' : 'Tab'); if (await page.evaluate(() => !!document.activeElement.closest('.od-panel'))) stayed++; }
+      ok(stayed === 24, `focus left the panel ${24 - stayed} times`);
+      const ax = await runAxe(page, `Settings panel (${colorScheme})`);
+      const bad = ax.skipped ? [] : serious(ax).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target})`);
+      ok(bad.length === 0, bad.join(' | '));
+      await page.keyboard.press('Escape');
+      const back1 = await page.evaluate(() => !document.querySelector('.od-panel') && /Settings/.test(document.activeElement.textContent) && !document.getElementById('root').hasAttribute('inert'));
+      ok(back1, 'Escape did not close the panel and give focus back to the Settings button');
+      if (colorScheme === 'light') {
+        // The currency shown, set in the panel, changes the results (euro); then back to the country's.
+        await btn.click();
+        await panel.waitFor();
+        await panel.getByLabel(/^Currency shown/).selectOption('EUR');
+        await page.getByRole('button', { name: 'Close settings' }).click();
+        await page.waitForFunction(() => /€[\d.,]+\/MWh/.test(document.querySelector('.verdict').textContent), null, { timeout: 30000 });
+        const back2 = await page.evaluate(() => /Settings/.test(document.activeElement.textContent));
+        ok(back2, '"Close settings" did not give focus back to the Settings button');
+        await btn.click();
+        await panel.getByLabel(/^Currency shown/).selectOption('by country');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => /£[\d.,]+\/MWh/.test(document.querySelector('.verdict').textContent), null, { timeout: 30000 });
+      }
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: ${sec.length} sections closed with their values ("${sec[2].sum}"); "?" beside the label in ${help.n} fields; the panel holds focus (24 Tab and Shift+Tab presses), the page behind inert, Escape${colorScheme === 'light' ? ' and "Close settings"' : ''} give focus back${colorScheme === 'light' ? '; euro set in the panel shows € in the verdict, back to £' : ''}; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
 });
 
 await browser.close();

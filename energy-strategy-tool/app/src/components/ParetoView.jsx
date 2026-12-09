@@ -152,7 +152,7 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
                 {leaders.map((o, k) => {
                   const pt = model.points.find((q) => q.id === o.id);
                   return (
-                    <li key={o.id} data-leader={k + 1}>
+                    <li key={o.id} data-leader={k + 1} data-option={o.id}>
                       <span className="pc-leader-no" aria-hidden="true">{k + 1}</span>
                       <button type="button" className="link-btn" onClick={() => setOpenId(o.id)}>#{o.rank} {o.name}</button>
                       <span className="pc-leader-v"> · {fmtAxis(model.xAxis, X.get(o))} · {fmtAxis(model.yAxis, Y.get(o))}{pt ? (pt.plotted ? '' : ' · not drawn: no finite value on an axis') : ' · not on the chart: hidden by the view'}</span>

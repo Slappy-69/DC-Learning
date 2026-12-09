@@ -1,0 +1,46 @@
+
+> dc-energy-optioneering-core@0.1.0 test:browser
+> node tests/browser-tests.mjs
+
+Browser tests on file:///home/claude/dc-learning/energy-strategy-tool/app/dist/energy-tool-single-file.html
+Chromium 158.0.8127.107, Playwright 1.63.0, axe-core 4.10.2
+PASS  B1. Tab order from the top of the page (no skip link): stops before the results and the chart, none hidden  (32.7 s)
+      loaded and ran in 31.7 s; Tab only: 29 presses to the first stop in the results, 41 to the results tab list (ArrowRight selects Trade-offs, ARIA tabs pattern), 47 to the chart; 21 stops in the inputs panel, 2 skip links; every stop visible.
+PASS  B37. Study files (work package 15): "Save study" downloads a JSON study file with the inputs and the leader; "Open study…" reads it back, re-runs if needed and says the result matches the saved study; a file that is not a study is refused with a reason  (0.5 s)
+      T1-reference-example-study-2026-12-09.json (17 kB, leader Grid + gas recips bridge → keep shortfall share as prime, re…); reopened: "Opened "T1 reference (example)". Re-run matches the saved study: leader #1 Grid + gas recips bridge → keep shortfall sha…"; a JSON file without a schema refused.
+PASS  B34. Knowledge levels and the economics section (work package 2, AC 16): the IT load and grid fields accept "Not known"; section 5 is Economics with the WACC explanation and the further periods; each top-five card counts its assumed defaults  (0.2 s)
+      IT load placeholder "Not known (estimate 100 MW)"; Economics section present; cards: Assumed defaults (18): sources in the detail…
+PASS  B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1° and the latitude field follows; the country under the pin is named; the results are shown in the country currency (pounds for T1)  (32.9 s)
+      pin 52.29 → 52.39 → 52.29 with the arrow keys; country named; card LCOE "£176/MWh".
+PASS  B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): the field shows the expected figure; "Use the expected figure" copies it into the field and re-runs; the contracted-capacity fields start blank (the full offer)  (31.7 s)
+      expected €18 m copied into the field (18); re-run done; contracted fields blank by default.
+PASS  B19. Phone width (375 px, touch): after the run, the tab bar and the start of the active tab are within the first 1,000 px; the run progress, event log, run notes and run summary sit in a closed "Run details" line under a one-line status; during a run "Run details" opens by itself with the progress panel and closes again when the run ends (work package 37)  (49.4 s)
+      verdict 253–694 px, status line 43 px ("Options updated. Leader unchanged. Last run 25 s on 1 worker…"), "Run details" (closed) at 772 px: "Run details Complete · 13 of 13 stages · 6,170 of 6,170 screened in 25 s · ▲ 5 warnings · 9 run notes (1 to check) · event log, rules applied, values not generated"; tab bar 865–902 px, first content of the active tab (p "No gas plant of 50 MW or more within 10 ") at 942 px (was about 5,400 px); one tap opens the progress panel (13/13 stages done); during a new run "Run details" opens by itself with the panel (902 px), and closes again when it finishes (tab bar at 838 px)
+      Phone, "Run details" closed: 36 rules passed, violations {}, needs review color-contrast ×384
+      Phone, "Run details" open: 36 rules passed, violations {}, needs review color-contrast ×1154.
+PASS  B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll with the option selector listing every screened option (the best 2,000 when more were screened, work package 23); the closed selector shows its full name as the title  (32.7 s)
+      scrollWidth/clientWidth 1400 px: 1400/1400, selector 603–1268 px; 1000 px: 1000/1000, selector 203–868 px; 375 px: 375/375, selector 92–350 px; 2000 options listed of 6,170 screened, longest label 190 characters; the title holds the full selected name.
+FAIL  B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in section 1 reads the file on this computer, says what it loaded (station, distance, design temperatures), re-runs, and the options carry the weather; "Use the synthetic profile" removes it; no outside request, no console error
+      Error
+          at ok (file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:57:43)
+          at file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:1499:3
+          at async check (file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:47:18)
+FAIL  B43. Existing gas plants (work packages 19 and 28): with the pin at Eemshaven the first run leaves the plants out; "Nearby plants" on the results offers them with the credit; adding Magnum Centrale re-runs and its inputs appear in section 4; removing it re-runs; axe finds no serious or critical issue; no outside request
+      Error: Magnum in section 4
+          at ok (file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:57:43)
+          at file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:1532:3
+          at async check (file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:47:18)
+FAIL  B45. The detailed map (owner, 2026-11-12: "improve the visual look of the map tool. I want to be able to see way more detail"; "I want legend and being able to turn off layers"): roads, towns and the grid are drawn; dragging moves the map, Ctrl + scroll zooms, a click places the pin; the full-screen map covers the page and Escape closes it; a layers-and-key panel on the map, a switch and symbol per layer; no serious or critical axe violation, light and dark
+      Error: the inline map opened with the panel unfolded
+          at ok (file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:57:43)
+          at file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:1746:7
+          at async check (file:///home/claude/dc-learning/energy-strategy-tool/app/tests/browser-tests.mjs:47:18)
+FAIL  B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 2026-12-09): with the latest acceptable start set to 6 months, T1's nine-month late start turns red with ✕ on every card, in the verdict, in every compact row and on the phasing chart, and the plan check counts no option late within the window; at 24 months it is amber with ▲ again
+      locator.fill: Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]
+      Call log:
+      [2m  - waiting for getByLabel(/Latest acceptable start/).first()[22m
+      [2m    - locator resolved to <button type="button" class="help-btn" aria-expanded="false" aria-controls=":r61:" aria-label="What is "Latest acceptable start"?">?</button>[22m
+
+7/11 browser checks passed.
+Keyboard: chart in 2 Tab + Enter via the skip link (results: 1 Tab + Enter); Tab only from the top: 47 presses (21 in the inputs panel).
+Phone (375 px): tab bar ends at 902 px; active tab content starts at 942 px (bound 1,000 px).

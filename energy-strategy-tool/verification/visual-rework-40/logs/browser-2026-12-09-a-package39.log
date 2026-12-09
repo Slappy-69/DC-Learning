@@ -1,0 +1,52 @@
+
+> dc-energy-optioneering-core@0.1.0 test:browser
+> node tests/browser-tests.mjs
+
+Browser tests on file:///home/claude/dc-learning/energy-strategy-tool/app/dist/energy-tool-single-file.html
+Chromium 158.0.8127.107, Playwright 1.63.0, axe-core 4.10.2
+PASS  B2. Skip links: "Skip to results" and "Skip to trade-offs chart" are the first two Tab stops and reach their targets  (0.5 s)
+      chart reached with 2 Tab presses + Enter (focus on svg#tradeoffs-chart, :focus-visible, Trade-offs selected); live region: "Grid + gas recips bridge → keep shortfall share as prime, rest as backup · HVO N+1 · PV 6.…"; results reached with 1 Tab press + Enter (#results, tabindex −1).
+PASS  B3. Keyboard on the chart: arrows move along the axes, Home/End, P returns to the pick, Enter opens its detail, Escape clears  (3.0 s)
+      pick → 8 × ArrowRight, 8 new options, x non-decreasing (178 → 178 → 178 → 178 → 178 → 178 → 178 → 178 → 178) → 8 × ArrowLeft back to the pick; 8 × ArrowUp, y non-decreasing (176 → 177); Home → leftmost (on the frontier; ArrowLeft stays); End → rightmost (ArrowRight stays); P → pick; Enter opened "#1 · Grid + gas recips bridge → keep shortfall share as prim…" and a second Enter kept it open; Escape cleared the ring.
+PASS  B4. Canvas path (more than the registered threshold): points drawn on Canvas, no SVG markers, pixels at the pick, pointer hit-test opens the nearest option  (0.5 s)
+      6170 plotted points > threshold 500: Canvas 942×460, 10,632 painted pixels, 0 SVG markers; pixel at the pick rgb(30, 107, 58); pointer at the pick: hover and click both chose "#1 · Grid + gas recips bridge → keep shortfal…" (0.00 px from the pointer; overlapping markers).
+PASS  B5. SVG path (at or below the threshold): with "Hide dominated options" on, markers are SVG paths, one per plotted point, no Canvas  (0.9 s)
+      209 points → 209 SVG markers, no Canvas; counter chip "5,961 dominated options hidden show"; "show" restored the Canvas view.
+PASS  B7. axe (WCAG 2.0/2.1/2.2 A and AA rules), light theme: Trade-offs table, Trade-offs chart and Options tab have no serious or critical violation  (8.6 s)
+      Trade-offs, table: 37 rules passed, violations {}, needs review color-contrast ×74
+      Trade-offs, chart: 37 rules passed, violations {}, needs review color-contrast ×74
+      Options: 38 rules passed, violations {}, needs review color-contrast ×423
+      Options (light): 50 "needs review" text nodes checked from computed styles, lowest 5.69:1 (#plants-field > .field-toggle.field > .field-hint, rgb(98, 103, 111), 12px), 0 below the minimum; 373 icon-only glyphs (decorative, beside text)
+PASS  B9. A weight preset moves the pick without a re-run; repaint asserted ≤ 300 ms (median of 3, regression bound on this sandbox) and reported against the §17 target of 100 ms on the reference machine  (5.9 s)
+      "Lowest carbon": pick "#1 Grid + gas recips bridge → keep short…" → "#1 Grid · Gas recips top-up · HVO N+1 · …"; click to repaint of the pick line 140, 139, 107 ms, median 139 ms ≤ 300 ms (asserted); §17 target ≤ 100 ms on the 4-core reference machine: not met on this 2-core sandbox (median 39 ms over; open performance item); no re-run; header leader = pick before (yes) and after (yes).
+PASS  B31. Top five cards, Compare and the weight-change description (work packages 6 and 7): five cards of distinct strategies; ticking two cards fills the Compare tab with two columns and the choices on which they differ; a weight preset is described in the status line  (0.9 s)
+      5 cards (Grid + gas recips bridge → k | Grid · Gas recips top-up | Grid · Gas CHP-trigen top-up | Grid · Gas recips | Grid · SMR); compare: 2 columns, 5 differing choices, differences first: 11 rows that differ and 12 the same in 5 groups, all rows: 19; status: "Weights changed: Cost 35 → 20 %, Carbon 25 → 60 %, Time-to-power 25 → 10 %, Deliverability 15 → 10 %. New leader: Grid · Gas recips top-up ·…"
+PASS  B39. Breakeven table (work package 17, BRIEF §13.3): "Run breakevens" on the Sensitivity tab gives the leader against five competitors on eight drivers, with progress and the nearest flips; the summary on the Options tab then names breakevens instead of "not run"; no serious axe violation  (7.9 s)
+      Done: 5 competitors × 8 drivers, 246 re-runs in 3.3 s; 5 flips found. (3.6 s from the click in this browser; §17 target 3 s); ▲ Nearest flips: #89 would lead if IT load rose to × 1.07; #9 would lead if the grid full-connection date slipped by 7 months or more; #89 would lead if the gri; summary: "What would change the answer. #3 would lead if the buildability weight fell from 15 % to 12 %, or if the cost weight rose from 35 % to 40 %, the other weights s…"; 0 axe violations.
+PASS  B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty" on the Sensitivity tab with 100 samples fills a table for the 20 leading options in slices (the page stays responsive), then the header gives the leader's rank probability and the summary uses it; no serious axe violation  (11.0 s)
+      100 samples × 20 options in 6.5 s from the click; longest timer wait while running 133 ms; #1 leads in 21 % of the samples and is in the top three in 36 %. Robust pick (most often within 1 % of the best score in its sample): #11, n; header "LEADING STRATEGY UNDER YOUR WEIGHTS #1 · Grid + gas recips bridge → keep shortfall share as prime, r"; 0 axe violations.
+PASS  B11. axe, dark theme (prefers-color-scheme: dark): Trade-offs chart, table and Options tab have no serious or critical violation  (28.3 s)
+      Trade-offs, chart (dark): 37 rules passed, violations {}, needs review color-contrast ×75
+      Trade-offs, table (dark): 36 rules passed, violations {}, needs review color-contrast ×49
+      Options (dark): 38 rules passed, violations {}, needs review color-contrast ×424
+      Options (dark): 51 "needs review" text nodes checked from computed styles, lowest 5.59:1 (#plants-field > .field-toggle.field > .field-hint, rgb(154, 152, 144), 12px), 0 below the minimum; 373 icon-only glyphs (decorative, beside text)
+FAIL  B22. Phone width (375 px, touch): the Dispatch tab causes no horizontal page scroll with its tables open; the timeline and hourly charts give a keyboard readout on screen and in a live region; year, week box (8-day week 52) and presets work; the check against the ranking says it matches
+      locator.click: Timeout 60000ms exceeded.
+      Call log:
+      [2m  - waiting for getByRole('tab', { name: 'Dispatch', exact: true })[22m
+      [2m    - locator resolved to <button role="tab" class="tab " type="button" tabindex="-1" id="tab-dispatch" aria-selected="false" aria-controls="panel-dispatch">Dispatch</button>[22m
+FAIL  B23. Phone width (375 px, touch): the Sensitivity tab runs the tornado for the leader without horizontal page scroll; arrow keys on the tornado give a readout (the live region repeats the on-screen readout); one table row per driver; the base re-run matches the ranking
+      locator.click: Timeout 60000ms exceeded.
+      Call log:
+      [2m  - waiting for getByRole('tab', { name: 'Sensitivity', exact: true })[22m
+      [2m    - locator resolved to <button role="tab" class="tab " type="button" tabindex="-1" id="tab-sensitivity" aria-selected="false" aria-controls="panel-sensitivity">Sensitivity</button>[22m
+PASS  B44. Realism rebuild (owner 2026-11-11, OPEN-QUESTIONS 247 to 254): the header says what the leader powers against the plan; the Options tab opens with the plan check (a row per building, the country rules folded); every card has a tier badge and says "On plan" or "Late", a late start with its building, months, new date and cause in words; a step-down card is labelled; the leader's detail has its building table and its tier; no serious or critical axe violation, light and dark  (47.7 s)
+      header "✓ Power adequate ✓ Resilience meets ✓ 100 MW IT · 4 of 4 buildings ▲ Tier B · 2 conditions ▲ Late 9 months"; plan check with 4 buildings and 4 country rules; 5 cards, 5 with a late start in words, 1 labelled step down or stands on its own
+      Options with the plan check and a detail open (light): 31 rules passed, violations {}, needs review color-contrast ×37
+      Options with the plan check and a detail open (dark): 31 rules passed, violations {}, needs review color-contrast ×37
+PASS  B50. Visual rework, package 39: the plan check states its finding in the title, draws each building on one time line (a late building with its planned and earliest dates and the months late, the others "on its date"), and its bar and key give the same counts as the engine; the trade-off chart draws dominated options as small grey dots and numbers the five strategy leaders, named in a key in the order of the top-five cards; Compare marks the best value without changing the column order; axe passes on these screens in light and dark  (53.9 s)
+      light: "Plan check: building 1 cannot start on its date"; split 0/3841/1716/613 of 6170 = engine; 5 leaders numbered as the cards; Compare columns #1, #9, #89, LCOE £176/MWh (best) · £177/MWh · £181/MWh; axe 0/0/0 violations
+      dark: "Plan check: building 1 cannot start on its date"; split 0/3841/1716/613 of 6170 = engine; 5 leaders numbered as the cards; Compare columns #1, #9, #89, LCOE £176/MWh (best) · £177/MWh · £181/MWh; axe 0/0/0 violations
+
+12/14 browser checks passed.
+Weight-change repaint: median 139 ms (asserted ≤ 300 ms here; §17 target ≤ 100 ms on the 4-core reference machine).

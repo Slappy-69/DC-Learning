@@ -144,6 +144,20 @@ const n2 = (x) => (Math.round(x * 100) / 100).toString();
 // Colours as [r, g, b] in 0–1.
 export const INK = [0.1, 0.1, 0.12], MUTED = [0.38, 0.38, 0.42], LINE = [0.78, 0.77, 0.73], ACCENT = [0.12, 0.36, 0.55], FLAG = [0.62, 0.16, 0.12], ZEBRA = [0.955, 0.95, 0.94];
 export const ORANGE = [0.89, 0.39, 0.13], PALE = [0.62, 0.74, 0.86], TINT = [0.925, 0.95, 0.975], HEAD_FILL = [0.94, 0.935, 0.92];
+// Visual rework, work package 40 (item 12): the screens' colours (styles.css, --src-* and the status levels), so a
+// figure in the PDF reads as it does on screen: one colour per technology, red only for a problem.
+const hex = (h) => [1, 3, 5].map((i) => Math.round((parseInt(h.slice(i, i + 2), 16) / 255) * 1000) / 1000);
+export const TECH_RGB = {
+  grid: hex('#2a78d6'), ppa: hex('#008300'), gas: hex('#eb6834'), solar: hex('#eda100'), bess: hex('#1baf7a'),
+  fuelCell: hex('#6250d6'), hydrogen: hex('#6250d6'), nuclear: hex('#e87ba4'), diesel: hex('#8a9099'), wind: hex('#2a78d6'),
+};
+export const STATUS_RGB = { ok: hex('#1e6b3a'), warn: hex('#7a5200'), bad: hex('#9b1c1c'), info: hex('#3f4a5a') };
+// A colour mixed towards white: the pale "spare" part of a block, as on the Dispatch tab (fill-opacity 0.3).
+export const paleOf = (c, k = 0.3) => c.map((v) => Math.round((1 - k + k * v) * 1000) / 1000);
+// A status mark as a small shape (the PDF's standard fonts cannot draw ✓ ▲ ✕): a cell or list text that starts with
+// one of these prefixes gets the mark drawn before it, and the word after it stays.
+export const MARK = { ok: '\u0001ok ', warn: '\u0001warn ', bad: '\u0001bad ', info: '\u0001info ' };
+const MARK_RE = /^\u0001(ok|warn|bad|info) /;
 
 // A document of A4 pages with a flowing cursor. Content methods add to the current page and start a new one when
 // the next block does not fit. Page numbers ("Page n of N") and the footer are written when the PDF is finished.
@@ -202,6 +216,14 @@ export class PdfDoc {
     const d = pts.map(([x, y], i) => `${n2(x)} ${n2(y)} ${i ? 'l' : 'm'}`).join(' ');
     const op = fill && stroke ? 'b' : fill ? 'f' : close ? 's' : 'S';
     this.ops.push(`q ${p.join(' ')} ${d} ${fill || close ? 'h ' : ''}${op} Q`);
+  }
+  // A status mark of size s (about the cap height) with its lower left corner at x, y.
+  mark(kind, x, y, s = 6) {
+    const c = STATUS_RGB[kind] || STATUS_RGB.info;
+    if (kind === 'ok') this.path([[x, y + s * 0.5], [x + s * 0.35, y + s * 0.12], [x + s, y + s * 0.95]], { stroke: c, lw: s * 0.2 });
+    else if (kind === 'warn') this.path([[x, y], [x + s, y], [x + s / 2, y + s * 0.92]], { fill: c, close: true });
+    else if (kind === 'bad') { this.line(x, y, x + s * 0.9, y + s * 0.9, { color: c, lw: s * 0.2 }); this.line(x, y + s * 0.9, x + s * 0.9, y, { color: c, lw: s * 0.2 }); }
+    else { this.circle(x + s / 2, y + s / 2, s / 2, { stroke: c, lw: s * 0.14 }); this.rect(x + s * 0.43, y + s * 0.18, s * 0.14, s * 0.42, { fill: c }); this.rect(x + s * 0.43, y + s * 0.7, s * 0.14, s * 0.12, { fill: c }); }
   }
   circle(cx, cy, r, { fill = null, stroke = null, lw = 0.5 } = {}) {
     const k = 0.5523 * r;
@@ -348,15 +370,18 @@ export class PdfDoc {
     };
     header();
     rows.forEach((row, ri) => {
-      const cl = row.map((v, i) => wrapRich(v, ws[i] - 2 * pad, size, boldFirst && i === 0 ? boldF : font, boldF));
+      const marks = row.map((v) => { const m = typeof v === 'string' ? v.match(MARK_RE) : null; return m ? m[1] : null; });
+      const mw = size * 1.15;
+      const cl = row.map((v, i) => wrapRich(marks[i] ? v.replace(MARK_RE, '') : v, ws[i] - 2 * pad - (marks[i] ? mw : 0), size, boldFirst && i === 0 ? boldF : font, boldF));
       const rh = Math.max(1, ...cl.map((l) => l.length)) * lh + 2 * pad;
       if (this.y - rh < this.m + 24) { this.newPage(); header(); }
       if (highlight && highlight.has(ri)) this.rect(this.m, this.y - rh, W, rh, { fill: TINT });
       else if (zebra && ri % 2 === 1) this.rect(this.m, this.y - rh, W, rh, { fill: ZEBRA });
       cl.forEach((ls, i) => ls.forEach((l, j) => {
-        const tw = segWidth(l, size);
+        const tw = segWidth(l, size) + (marks[i] && j === 0 ? mw : 0);
         const x = cols[i].align === 'right' ? xs[i] + ws[i] - pad - tw : xs[i] + pad;
-        this.segs(x, this.y - pad - (j + 1) * lh + 2, l, size, INK);
+        if (marks[i] && j === 0) this.mark(marks[i], x, this.y - pad - lh + 2.2, size * 0.78);
+        this.segs(x + (marks[i] && j === 0 ? mw : marks[i] ? mw : 0), this.y - pad - (j + 1) * lh + 2, l, size, INK);
       }));
       this.y -= rh;
       this.line(this.m, this.y, this.m + W, this.y, { color: LINE, lw: 0.4 });

@@ -9,7 +9,8 @@ import { paths, eachPath, places, countryLabels, substations, pointLL, nearest, 
 // map tool. I want to be able to see way more detail"). An offline map of Europe from bundled data (no tiles, no
 // network): Natural Earth 1:10m land, borders, regions, rivers, lakes, built-up areas, roads, railways and towns, and
 // the transmission grid from an unofficial extract of the ENTSO-E map. Drag to move the map, Ctrl + scroll or pinch to
-// zoom (scroll alone in full screen), click or tap to place the pin. With the map focused the arrow keys move the pin
+// zoom (scroll alone in full screen), click or tap to place the pin. The full-screen map opens zoomed to the pin (work
+// package 40, item 14). With the map focused the arrow keys move the pin
 // (0.1°, with Shift 1°), + and − zoom, Escape leaves full screen.
 
 const EUROPE = { lon: 7, lat: 52.5 };
@@ -271,8 +272,10 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const ring = (k) => ({ rx: (k / (111.32 * Math.cos((lat * Math.PI) / 180))) * K, ry: k / 111.32 });
   const fs = (px) => px * u;
   const shownMarkers = markers.filter((m) => on[m.kind === 'gas-in' ? 'gas' : m.kind] !== false);
-  const [panel, setPanel] = useState(null); // null: open in full screen, closed in the panel
-  const panelOpen = panel == null ? full : panel;
+  // Work package 40 (item 14): the layers and key stay closed until asked for, in the card and in full screen.
+  const [panel, setPanel] = useState(false);
+  const panelOpen = panel;
+  useEffect(() => { setPanel(false); }, [full]); // closed again on entering or leaving full screen
 
   const body = (
     <div className={`map-picker${full ? ' map-full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full ? 'true' : undefined} aria-label={full ? 'Full-screen site location map' : undefined}>
@@ -338,7 +341,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
         <button type="button" className="chip-btn" onClick={() => zoomAt(0.5)} aria-label="Zoom out">−</button>
         <button type="button" className="chip-btn" onClick={toSite} disabled={!pinOk}>Zoom to the site</button>
         <button type="button" className="chip-btn" onClick={() => { setZoom(1); setCenter(EUROPE); }}>All of Europe</button>
-        <button type="button" className="chip-btn" aria-pressed={full} onClick={() => setFull((f) => !f)}>{full ? 'Close full screen' : 'Full-screen map'}</button>
+        <button type="button" className="chip-btn" aria-pressed={full} onClick={() => { if (!full && pinOk) toSite(); setFull((f) => !f); }}>{full ? 'Close full screen' : 'Full-screen map'}</button>
       </div>
       <p className="small map-where"><span aria-live="polite">Pin {latTxt}, {lonTxt}: <strong>{where}</strong></span></p>
       {near ? (

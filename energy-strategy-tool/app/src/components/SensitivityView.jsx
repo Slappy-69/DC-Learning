@@ -50,12 +50,13 @@ function rowReadout(r, i, n, m) {
 // and a key under the chart names the two shades.
 const lcFirst = (t) => (t && t.length > 1 && t[1] === t[1].toLowerCase() ? t[0].toLowerCase() + t.slice(1) : t);
 // A short value for a bar end: "£169", "£1.21 bn", "178 g", "94.7".
+// The same significant figures as the table (measureText): LCOE and carbon 3, NPV and the score 4 (Haiku check H4).
 function shortValue(m, v) {
   if (!Number.isFinite(v)) return 'n/f';
   if (m.id === 'lcoe') return `${cur()}${sig(v * displayCurrency().rate, 3)}`;
-  if (m.id === 'npv') return money(v, 3);
+  if (m.id === 'npv') return money(v, 4);
   if (m.id === 'carbon') return `${sig(v, 3)} g`;
-  return sig(v, 3);
+  return sig(v, 4);
 }
 // The finding for the title: the drivers with the largest swing.
 export function tornadoFinding(rows, m) {

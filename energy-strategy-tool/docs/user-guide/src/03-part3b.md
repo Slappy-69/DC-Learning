@@ -227,7 +227,6 @@ Within a band, cost varies with the cooling approach and the plant. The leader s
 
 ![The Trade-offs tab of the T1 run (9 December 2026): dominated options as small grey dots, the five strategy leaders numbered, the weighted pick ringed.](img/s17-tradeoffs.png)
 
-![MOCK-UP of the agreed trade-off chart, with every other T1 option plotted (finite LCOE below €300/MWh). The top five overlap at about 113 g/kWh and €154/MWh.](img/m11-tradeoff.png)
 
 # 25. Compare {#ch25}
 
@@ -446,16 +445,23 @@ The tool cannot weigh what it does not know (the client's priorities, the site, 
 
 Run the sensitivity test, the breakevens and the Monte Carlo, and tick options to compare, **before** saving the PDF if you want those sections filled; otherwise they say what was not run. Each page carries the project name, the date and "Page n of N"; the reader's side panel lists the sections.
 
-![MOCK-UP of the PDF report contents of 23 October 2026 (superseded by the layout above on 2 November 2026).](img/m09-pdf.png)
+::: {.callout .built}
+**Built 9 December 2026** (work package 40, visual rework, item 12; not merged). The report uses **the screens' colours and marks**: one colour per technology (grid blue, PPA green, gas orange, solar yellow, battery teal, fuel cells violet, SMR pink, standby grey), red only for a problem, and the status marks drawn as small shapes (a tick, a triangle, a cross) before their words, because the report's fonts cannot print ✓ ▲ ✕. Figure 1 keeps its content: the grid import in blue, the facility load at design as the black line, the IT handed over as a grey dashed line, the gap shaded red. The programme timeline draws each plant in its technology's colour (bridging plant pale). A new figure in section 2, **the leading option month by month**, draws the leader's firm supply against the design load as the Dispatch tab's phasing chart does (the same timeline, colours and tightest month). Fonts stay Times and Helvetica.
+:::
 
-# 30. General settings {#ch30}
+![The new figure 3 of the T1 report (9 December 2026): the leader's grid connection and gas plant stacked against the design load, the spare part pale, the tightest month called out.](img/s32-pdf-phasing.png)
+
+# 30. Settings {#ch30}
 
 ::: {.callout .built}
-**Built (22 October 2026): the Site tab (Beta) switch.** The **General settings** button at the top of the window opens the settings, which hold features outside the main flow. The one built item is the **Site tab (Beta)** switch, off by default. It is a view setting: turning it on or off changes what is shown, never a score, a rank or a run.
+**Built 9 December 2026** (work package 40, visual rework, item 13; accepted point 6; not merged). **Settings** in the top bar opens a panel at the right with every setting that is not an input of the study, in four groups. It holds the keyboard focus while it is open; Escape, "Close settings" or a click beside it closes it, and the focus goes back to the Settings button.
+
+- **Display:** the **currency shown** (by country by default; kept with the study; chapter 14) and the options table's **Compact / Full** choice (the same switch is in the table's tool row).
+- **Run:** **Sample above cap** (kept with the study; the generation cap and the other run settings stay in "Run and dispatch settings" at the end of the inputs) and the **rows a page** of the options table and the trade-off table (50, a view setting of the program, shown with its source, not set from the screen).
+- **Features:** the **Site tab (Beta)** switch, off by default. It is a view setting: turning it on or off changes what is shown, never the ranking or the PDF.
+- **Study:** **Load T1 example** and **Reset to defaults** (both replace your inputs and run).
+
+There is no colour theme switch: the program follows the computer's light or dark setting. The run-log option and an "About this copy" panel, proposed earlier, are not built.
 :::
 
-::: {.callout .agreed}
-**Proposals, not agreed yet.** The mock-up below also shows the theme (follow Windows, light or dark), a run-log option, and an "About this copy" panel with the app version, the data version (with the dates of prices, carbon and profiles) and a reminder that the program never connects to the internet. The walkthrough did not decide these; they wait for the owner.
-:::
-
-![MOCK-UP of the agreed general settings.](img/m10-settings.png)
+![The Settings panel (9 December 2026).](img/s31-settings.png)

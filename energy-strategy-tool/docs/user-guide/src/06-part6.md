@@ -148,8 +148,8 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Tornado with driver list, LCOE default | Built (23 Oct 2026) | 27 |
 | Run log export | Built | 29 |
 | PDF report; no Excel | Built (23 Oct 2026) | 29 |
-| General settings: Site tab (Beta) switch | Built (22 Oct 2026) | 28, 30 |
-| General settings: theme, run-log option, "About this copy" | Proposed | 30 |
+| Settings panel: Site tab (Beta) switch (22 Oct 2026), currency shown, Compact / Full, Sample above cap, rows a page, Load T1 example, Reset to defaults (9 Dec 2026) | Built, the panel not merged | 28, 30 |
+| Settings: theme, run-log option, "About this copy" | Proposed; no theme switch (the app follows the computer) | 30 |
 | Project save and reopen (study files) | Built (24 Oct 2026) | 4, 29 |
 | Plain-English summary of the result (templates, offline; edit kept as a note) | Built (24 Oct 2026); uses the tornado, breakevens and Monte Carlo once run | 22, 29, 44 |
 | Parallel coordinates, choice-impact chart | Not built; in the brief, not discussed in the walkthrough | — |
@@ -169,6 +169,7 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Work package 37 (visual rework, phase 1): the verdict and the map card first, Run details as one line, the top bar regrouped with a Run button; one set of status marks (✓ ▲ ✕ i); late starts amber within the latest acceptable start and red beyond it; unverified defaults as a ring with the source on hover; plain technology colours; the phasing chart redrawn (build period, spare capacity, tightest month, supply and building lanes) | Built (7 Dec 2026), not merged | 3, 4, 26 |
 | Work package 38 (visual rework, phase 2): the top-five cards redrawn (strategy and variant, supply in the timeline’s last month on one scale, dates on one axis, status marks together, three figures); the options table in compact rows with a Compact / Full switch, one tool row and facts said once; the option detail as a panel over the results column (key figures, section buttons, overview, the rest folded); the hourly dispatch with the PPA as its own band and the bands named, the week's energy by source, In and Out bars and shares for the energy balance | Built (7 and 8 Dec 2026), not merged | 22, 23, 26 |
 | Work package 39 (visual rework, phase 3): the plan check as a time line of the buildings, flag lines and one bar of how the options stand against the plan; the Sensitivity tab with the finding in each title, the drivers in a menu, values at the tornado's bar ends and the swing in a column, breakevens with dots and amber cells and the nearest changes first, Monte Carlo bars, range lines and the leader and robust pick tagged; Compare with differences first and the best value marked; the trade-off chart with dominated options as grey dots and the five strategy leaders numbered | Built (9 Dec 2026), not merged | 22, 24, 25, 27 |
+| Work package 40 (visual rework, phase 4): the PDF in the screens' colours and marks, with the leader's phasing figure; the inputs column with each section one closed line showing its main values and the "?" beside each label; one Settings panel; the full-screen map opening on the site with its layers closed and the site ring in dark ink | Built (9 Dec 2026), not merged | 3, 14, 29, 30 |
 
 ## Open points
 

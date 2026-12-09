@@ -26,6 +26,7 @@ import { ResolveContext } from './components/Realism.jsx';
 import NearbyPlantsBox from './components/NearbyPlantsBox.jsx';
 import { viewSetting, withoutSiteFilters } from './engine/view.js';
 import { UnverifiedTag } from './components/Field.jsx';
+import SettingsPanel from './components/SettingsPanel.jsx';
 import { scoreOptions, effectiveWeights, applyView } from './engine/scoring.js';
 import { describeWeightChange } from './engine/cards.js';
 import { GUARDRAIL, sig, setDisplayCurrency, inDisplayCurrency } from './format.js';
@@ -128,17 +129,8 @@ export default function App() {
   const autoOpen = useRef(false); // Run details was opened by a run, not by the engineer
   const detailsOpenRef = useRef(false);
   detailsOpenRef.current = detailsOpen;
-  // The header's "More" menu (Load T1 example, Reset to defaults) and the map card on a phone.
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreBtn = useRef(null);
-  useEffect(() => {
-    if (!moreOpen) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') { setMoreOpen(false); if (moreBtn.current) moreBtn.current.focus(); } };
-    const onDown = (e) => { if (!(e.target && e.target.closest && e.target.closest('.more-wrap'))) setMoreOpen(false); };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onDown);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown); };
-  }, [moreOpen]);
+  // Work package 40: "Load T1 example" and "Reset to defaults" moved from the header's "More actions" menu into the
+  // Settings panel (SettingsPanel.jsx), with every other setting.
   // The leader's detail opened from the verdict panel (a request the options list acts on).
   const [openRequest, setOpenRequest] = useState(null);
   // The Run button (accepted point 7): runs still start by themselves after each change (§12); Run starts one now
@@ -461,30 +453,14 @@ export default function App() {
             {run && canSave ? <button type="button" id="save-pdf" aria-label="Save PDF report" onClick={savePdf} disabled={running}>PDF report</button> : null}
           </div>
           <input ref={studyInput} id="open-study-file" type="file" accept=".json,application/json" hidden onChange={openStudy} aria-label="Study file to open" />
-          <button type="button" className="chip-btn" aria-expanded={settingsOpen} aria-controls="general-settings" onClick={() => setSettingsOpen(!settingsOpen)}><span aria-hidden="true">⚙ </span>Settings</button>
-          <div className="more-wrap">
-            <button type="button" ref={moreBtn} className="chip-btn" id="more-actions" aria-label="More actions" aria-expanded={moreOpen} aria-controls="more-menu" onClick={() => setMoreOpen(!moreOpen)}><span aria-hidden="true">⋯</span></button>
-            {moreOpen ? (
-              <div className="more-menu" id="more-menu" role="group" aria-label="More actions">
-                <button type="button" onClick={() => { setMoreOpen(false); setInputs(referenceT1()); setSummaryNote(null); setReportDetails({}); if (moreBtn.current) moreBtn.current.focus(); }}>Load T1 example</button>
-                <button type="button" onClick={() => { setMoreOpen(false); setInputs(buildDefaultInputs()); setSummaryNote(null); setReportDetails({}); if (moreBtn.current) moreBtn.current.focus(); }}>Reset to defaults</button>
-              </div>
-            ) : null}
-          </div>
+          <button type="button" className="chip-btn" aria-expanded={settingsOpen} aria-haspopup="dialog" onClick={() => setSettingsOpen(!settingsOpen)}><span aria-hidden="true">⚙ </span>Settings</button>
         </div>
       </header>
       {settingsOpen ? (
-        <section id="general-settings" className="general-settings" aria-labelledby="gs-title">
-          <h2 id="gs-title">General settings</h2>
-          <h3>Features</h3>
-          <div className="gs-row">
-            <input id="gs-site-beta" type="checkbox" checked={siteBeta} onChange={(e) => setSiteBeta(e.target.checked)} aria-describedby="gs-site-beta-desc" />
-            <label htmlFor="gs-site-beta">Site tab <span className="beta-badge">Beta</span></label>
-            {siteBeta === (viewSetting('siteTabBeta') === true) ? <UnverifiedTag path="view.siteTabBeta" compact /> : null}
-            <p id="gs-site-beta-desc" className="field-hint">Site layout, boundary drawing, GeoJSON/KML import and site fit. Hidden by default. When on, it is labelled Beta, and it never affects the ranking or the PDF export.</p>
-          </div>
-          <button type="button" className="chip-btn" onClick={() => setSettingsOpen(false)}>Close settings</button>
-        </section>
+        <SettingsPanel inputs={inputs} update={update} siteBeta={siteBeta} setSiteBeta={setSiteBeta} tableMode={tableMode} setTableMode={setTableMode}
+          onLoadT1={() => { setSettingsOpen(false); setInputs(referenceT1()); setSummaryNote(null); setReportDetails({}); }}
+          onReset={() => { setSettingsOpen(false); setInputs(buildDefaultInputs()); setSummaryNote(null); setReportDetails({}); }}
+          onClose={() => setSettingsOpen(false)} />
       ) : null}
 
       <div className="layout">

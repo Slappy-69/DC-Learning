@@ -319,7 +319,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .pc-axis text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .pc-axis .pc-axis-title { fill: var(--ink-2); font-size: 12px; font-weight: 600; }
 .pc-pt { stroke: var(--surface); stroke-width: 1.5; }
-.pc-pt.pc-dom { fill: none; stroke-width: 1.25; }
 .pc-frontier { fill: none; stroke: var(--frontier); stroke-width: 2; stroke-dasharray: 5 3; stroke-linejoin: round; }
 .pc-pick circle { fill: none; stroke: var(--pick); stroke-width: 3; }
 .pc-pick .pc-pick-inner { stroke: var(--surface); stroke-width: 2; }
@@ -654,7 +653,7 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .map-picker {
   --m-sea: #cfe1ee; --m-land: #f3f0e8; --m-builtin: #eaf0e2; --m-edge: #b9b4a8; --m-border: #77706a; --m-region: #b2aa9c; --m-urban: #e3d9cb;
   --m-water: #5b9bd0; --m-lake: #bcd6ea; --m-road0: #fbe7b4; --m-road0-case: #b69a5b; --m-road1: #ffffff; --m-road1-case: #a69f90; --m-road2: #ffffff; --m-road2-case: #bdb7aa;
-  --m-rail: #6e6a66; --m-v380: #c4282d; --m-v220: #e07800; --m-v132: #8b4fb0; --m-dc: #4a3aa8; --m-label: #262626; --m-halo: rgba(255,255,255,0.88); --m-ring: #b3261e; }
+  --m-rail: #6e6a66; --m-v380: #c4282d; --m-v220: #e07800; --m-v132: #8b4fb0; --m-dc: #4a3aa8; --m-label: #262626; --m-halo: rgba(255,255,255,0.88); --m-ring: #1d1f22; }
 .map-svg:active { cursor: grabbing; }
 .map-svg:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .map-svg path, .map-sw path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
@@ -728,8 +727,8 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .map-full .map-wrap { flex: 1 1 auto; min-height: 320px; display: flex; }
 .map-full .map-svg { aspect-ratio: auto; height: 100%; min-height: 320px; }
 .map-full-bar { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .map-picker { --m-sea: #18262f; --m-land: #2c2c29; --m-builtin: #2f3a2e; --m-edge: #5f5c55; --m-border: #a39d90; --m-region: #6c675d; --m-urban: #4a443b; --m-lake: #22384a; --m-water: #5d93bf; --m-road0: #8a7546; --m-road0-case: #2a2620; --m-road1: #77736a; --m-road1-case: #2a2620; --m-road2: #66625a; --m-road2-case: #2a2620; --m-rail: #a19c94; --m-label: #ece9e2; --m-halo: rgba(20,20,20,0.85); --m-ring: #ff8a80; } :root:not([data-theme="light"]) .map-label-country { fill: #b9b2a5; } :root:not([data-theme="light"]) .map-town-dot { fill: #ddd; stroke: #222; } }
-:root[data-theme="dark"] .map-picker { --m-sea: #18262f; --m-land: #2c2c29; --m-builtin: #2f3a2e; --m-edge: #5f5c55; --m-border: #a39d90; --m-region: #6c675d; --m-urban: #4a443b; --m-lake: #22384a; --m-water: #5d93bf; --m-road0: #8a7546; --m-road0-case: #2a2620; --m-road1: #77736a; --m-road1-case: #2a2620; --m-road2: #66625a; --m-road2-case: #2a2620; --m-rail: #a19c94; --m-label: #ece9e2; --m-halo: rgba(20,20,20,0.85); --m-ring: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .map-picker { --m-sea: #18262f; --m-land: #2c2c29; --m-builtin: #2f3a2e; --m-edge: #5f5c55; --m-border: #a39d90; --m-region: #6c675d; --m-urban: #4a443b; --m-lake: #22384a; --m-water: #5d93bf; --m-road0: #8a7546; --m-road0-case: #2a2620; --m-road1: #77736a; --m-road1-case: #2a2620; --m-road2: #66625a; --m-road2-case: #2a2620; --m-rail: #a19c94; --m-label: #ece9e2; --m-halo: rgba(20,20,20,0.85); --m-ring: #eceae4; } :root:not([data-theme="light"]) .map-label-country { fill: #b9b2a5; } :root:not([data-theme="light"]) .map-town-dot { fill: #ddd; stroke: #222; } }
+:root[data-theme="dark"] .map-picker { --m-sea: #18262f; --m-land: #2c2c29; --m-builtin: #2f3a2e; --m-edge: #5f5c55; --m-border: #a39d90; --m-region: #6c675d; --m-urban: #4a443b; --m-lake: #22384a; --m-water: #5d93bf; --m-road0: #8a7546; --m-road0-case: #2a2620; --m-road1: #77736a; --m-road1-case: #2a2620; --m-road2: #66625a; --m-road2-case: #2a2620; --m-rail: #a19c94; --m-label: #ece9e2; --m-halo: rgba(20,20,20,0.85); --m-ring: #eceae4; }
 :root[data-theme="dark"] .map-label-country { fill: #b9b2a5; } :root[data-theme="dark"] .map-town-dot { fill: #ddd; stroke: #222; }
 
 /* Plain-English summary (work package 16, BRIEF §14) */
@@ -1032,7 +1031,7 @@ details.map-card[open] > summary::before { content: "▾"; }
 .ph-ev-t { fill: var(--ink); font-size: 12px; font-weight: 600; }
 .ph-ev-s { fill: var(--ink-2); font-size: 11px; }
 .ph-b { fill: var(--ink); }
-.ph-b-t { fill: var(--surface); font-size: 9px; font-weight: 700; }
+.ph-b-t { fill: var(--surface); font-size: 11px; font-weight: 700; } /* 9 px before the Sonnet review (N-6); the marker is 11 px in radius (was 9) */
 .ph-planned { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 2; }
 .ph-late .ph-arrow { stroke: var(--warn); stroke-width: 2; }
 .ph-late .ph-arrow-head { fill: var(--warn); }
@@ -1041,7 +1040,7 @@ details.map-card[open] > summary::before { content: "▾"; }
 .ph-late-bad .ph-arrow-head { fill: var(--bad); }
 .ph-late-bad .ph-late-t, .ph-late-bad-s { fill: var(--bad); font-size: 11px; font-weight: 700; }
 .ph-b-none-c { fill: var(--bad-bg); stroke: var(--bad); stroke-width: 1.5; }
-.ph-b-none-x { fill: var(--bad); font-size: 10px; font-weight: 700; }
+.ph-b-none-x { fill: var(--bad); font-size: 12px; font-weight: 700; }
 .ph-key-pale { display: inline-block; flex: 0 0 auto; width: 14px; height: 11px; border-radius: 1.5px; background: color-mix(in srgb, var(--src-grid) 30%, var(--surface)); }
 .ph-key-gap { color: var(--bad); font-weight: 700; }
 .ph-key-late { color: var(--warn); font-weight: 700; }
@@ -1451,3 +1450,35 @@ details.od-sec > :last-child { margin-bottom: 10px; }
    about 880 px; a scrolling region is now their containing block. A long hint wraps. */
 .table-wrap, .dv-scroll { position: relative; }
 .field-hint { overflow-wrap: anywhere; min-width: 0; }
+
+/* ---- Visual rework, work package 40: consistency and the edges (settings panel, inputs column, map, PDF). ---- */
+/* Item 13: the "?" beside the label (its text opens under the input). */
+.field-top { display: flex; align-items: flex-start; gap: 6px; }
+.field-top > .field-label { flex: 1 1 auto; min-width: 0; }
+.field-top > .help-btn { flex: 0 0 auto; margin: 0; width: 24px; height: 24px; min-width: 24px; min-height: 24px; font-size: 12px; }
+@media (pointer: coarse) { .field-top > .help-btn { width: 24px; height: 24px; min-width: 24px; min-height: 24px; } }
+.field > .help-panel { margin-top: 2px; }
+/* Item 13: each input section one closed line with its main values under the title. */
+.section > summary { flex-wrap: wrap; }
+.section-sum { order: 3; flex-basis: 100%; padding-left: 18px; font-weight: 400; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.section[open] > summary > .section-sum { display: none; }
+/* The settings side panel. */
+.od-panel.od-panel-right { right: 0; border-left: 1px solid var(--line); }
+.sp { padding: 16px; }
+.sp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sp-head h2 { margin: 0; font-size: var(--fs-title); }
+.sp-note { font-size: 12px; color: var(--ink-2); margin: 6px 0 8px; }
+.sp-group { margin: 16px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.sp-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); }
+.sp-row { padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.sp-row + .sp-row { border-top: 1px solid var(--line); }
+.sp-k { font-weight: 600; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; flex: 1 1 auto; }
+.sp-row-inline input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: 0 0 auto; }
+.sp-hint { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--ink-2); }
+.sp-row select { min-height: 32px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); padding: 2px 6px; max-width: 100%; }
+.sp-row-action { flex-wrap: nowrap; justify-content: space-between; }
+.sp-row-action > .chip-btn { white-space: nowrap; flex: 0 0 auto; }
+.sp-row-action > div { min-width: 0; }
+/* The Sensitivity tab's selects in their own row (package 39) take the app's control style, not the browser's (dark mode
+   drew the option list on #6b6b6b: 4.42:1, browser check B27 in the full run of 2026-12-09). */
+.sens-tools select { min-height: 32px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 6px; font: inherit; }

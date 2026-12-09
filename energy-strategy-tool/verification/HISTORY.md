@@ -180,4 +180,11 @@ Fixed on `feature/weather-fixes` with the owner's decision OPEN-QUESTIONS 115 (k
 | Check | Model | Result |
 |---|---|---|
 | Builder's own checks: `npm test`; browser checks B2 to B5, B7, B9, B11, B19 to B26, B31, B39, B40, B44 to B51 (B50 and B51 new); screenshots at 1440 px and 375 px | Claude Opus 5.5 (builder) | `npm test` 129/129 (after a guard for the synthetic runs of test 8g, which have no cards); browser: B22 and B23 failed at first (the phone-width fault above, then the Sensitivity option list), B48 failed once (a tier glyph tried for N-4 made twelve rows 1,118 px; taken out); after the fixes B22, B23 and B48 pass. B2 to B5, B7, B9, B11, B31, B39, B40 and B50 passed on the build before the review fixes; B19 to B26, B44 to B51 on the build with them. One full run on the final commit is to come with package 40. Details: `app/BUILD-NOTES.md`, "Work package 39" |
+| H4, package 39 and the Sonnet review fixes against the code and the records (`visual-rework-39/H4-check.md`), on 3ffb7f3 | Haiku | 13 items: 9 verified, 4 failed. Fixed after it: tornado bar ends with the table's significant figures; B31 counts the rows exactly; B50 compares the leaders' key with the cards by id; "best n % of the options"; a dead style rule; browser logs kept in `visual-rework-40/logs/`. Not changed: B50 reads the dominated grey from the colour setting, not the Canvas |
+
+## Visual rework, work package 40 (2026-12-09, branch feature/visual-rework, not merged)
+
+| Check | Model | Result |
+|---|---|---|
+| Builder's own checks: Node tests 94 and 95 (new), 30, 52, 53; browser checks B1, B2, B9, B19, B20, B31, B33, B34, B36 to B38, B42, B43, B45, B50 to B52; the PDF rendered and read page by page; the full Node suite and one full browser run on the final build (results in `app/BUILD-NOTES.md`, "Work package 40", and `visual-rework-40/logs/`) | Claude Opus 5.5 (builder) | Test 94 failed at first on the Eemshaven run (the cards left out a connection taken over: Sonnet N-8 confirmed), passes after the fix; B42, B43, B45, B51 and B31 failed at first because the input sections now start closed or the "?" came first, pass after the checks open the section (as a user would) |
 

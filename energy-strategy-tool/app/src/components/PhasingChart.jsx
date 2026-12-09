@@ -28,37 +28,10 @@ export function yearOf(start, m) {
   return Math.floor((y * 12 + (mo - 1) + Math.round(m)) / 12);
 }
 
-// The month with the least spare (supply − design load) among the months with load; negative spare is a gap.
-export function tightestMonth(tl) {
-  let best = null;
-  for (let m = 0; m < tl.months; m++) {
-    if (!(tl.design[m] > 1e-9)) continue;
-    const s = tl.supply[m] - tl.design[m];
-    if (!best || s < best.spare - 1e-9) best = { m, spare: s };
-  }
-  return best;
-}
-
-// The build period: from three months before the first building is planned (or first power, or the first change of
-// supply or load) to a year after the last change. The whole study is the other view.
-export function buildPeriod(tl, blocks, en = null, T = null) {
-  const n = tl.months;
-  const series = [tl.design, ...blocks.map((b) => b.values)];
-  let first = n, last = 0;
-  for (let m = 1; m < n; m++) {
-    for (const s of series) if (Math.abs((s[m] || 0) - (s[m - 1] || 0)) > 1e-9) { if (m < first) first = m; if (m > last) last = m; }
-  }
-  for (let m = 0; m < n; m++) if (tl.design[m] > 1e-9) { first = Math.min(first, m); break; }
-  if (en) {
-    for (const p of en.planned || []) if (p != null) { first = Math.min(first, p); last = Math.max(last, p); }
-    for (const s of en.starts || []) if (s != null) last = Math.max(last, s);
-  }
-  if (T && T.firstPowerM != null) first = Math.min(first, T.firstPowerM);
-  if (first >= n) return [0, n];
-  const lo = Math.max(0, first - 3);
-  const hi = Math.min(n, Math.max(last + 13, lo + 24));
-  return [lo, hi];
-}
+// tightestMonth and buildPeriod live in phasing.js, so the PDF report (plain JS, run in Node too) can use them
+// (work package 40, item 12).
+import { tightestMonth, buildPeriod } from './phasing.js';
+export { tightestMonth, buildPeriod };
 
 const f1 = (v) => (Math.round(v * 10) / 10).toString();
 function bandPath(x, y, base, top, n) {
@@ -384,7 +357,7 @@ export default function PhasingChart({
                 if (b.kind === 'none') {
                   return (
                     <g key={`b${b.k}`} className="ph-b-none">
-                      <circle cx={b.px} cy={cy} r={8} className="ph-b-none-c" />
+                      <circle cx={b.px} cy={cy} r={10} className="ph-b-none-c" />
                       <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-none-x">✕</text>
                       <text x={b.px + 12} y={cy + 1} className="ph-ev-t">{b.text}</text>
                       <text x={b.px + 12} y={cy + 15} className="ph-ev-s">{b.sub}</text>
@@ -403,7 +376,7 @@ export default function PhasingChart({
                         <text x={b.pp - 8} y={cy + 19} className="ph-ev-s">B{b.k + 1} planned {b.planned}</text>
                       </g>
                     ) : null}
-                    <circle cx={b.px} cy={cy} r={9} className="ph-b" />
+                    <circle cx={b.px} cy={cy} r={11} className="ph-b" />
                     <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-t">B{b.k + 1}</text>
                     <text x={b.px + 13} y={cy + 1} className="ph-ev-t">{b.text}</text>
                     {b.pp != null && b.px - b.pp <= 70 ? <text x={b.px + 13} y={cy + 15} className={`ph-ev-s ${lateCls}-s`}>{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}

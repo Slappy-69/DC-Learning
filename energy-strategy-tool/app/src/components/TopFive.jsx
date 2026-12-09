@@ -124,7 +124,7 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
           const condList = tier === 'B' ? o.deliv.conditions : tier === 'C' ? o.deliv.unlikely : [];
           const assumed = o.flags.filter((f) => f.assumed && f.path);
           return (
-            <li key={o.id} className="top5-card">
+            <li key={o.id} className="top5-card" data-option={o.id}>
               {realism && (step || fallback) ? (
                 <p className="tc-kind small">
                   {step ? <span className="badge badge-step badge-neutral">Step down</span> : null}{step && fallback ? ' ' : null}{fallback ? <span className="badge badge-step badge-neutral">Stands on its own</span> : null}{' '}
