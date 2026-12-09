@@ -82,13 +82,17 @@ function readColours(el) {
     res: { Meets: g('--ok', '#1f7a3f'), 'Meets with flags': g('--warn', '#8a5a00'), 'Does not meet': g('--bad', '#b3261e') },
     surface: g('--surface', '#ffffff'),
     ink: g('--ink', '#1d1f22'),
+    dom: g('--pc-dom', '#8a9099'),
   };
 }
 
 // Resilience encoding (work package 6): Meets large and green, Meets with flags medium and amber, Does not meet small and red.
 const RES_R = { Meets: 1, 'Meets with flags': 0.6, 'Does not meet': 0.25 };
 
-export default function ParetoChart({ model, selectedId, onSelect, forceSvg = false, initialWidth, svgId, encoding = 'resilience' }) {
+// Visual rework, work package 39 (item 11, accepted point 5): dominated options are small grey dots (still ranked, still
+// in the tooltip, the keyboard and the table); options no other beats keep their colour and size; the five strategy
+// leaders (the top-five cards) are drawn large and numbered, and named in a key under the chart.
+export default function ParetoChart({ model, selectedId, onSelect, forceSvg = false, initialWidth, svgId, encoding = 'resilience', leaders = [] }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const measured = useSize(wrapRef);
@@ -125,12 +129,13 @@ export default function ParetoChart({ model, selectedId, onSelect, forceSvg = fa
     return Math.sqrt(rMin * rMin + t * (rMax * rMax - rMin * rMin)); // area linear in capex (affine, from rMin)
   }, [cmin, cmax, rMin, rMax]);
 
+  const rDom = phone ? 1.6 : 2;
   const geo = useMemo(() => pts.map((p) => ({
     p, cx: sx(p.x), cy: sy(p.y),
-    r: encoding === 'resilience' ? Math.sqrt(rMin * rMin + (RES_R[p.resilience] ?? 0.5) * (rMax * rMax - rMin * rMin)) : radius(p.capex),
+    r: p.dominatedBy ? rDom : encoding === 'resilience' ? Math.sqrt(rMin * rMin + (RES_R[p.resilience] ?? 0.5) * (rMax * rMax - rMin * rMin)) : radius(p.capex),
     shape: (model.showSiteFit !== false && SHAPES[p.siteFit]) || 'circle',
-    fill: encoding === 'resilience' ? (colours.res[p.resilience] || colours.ink) : p.ttpClass == null ? colours.ink : colours.ttp[Math.min(4, p.ttpClass)],
-  })), [pts, sx, sy, radius, colours, encoding, rMin, rMax]);
+    fill: p.dominatedBy ? colours.dom : encoding === 'resilience' ? (colours.res[p.resilience] || colours.ink) : p.ttpClass == null ? colours.ink : colours.ttp[Math.min(4, p.ttpClass)],
+  })), [pts, sx, sy, radius, colours, encoding, rMin, rMax, rDom]);
   // Draw order: dominated first, then non-dominated, then frontier, so the useful points sit on top.
   const drawOrder = useMemo(() => geo.slice().sort((a, b) => (a.p.dominatedBy ? 0 : 1) - (b.p.dominatedBy ? 0 : 1) || (a.p.onFrontier ? 1 : 0) - (b.p.onFrontier ? 1 : 0) || b.p.rank - a.p.rank), [geo]);
   const byId = useMemo(() => new Map(geo.map((g) => [g.p.id, g])), [geo]);
@@ -150,10 +155,9 @@ export default function ParetoChart({ model, selectedId, onSelect, forceSvg = fa
     ctx.beginPath(); ctx.rect(m.left, m.top, iw, ih); ctx.clip();
     for (const g of drawOrder) {
       drawShape(ctx, g.shape, g.cx, g.cy, g.r);
-      // Hollow markers are stroked at full opacity: the ramp's lightest step is 3.67:1 (light) / 3.78:1
-      // (dark) against the surface, and lowering the alpha would drop it below the 3:1 graphics target.
+      // Dominated options: a small grey dot, no outline (the grey is 3.2:1 on the light surface, above the 3:1 graphics target).
       if (g.p.dominatedBy) {
-        ctx.lineWidth = 1.25; ctx.strokeStyle = g.fill; ctx.stroke();
+        ctx.fillStyle = g.fill; ctx.fill();
       } else {
         ctx.fillStyle = g.fill; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = colours.surface; ctx.stroke();
       }
@@ -224,7 +228,8 @@ export default function ParetoChart({ model, selectedId, onSelect, forceSvg = fa
     return d;
   }, [model, sx, sy]);
 
-  const describe = (g) => g ? `${g.p.name}. Rank ${g.p.rank}, score ${g.p.score.toFixed(1)}. ${model.xAxis.label} ${fmtAxis(model.xAxis, g.p.x)}; ${model.yAxis.label} ${fmtAxis(model.yAxis, g.p.y)}; time-to-power ${sig(g.p.ttp, 2)} months; capex ${money(g.p.capex, 2)}; ${model.showSiteFit !== false ? `site fit ${g.p.siteFit || 'not assessed'}; ` : ''}resilience ${g.p.resilience}; ${g.p.dominatedBy ? `dominated by ${g.p.dominatedByName} (rank ${g.p.dominatedByRank})` : 'not dominated'}${g.p.onFrontier ? '; on the frontier' : ''}${g.p.isPick ? '; weighted pick' : ''}${g.p.isTopScore ? '; highest weighted score, ranked below the pick because requirement-compliant options are ranked first' : ''}.` : '';
+  const leaderNo = (id) => { const k = leaders.indexOf(id); return k >= 0 ? `; strategy leader ${k + 1} of ${leaders.length}` : ''; };
+  const describe = (g) => g ? `${g.p.name}. Rank ${g.p.rank}, score ${g.p.score.toFixed(1)}. ${model.xAxis.label} ${fmtAxis(model.xAxis, g.p.x)}; ${model.yAxis.label} ${fmtAxis(model.yAxis, g.p.y)}; time-to-power ${sig(g.p.ttp, 2)} months; capex ${money(g.p.capex, 2)}; ${model.showSiteFit !== false ? `site fit ${g.p.siteFit || 'not assessed'}; ` : ''}resilience ${g.p.resilience}; ${g.p.dominatedBy ? `dominated by ${g.p.dominatedByName} (rank ${g.p.dominatedByRank})` : 'not dominated'}${g.p.onFrontier ? '; on the frontier' : ''}${g.p.isPick ? '; weighted pick' : ''}${g.p.isTopScore ? '; highest weighted score, ranked below the pick because requirement-compliant options are ranked first' : ''}${leaderNo(g.p.id)}.` : '';
   const dirText = (a) => `${a.better} is better`;
   // Axis titles carry the better direction when they fit (about 6.9 px per character at 12 px semi-bold);
   // otherwise label and unit only. The direction is always stated in the help text below the chart.
@@ -265,11 +270,22 @@ export default function ParetoChart({ model, selectedId, onSelect, forceSvg = fa
                 {drawOrder.map((g) => (
                   <path key={g.p.id} data-id={g.p.id} transform={`translate(${g.cx},${g.cy})`} d={shapePath(g.shape, g.r)}
                     className={g.p.dominatedBy ? 'pc-pt pc-dom' : 'pc-pt'}
-                    style={g.p.dominatedBy ? { stroke: g.fill } : { fill: g.fill }} />
+                    style={{ fill: g.fill }} />
                 ))}
               </g>
             ) : null}
             {frontierPath ? <path className="pc-frontier" d={frontierPath} aria-hidden="true" /> : null}
+            {/* Drawn from the fifth to the first, so the first is on top where they overlap. */}
+            {leaders.map((id, k) => [id, k]).reverse().map(([id, k]) => {
+              const L = byId.get(id);
+              if (!L) return null;
+              return (
+                <g key={id} className="pc-leader" data-leader={k + 1} aria-hidden="true">
+                  <circle cx={L.cx} cy={L.cy} r={phone ? 7.5 : 9} />
+                  <text x={L.cx} y={L.cy + 4} textAnchor="middle">{k + 1}</text>
+                </g>
+              );
+            })}
             {sel && sel !== pick && sel !== topG ? <circle className="pc-sel" cx={sel.cx} cy={sel.cy} r={sel.r + 5} aria-hidden="true" /> : null}
             {topG ? (
               <g className="pc-top" aria-hidden="true">
@@ -295,7 +311,7 @@ export default function ParetoChart({ model, selectedId, onSelect, forceSvg = fa
             <div><strong>{fmtAxis(model.xAxis, active.p.x)}</strong> <span className="pc-tip-k">{model.xAxis.label}</span></div>
             <div><strong>{fmtAxis(model.yAxis, active.p.y)}</strong> <span className="pc-tip-k">{model.yAxis.label}</span></div>
             <div><strong>{sig(active.p.ttp, 2)} months</strong> <span className="pc-tip-k">time-to-power</span> · <strong>{money(active.p.capex, 2)}</strong> <span className="pc-tip-k">capex</span></div>
-            <div><strong>{active.p.score.toFixed(1)}</strong> <span className="pc-tip-k">score</span>{model.showSiteFit !== false ? ` · site: ${active.p.siteFit || 'not assessed'}` : ''} · resilience: {active.p.resilience}{active.p.onFrontier ? ' · frontier' : ''}{active.p.isPick ? ' · weighted pick' : ''}{active.p.isTopScore ? ' · highest weighted score' : ''}</div>
+            <div><strong>{active.p.score.toFixed(1)}</strong> <span className="pc-tip-k">score</span>{model.showSiteFit !== false ? ` · site: ${active.p.siteFit || 'not assessed'}` : ''} · resilience: {active.p.resilience}{active.p.onFrontier ? ' · frontier' : ''}{active.p.isPick ? ' · weighted pick' : ''}{active.p.isTopScore ? ' · highest weighted score' : ''}{leaders.includes(active.p.id) ? ` · strategy leader ${leaders.indexOf(active.p.id) + 1}` : ''}</div>
             {active.p.dominatedBy ? <div className="pc-tip-k">Dominated by #{active.p.dominatedByRank} {active.p.dominatedByName}</div> : null}
             <div className="pc-tip-k">Click or press Enter to open</div>
           </div>

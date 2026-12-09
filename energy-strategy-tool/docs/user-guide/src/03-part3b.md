@@ -84,7 +84,15 @@ The five options, their figures and their pros and cons (judged against every op
 
 A compact row shows the rank; the **strategy** in bold with the **variant** under it (select it to open the detail); small tags for an archetype, "same as #k" and "dominated by #k"; the score and the four axis bars; LCOE, capex and carbon; **first power → full load**; the **status marks**: power adequacy and resilience (✓ meets, ▲ meets with flags, ✕ does not meet) and, with the realism rebuild on, the tier ("B·2": tier B with two conditions) and the plan ("▲ 9 mo": late by up to 9 months inside the latest acceptable start; ✕ beyond it); and the flag counts (✕ major, ▲ minor, i information). Hover over a mark for its words in full (the tier's conditions, the late building, the IT powered); a screen reader reads each mark's short words ("Late · up to 9 months", with the IT powered unless the sentence above the table says it). A late start is always in words on the page: under the option's name, or in the sentence above the table when it is the same for every row on the page. A key under the table says how to read the marks.
 
-When a fact is true of **every option on the page** (the same late building and its cause, or the same IT powered), it is said **once** above the table, with a link to the plan check, instead of on every row. Each row keeps its mark.
+When a fact is true of **every option on the page** (the same late building and its cause, or the same IT powered), it is said **once** above the table, with a link to the plan check, instead of on every row. Each row keeps its mark. A row whose power supply is **not adequate** also says so in words under its name, with the reason and the unmet energy (Sonnet review, 9 December 2026); the tier's letter is its mark (A, B with the number of conditions, C), as the key under the table says.
+
+**The plan check** sits above the options table in a run with the realism rebuild on. Its title gives the finding ("Plan check: building 1 cannot start on its date"). Under it, one time line shows each building: its planned date (a hollow ring), the earliest start that any option reaches (a dot), the slip between them in red with the months late, or "✓ on its date". The checks follow as flag lines (Major, Minor, Note), each with its cause in words. One bar shows how all the options stand against the plan: how many meet every planned date, how many are late within the latest acceptable start, how many later than that, and how many do not power every building; the key under the bar gives each count with a mark. The building dates as a table, and the country's rules for data centres, are one click away.
+
+![The plan check of the T1 run (9 December 2026): building 1 cannot start on its date because the standby gensets are ready nine months after it; the bar splits the 6,170 options against the plan.](img/s28-plan-check.png)
+
+::: {.callout .built}
+**Built 9 December 2026** (work package 39, visual rework, item 8; not merged). The figures are the plan check's own (engine `plancheck.js`, unchanged): the bar's counts are the ones the run note gives in a sentence.
+:::
 
 **The tool row:** the name search; **All · Not dominated · One per strategy** (how many of each); **Filters** (every view filter listed below, with the number that are on); **Columns** (tick CFE or unmet MWh on, or any column off; rank, option and score stay); **Compact / Full**. Filters and Columns open as a panel under the tool row; Escape or a click outside closes them. Between 1,280 and 1,359 px wide the inputs column narrows from 400 to 320 px; below 1,360 px the axis bars start unticked in the Columns menu. "How the list is ranked" holds the two notes that stood above the table.
 :::
@@ -188,15 +196,13 @@ The note under the table restates the capex scope: energy, backup, grid connecti
 
 # 24. Trade-offs {#ch24}
 
-![Current version: the Trade-offs tab for the T1 run, LCOE against location-based carbon. The weighted pick is ringed; the dashed step line is the two-axis frontier.](img/s17-tradeoffs.png)
-
 The **Trade-offs** tab plots every screened option on two axes. Each axis can be any of: LCOE, NPV of net cost, location-based carbon, market-based carbon, 1 − hourly CFE, time-to-power, or deliverability.
 
 With "Size and colour: time-to-power colour, capex size" (the encoding before 23 October 2026):
 
 - **Colour** shows time-to-power in up to five classes (quantiles of all options, merged where many options tie).
 - **Shape** shows site fit: circle for Fits, triangle for Fits with flags, square for Does not fit.
-- **Fill**: solid for options not dominated, hollow for dominated options.
+- **Fill**: solid for options not dominated; dominated options are small grey dots (since 9 December 2026; hollow before).
 - **Size** shows capex.
 - The **dashed step line** joins the options on the two-axis frontier.
 - The **weighted pick** (the rank-1 option, the same as the header's leader) is ringed and named above the chart, with its score and its two plotted values.
@@ -215,6 +221,12 @@ Within a band, cost varies with the cooling approach and the plant. The leader s
 **Built 23 October 2026.** The default chart is **cost on the vertical axis against carbon on the horizontal axis** (each following the scoring metrics), with **resilience status as the bubble size and colour** (Meets large and green, Meets with flags medium and amber, Does not meet small and red). Either axis can be switched, and "Size and colour" switches back to time-to-power colour and capex size.
 :::
 
+::: {.callout .built}
+**Built 9 December 2026** (work package 39, visual rework, item 11; accepted point 5; not merged). The chart was tidied: options that another option beats on every axis (**dominated**) are drawn as **small grey dots**; they are still ranked, and their values are in the tooltip, the keyboard read-out and the table. Options that no other beats keep their colour and size. The **five strategy leaders** (the options on the top-five cards) are drawn large and **numbered 1 to 5**, and a key under the chart names each with its two plotted values; select a name to open its detail. The axis choices and **Chart / Table** sit in one row; "Hide dominated options" and "Size and colour" are in the **Chart options** menu beside them. The key of the resilience colours carries the status marks (✓ Meets, ▲ Meets with flags, ✕ Does not meet).
+:::
+
+![The Trade-offs tab of the T1 run (9 December 2026): dominated options as small grey dots, the five strategy leaders numbered, the weighted pick ringed.](img/s17-tradeoffs.png)
+
 ![MOCK-UP of the agreed trade-off chart, with every other T1 option plotted (finite LCOE below €300/MWh). The top five overlap at about 113 g/kWh and €154/MWh.](img/m11-tradeoff.png)
 
 # 25. Compare {#ch25}
@@ -223,9 +235,13 @@ Within a band, cost varies with the cooling approach and the plant. The leader s
 **Built 23 October 2026.** A **Compare** tab shows up to **three options side by side**: tick "Compare" on a top-five card, or use "Add to compare" in any option's detail (options table or trade-off chart); a fourth replaces the oldest. It lists the headline figures (rank, score and axis scores, power adequacy, LCOE, NPV, capex, both carbon figures, hourly CFE, first power and full load, deliverability, resilience, unmet load, flags), then the choices on which the options differ. Selecting an option's name opens its deep-dive card.
 :::
 
-![MOCK-UP of the agreed Compare view with three real T1 options: the leader, the best immersion-cooled option (#6) and the best fuel-cell bridging option (#12).](img/m07-compare.png)
+::: {.callout .built}
+**Built 9 December 2026** (work package 39, visual rework, item 10; not merged). Compare opens on **Differences first**: the **choices** on which the options differ come first, then the figures in groups (result, cost, carbon, programme and risk). A row whose figures differ is in **bold**, with **"✓ best"** beside the best value (lowest cost and carbon, highest score, earliest full load; where two options show the same best figure, both are marked). "Best" is a marking only: the columns stay in the order you chose them. A row that is the same for every option is grey, in one line ("same for all three: …"). **All rows** shows the table as it was, every row in its old order, with the choices under it.
+:::
 
-The example shows why compare matters: option #12 bridges with fuel cells until the grid arrives, so its unmet load falls from 650 MWh to 11 MWh and full load arrives at the same time, for €28 m more capex and a slightly higher LCOE.
+![Compare on the T1 run (9 December 2026): the first three top-five options, differences first. The three share the plan's late start, the tier and the IT powered; they differ in the bridging choices, cost, carbon and full load.](img/s29-compare.png)
+
+The example shows why compare matters: the leader bridges with gas engines until the grid arrives and reaches full load in June 2030, fifteen months before the two "wait for grid" options, for about the same capex and a lower LCOE; the two others burn less carbon.
 
 # 26. Dispatch {#ch26}
 
@@ -257,7 +273,7 @@ The **Dispatch** tab shows how one option is supplied. Choose the option at the 
 
 # 27. Sensitivity (tornado) {#ch27}
 
-![Current version: the tornado for the T1 leader. Each bar runs from the weighted score at a driver's low value (L) to its high value (H); the table gives the values, scores and LCOEs.](img/s21-sensitivity.png)
+![The tornado for the T1 leader (9 December 2026): the title names the drivers that move the LCOE most; each bar end gives the input value and the LCOE it gives, and the swing is at the right.](img/s21-sensitivity.png)
 
 ::: {.callout .built}
 **Built (23 October 2026, work package 9).** Tick the drivers to test; the decision log's seven are ticked by default (gas price, grid price, WACC, carbon price, capex, capacity factors, grid connection date). "Tick all" adds the other nine. The **result measured defaults to LCOE**; NPV of net cost, location-based carbon and the weighted score can be chosen. Changing the measure re-sorts the drivers at once, without a re-run.
@@ -288,9 +304,9 @@ Drivers are sorted by the swing in the chosen measure, largest first. A check co
 
 **Reading the T1 tornado.** IT load swings the score most (from 92.5 to 70.8): at 120 MW of IT the design load (136 MW) exceeds the 120 MW grid, the option never reaches full load, and its time-to-power score collapses. The grid date comes next (+24 months costs 7 points). The grid price moves LCOE most (€142 to €173/MWh), but the score less, because every option would pay it. Gas price has no effect: the leader burns no gas.
 
-The screenshot above shows the tornado before work package 9 (score measured, the first seven drivers). The mock-up below shows the agreed LCOE view, which is now the default.
-
-![MOCK-UP of the tornado measuring LCOE (now built as the default measure).](img/m08-tornado.png)
+::: {.callout .built}
+**Built 9 December 2026** (work package 39, visual rework, item 9; not merged). Each part of the tab states its finding in its title once it has run ("Sensitivity: carbon price (Scope 1), capex (every line) and grid import price move the LCOE most"; "Breakevens: 5 changes would put another option first"; "Uncertainty: #1 leads in 27 % of 300 samples; #11 is the robust pick"). The option, the measure, the **Drivers** menu (the sixteen tick boxes, closed until opened) and the Run button sit in one row. Each tornado bar end names the input value and the result it gives ("× 0.5 · £169", "£182 · × 1.5"); where both ends lie on one side of the base, one label names both. The swing is in a column at the right, and a key under the chart names the two shades. The table of values and the notes on the method are one click away under the chart. The numbers are those of before.
+:::
 
 ## Breakevens
 
@@ -298,12 +314,13 @@ The screenshot above shows the tornado before work package 9 (score measured, th
 **Built 24 October 2026 (work package 17; OPEN-QUESTIONS 93–97).** Under the tornado, **Run breakevens** asks, for the leader and each of five competitors: how far would each of eight drivers have to move before the competitor takes the leader's place? It runs on request (T1: 224 re-runs, a few seconds) and changes nothing in the run.
 :::
 
-![The breakeven table for the T1 leader (24 October 2026): one column per competitor, the flip below and above today's value in each cell.](img/s26-breakevens.png)
+![The breakeven table for the T1 leader (9 December 2026): the nearest changes of leader in a line above the table; a dot where nothing in the driver's range changes the leader, an amber cell where a competitor takes the lead.](img/s26-breakevens.png)
 
 - **Competitors:** #2, then the best option of each other strategy, in rank order. The strategies come from the first **six** cards: the leader's own card gives no competitor, so six cards are needed to reach five (the owner chose this on 26 October 2026; the alternative was five cards and then the next-ranked options, which on T1 would have added #3, the same strategy as #2).
 - **Drivers:** the eight, of all sixteen, that move the leader's weighted score most between their low and high values. They are chosen afresh by the breakeven run, whatever is ticked for the tornado.
 - **Each cell** gives, for one driver and one competitor, the value below the current one ("Lower", or "Earlier" for the grid date) and above it ("Higher", "Later") at which the two swap places, or "no flip" within the driver's range. For the grid date the cell also gives the date.
-- **Nearest flips** under the table: the flips closest to today's values, as a share of each driver's range. The summary (chapter 22) names the two nearest.
+- **Nearest flips** in a line above the table (under it before 9 December 2026): the flips closest to today's values, as a share of each driver's range. The summary (chapter 22) names the two nearest.
+- **Since 9 December 2026** (work package 39): a cell where neither side changes the leader shows a **dot**; a cell where a competitor takes the lead is **amber** and names only the side or sides where it does ("▲ Later: +7 months (2030-04)"). The title counts the changes.
 
 The order is the ranking's: an option that serves its load in every hour stays ahead of one that does not, then the weighted score decides, on the run's own axis scales. The search checks the middle and the end of each side of the current value and narrows the first swap to 2 % of the range (to one month, year or hour for the grid date, the evaluation period and test hours). A swap that reverses again between two checked points is not seen.
 
@@ -319,9 +336,11 @@ Two details (check H6, 26 October 2026). If the run used the representative-day 
 
 - **Inputs drawn:** the thirteen tornado drivers that describe the world rather than the design: grid date, grid price, grid carbon, gas price, carbon price, WACC, capex, capacity factors, PUE, battery capex, grid connection capex, price escalation and test hours. The IT load, the evaluation period and the flexibility trigger are your choices and are not drawn. Each input is most likely at its current value and can go as low or high as its range (a triangle). Grid and gas price tend to move together, and so do the capex figures.
 - **Samples:** 300 by default (100, 300 or 1,000 in the panel), drawn with a fixed seed, so the same run gives the same answer. Each sample re-runs the options with representative days instead of the full year, which is about 2.5 to 3 times faster (T1, 100 samples in Node: 4.0–5.3 s against 11–12 s, measured by check H6 and again by the lead). That costs exactness: adequacy is approximate, and so is the order of the options. In the H6 check on T1 the first place of a sample differed from a full-year run in 1 of 21 test cases, and the order of the top 20 in 13. The panel and the PDF say so.
-- **The table**, one row per option: how often it comes first and in the top three (with a small bar), how often it is within 1 % of the best score in its sample (to one decimal place), and its P10, P50 and P90 score, LCOE, carbon and full-load date. P10 means one sample in ten is lower.
+- **The table**, one row per option: how often it comes first and in the top three (with a bar), how often it is within 1 % of the best score in its sample (to one decimal place), the score's range as a line from P10 to P90 with a dot at P50 (every row on one scale), and its P10, P50 and P90 score, LCOE, carbon and full-load date. P10 means one sample in ten is lower. The leader is tagged "leader" and the robust pick "✓ robust pick" (since 9 December 2026).
+
+![The Monte Carlo table for the T1 run (9 December 2026, 300 samples): the title gives the finding; the bars, the range lines and the two tagged rows.](img/s30-uncertainty.png)
 - **The robust pick** is the option most often within 1 % of the best score. Another option is named only when it is clearly ahead of the leader: its count must beat the leader's by more than two standard errors and by at least 2 samples (a judgement threshold; owner, 30 October 2026, OPEN-QUESTIONS 110). Otherwise the leader is the robust pick, and the panel and summary say it is level with the other option within the noise of sampling. The panel always gives the counts behind it.
-- The header strip then gives the leader's chance of coming first, and the summary and the PDF use the results.
+- The verdict panel then gives the leader's chance of coming first, and the summary and the PDF use the results.
 
 The table fills in as it runs, every ten samples, and the page stays usable. 300 samples take about 30 s in a browser, above the brief's 8 s target.
 

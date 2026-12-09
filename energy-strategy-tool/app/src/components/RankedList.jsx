@@ -396,6 +396,8 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
             </span>
           ) : null}
           {lateWords ? <span className={`rl-late rl-late-${plan.cls}`}>{lateWords}</span> : null}
+          {/* Sonnet review N-2 (2026-12-09): a failed power check in words on the page too, with the unmet energy. */}
+          {o.adequacy && !o.adequacy.adequate ? <span className="rl-late rl-late-bad"><span aria-hidden="true">✕ </span>Power not adequate: {adequacyReasons(o.adequacy)}; unmet {sig(o.unmet.mwh, 2)} MWh in the dispatched years.</span> : null}
         </td>
         <td className="num strong">{o.score.toFixed(1)}</td>
         {shownCols.map((id) => <React.Fragment key={id}>{CELL[id](o)}</React.Fragment>)}
@@ -585,7 +587,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
         {compact ? (
           <p className="note rl-key">
             Key: power and resilience <span aria-hidden="true">✓</span> meets, <span aria-hidden="true">▲</span> meets with flags, <span aria-hidden="true">✕</span> does not meet
-            {realism ? <>; the tier A, B or C (B·2: buildable with 2 conditions); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside the latest acceptable start (<span aria-hidden="true">✕</span> beyond it); <span aria-hidden="true">✕</span> 3 of 4: 3 of the 4 buildings powered</> : null}
+            {realism ? <>; the tier A, B or C, whose letter is its mark (A likely, B·2: buildable with 2 conditions, C unlikely); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside the latest acceptable start (<span aria-hidden="true">✕</span> beyond it); <span aria-hidden="true">✕</span> 3 of 4: 3 of the 4 buildings powered</> : null}
             ; flags <span aria-hidden="true">✕</span> major, <span aria-hidden="true">▲</span> minor, <span aria-hidden="true">i</span> information. Hover over a mark for its words{realism ? '; a late building is named under the option unless the sentence above the table says it' : ''}; select a name for the option detail.
           </p>
         ) : null}

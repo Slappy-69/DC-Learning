@@ -77,9 +77,18 @@ export default function UncertaintyPanel({ run, onResult = null }) {
   const leaderRow = mc ? mc.rows.find((r) => r.id === mc.leaderId) : null;
   const robust = mc ? mc.rows.find((r) => r.id === mc.robustPickId) : null;
   const dates = (b) => (b.n ? `${monthLabel(start0, Math.round(b.p10))} – ${monthLabel(start0, Math.round(b.p90))}` : 'not reached');
+  // Visual rework, work package 39 (item 9): the finding in the title; the leader and the robust pick marked in the
+  // table; a bar for "leads / top three" and a line for the score's P10 to P90 with a dot at P50, on one scale.
+  const done = mine && state.result && !busy;
+  const sLo = mc ? Math.floor(Math.min(...mc.rows.map((r) => r.scoreBand.p10).filter(Number.isFinite)) / 5) * 5 : 0;
+  const sHi = mc ? Math.ceil(Math.max(...mc.rows.map((r) => r.scoreBand.p90).filter(Number.isFinite)) / 5) * 5 : 100;
+  const sx = (v) => (Number.isFinite(v) && sHi > sLo ? Math.max(0, Math.min(100, ((v - sLo) / (sHi - sLo)) * 100)) : 0);
+  const title = done && leaderRow && robust
+    ? `Uncertainty: #1 leads in ${pc(leaderRow.pRank1)} of ${mc.samples.toLocaleString('en-GB')} samples; ${robust.id === mc.leaderId ? 'it is also the robust pick' : `#${robust.rank} is the robust pick`}`
+    : 'Uncertainty (Monte Carlo)';
   return (
     <section className="mc" aria-labelledby="mc-h">
-      <h3 id="mc-h">Uncertainty (Monte Carlo)</h3>
+      <h3 id="mc-h">{title}</h3>
       <p className="dv-intro">The inputs that describe the world rather than the design (grid date, prices, carbon, costs and performance) are drawn together from their ranges, and the {mcOptions()} leading options are re-run in each sample. The table gives each option's P10, P50 and P90, how often it leads and how often it is in the top three. The run, its scores and ranks are not changed.</p>
       <div className="btn-row">
         <label className="small site-pick">Samples{' '}
@@ -103,20 +112,24 @@ export default function UncertaintyPanel({ run, onResult = null }) {
               <strong>#1 leads in {pc(leaderRow.pRank1)}</strong> of the samples and is in the top three in {pc(leaderRow.pTop3)}. Robust pick (most often within {Math.round(mc.band * 100)} % of the best score in its sample): <strong>#{robust.rank}</strong>{robust.id === mc.leaderId ? (mc.robustLevelWithId ? (() => { const lv = mc.rows.find((r) => r.id === mc.robustLevelWithId); return `, the leader itself, level with #${lv ? lv.rank : '?'} (within the band in ${lv ? lv.nRobust : '?'} of ${mc.samples} samples, against ${leaderRow.nRobust} for #1: a gap within the noise of sampling)`; })() : ', the leader itself') : `, not the leader (within the band in ${robust.nRobust} of ${mc.samples} samples, against ${leaderRow.nRobust} for #1; read the margin in samples, a gap of a few samples is within the noise of sampling)`}.
             </p>
           ) : null}
+          <p className="mc-key" aria-hidden="true"><span className="mc-sw mc-sw-1" /> leads <span className="mc-sw mc-sw-3" /> in the top three · score: <span className="mc-line-k" /> P10 to P90, <span className="mc-dot-k" /> P50, on one scale from {sLo} to {sHi}</p>
           <div className="dv-scroll" role="region" aria-label="Monte Carlo results" tabIndex={0}>
             <table className="mini mc-table dv-num">
               <caption className="sr-only">For each option: how often it leads, is in the top three and is within the robust band, and the P10, P50 and P90 of its score, LCOE, carbon and full-load date</caption>
-              <thead><tr><th scope="col">Option</th><th scope="col">Leads · top 3</th><th scope="col">Within {Math.round(mc.band * 100)} %</th><th scope="col">Score P10 · P50 · P90</th><th scope="col">LCOE P10 · P50 · P90</th><th scope="col">Carbon P50 (g/kWh)</th><th scope="col">Full load P10 – P90</th><th scope="col">Adequate</th></tr></thead>
+              <thead><tr><th scope="col">Option</th><th scope="col">Leads · top 3</th><th scope="col">Within {Math.round(mc.band * 100)} % of best</th><th scope="col">Score range <span className="mc-th-sub">{sLo} to {sHi}</span></th><th scope="col">Score P10 · P50 · P90</th><th scope="col">LCOE P10 · P50 · P90</th><th scope="col">Carbon P50 (g/kWh)</th><th scope="col">Full load P10 – P90</th><th scope="col">Adequate</th></tr></thead>
               <tbody>
                 {mc.rows.map((r) => (
-                  <tr key={r.id} data-option={r.id}>
-                    <th scope="row" title={r.name}>#{r.rank}</th>
-                    <td>
+                  <tr key={r.id} data-option={r.id} className={r.id === mc.leaderId || (robust && r.id === robust.id) ? 'mc-marked' : undefined}>
+                    <th scope="row" title={r.name}>#{r.rank}{r.id === mc.leaderId ? <span className="badge badge-neutral mc-tag">leader</span> : null}{robust && r.id === robust.id ? <span className="badge badge-ok mc-tag"><span className="mk" aria-hidden="true">✓</span>robust pick</span> : null}</th>
+                    <td className="mc-leads">
                       <span className="mc-bar" aria-hidden="true"><span className="mc-bar-1" style={{ width: `${r.pRank1 * 100}%` }} /><span className="mc-bar-3" style={{ width: `${Math.max(0, r.pTop3 - r.pRank1) * 100}%` }} /></span>
                       {pc(r.pRank1)} · {pc(r.pTop3)}
                     </td>
                     <td>{pc1(r.pRobust)}</td>
-                    <td>{sig(r.scoreBand.p10, 3)} · {sig(r.scoreBand.p50, 3)} · {sig(r.scoreBand.p90, 3)}</td>
+                    <td className="mc-range" aria-hidden="true">
+                      <span className="mc-track"><span className="mc-span" style={{ left: `${sx(r.scoreBand.p10)}%`, width: `${Math.max(0.5, sx(r.scoreBand.p90) - sx(r.scoreBand.p10))}%` }} /><span className="mc-p50" style={{ left: `${sx(r.scoreBand.p50)}%` }} /></span>
+                    </td>
+                    <td>{sig(r.scoreBand.p10, 3)} · <strong>{sig(r.scoreBand.p50, 3)}</strong> · {sig(r.scoreBand.p90, 3)}</td>
                     <td>{perMWh(r.lcoe.p10)} · {perMWh(r.lcoe.p50)} · {perMWh(r.lcoe.p90)}</td>
                     <td>{sig(r.carbon.p50, 3)}</td>
                     <td>{dates(r.fullLoadM)}{r.fullLoadM.nonFinite ? ` (not reached in ${r.fullLoadM.nonFinite})` : ''}</td>
@@ -130,10 +143,13 @@ export default function UncertaintyPanel({ run, onResult = null }) {
             <summary>Inputs sampled ({mc.drivers.length})</summary>
             <ul className="plain small">{mc.drivers.map((d) => <li key={d.id}>{d.label}: P10 {sig(d.values.p10, 3)}, P50 {sig(d.values.p50, 3)}, P90 {sig(d.values.p90, 3)}{d.widened ? ' (range widened to include the value you entered, which lies outside the record\'s range)' : ''} · <UnverifiedTag path={d.record} compact /></li>)}</ul>
           </details>
-          <ul className="dv-notes">
-            <li>Each input is triangular between its low and high value, with the current value as the most likely; Latin hypercube sampling with a fixed seed ({mc.seed}), so the same run gives the same samples. Grid and gas price move together (ρ {mc.correlations.find((c) => c.b === 'gas-price')?.rho ?? '—'}), and so do the capex factors (ρ {mc.correlations.find((c) => c.b === 'bess-capex')?.rho ?? '—'}) <UnverifiedTag path="uncertainty.correlationPrices" compact />. Not sampled: the IT load, the evaluation period and the flexibility trigger, which are the engineer's choices.</li>
-            <li>Order in each sample as in the ranking: power adequacy first, then the weighted score on the run's axis scales (not clipped). Scores are on that scale, so P10–P90 can pass 100. {mc.screening ? 'Dispatch on representative days (§9.1): adequacy is approximate, and so is the order of the options; now and then the option that leads a sample is not the one a full-year run would put first. The full-year setting (uncertainty.screening off) takes roughly 2.5 to 3 times as long.' : 'Dispatch over the full year.'} Robust band <UnverifiedTag path="uncertainty.robustBand" compact />.</li>
-          </ul>
+          <details className="sens-fold">
+            <summary>How the Monte Carlo is worked out</summary>
+            <ul className="dv-notes">
+              <li>Each input is triangular between its low and high value, with the current value as the most likely; Latin hypercube sampling with a fixed seed ({mc.seed}), so the same run gives the same samples. Grid and gas price move together (ρ {mc.correlations.find((c) => c.b === 'gas-price')?.rho ?? '—'}), and so do the capex factors (ρ {mc.correlations.find((c) => c.b === 'bess-capex')?.rho ?? '—'}) <UnverifiedTag path="uncertainty.correlationPrices" compact />. Not sampled: the IT load, the evaluation period and the flexibility trigger, which are the engineer's choices.</li>
+              <li>Order in each sample as in the ranking: power adequacy first, then the weighted score on the run's axis scales (not clipped). Scores are on that scale, so P10–P90 can pass 100. {mc.screening ? 'Dispatch on representative days (§9.1): adequacy is approximate, and so is the order of the options; now and then the option that leads a sample is not the one a full-year run would put first. The full-year setting (uncertainty.screening off) takes roughly 2.5 to 3 times as long.' : 'Dispatch over the full year.'} Robust band <UnverifiedTag path="uncertainty.robustBand" compact />.</li>
+            </ul>
+          </details>
         </>
       ) : null}
     </section>

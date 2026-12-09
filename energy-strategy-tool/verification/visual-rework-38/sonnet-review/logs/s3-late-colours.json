@@ -1,0 +1,111 @@
+{
+ "allowance24": {
+  "cardBadges": [
+   {
+    "t": "▲Late · up to 9 months",
+    "beyond": false
+   },
+   {
+    "t": "▲Late · up to 9 months",
+    "beyond": false
+   },
+   {
+    "t": "▲Late · up to 9 months",
+    "beyond": false
+   },
+   {
+    "t": "▲Late · up to 9 months",
+    "beyond": false
+   },
+   {
+    "t": "▲Late · up to 9 months",
+    "beyond": false
+   }
+  ],
+  "verdictChips": [
+   {
+    "t": "▲Late 9 months",
+    "cls": "badge badge-warn"
+   }
+  ],
+  "rowMarks": {
+   "rl-mk-warn ▲9 moLate · up to 9 ": 50
+  },
+  "pageSentence": [
+   "▲Every option on this page: Late · up to 9 months. Building 1 starts 9 months late, in 2029-06 (planned 2028-09): its standby plant is ready in month 27. 18 of "
+  ],
+  "planCheckBadges": [
+   "badge-bad: ✕Check",
+   "badge-warn: ▲Note",
+   "badge-arch: iannounced",
+   "badge-arch: iannounced",
+   "badge-warn: ▲in force",
+   "badge-warn: ▲in force"
+  ]
+ },
+ "allowance6": {
+  "cardBadges": [
+   {
+    "t": "✕Late · up to 9 months · beyond the latest acceptable start",
+    "beyond": true
+   },
+   {
+    "t": "✕Late · up to 9 months · beyond the latest acceptable start",
+    "beyond": true
+   },
+   {
+    "t": "✕Late · up to 9 months · beyond the latest acceptable start",
+    "beyond": true
+   },
+   {
+    "t": "✕Late · up to 9 months · beyond the latest acceptable start",
+    "beyond": true
+   },
+   {
+    "t": "✕Late · up to 9 months · beyond the latest acceptable start",
+    "beyond": true
+   }
+  ],
+  "verdictChips": [
+   {
+    "t": "✕Late 9 months · beyond the latest acceptable start",
+    "cls": "badge badge-bad"
+   }
+  ],
+  "rowMarks": {
+   "rl-mk-bad ✕9 moLate · up to 9 ": 50
+  },
+  "pageSentence": [
+   "✕Every option on this page: Late · up to 9 months · beyond the latest acceptable start. Building 1 starts 9 months late, in 2029-06 (planned 2028-09): its stand"
+  ],
+  "planCheckBadges": [
+   "badge-bad: ✕Check",
+   "badge-warn: ▲Note",
+   "badge-arch: iannounced",
+   "badge-arch: iannounced",
+   "badge-warn: ▲in force",
+   "badge-warn: ▲in force"
+  ]
+ },
+ "phasing6": {
+  "statusBadge": [
+   "badge badge-ok: ✓ No power gap in any month",
+   "badge badge-bad: ✕ Building 1 starts 9 months late · beyond the latest acceptable start"
+  ],
+  "arrows": [
+   "ph-late-bad"
+  ],
+  "key": [
+   "▲late start: amber inside the latest acceptable start (6 months), red beyond it"
+  ]
+ },
+ "phasing24": {
+  "statusBadge": [
+   "badge badge-ok: ✓ No power gap in any month",
+   "badge badge-warn: ▲ Building 1 starts 9 months late"
+  ],
+  "arrows": [
+   "ph-late"
+  ]
+ }
+}

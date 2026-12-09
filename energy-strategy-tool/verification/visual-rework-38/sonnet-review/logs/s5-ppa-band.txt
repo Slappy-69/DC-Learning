@@ -1,0 +1,5 @@
+T1 options: 6170 with a PPA: 2706
+#1 Grid + gas recips bridge → keep shortfall share as prime, rest as backup · HVO N+1 · PV 6.: ok
+#1778 Grid (gas recips bridge too late: ready after the grid) · Gas turbines · HVO N+1 · PV 6.7 : ok
+#6154 Grid + hvo-diesel prime for the shortfall left (too late to bridge) · retained-plant backu: ok
+hours checked 192720, hours with PPA delivered 117826 (61 %), largest |old band - (grid band + PPA band)| = 0

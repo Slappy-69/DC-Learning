@@ -1,0 +1,22 @@
+
+> dc-energy-optioneering-core@0.1.0 build
+> node build.mjs
+
+
+  dist/app.js  6.2mb ⚠️
+
+⚡ Done in 304ms
+
+  dist/worker.js  828.8kb
+
+⚡ Done in 83ms
+
+  dist/app.css  79.8kb
+
+⚡ Done in 8ms
+dist/app.js: 6343.6 KB
+dist/worker.js: 828.8 KB
+dist/app.css: 79.8 KB
+dist/index.html: 2.2 KB
+dist/energy-tool-single-file.html: 7255.7 KB (worker inlined, 828.8 KB)
+dist/energy-tool-hosted.html: 7256.1 KB (page content for the host's document: the phone version; saves through the host's downloads capability, or copies the run log without it)

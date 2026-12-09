@@ -1,0 +1,4 @@
+light detail panel open: violations []; incomplete ["color-contrast x15"]
+light Dispatch tab: violations []; incomplete ["color-contrast x107"]
+dark detail panel open: violations []; incomplete ["color-contrast x15"]
+dark Dispatch tab: violations []; incomplete ["color-contrast x107"]

@@ -1,0 +1,227 @@
+[
+ {
+  "q": "PPA",
+  "name": "#1 · Grid + gas recips bridge → keep shortfall share as prime, rest as backup\n·\nHVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+  "labels": [
+   {
+    "band": "grid",
+    "text": "Grid import",
+    "right": 925,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "ppa",
+    "text": "PPA delivered",
+    "right": 938,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "firm-gas",
+    "text": "Gas plant",
+    "right": 915,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "solar",
+    "text": "Solar PV",
+    "right": 911,
+    "svgW": 980,
+    "clipped": false
+   }
+  ],
+  "svgW": 980,
+  "mixKey": [
+   "Solar PV 305 MWh · 1.6 %",
+   "Gas plant 3,131 MWh · 16 %",
+   "Grid import, not PPA 3,138 MWh · 16 %",
+   "PPA delivered 12,578 MWh · 66 %",
+   "In:",
+   "Solar PV 0.7 %",
+   "PPA delivered 67 %",
+   "Firm on-site plant 19 %",
+   "Grid import to load 14 %",
+   "Out:",
+   "Facility demand (net) 100 %"
+  ]
+ },
+ {
+  "q": "Fuel cell",
+  "name": "#2093 · Grid · Fuel cells\n·\nHVO N+1",
+  "labels": [
+   {
+    "band": "grid",
+    "text": "Grid import",
+    "right": 925,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "firm-fuelCell",
+    "text": "Fuel cells",
+    "right": 915,
+    "svgW": 980,
+    "clipped": false
+   }
+  ],
+  "svgW": 980,
+  "mixKey": [
+   "Fuel cells 17,406 MWh · 91 %",
+   "Grid import 1,746 MWh · 9.1 %",
+   "In:",
+   "Firm on-site plant 97 %",
+   "Grid import to load 3.4 %",
+   "Out:",
+   "Facility demand (net) 100 %"
+  ]
+ },
+ {
+  "q": "Rented",
+  "name": "#36 · Grid (rented temporary generation bridge too late: ready after the grid) · Gas recips top-up\n·\nHVO N+1 · PV 6.7 MW",
+  "labels": [
+   {
+    "band": "grid",
+    "text": "Grid import",
+    "right": 925,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "ppa",
+    "text": "PPA delivered",
+    "right": 938,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "firm-gas",
+    "text": "Gas plant",
+    "right": 915,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "solar",
+    "text": "Solar PV",
+    "right": 911,
+    "svgW": 980,
+    "clipped": false
+   }
+  ],
+  "svgW": 980,
+  "mixKey": [
+   "Solar PV 305 MWh · 1.6 %",
+   "Gas plant 3,131 MWh · 16 %",
+   "Grid import, not PPA 3,138 MWh · 16 %",
+   "PPA delivered 12,578 MWh · 66 %",
+   "In:",
+   "Solar PV 0.7 %",
+   "PPA delivered 67 %",
+   "Firm on-site plant 19 %",
+   "Grid import to load 14 %",
+   "Out:",
+   "Facility demand (net) 100 %"
+  ]
+ },
+ {
+  "q": "SMR",
+  "name": "#3818 · Grid · SMR\n·\nHVO N+1",
+  "labels": [
+   {
+    "band": "grid",
+    "text": "Grid import",
+    "right": 925,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "firm-nuclear",
+    "text": "Nuclear (SMR)",
+    "right": 942,
+    "svgW": 980,
+    "clipped": false
+   }
+  ],
+  "svgW": 980,
+  "mixKey": [
+   "Nuclear (SMR) 13,316 MWh · 93 %",
+   "Grid import 1,048 MWh · 7.3 %",
+   "In:",
+   "Firm on-site plant 98 %",
+   "Grid import to load 2.1 %",
+   "Out:",
+   "Facility demand (net) 100 %"
+  ]
+ },
+ {
+  "q": "Gas turbine",
+  "name": "#34 · Grid (gas turbines bridge too late: ready after the grid) · Gas recips top-up\n·\nHVO N+1 · PV 6.7 MWp · PPA hybrid ",
+  "labels": [
+   {
+    "band": "grid",
+    "text": "Grid import",
+    "right": 925,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "ppa",
+    "text": "PPA delivered",
+    "right": 938,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "firm-gas",
+    "text": "Gas plant",
+    "right": 915,
+    "svgW": 980,
+    "clipped": false
+   },
+   {
+    "band": "solar",
+    "text": "Solar PV",
+    "right": 911,
+    "svgW": 980,
+    "clipped": false
+   }
+  ],
+  "svgW": 980,
+  "mixKey": [
+   "Solar PV 305 MWh · 1.6 %",
+   "Gas plant 3,131 MWh · 16 %",
+   "Grid import, not PPA 3,138 MWh · 16 %",
+   "PPA delivered 12,578 MWh · 66 %",
+   "In:",
+   "Solar PV 0.7 %",
+   "PPA delivered 67 %",
+   "Firm on-site plant 19 %",
+   "Grid import to load 14 %",
+   "Out:",
+   "Facility demand (net) 100 %"
+  ]
+ },
+ {
+  "q": "Hydrogen",
+  "name": "#4334 · Grid · Hydrogen\n·\nHVO N+1",
+  "labels": [
+   {
+    "band": "grid",
+    "text": "Grid import",
+    "right": 925,
+    "svgW": 980,
+    "clipped": false
+   }
+  ],
+  "svgW": 980,
+  "mixKey": [
+   "Grid import 14,364 MWh · 100 %",
+   "In:",
+   "Grid import to load 100 %",
+   "Out:",
+   "Facility demand (net) 100 %"
+  ]
+ }
+]

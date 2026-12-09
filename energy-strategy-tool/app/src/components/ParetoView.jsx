@@ -7,6 +7,7 @@ import ParetoChart, { SHAPE_LABEL } from './ParetoChart.jsx';
 import ParetoTable, { fmtAxis } from './ParetoTable.jsx';
 import OptionDetail from './OptionDetail.jsx';
 import FilterChips from './FilterChips.jsx';
+import { topCards } from '../engine/cards.js';
 import { UnverifiedTag, unverifiedTip } from './Field.jsx';
 
 // Trade-offs tab (§12.2 Pareto scatter). Uses HOOKS.paretoView; never scores, ranks or dispatches.
@@ -50,6 +51,9 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
   // Site fit (marker shape, tooltip, table column) shows only with the Site tab (Beta) on (walkthrough, 2026-10-21).
   const model = useMemo(() => ({ ...HOOKS.paretoView(run, ax, view), showSiteFit: siteBeta }), [run, ax.x, ax.y, view, siteBeta]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = useMemo(() => new Map(run.options.map((o) => [o.id, o])), [run]);
+  // The five strategy leaders: the options on the top-five cards (work package 39, item 11).
+  // A run without full option records (the synthetic runs of the Node tests) has no cards, so no leaders.
+  const leaders = useMemo(() => { try { return topCards(run.options, 5, run.sortedFigures).cards.map((c) => c.o); } catch { return []; } }, [run]);
   const open = openId ? byId.get(openId) : null;
   const pick = model.pickId ? byId.get(model.pickId) : null;
   const top = model.topScoreId ? byId.get(model.topScoreId) : null;
@@ -84,29 +88,34 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
     <section className="pareto" aria-labelledby="pareto-h">
       <div className="pareto-head">
         <h2 id="pareto-h">Trade-offs: {X.label} against {Y.label}</h2>
+        {/* Work package 39 (item 11): the controls in one row; "Hide dominated options" and "Size and colour" in a menu. */}
         <div className="pareto-controls" role="group" aria-label="Chart settings (never change score or rank)">
           <AxisSelect label="X axis" value={ax.x} onChange={(v) => setAxis('x', v)} describedBy={axes ? undefined : 'pareto-x-basis'} />
           <AxisSelect label="Y axis" value={ax.y} onChange={(v) => setAxis('y', v)} describedBy={axes ? undefined : 'pareto-y-basis'} />
           {axes ? <button type="button" className="link-btn" onClick={() => setAxes(null)}>Reset to default axes</button> : (
-            <span className="tag tag-unverified" title={`${unverifiedTip('view.pareto.xAxis')}\n${unverifiedTip('view.pareto.yAxis')}`}>
-              default axes · unverified
+            <span className="unv-ring" title={`${unverifiedTip('view.pareto.xAxis')}\n${unverifiedTip('view.pareto.yAxis')}`} aria-label="default axes, indicative — unverified" role="img">
               <span id="pareto-x-basis" hidden>{unverifiedTip('view.pareto.xAxis')}</span>
               <span id="pareto-y-basis" hidden>{unverifiedTip('view.pareto.yAxis')}</span>
             </span>
           )}
-          <label className="inline-check">
-            <input type="checkbox" checked={view.hideDominated} onChange={(e) => { setPage(0); setView({ ...view, hideDominated: e.target.checked }); }}
-              aria-describedby={view.hideDominated === hdDefault ? 'pareto-hd-basis' : undefined} />
-            <span>Hide dominated options</span>
-            {view.hideDominated === hdDefault ? <UnverifiedTag path="settings.hideDominated" compact descId="pareto-hd-basis" /> : null}
-          </label>
-          <label className="inline-select">
-            <span>Size and colour</span>
-            <select value={encoding} onChange={(e) => setEncoding(e.target.value)}>
-              <option value="resilience">Resilience status</option>
-              <option value="ttp-capex">Time-to-power colour, capex size</option>
-            </select>
-          </label>
+          <details className="sens-menu pareto-menu">
+            <summary>Chart options{view.hideDominated ? ' · dominated hidden' : ''}{encoding !== 'resilience' ? ' · time-to-power' : ''}</summary>
+            <div className="pareto-menu-body">
+              <label className="inline-check">
+                <input type="checkbox" checked={view.hideDominated} onChange={(e) => { setPage(0); setView({ ...view, hideDominated: e.target.checked }); }}
+                  aria-describedby={view.hideDominated === hdDefault ? 'pareto-hd-basis' : undefined} />
+                <span>Hide dominated options</span>
+                {view.hideDominated === hdDefault ? <UnverifiedTag path="settings.hideDominated" compact descId="pareto-hd-basis" /> : null}
+              </label>
+              <label className="inline-select">
+                <span>Size and colour</span>
+                <select value={encoding} onChange={(e) => setEncoding(e.target.value)}>
+                  <option value="resilience">Resilience status</option>
+                  <option value="ttp-capex">Time-to-power colour, capex size</option>
+                </select>
+              </label>
+            </div>
+          </details>
           <div className="seg" role="group" aria-label="Show as" aria-describedby={mode === defaultDisplay ? 'pareto-display-basis' : undefined}>
             <button type="button" className="chip-btn" aria-pressed={mode === 'chart'} onClick={() => setMode('chart')}>Chart</button>
             <button type="button" className="chip-btn" aria-pressed={mode === 'table'} onClick={() => setMode('table')}>Table</button>
@@ -126,8 +135,8 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
 
       <p className="note">
         {model.points.length.toLocaleString('en-GB')} of {model.scoringSetSize.toLocaleString('en-GB')} screened options shown
-        ({model.dominatedCount.toLocaleString('en-GB')} dominated on all four axes with no better resilience or site-fit status, drawn hollow{view.hideDominated ? `; ${model.hiddenDominated.toLocaleString('en-GB')} hidden` : ', all shown'}).
-        {' '}{model.frontier.length} options are on the two-axis frontier.
+        ({model.dominatedCount.toLocaleString('en-GB')} dominated on all four axes with no better resilience or site-fit status, drawn as small grey dots{view.hideDominated ? `; ${model.hiddenDominated.toLocaleString('en-GB')} hidden` : ', all shown'}).
+        {' '}{model.frontier.length} option{model.frontier.length === 1 ? ' is' : 's are'} on the two-axis frontier.
         {model.notPlotted.length ? ` ${model.notPlotted.length} options have no finite value on an axis and are listed in the table only.` : ''}
         {' '}Scores are relative to the scoring set (all screened options). The frontier and the pick are computed over every screened option, so filters do not move them.
       </p>
@@ -135,14 +144,31 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
 
       {mode === 'chart' ? (
         <>
-          <ParetoChart model={model} selectedId={openId} onSelect={(id) => setOpenId(id)} svgId={CHART_ID} encoding={encoding} />
+          <ParetoChart model={model} selectedId={openId} onSelect={(id) => setOpenId(id)} svgId={CHART_ID} encoding={encoding} leaders={leaders.map((o) => o.id)} />
+          {leaders.length ? (
+            <div className="pc-leaders">
+              <p className="pc-leaders-h">The {leaders.length} strategy leaders ({X.label} · {Y.label})</p>
+              <ol className="pc-leaders-list">
+                {leaders.map((o, k) => {
+                  const pt = model.points.find((q) => q.id === o.id);
+                  return (
+                    <li key={o.id} data-leader={k + 1}>
+                      <span className="pc-leader-no" aria-hidden="true">{k + 1}</span>
+                      <button type="button" className="link-btn" onClick={() => setOpenId(o.id)}>#{o.rank} {o.name}</button>
+                      <span className="pc-leader-v"> · {fmtAxis(model.xAxis, X.get(o))} · {fmtAxis(model.yAxis, Y.get(o))}{pt ? (pt.plotted ? '' : ' · not drawn: no finite value on an axis') : ' · not on the chart: hidden by the view'}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ) : null}
           <div className="pc-legend" role="group" aria-label="Legend">
             {encoding === 'resilience' ? (
               <div className="lg-group">
                 <span className="lg-title">Size and colour: resilience status</span>
-                <span><span className="lg-sw" style={{ background: 'var(--ok)' }} aria-hidden="true" /> Meets (large)</span>
-                <span><span className="lg-sw" style={{ background: 'var(--warn)' }} aria-hidden="true" /> Meets with flags (medium)</span>
-                <span><span className="lg-sw" style={{ background: 'var(--bad)' }} aria-hidden="true" /> Does not meet (small)</span>
+                <span><span className="lg-sw" style={{ background: 'var(--ok)' }} aria-hidden="true" /> <span className="lg-mk lg-mk-ok" aria-hidden="true">✓</span> Meets (large)</span>
+                <span><span className="lg-sw" style={{ background: 'var(--warn)' }} aria-hidden="true" /> <span className="lg-mk lg-mk-warn" aria-hidden="true">▲</span> Meets with flags (medium)</span>
+                <span><span className="lg-sw" style={{ background: 'var(--bad)' }} aria-hidden="true" /> <span className="lg-mk lg-mk-bad" aria-hidden="true">✕</span> Does not meet (small)</span>
               </div>
             ) : null}
             {encoding !== 'resilience' ? <div className="lg-group">
@@ -165,9 +191,9 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
               </div>
             ) : null}
             <div className="lg-group">
-              <span className="lg-title">Fill</span>
-              <span><span className="lg-dot" aria-hidden="true" /> Not dominated</span>
-              <span><span className="lg-dot lg-hollow" aria-hidden="true" /> Dominated (still ranked)</span>
+              <span><span className="lg-dot" style={encoding === 'resilience' ? { background: 'var(--ok)' } : undefined} aria-hidden="true" /> Not dominated: in colour</span>
+              <span><span className="lg-dot lg-faded" aria-hidden="true" /> Dominated: small grey dot (still ranked; values in the tooltip and the table)</span>
+              {leaders.length ? <span><span className="lg-leader" aria-hidden="true">1</span> Strategy leader (numbered as in the key above)</span> : null}
             </div>
             {encoding !== 'resilience' ? <div className="lg-group">
               <span className="lg-title">Size: capex</span>

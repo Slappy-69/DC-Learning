@@ -28,7 +28,7 @@ export function leaderChips(run, L, start, siteBeta = false) {
   const ad = L.adequacy;
   chips.push(ad ? (ad.adequate ? ['ok', 'Power adequate'] : ['bad', 'Not adequate']) : ['arch', 'Power adequacy not assessed']);
   const rs = L.resilience && L.resilience.status;
-  if (rs) chips.push(rs === 'Meets' ? ['ok', 'Resilience meets'] : rs === 'Meets with flags' ? ['warn', 'Resilience meets with flags'] : ['bad', `Resilience: ${rs.toLowerCase()}`]);
+  if (rs) chips.push(rs === 'Meets' ? ['ok', 'Resilience requirement met'] : rs === 'Meets with flags' ? ['warn', 'Resilience requirement met, with flags'] : ['bad', `Resilience: ${rs.toLowerCase()}`]);
   const en = L.sizing && L.sizing.energise;
   if (isRealismRun(run) && en && L.deliv && L.deliv.tier) {
     chips.push(en.powered === en.buildings
@@ -94,7 +94,7 @@ export default function Verdict({ run, leader: L, start, siteBeta = false, monte
       </div>
       <p className="vd-chips">{chips.map(([c, t]) => <span key={t} className={`badge badge-${c}`}><Mk c={MARK[c]} />{t}</span>)}</p>
       <dl className="vd-figs">
-        <div className="vd-fig"><dt>LCOE</dt><dd>{perMWh(L.eco.lcoe)}<span className="vd-fig-sub">{lcoeShare === 0 ? 'lowest in the run' : share <= 50 ? `best ${Math.max(1, share)} % of the run` : `${share} % of the run cost less`}</span></dd></div>
+        <div className="vd-fig"><dt>LCOE</dt><dd>{perMWh(L.eco.lcoe)}<span className="vd-fig-sub">{lcoeShare === 0 ? 'lowest in the run' : share <= 50 ? `best ${Math.max(1, share)} % of the run` : `${share} % of the options cost less`}</span></dd></div>
         <div className="vd-fig"><dt>Capex</dt><dd>{money(L.eco.capex, 3)}<span className="vd-fig-sub">range {money(L.eco.capexLow, 2)}–{money(L.eco.capexHigh, 2)}</span></dd></div>
         <div className="vd-fig"><dt>Carbon</dt><dd>{sig(L.carbon.locationG)} g/kWh<span className="vd-fig-sub">location · {sig(L.carbon.marketG)} market</span></dd></div>
         <div className="vd-fig"><dt>First power</dt><dd>{T.firstPowerM == null ? 'not reached' : monthName(start, T.firstPowerM)}<span className="vd-fig-sub">full load {T.fullLoadM == null ? 'not reached' : monthName(start, T.fullLoadM)}</span></dd></div>

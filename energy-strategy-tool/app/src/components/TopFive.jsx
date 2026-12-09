@@ -67,7 +67,7 @@ function SupplyBox({ o, run, scale, axis, start, realism }) {
         </div>
       ) : null}
       <ul className="tc-key">
-        {f.supply.map((it) => <li key={it.key} data-mw={it.mw} data-firm={it.firm ? 'true' : undefined}><span className="tc-sw" style={{ background: `var(--src-${it.src})` }} aria-hidden="true" />{it.label} {mwText(it.mw)} {it.unit}</li>)}
+        {f.supply.map((it) => <li key={it.key} data-mw={it.mw} data-firm={it.firm ? 'true' : undefined}><span className="tc-sw" style={{ background: `var(--src-${it.src})` }} aria-hidden="true" />{it.label} {mwText(it.mw)} {it.unit}{!it.firm && it.unit === 'MWp' ? ' (not firm)' : ''}</li>)}
         {f.islanded ? <li>Islanded: the grid is backup only</li> : null}
       </ul>
       {f.later.length ? <p className="tc-later"><Mk c="▲" />Not in place in {when}: {f.later.map((it) => `${it.label} ${mwText(it.mw)} MW (${it.stopped ? 'stopped' : 'from'} ${monthName(start, it.month)})`).join('; ')}</p> : null}

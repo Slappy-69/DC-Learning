@@ -378,7 +378,10 @@ await check('B4. Canvas path (more than the registered threshold): points drawn 
 
 await check('B5. SVG path (at or below the threshold): with "Hide dominated options" on, markers are SVG paths, one per plotted point, no Canvas', async () => {
   const { page } = main;
+  // Work package 39: "Hide dominated options" is in the "Chart options" menu.
+  await page.locator('section.pareto .pareto-menu > summary').click();
   await page.locator('section.pareto').getByLabel('Hide dominated options').check();
+  await page.locator('section.pareto .pareto-menu > summary').click();
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => ({
     canvas: !!document.querySelector('.pareto-chart canvas'), paths: document.querySelectorAll('.pc-points path[data-id]').length,
@@ -538,14 +541,22 @@ await check('B31. Top five cards, Compare and the weight-change description (wor
   await page.waitForSelector('.compare-table');
   const cols = await page.locator('.compare-table').first().locator('thead th').count();
   ok(cols === 3, `compare table has ${cols - 1} option columns`);
+  // Work package 39: "Differences first" (the default) groups the rows, choices first; "All rows" shows the table of before.
+  const groups = await page.locator('.cmp-diff tr.cmp-group').allInnerTexts();
+  ok(groups.length === 5 && /choices/i.test(groups[0]), `groups ${groups.join(' | ')}`);
+  const same = await page.locator('.cmp-diff tr.cmp-same').count(), differ = await page.locator('.cmp-diff tr.cmp-differ').count();
+  await page.getByRole('group', { name: 'Rows shown' }).getByRole('button', { name: 'All rows' }).click();
+  const allRows = await page.locator('.compare-table').first().locator('tbody tr').count();
   const diffRows = await page.locator('.compare-table').nth(1).locator('tr').count().catch(() => 0);
+  ok(allRows >= 16, `All rows shows ${allRows} rows`);
+  await page.getByRole('group', { name: 'Rows shown' }).getByRole('button', { name: 'Differences first' }).click();
   await page.getByRole('button', { name: 'Clear the comparison' }).click();
   await page.locator('.preset-row button', { hasText: 'Lowest carbon' }).click();
   await page.waitForFunction(() => /Weights changed/.test(document.querySelector('.status').textContent), null, { timeout: 5000 });
   const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ');
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
   await page.getByRole('tab', { name: /^Options/ }).click();
-  return `${n} cards (${names.map((x) => x.slice(0, 28)).join(' | ')}); compare: 2 columns, ${diffRows} differing choices; status: "${status.slice(0, 140)}…"`;
+  return `${n} cards (${names.map((x) => x.slice(0, 28)).join(' | ')}); compare: 2 columns, ${diffRows} differing choices, differences first: ${differ} rows that differ and ${same} the same in ${groups.length} groups, all rows: ${allRows}; status: "${status.slice(0, 140)}…"`;
 });
 await check('B32. PDF report (work package 10, AC 26): "Save PDF report" downloads one PDF (application/pdf, a valid header and EOF, several pages) named after the project and date; the status line says what it holds; no page errors', async () => {
   const { page, errors } = main;
@@ -657,6 +668,13 @@ await check('B39. Breakeven table (work package 17, BRIEF §13.3): "Run breakeve
   ok(cols === 6 && rows === 8, `table ${rows} rows × ${cols - 1} competitors`);
   const near = await page.locator('.be p.small').first().innerText();
   ok(/Nearest flips:|No flip/.test(near), `nearest flips: ${near.slice(0, 120)}`);
+  // Work package 39: a dot where neither side flips, an amber cell naming each side that does; the title counts them.
+  const cells = await page.evaluate(() => [...document.querySelectorAll('.be-table tbody td')].map((td) => ({ none: td.classList.contains('be-none'), flip: td.classList.contains('be-flip'), sides: td.querySelectorAll('.be-side').length, dot: td.textContent.includes('·') })));
+  const nFlip = cells.reduce((a, c) => a + c.sides, 0);
+  const nNote = Number((note.match(/; (\d+) flips? found/) || [])[1]);
+  const h3 = await page.locator('#be-h').innerText();
+  ok(cells.length === 40 && cells.every((c) => (c.none && c.dot && !c.sides) || (c.flip && c.sides >= 1)), `cells ${JSON.stringify(cells).slice(0, 160)}`);
+  ok(nFlip === nNote && (nFlip ? new RegExp(`^Breakevens: ${nFlip} changes? would put another option first`).test(h3) : /no change/.test(h3)), `flips: ${nFlip} marked, ${nNote} in the note, title "${h3}"`);
   const ax = await runAxe(page, 'Sensitivity tab with the breakeven table');
   await page.getByRole('tab', { name: /^Options/ }).click();
   const change = await page.locator('.sum-text p[data-part=change]').innerText();
@@ -681,6 +699,11 @@ await check('B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty"
   ok(rows === 20, `${rows} rows`);
   const lead = await page.locator('.mc-lead').innerText();
   ok(/#1 leads in \d+ %/.test(lead) && /Robust pick/.test(lead), lead.slice(0, 160));
+  // Work package 39: the finding in the title; the leader and the robust pick marked; a range line and a P50 dot per row.
+  const mcH = await page.locator('#mc-h').innerText();
+  ok(/^Uncertainty: #1 leads in \d+ % of 100 samples; (it is also the robust pick|#\d+ is the robust pick)$/.test(mcH), `title "${mcH}"`);
+  ok(await page.locator('.mc-table .mc-tag', { hasText: 'leader' }).count() === 1 && await page.locator('.mc-table .mc-tag', { hasText: 'robust pick' }).count() === 1, 'leader or robust pick not marked once');
+  ok(await page.locator('.mc-table .mc-p50').count() === 20, 'a row has no P50 dot');
   const hs = await page.locator('.verdict').innerText();
   ok(/Leads in \d+ % of 100 Monte Carlo samples \(top 20\)/.test(hs), `verdict: ${hs.replace(/\s+/g, ' ').slice(0, 160)}`);
   const ax = await runAxe(page, 'Sensitivity tab with the Monte Carlo table');
@@ -1219,11 +1242,24 @@ await check('B23. Phone width (375 px, touch): the Sensitivity tab runs the torn
   // Work package 9: seven drivers ticked by default; the measure select re-sorts without a re-run; unticking a driver
   // asks for a new run of the remaining ones.
   ok(rows === 7 && (await page.locator('input[data-driver-tick]:checked').count()) === 7, `default ticks: ${rows} rows`);
+  // Work package 39: the title names the drivers with the largest swing (the table's first row first); every bar has
+  // end labels and a swing at the right.
+  const title = await page.locator('#sens-h').innerText();
+  const first = (await page.locator('.sens-table tbody tr th').first().innerText()).split('\n')[0].trim();
+  ok(/^Sensitivity: .* moves? the LCOE most$/.test(title) && title.toLowerCase().includes(first.toLowerCase().slice(0, 12)), `title "${title}" (first driver "${first}")`);
+  const ends = await page.evaluate(() => [...document.querySelectorAll('#tornado-chart g[data-driver]')].map((g) => ({ n: g.querySelectorAll('text[data-end]').length, sw: (g.querySelector('.tor-swing') || {}).textContent || '' })));
+  ok(ends.every((e) => e.n >= 1 && /[\d£€]/.test(e.sw)), `bar ends ${JSON.stringify(ends).slice(0, 160)}`);
   await page.selectOption('#sens-measure', 'score');
   ok((await page.locator('.sens-base [data-base-measure]').getAttribute('data-base-measure')) === 'score', 'measure did not switch to the score');
   const r3 = await chartReadout(page, '#tornado-chart', ['ArrowDown']);
   ok(/Swing [\d.]+ points/.test(r3.live), `score readout: "${r3.live.slice(0, 90)}"`);
   await page.selectOption('#sens-measure', 'lcoe');
+  // Work package 39: the drivers sit in a menu, closed at first; it opens by keyboard.
+  const menu = page.locator('.sens .sens-menu');
+  ok(!(await menu.evaluate((d) => d.open)), 'the drivers menu is open at first');
+  await menu.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  ok(await menu.evaluate((d) => d.open), 'Enter did not open the drivers menu');
   await page.locator('input[data-driver-tick="capex"]').uncheck();
   ok(/6 ticked drivers/.test(await page.locator('.sens .dv-note[role=status]').innerText()), 'unticking a driver did not ask for a new run');
   await page.locator('input[data-driver-tick="capex"]').check();
@@ -2016,6 +2052,114 @@ await check('B49. Visual rework, package 38 item 6: the option detail opens as a
     ok(/^#1 · /.test(title) && back2, `verdict: "${title.slice(0, 60)}" (leader ${leader}); focus back on the verdict's button ${back2}`);
     ok(errors.length === 0, errors.join(' | '));
     return `panel ${g.p[1]} px wide at ${g.p[0]} px, as the results column; ${g.figs} key figures, ${g.marks} status marks, ${g.folds} folds closed; ${g.h} px of content; 45 Tab and Shift+Tab presses stayed inside; "Flags" opened its fold and "Add comment" its editor; Escape in the comment box closed the editor only; a second Escape closed the panel and focus went back to the row; the verdict's button opened "${title.slice(0, 40)}…" and Close gave focus back.`;
+  } finally { await ctx.close(); }
+});
+
+await check('B50. Visual rework, package 39: the plan check states its finding in the title, draws each building on one time line (a late building with its planned and earliest dates and the months late, the others "on its date"), and its bar and key give the same counts as the engine; the trade-off chart draws dominated options as small grey dots and numbers the five strategy leaders, named in a key in the order of the top-five cards; Compare marks the best value without changing the column order; axe passes on these screens in light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    try {
+      await optionsTab(page).click();
+      await page.waitForSelector('.plan-check .pc-tl svg');
+      const pc = await page.evaluate(() => {
+        const sec = document.querySelector('.plan-check');
+        const rows = [...sec.querySelectorAll('.pc-tl g[data-building]')].map((g) => g.textContent.replace(/\s+/g, ' ').trim());
+        const table = [...sec.querySelectorAll('details table.mini tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent.trim()));
+        const segs = Object.fromEntries([...sec.querySelectorAll('.pc-split-key li[data-part]')].map((li) => [li.dataset.part, Number(li.querySelector('strong').textContent.replace(/,/g, ''))]));
+        const total = Number((sec.querySelector('.pc-split-h').textContent.match(/([\d,]+) options/) || [])[1].replace(/,/g, ''));
+        return { title: sec.querySelector('h2').textContent, rows, table, segs, total, sr: (sec.querySelector('p.sr-only') || {}).textContent || '', folded: [...sec.querySelectorAll('details')].every((d) => !d.open), flags: [...sec.querySelectorAll('.pc-flags li')].map((li) => li.className) };
+      });
+      ok(pc.rows.length === pc.table.length && pc.rows.length > 0, `${pc.rows.length} time-line rows, ${pc.table.length} table rows`);
+      pc.table.forEach((t, k) => {
+        const late = Number(t[4]);
+        if (late > 0) ok(new RegExp(`✕ ${late} months? late`).test(pc.rows[k]) && /planned/.test(pc.rows[k]), `building ${t[0]}: "${pc.rows[k]}"`);
+        else if (t[3] === 'no option powers it') ok(/no option powers it/.test(pc.rows[k]), `building ${t[0]}: "${pc.rows[k]}"`);
+        else ok(/✓ on its date/.test(pc.rows[k]), `building ${t[0]}: "${pc.rows[k]}"`);
+      });
+      const lateN = pc.table.filter((t) => Number(t[4]) > 0).length;
+      ok(lateN ? /^Plan check: buildings? [\d, and]+ cannot start on (its date|their dates)/.test(pc.title) : /^Plan check: /.test(pc.title), `title "${pc.title}"`);
+      const sum = pc.segs.onPlan + pc.segs.lateWithin + pc.segs.lateBeyond + pc.segs.partial;
+      const eng = pc.sr.match(/Of ([\d,]+) options: ([\d,]+) power every building on its planned date; ([\d,]+) start a building late but within .*?; ([\d,]+) start one later than that; ([\d,]+) do not power/);
+      const n = (x) => Number(x.replace(/,/g, ''));
+      ok(eng && sum === pc.total && n(eng[1]) === pc.total && n(eng[2]) === pc.segs.onPlan && n(eng[3]) === pc.segs.lateWithin && n(eng[4]) === pc.segs.lateBeyond && n(eng[5]) === pc.segs.partial, `split ${JSON.stringify(pc.segs)} of ${pc.total} against "${pc.sr.slice(0, 160)}"`);
+      ok(pc.folded && pc.flags.length >= 1, `folded ${pc.folded}, ${pc.flags.length} flag lines`);
+      const axPlan = await runAxe(page, `Options tab with the plan check (${colorScheme})`);
+      // Trade-off chart: the leaders are the top-five cards, in order.
+      const cards = (await page.locator('.top5-card .tc-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+      await tradeoffsTab(page).click();
+      await page.waitForSelector('.pc-leaders-list li');
+      const lead = await page.evaluate(() => ({
+        keys: [...document.querySelectorAll('.pc-leaders-list li')].map((li) => li.querySelector('.link-btn').textContent.trim()),
+        marks: [...document.querySelectorAll('.pc-leader')].map((g) => Number(g.dataset.leader)).sort(),
+        menuClosed: !document.querySelector('.pareto-menu').open,
+      }));
+      ok(lead.keys.length === Math.min(5, cards.length) && lead.marks.join() === lead.keys.map((_, k) => k + 1).join(), `key ${lead.keys.length}, marks ${lead.marks.join()}`);
+      ok(lead.menuClosed, 'the chart options menu is open at first');
+      // The Canvas has no DOM nodes: check the grey the chart reads for dominated options.
+      const dom = await page.evaluate(() => getComputedStyle(document.querySelector('.pareto-chart')).getPropertyValue('--pc-dom').trim());
+      ok(/^#[0-9a-f]{6}$/i.test(dom), `dominated colour ${dom}`);
+      const axTrade = await runAxe(page, `Trade-offs chart with the leaders' key (${colorScheme})`);
+      // Compare: three cards; "best" marks the lowest LCOE without changing the columns' order.
+      await optionsTab(page).click();
+      for (let k = 0; k < 3; k++) await page.locator('.top5-card').nth(k).getByLabel('Compare').check();
+      await page.getByRole('tab', { name: /^Compare/ }).click();
+      await page.waitForSelector('.cmp-diff');
+      const cmp = await page.evaluate(() => {
+        const heads = [...document.querySelectorAll('.cmp-diff thead th .row-btn')].map((b) => b.textContent);
+        const lcoe = [...document.querySelectorAll('.cmp-diff tbody tr')].find((tr) => tr.querySelector('th').textContent === 'LCOE');
+        return { heads, lcoeSame: lcoe.classList.contains('cmp-same'), lcoe: lcoe.classList.contains('cmp-same') ? [] : [...lcoe.querySelectorAll('td')].map((td) => ({ v: td.querySelector('strong').textContent, best: !!td.querySelector('.cmp-best') })) };
+      });
+      const ranks = cmp.heads.map((h) => Number(h.match(/^#(\d+)/)[1]));
+      ok(ranks.every((r, i) => i === 0 || r > ranks[i - 1]), `columns not in the order chosen: ${ranks.join(', ')}`);
+      if (!cmp.lcoeSame) {
+        const vals = cmp.lcoe.map((c) => Number(c.v.replace(/[^\d.]/g, '')));
+        const min = Math.min(...vals);
+        ok(cmp.lcoe.every((c, i) => c.best === (vals[i] === min)), `LCOE best marks ${JSON.stringify(cmp.lcoe)}`);
+      }
+      const axCmp = await runAxe(page, `Compare, differences first (${colorScheme})`);
+      const bad = [axPlan, axTrade, axCmp].flatMap((ax) => (ax.skipped ? [] : serious(ax).map((v) => `${ax.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target})`)));
+      ok(bad.length === 0, bad.join(' | '));
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: "${pc.title}"; split ${pc.segs.onPlan}/${pc.segs.lateWithin}/${pc.segs.lateBeyond}/${pc.segs.partial} of ${pc.total} = engine; ${lead.keys.length} leaders numbered as the cards; Compare columns #${ranks.join(', #')}, LCOE ${cmp.lcoeSame ? 'the same for all' : cmp.lcoe.map((c) => `${c.v}${c.best ? ' (best)' : ''}`).join(' · ')}; axe ${[axPlan, axTrade, axCmp].map((a) => (a.skipped ? 'skipped' : a.violations.length)).join('/')} violations`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
+});
+
+await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 2026-12-09): with the latest acceptable start set to 6 months, T1\'s nine-month late start turns red with ✕ on every card, in the verdict, in every compact row and on the phasing chart, and the plan check counts no option late within the window; at 24 months it is amber with ▲ again', async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
+  const setAllowance = async (v) => {
+    const f = page.getByLabel(/Latest acceptable start/).first();
+    await f.scrollIntoViewIfNeeded();
+    await f.fill(String(v)); await f.press('Enter'); await f.blur();
+    await page.waitForFunction(() => /Screening options|Running/.test(document.querySelector('.status').textContent), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('.status').textContent; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 240000, polling: 250 });
+  };
+  const read = () => page.evaluate(() => ({
+    cards: [...document.querySelectorAll('.top5-card .late-block .badge-late')].map((b) => ({ beyond: b.classList.contains('badge-late-beyond'), mk: (b.querySelector('.mk') || {}).textContent })),
+    verdict: [...document.querySelectorAll('.verdict .vd-chips .badge')].filter((b) => /Late/.test(b.textContent)).map((b) => b.className),
+    rows: [...document.querySelectorAll('table.rank-table tbody tr[data-row-id] .rl-mk')].filter((m) => /mo/.test(m.textContent)).map((m) => [m.classList.contains('rl-mk-bad'), (m.querySelector('.mk') || {}).textContent]),
+    split: Object.fromEntries([...document.querySelectorAll('.plan-check .pc-split-key li[data-part]')].map((li) => [li.dataset.part, Number(li.querySelector('strong').textContent.replace(/,/g, ''))])),
+  }));
+  try {
+    await optionsTab(page).click();
+    await setAllowance(6);
+    const r6 = await read();
+    ok(r6.cards.length >= 1 && r6.cards.every((c) => c.beyond && c.mk === '✕'), `cards at 6 months: ${JSON.stringify(r6.cards)}`);
+    ok(r6.verdict.length === 1 && /badge-bad/.test(r6.verdict[0]), `verdict at 6 months: ${r6.verdict.join(' | ')}`);
+    ok(r6.rows.length >= 1 && r6.rows.every(([bad, mk]) => bad && mk === '✕'), `rows at 6 months: ${r6.rows.length} late marks, ${r6.rows.filter(([bad]) => !bad).length} not red`);
+    ok(r6.split.lateWithin === 0 && r6.split.lateBeyond > 0, `plan check split at 6 months: ${JSON.stringify(r6.split)}`);
+    await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
+    await page.waitForSelector('#dispatch-timeline');
+    const arrows6 = await page.$$eval('#dispatch-timeline .ph-late, #dispatch-timeline .ph-late-bad', (e) => e.map((x) => x.getAttribute('class')));
+    ok(arrows6.length >= 1 && arrows6.every((c) => /ph-late-bad/.test(c)), `phasing arrows at 6 months: ${arrows6.join(' | ')}`);
+    await optionsTab(page).click();
+    await setAllowance(24);
+    const r24 = await read();
+    ok(r24.cards.every((c) => !c.beyond && c.mk === '▲') && r24.rows.every(([bad, mk]) => !bad && mk === '▲'), `back at 24 months: cards ${JSON.stringify(r24.cards)}, ${r24.rows.filter(([bad]) => bad).length} red rows`);
+    ok(errors.length === 0, errors.join(' | '));
+    return `6 months: ${r6.cards.length} cards, the verdict chip, ${r6.rows.length} row marks and ${arrows6.length} phasing arrow(s) red with ✕; plan check ${r6.split.lateBeyond} beyond and ${r6.split.lateWithin} within the window; 24 months: amber with ▲ again (${r24.split.lateWithin} within).`;
   } finally { await ctx.close(); }
 });
 
