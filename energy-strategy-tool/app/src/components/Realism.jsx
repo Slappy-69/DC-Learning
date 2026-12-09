@@ -74,13 +74,14 @@ export function ConditionList({ o, max = 99 }) {
   );
 }
 
-// A tier B condition that a tick in the inputs resolves. Ticking it re-runs the option (decision of 2026-11-12).
+// A tier B condition that a tick in the inputs resolves (decision of 2026-11-12). Since work package 42 the tick only
+// changes the input: the results say they are out of date until "Run simulation" (OPEN-QUESTIONS 300).
 export function ResolveButton({ cond }) {
   const ctx = useContext(ResolveContext);
   if (!ctx || cond.kind !== 'Condition') return null;
   const r = resolutionFor(cond, ctx.inputs);
   if (!r) return null;
-  return <> <button type="button" className="link-btn" onClick={() => ctx.update(r.path, r.value)}>{r.label} (re-runs the option)</button></>;
+  return <> <button type="button" className="link-btn" onClick={() => ctx.update(r.path, r.value)}>{r.label} (then press Run simulation)</button></>;
 }
 
 // Option detail: the building dates, the plant's consent steps, the tier with every finding.

@@ -105,6 +105,7 @@ import { resolveTests } from './resolve-tests.mjs';
 import { correctnessTests } from './correctness-tests.mjs';
 import { visualReworkTests } from './visual-rework-tests.mjs';
 import { equipmentTests } from './equipment-tests.mjs';
+import { runRequestTests } from './run-request-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1349,6 +1350,8 @@ await correctnessTests(test, siteRuns);
 await visualReworkTests(test, siteRuns);
 // 96 onwards. Work package 36: equipment classes, the engineer's equipment figures and the catalogue (tests/equipment-tests.mjs).
 await equipmentTests(test, siteRuns);
+// 102. Work package 42: a run only when asked for, and the out-of-date notice (tests/run-request-tests.mjs).
+await runRequestTests(test, siteRuns);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

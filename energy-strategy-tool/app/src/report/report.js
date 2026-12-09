@@ -233,8 +233,13 @@ export function buildReport(run0, view = {}) {
   const ranked = run.options.slice().sort((a, b) => a.rank - b.rank);
   const lead = ranked[0];
   const dateText = created instanceof Date ? created.toISOString().slice(0, 10) : '';
-  const dateLong = created instanceof Date ? `${created.getUTCDate()} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][created.getUTCMonth()]} ${created.getUTCFullYear()}` : '—';
-  const doc = new PdfDoc({ title: `Energy strategy report: ${I.project.name}`, footer: `${I.project.name} · energy strategy screening study${dateText ? ` · ${dateLong}` : ''} · concept stage, indicative figures` });
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dateLong = created instanceof Date ? `${created.getUTCDate()} ${MONTHS[created.getUTCMonth()]} ${created.getUTCFullYear()}` : '—';
+  // Work package 42 (OPEN-QUESTIONS 300): a report made while the inputs differ from the run's says so on its first page
+  // and at the start of every page's footer (the footer is cut to one line). view.outOfDate = { ranAt } (when the run
+  // shown started), or null.
+  const stale = view.outOfDate || null;
+  const doc = new PdfDoc({ title: `Energy strategy report: ${I.project.name}`, footer: `${stale ? 'Results out of date · ' : ''}${I.project.name} · energy strategy screening study${dateText ? ` · ${dateLong}` : ''} · concept stage, indicative figures` });
   const sections = [];
   const H1 = (t, newPage = false) => { if (newPage && doc.y < A4.h - doc.m - 1) doc.newPage(); sections.push(t); doc.heading(t, 1); };
   const fig = { n: 0 };
@@ -286,6 +291,11 @@ export function buildReport(run0, view = {}) {
     [`**Basis:** concept-design energy strategy tool${run.engineVersion ? ` (engine ${run.engineVersion}${appVersion ? `, app ${appVersion}` : ''})` : ''}; ${run.options.length.toLocaleString('en-GB')} strategies screened hour by hour`, '**Status:** screening study; indicative figures, not for investment decisions'],
   ]);
   doc.rule({ before: 6, after: 12 });
+  if (stale) {
+    const at = stale.ranAt ? new Date(stale.ranAt) : null;
+    const when = at && !Number.isNaN(at.getTime()) ? ` (the run of ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()} at ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC)` : '';
+    P(`**Results out of date.** The inputs were changed after the run this report shows${when}, and the run was not repeated. Every figure and every input in this report is that run's; the later changes are not in it. Run the study again for a report of the inputs as they are now.`, { size: 10, lead: 1.4, gap: 10, color: STATUS_RGB.warn });
+  }
   if (lead) {
     const late = lead.ttp.delayFull > 0 ? `, ${plural(Math.round(lead.ttp.delayFull), 'month')} after the programme` : ', on the programme';
     const gapS = g && g.temporary.months > 0

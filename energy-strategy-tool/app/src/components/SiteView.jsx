@@ -211,7 +211,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
         </label>
         {f ? <FitBadge s={f.status} /> : null}
       </div>
-      {stale ? <p className="site-stale" role="status">The site inputs changed. The plan shows the new site; layouts and site-fit statuses update when the run finishes{computing ? ' (running now)' : ''}.</p> : null}
+      {stale ? <p className="site-stale" role="status">The site inputs changed. The plan shows the new site; layouts and site-fit statuses update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
       {notice ? <p className="small" role="status">{notice}</p> : null}
 
       <div className="site-columns">

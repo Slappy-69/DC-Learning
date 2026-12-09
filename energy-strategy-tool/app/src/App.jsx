@@ -19,6 +19,7 @@ import { latestMonteCarlo } from './components/UncertaintyPanel.jsx';
 import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
+import { computeKeyOf, runState } from './runState.js';
 import { withDetail } from './engine/detail.js';
 import { referenceT1, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
@@ -31,12 +32,7 @@ import { describeWeightChange } from './engine/cards.js';
 import { GUARDRAIL, sig, setDisplayCurrency, inDisplayCurrency } from './format.js';
 import { displayCurrencyCode, FX } from './engine/index.js';
 
-// Inputs that only affect scoring/ranking: changing them re-scores without re-running dispatch (§4).
-const SCORE_ONLY = new Set(['weights', 'settings.costMetric', 'settings.carbonMetric', 'settings.rankCompliantFirst', 'settings.absoluteScaling']);
-function isScoreOnly(path) {
-  return SCORE_ONLY.has(path) || SCORE_ONLY.has(path.split('.')[0]);
-}
-
+// The inputs that only affect scoring and ranking, and need no run, are listed in runState.js (computeKeyOf).
 function setIn(obj, path, val) {
   const keys = path.split('.');
   const out = { ...obj };
@@ -47,17 +43,6 @@ function setIn(obj, path, val) {
   }
   cur[keys[keys.length - 1]] = val;
   return out;
-}
-
-function computeKeyOf(inputs) {
-  const { weights, flagNotes, ...rest } = inputs; // flag comments are applied after the run (work package 27)
-  void flagNotes;
-  const s = { ...rest.settings };
-  delete s.costMetric; delete s.carbonMetric; delete s.rankCompliantFirst; delete s.absoluteScaling; delete s.hideDominated;
-  // The display currency (work package 1) converts the figures shown; it never needs a re-run.
-  const p = { ...rest.project };
-  delete p.currency;
-  return JSON.stringify({ ...rest, project: p, settings: s });
 }
 
 // Media query state (phone layout, §16 "Phone (360–767 px)"). Re-renders when the viewport crosses the query.
@@ -76,7 +61,15 @@ function useMediaQuery(q) {
 }
 
 export default function App() {
-  const [inputs, setInputs] = useState(() => referenceT1());
+  // Work package 42 (owner 2026-12-08 and 2026-12-09, OPEN-QUESTIONS 290 and 300): a run starts only on a request, not
+  // when an input changes. The app requests one when it opens, after "Load T1 example", "Reset to defaults" and
+  // opening a study, and when the engineer presses "Run simulation". runReq holds the inputs of the last request.
+  const [first] = useState(() => referenceT1());
+  const [inputs, setInputs] = useState(first);
+  const [runReq, setRunReq] = useState(() => ({ n: 1, inputs: first, key: computeKeyOf(first) }));
+  const requestRun = useCallback((ins) => setRunReq((r) => ({ n: r.n + 1, inputs: ins, key: computeKeyOf(ins) })), []);
+  const runReqRef = useRef(runReq);
+  runReqRef.current = runReq;
   const [view, setView] = useState(() => defaultView()); // registry defaults: no filter, hide dominated off
   // The options table's rows (work package 38): compact by default; "Full" brings back the rows as they were.
   const [tableMode, setTableMode] = useState('compact');
@@ -132,14 +125,14 @@ export default function App() {
   // Settings panel (SettingsPanel.jsx), with every other setting.
   // The leader's detail opened from the verdict panel (a request the options list acts on).
   const [openRequest, setOpenRequest] = useState(null);
-  // The Run button (accepted point 7): runs still start by themselves after each change (§12); Run starts one now
-  // with the inputs as they are (for example after a failed run). It never changes an input.
-  const [runNonce, setRunNonce] = useState(0);
-  const computeKey = useMemo(() => `${computeKeyOf(inputs)}${runNonce ? `#run${runNonce}` : ''}`, [inputs, runNonce]);
+  // The Run button (accepted point 7; "Run simulation" since work package 42) runs the model with the inputs as they
+  // are. It never changes an input. inputsKey is the inputs as a run sees them: the weights, the scoring settings, the
+  // flag comments and the display currency are left out, because changing them re-scores or re-draws without a run.
+  const inputsKey = useMemo(() => computeKeyOf(inputs), [inputs]);
   // Display currency for every figure on screen and in the PDF (work package 1); set before the children render.
   const curCode = displayCurrencyCode(inputs);
   setDisplayCurrency(curCode, FX[curCode]);
-  const compute = useCompute(inputs, computeKey);
+  const compute = useCompute(runReq.inputs, runReq.n, runReq.key);
   const prevLeader = useRef(null);
   const prevRunRules = useRef(null);
 
@@ -155,7 +148,10 @@ export default function App() {
       .then((b) => { if (b && setStations(b) > 0) setStationsReady(true); else { setStationsMissing(); setStationsAbsent(true); } })
       .catch(() => { setStationsMissing(); setStationsAbsent(true); }); // R3 M5: the panel says the stations are missing from this build
   }, []);
-  // With the bundle, the station nearest the pin is the weather unless an EPW file was uploaded.
+  // With the bundle, the station nearest the pin is the weather unless an EPW file was uploaded. Work package 42: the
+  // program sets this weather itself, so when the last run requested was for the inputs as they were (on opening, after
+  // "Load T1 example" or "Reset to defaults") it is requested again with the station's weather; after the engineer's own
+  // change (a pin moved) the results stay out of date until "Run simulation".
   useEffect(() => {
     if (!stationsReady) return;
     const w = inputs.weather || {};
@@ -163,7 +159,10 @@ export default function App() {
     const n = nearestStations(inputs.project.lat, inputs.project.lon, 1)[0];
     if (!n || w.id === n.s.id) return;
     const sw = stationWeather(n.s);
-    if (sw) update('weather', sw);
+    if (!sw) return;
+    const next = setIn(inputs, 'weather', sw);
+    setInputs(next);
+    if (runReqRef.current.key === computeKeyOf(inputs)) requestRun(next);
   }, [stationsReady, inputs.project.lat, inputs.project.lon, inputs.weather && inputs.weather.source, inputs.weather && inputs.weather.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Turning the Site tab off removes every site-fit part of the main flow: the tab, site-fit view filters and the
   // optional site-fit penalty (which belongs to the Beta settings only, BRIEF §9.9).
@@ -254,6 +253,7 @@ export default function App() {
         betaNote = 'The study used the site-fit penalty from the Site tab (Beta), which is off, so the penalty was cleared; turn the Site tab on in General settings to use it.';
       }
       setInputs(ins);
+      requestRun(ins); // work package 42: opening a study runs it (OPEN-QUESTIONS 300)
       setSummaryNote(r.notes && r.notes.summary ? r.notes.summary : null);
       setReportDetails(r.notes && r.notes.report ? r.notes.report : {});
       setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote });
@@ -272,14 +272,16 @@ export default function App() {
     try {
       const sens = latestSensitivity(run);
       const created = new Date();
-      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails });
+      // Work package 42 (OPEN-QUESTIONS 300): a report of out-of-date results says so on its first page.
+      const stale = outOfDate ? { ranAt: compute.ranAt } : null;
+      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, outOfDate: stale });
       const saving = saveFile(reportFileName(run, created), r.bytes, 'application/pdf');
       if (__HOSTED__) {
         setPdfMsg(`PDF report made (${r.pages} pages): confirm the save to keep the file.`);
         saving.then(() => setPdfMsg(`PDF report saved: ${r.pages} pages.`), (e) => setPdfMsg(saveRefusal(e, 'PDF report')));
         return;
       }
-      setPdfMsg(`PDF report made: ${r.pages} pages${compareIds.length ? `, ${compareIds.length} compared option${compareIds.length === 1 ? '' : 's'}` : ''}${sens ? ', with the sensitivity test' : ', without a sensitivity test (run one in the Sensitivity tab to include it)'}${latestBreakevens(run) ? ', the breakevens' : ''}${latestMonteCarlo(run) ? ', the Monte Carlo' : ''}.`);
+      setPdfMsg(`PDF report made: ${r.pages} pages${compareIds.length ? `, ${compareIds.length} compared option${compareIds.length === 1 ? '' : 's'}` : ''}${sens ? ', with the sensitivity test' : ', without a sensitivity test (run one in the Sensitivity tab to include it)'}${latestBreakevens(run) ? ', the breakevens' : ''}${latestMonteCarlo(run) ? ', the Monte Carlo' : ''}.${stale ? ' Its first page says the results are out of date.' : ''}`);
     } catch (e) { setPdfMsg(`Could not make the PDF report: ${e && e.message ? e.message : e}`); }
   };
 
@@ -359,7 +361,10 @@ export default function App() {
     if (run) for (const o of run.options) if (o.siteFit) c[o.siteFit.status]++;
     return c;
   }, [run]);
-  const penaltyOn = !!inputs.deliverability.siteFitPenalty;
+  // The settings the results were run with (work package 42: the inputs can differ from them until the next run); the
+  // scoring settings in run.inputs are the current ones, as the run is re-scored with them.
+  const runSet = run ? run.inputs.settings || {} : inputs.settings;
+  const penaltyOn = !!((run ? run.inputs : inputs).deliverability || {}).siteFitPenalty;
   const TABS = [['options', 'Options'], ['tradeoffs', 'Trade-offs'], ['compare', compareIds.length ? `Compare (${compareIds.length})` : 'Compare'], ...(siteBeta ? [['site', 'Site']] : []), ['dispatch', 'Dispatch'], ['sensitivity', 'Sensitivity']];
 
   // Run progress, run summary and the run notes, all inside "Run details" (work package 37).
@@ -388,7 +393,13 @@ export default function App() {
     }),
   }), [inputs.flagNotes]); // eslint-disable-line react-hooks/exhaustive-deps
   const prog = compute.progress;
-  const running = compute.status === 'running';
+  // Work package 42: the results on screen are out of date when the inputs differ from those of the run that made them.
+  // The old results stay, figure for figure, until "Run simulation"; the notice goes when the inputs match that run
+  // again (OPEN-QUESTIONS 300). A failed run keeps the notice: the results shown are still the earlier run's.
+  const { running, runningCurrent, outOfDate } = runState({ status: compute.status, hasRun: !!compute.run, shownKey: compute.tag, requestKey: runReq.key, inputsKey });
+  const runNow = () => requestRun(inputs);
+  const lastRunWhen = compute.run && compute.ranAt ? new Date(compute.ranAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const staleText = running ? 'inputs changed since this run started.' : `inputs changed since the last run${lastRunWhen ? ` (${lastRunWhen})` : ''}.`;
   const nWarn = prog ? prog.warnings : 0;
   const nNotes = run ? run.runFlags.length : 0;
   const nCaution = run ? run.runFlags.filter((f) => f.severity === 'major' || f.severity === 'minor').length : 0;
@@ -405,8 +416,8 @@ export default function App() {
   );
   // The settings that change the ranking, said on the verdict when they are on (they were in the header strip).
   const rankingNotes = [
-    inputs.settings.gridHandling === 'exceedance' ? 'grid capacity in exceedance mode' : null,
-    inputs.settings.rankCompliantFirst ? 'requirement-compliant options ranked first' : null,
+    runSet.gridHandling === 'exceedance' ? 'grid capacity in exceedance mode' : null,
+    runSet.rankCompliantFirst ? 'requirement-compliant options ranked first' : null,
     penaltyOn ? 'site-fit penalty in deliverability' : null,
   ].filter(Boolean);
   const pinInfo = pinCountryInfo(inputs.project.lat, inputs.project.lon);
@@ -419,6 +430,7 @@ export default function App() {
   const pill = running
     ? <span className="run-pill pill-run"><span className="spinner" aria-hidden="true" /><span className="pill-text">Running{prog && prog.current ? ` · ${prog.current.label} ${Math.round(prog.current.pct * 100)} %` : ''}</span></span>
     : compute.status === 'error' ? <span className="run-pill pill-bad"><span aria-hidden="true">✕</span><span className="pill-text">Run failed</span></span>
+      : compute.status === 'done' && run && outOfDate ? <span className="run-pill pill-stale"><span aria-hidden="true">▲</span><span className="pill-text"><span className="pill-long">Results out of date</span><span className="pill-short">Out of date</span> · inputs changed</span></span>
       : compute.status === 'done' && run ? <span className="run-pill pill-ok"><span aria-hidden="true">✓</span><span className="pill-text"><span className="pill-long">Results up to date</span><span className="pill-short">Up to date</span> · {run.options.length.toLocaleString('en-GB')} options · run {sig(compute.ms / 1000, 2)} s</span></span>
         : <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text">Waiting for the required inputs</span></span>;
   const openSummary = () => { setTab('options'); setSummaryShown(true); setTimeout(() => { const h = document.getElementById('summary-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.setAttribute('tabindex', '-1'); h.focus(); } }, 0); };
@@ -442,8 +454,8 @@ export default function App() {
           <button type="button" ref={panelToggle} className="chip-btn panel-toggle" aria-expanded={panelOpen} aria-controls="inputs-panel" onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? 'Close inputs' : 'Inputs'}</button>
           {pill}
           <span className="tb-break" aria-hidden="true" />
-          <button type="button" className="btn-primary" id="run-now" onClick={() => setRunNonce((k) => k + 1)} disabled={running} title="Runs start by themselves after each change; Run starts one now with the inputs as they are.">
-            <span aria-hidden="true">▶ </span>{running ? 'Running…' : 'Run'}
+          <button type="button" className="btn-primary" id="run-now" onClick={runNow} disabled={runningCurrent} title="Runs the model with the inputs as they are. Changing an input starts no run: the results say when they are out of date.">
+            <span aria-hidden="true">▶ </span>{runningCurrent ? 'Running…' : <><span className="pill-long">Run simulation</span><span className="pill-short">Run</span></>}
           </button>
           <div className="btn-group" role="group" aria-label="Study">
             <span className="bg-label" aria-hidden="true">Study</span>
@@ -457,8 +469,8 @@ export default function App() {
       </header>
       {settingsOpen ? (
         <SettingsPanel inputs={inputs} update={update} siteBeta={siteBeta} setSiteBeta={setSiteBeta} tableMode={tableMode} setTableMode={setTableMode}
-          onLoadT1={() => { setSettingsOpen(false); setInputs(referenceT1()); setSummaryNote(null); setReportDetails({}); }}
-          onReset={() => { setSettingsOpen(false); setInputs(buildDefaultInputs()); setSummaryNote(null); setReportDetails({}); }}
+          onLoadT1={() => { const t = referenceT1(); setSettingsOpen(false); setInputs(t); requestRun(t); setSummaryNote(null); setReportDetails({}); }}
+          onReset={() => { const d = buildDefaultInputs(); setSettingsOpen(false); setInputs(d); requestRun(d); setSummaryNote(null); setReportDetails({}); }}
           onClose={() => setSettingsOpen(false)} />
       ) : null}
 
@@ -483,6 +495,16 @@ export default function App() {
               <span className="flag-text">Run failed: {compute.error}</span>
             ) : compute.status === 'done' ? (
               <span>{announce} Last run {sig(compute.ms / 1000, 2)} s on {compute.mode}.{pdfMsg ? ` ${pdfMsg}` : ''}</span>
+            ) : null}
+          </div>
+          {/* Work package 42: the out-of-date notice. Its live region is always there, so the notice is announced when it
+              appears; its button is the header's "Run simulation" again, next to the words that ask for it. */}
+          <div className="stale-region" role="status" aria-live="polite">
+            {outOfDate ? (
+              <p className="stale-note" id="stale-note">
+                <span aria-hidden="true">▲ </span><strong>Results out of date:</strong> {staleText} The results shown are the last run's, unchanged. Press Run simulation to update them.{' '}
+                <button type="button" className="chip-btn stale-run" id="stale-run" onClick={runNow}><span aria-hidden="true">▶ </span>Run simulation</button>
+              </p>
             ) : null}
           </div>
 
@@ -514,7 +536,7 @@ export default function App() {
                   <div><dt>Power adequacy</dt><dd><span aria-hidden="true">✓ </span>{adequate.toLocaleString('en-GB')} adequate · <span aria-hidden="true">✕ </span>{(run.options.length - adequate).toLocaleString('en-GB')} not adequate. Adequate options rank first; none is hidden.</dd></div>
                   {siteBeta ? <div><dt>Site fit (Beta)</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</dd></div> : null}
                   <div><dt>Model</dt><dd>{run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'} · synthetic profiles · {COUNTRIES[run.country].name}</dd></div>
-                  <div><dt>Settings</dt><dd>Sample above cap: {inputs.settings.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{inputs.settings.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{inputs.settings.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
+                  <div><dt>Settings</dt><dd>Sample above cap: {runSet.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{runSet.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{runSet.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
                   <div><dt>Weights</dt><dd>Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</dd></div>
                   <div><dt>Unverified defaults</dt><dd>{unverifiedCount} of {recordCount} default records are <span className="tag tag-unverified">{LABEL}</span>{recordCount - unverifiedCount > 0 ? <> · {recordCount - unverifiedCount} <span className="tag tag-sourced">sourced — not independently checked</span></> : null}. The count affecting the leader needs a per-option record map (not in this slice).</dd></div>
                 </dl>
@@ -546,6 +568,10 @@ export default function App() {
                 ))}
               </div>
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+                {/* Work package 42 (OPEN-QUESTIONS 300): Compare and Sensitivity may use out-of-date results, with the notice repeated. */}
+                {outOfDate && (tab === 'compare' || tab === 'sensitivity') ? (
+                  <p className="stale-note stale-repeat"><span aria-hidden="true">▲ </span><strong>Results out of date:</strong> {tab === 'compare' ? 'this comparison is of the last run\'s options' : 'the test uses the last run\'s options and inputs'}; inputs changed since{lastRunWhen ? ` (last run ${lastRunWhen})` : ''}. Press Run simulation to update.</p>
+                ) : null}
                 {tab === 'options' ? <NearbyPlantsBox inputs={inputs} update={update} /> : null}
                 {tab === 'options' ? <RankedList run={run} view={view} setView={setView} tableMode={tableMode} onTableMode={setTableMode} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
                   summary={<SummaryPanel run={run} sensitivity={latestSensitivity(run) ? latestSensitivity(run).result : null} breakevens={latestBreakevens(run)} monteCarlo={latestMonteCarlo(run)} siteBeta={siteBeta} note={summaryNote} onSaveNote={setSummaryNote} onDiscardNote={() => setSummaryNote(null)}

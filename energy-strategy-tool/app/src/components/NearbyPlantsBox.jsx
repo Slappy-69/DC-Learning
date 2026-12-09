@@ -46,7 +46,7 @@ export default function NearbyPlantsBox({ inputs, update }) {
   return (
     <details className="nearby-plants">
       {head(`${all.length} gas plant${all.length === 1 ? '' : 's'} found${ticked && inRun.length ? `, ${inRun.length} in the analysis` : ticked ? ', none in the analysis: open to add one' : ''}`)}
-      <p className="note">{all.length} plant{all.length === 1 ? '' : 's'} of {PLANT_DEFAULTS.minMW} MW or more within {PLANT_DEFAULTS.radiusKm} km of the site. {ticked ? 'The first run leaves them out.' : 'This study was saved before plants were picked from the results, so every nearby plant is in the analysis.'} Picking a plant adds every use of it (leased, bought, its grid connection taken over) and runs again; its inputs are in section 4.</p>
+      <p className="note">{all.length} plant{all.length === 1 ? '' : 's'} of {PLANT_DEFAULTS.minMW} MW or more within {PLANT_DEFAULTS.radiusKm} km of the site. {ticked ? 'The first run leaves them out.' : 'This study was saved before plants were picked from the results, so every nearby plant is in the analysis.'} Adding a plant adds every use of it (leased, bought, its grid connection taken over) to the inputs; press Run simulation to include it. Its inputs are in section 4.</p>
       {free.length ? (
         <div className="nearby-pick">
           <label htmlFor="nearby-plant-select">Add a plant to the analysis</label>
@@ -54,7 +54,7 @@ export default function NearbyPlantsBox({ inputs, update }) {
             <option value="">Choose a plant…</option>
             {free.map((p) => <option key={p.id} value={p.id}>{label(p)}</option>)}
           </select>
-          <button type="button" className="chip-btn" disabled={!pick} onClick={add}>Add and run again</button>
+          <button type="button" className="chip-btn" disabled={!pick} onClick={add}>Add to the inputs</button>
         </div>
       ) : null}
       {ticked && inRun.length ? <p className="note">In the analysis: {inRun.map((p) => p.name).join(', ')}. <a href="#plants-field">Plant inputs in section 4</a>.</p> : null}

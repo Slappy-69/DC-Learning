@@ -14,6 +14,13 @@
 // Run log: every event from every source is collected per source; the progress panel is fed from
 // those events (throttled). The final log is the merged log returned by mergeRuns (pool) or by the
 // run itself (main thread). A partial log (run cancelled or failed) is merged the same way.
+//
+// Work package 42 (owner 2026-12-08, OPEN-QUESTIONS 290 and 300): a run starts only on a run request. The caller
+// passes the inputs to run, a request key that changes with each request (pressing "Run simulation", opening the
+// app, "Load T1 example", "Reset to defaults", opening a study) and a tag (the key of the inputs run). Editing an
+// input changes neither, so it starts nothing. The tag of the last finished run is returned as `tag`: the caller
+// compares it with the inputs on screen to say whether the results are out of date; `ranAt` is when that run
+// started. A failed run keeps both, as the results still shown are the earlier run's.
 import { useEffect, useRef, useState } from 'react';
 import {
   runModelSteps, mergeRuns, startPooledRun, normalizeInputs, hashInputs, verifySteps, refreshAdequacyFlag,
@@ -42,9 +49,9 @@ const UI_THROTTLE_MS = 150;
 const WORKER_SILENCE_MS = 30000; // watchdog: no message from a working worker for this long = failed (run setting)
 const WATCHDOG_EVERY_MS = 2000;
 
-const IDLE = { status: 'idle', run: null, error: null, mode: null, ms: 0, progress: null, runMeta: null, notice: null };
+const IDLE = { status: 'idle', run: null, error: null, mode: null, ms: 0, progress: null, runMeta: null, notice: null, tag: null, ranAt: null };
 
-export function useCompute(inputs, computeKey) {
+export function useCompute(inputs, computeKey, tag = null) {
   const [state, setState] = useState(IDLE);
   const workersRef = useRef([]);
   const reqRef = useRef(0);
@@ -107,7 +114,7 @@ export function useCompute(inputs, computeKey) {
           // Work package 23: full detail for the best 2,000 options only (memory with every combination screened).
           const run = lightTransferable(r.value);
           if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice });
+          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt });
         } catch (err) {
           setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err), progress: tracker.snapshot() }));
         }
@@ -198,7 +205,7 @@ export function useCompute(inputs, computeKey) {
                   workersRef.current = [];
                   lightenRun(run); // work package 23: full detail for the best 2,000 options only
                   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-                  setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash } });
+                  setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt });
                 };
                 // The workers sent light records (more options than keep their detail): ask each for the full detail of
                 // its options among the best DETAIL_KEEP, then finish. A worker that does not answer in time leaves
@@ -274,7 +281,7 @@ export function useCompute(inputs, computeKey) {
           failPool('could not be started');
         }
       }
-    }, 350); // settle delay after an input commit
+    }, 350); // settle delay: a second request within it (the nearest weather station, found on opening) replaces the first
 
     return () => { clearTimeout(timer); if (flushTimer) clearTimeout(flushTimer); if (cleanupPool) cleanupPool(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
