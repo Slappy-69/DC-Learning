@@ -307,6 +307,7 @@ The owner, 2026-11-08, 00:04 local: "Update the app with everything we've discus
 
 The common points, rule and tests are under package 37.
 
+- **Card height, decided 2026-12-09** (OPEN-QUESTIONS 298): the owner accepted the built height (777 to 826 px at 1440 px, Sonnet review N-1); nothing moves off the cards.
 - **Why:** the strategy cards are 808 to 932 px tall, mostly sentences; the options table shows five rows a screen and runs 1,544 px wide in a 1,008 px space; the option detail is 4,007 px tall, opens about 2,000 px below the card clicked and runs off the right edge; the hourly chart hides PPA (67 % of the year for the option in the review) inside the grid band.
 - **What:**
   - (4) **Strategy cards** (accepted point 3; in `docs/visual-rework/shots/11-overall-results-screen.png`): the name split into strategy (bold) and variant (small); the supply bar and timeline in the new colours, the planned date as a dashed ring; status marks in one row; three figures; one "+" line and a count of conditions. Everything else moves to the detail. About 400 px tall.
