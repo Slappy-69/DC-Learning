@@ -401,7 +401,7 @@ From the Run progress panel, **Download run log** saves the log of the last run 
 ## PDF report
 
 ::: {.callout .built}
-**Built (23 October 2026, work package 10); rebuilt 2 November 2026 (work packages 21 and 22) in the layout of the study report.** **Save PDF report** at the top of the window makes one PDF of the run on screen. It leads with the answer, then short numbered sections with charts, then appendices with every input and table. The Windows program asks where to save it; a browser saves it to its downloads folder. Nothing is sent anywhere: the app writes the PDF itself, with the standard PDF fonts (Times and Helvetica), and uses no outside library. **No Excel export.** The Site tab (Beta) is not included.
+**Built (23 October 2026, work package 10); rebuilt 2 November 2026 (work packages 21 and 22) in the layout of the study report.** **Save PDF report** at the top of the window makes one PDF of the run on screen. It leads with the answer, then short numbered sections with charts, then appendices with every input and table. The Windows program asks where to save it; a browser saves it to its downloads folder. Nothing is sent anywhere: the app writes the PDF itself, with the standard PDF fonts (Times and Helvetica), and uses no outside library. **No Excel export.** The Site tab (Beta) is not included. **Out-of-date results** (work package 42, built 9 December 2026): if an input has changed since the run on screen, the PDF is still made from that run, and it says "Results out of date" in a paragraph on its first page (with the time the run started, in UTC) and at the start of every page's footer.
 :::
 
 The sections (OPEN-QUESTIONS 141 and 147, the owner's answers of 2 November 2026):

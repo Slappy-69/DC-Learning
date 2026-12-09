@@ -123,11 +123,19 @@ Press **Inputs** at the top to open the inputs panel. At minimum, enter:
 
 Every field you leave alone keeps its default. Every default that is not yet verified shows a small hollow amber ring beside its field (a dashed blue ring once it has a source that has not been checked independently); hover over the ring for its source. The key is at the top of the inputs. Required fields filled in with the T1 example values show a grey **required · example value** tag.
 
-## Step 3. Let it run
+## Step 3. Run it
 
-You do not need to press a Run button. **A new run starts by itself about a third of a second after you finish editing a field.** If you change something during a run, the old run is stopped and a new one starts, so stale results never appear. The **Run** button in the top bar starts a run at once with the inputs as they are, if you want to be sure (built 7 December 2026).
+Change as many inputs as you need, then press **Run simulation** in the top bar. **Changing an input does not start a run.** Until you run again, the results on screen stay exactly as the last run left them, and they say so: the status pill reads "▲ Results out of date" and a notice under the status line says "Results out of date: inputs changed since the last run", with its own **Run simulation** button. If you change an input back to its value at the last run, the notice goes.
 
-Some changes do not need a new run. Changing the **weights**, the cost or carbon metric used for scoring, or "rank requirement-compliant options first" only re-scores the options already run. That takes a fraction of a second.
+The program runs by itself only when it opens, after **Load T1 example** and **Reset to defaults** (in Settings), and when you open a study file. If you change an input during a run, "Run simulation" stays available: pressing it stops that run and starts one with the inputs as they are.
+
+Some changes need no run at all. Changing the **weights**, the cost or carbon metric used for scoring, "rank requirement-compliant options first", your comments on flags or the display currency re-scores or re-draws the options already run, in a fraction of a second.
+
+The PDF report, the Compare tab and the Sensitivity tab work on the results on screen even when they are out of date, and each repeats the notice: the PDF says "Results out of date" on its first page and at the start of every page's footer.
+
+::: {.callout .built}
+**Built 9 December 2026** (work package 42; owner's decisions of 8 and 9 December 2026, OPEN-QUESTIONS 290 and 300; on the branch `feature/packages-36-42`, not merged). Until then a run started by itself about a third of a second after each change, and the Run button (built 7 December 2026) only started one at once.
+:::
 
 ## Step 4. Read the verdict
 
@@ -180,8 +188,8 @@ Move the **weights** (cost, carbon, time-to-power, deliverability) or pick a pre
 
 - **Concept energy optioneering**: the program's title, with the project, the country and the IT load under it.
 - **Inputs** / **Close inputs**: opens and closes the inputs panel (below 1,280 px wide; on a wider screen the inputs are always on the left).
-- The **status pill**: "Results up to date" with the number of options and the run time; "Running" with the stage during a run; "Run failed" if a run failed.
-- **Run**: starts a run now with the inputs as they are (runs also start by themselves after each change).
+- The **status pill**: "Results up to date" with the number of options and the run time; "Results out of date" (with ▲) when an input has changed since the run on screen; "Running" with the stage during a run; "Run failed" if a run failed.
+- **Run simulation** ("Run" on a phone): runs the model with the inputs as they are. Changing an input does not start a run (work package 42, built 9 December 2026).
 - **Study: Open…, Save, PDF report**: open a study file, save your inputs to one (built 24 October 2026; chapter 29), and save the PDF report.
 - **Settings**: a panel at the right with every setting that is not an input of the study (chapter 30), and **Load T1 example** (replaces your inputs with the T1 example) and **Reset to defaults** (replaces them with the defaults; required fields keep the example values, marked as such). These two were behind a "⋯ More actions" button until 9 December 2026.
 

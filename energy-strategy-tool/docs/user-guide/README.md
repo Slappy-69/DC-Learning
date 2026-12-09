@@ -70,3 +70,7 @@ The PDF uses Source Serif 4, Inter and JetBrains Mono, all under the SIL Open Fo
 ## Work package 36: equipment classes (2026-12-09, branch `feature/packages-36-42`, not merged)
 
 In the text of chapters 8 (the classes and their figures), 20 (the new choice values and section 8, Equipment), 23 (the Equipment fold of the option detail), 29 (the leader's equipment in section 8 of the PDF), 50 (the figures against their sources) and 56 (status). No new screenshots. The registry appendices were last regenerated with work package 20 and are not regenerated here: `node dump-registry.mjs` and `python3 make_appendices.py` would bring in every default changed since (packages 24 to 36 and the realism rebuild).
+
+## Work package 42: runs only when asked (2026-12-09, branch `feature/packages-36-42`, not merged)
+
+In the text of chapters 3 (Step 3 "Run it" and the top bar: "Run simulation", the out-of-date pill and notice), 29 (the out-of-date PDF) and 56 (status). No new screenshots: the pictures of the top bar still show the "Run" button and the "Results up to date" pill of work package 37.
