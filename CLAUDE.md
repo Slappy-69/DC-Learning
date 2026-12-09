@@ -18,7 +18,7 @@ Read these before doing anything, in this order:
 
 8. `energy-strategy-tool/docs/REALISM-REBUILD-2026-11-11.md`: the realism rebuild of 2026-11-11 (buildings start when powered, buildability tiers, the ranking in groups, the plan check, country rules). Merged into `main` on 2026-11-12 with the owner's yes. Its decisions are Claude's under the owner's carte blanche (OPEN-QUESTIONS 247 to 255), each reversible; one run setting turns it off, and the earlier tests run with it off (`tests/test-env.mjs`).
 
-**Development restarted on 2026-10-22.** Every package in the build plan (0 to 34, and 3b) is built and merged into `main` with the owner's yes (0 to 15 on 2026-10-24, 16 to 18 on 2026-10-25, 19 to 21 on 2026-11-02, 22 and 23 on 2026-11-06, 24 to 33 on 2026-11-08, 34 (the realism rebuild) on 2026-11-12); `STATUS.md` has the state, the open decisions and what is waiting for the owner. Build further only when the owner asks, and follow the build plan and `STATUS.md` unless the owner says otherwise.
+**Development restarted on 2026-10-22.** Every package in the build plan (0 to 34, and 3b) is built and merged into `main` with the owner's yes (0 to 15 on 2026-10-24, 16 to 18 on 2026-10-25, 19 to 21 on 2026-11-02, 22 and 23 on 2026-11-06, 24 to 33 on 2026-11-08, 34 (the realism rebuild) on 2026-11-12, 41 part 1 on 2026-11-23, and 37 to 40 (the visual rework) on 2026-12-09); `STATUS.md` has the state, the open decisions and what is waiting for the owner. Build further only when the owner asks, and follow the build plan and `STATUS.md` unless the owner says otherwise.
 
 ## Working with the owner
 

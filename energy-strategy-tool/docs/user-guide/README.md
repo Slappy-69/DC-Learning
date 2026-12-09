@@ -53,7 +53,7 @@ The realism rebuild is in `main` since 2026-11-12. The guide still describes the
 
 In `main` since 2026-11-12 (OPEN-QUESTIONS 260). The guide's chapter on the location needs new pictures and text: the layers and their sources (Natural Earth, GeoNames, the 2022 ENTSO-E map extract with schematic positions), moving and zooming, the full-screen map, the distance rings and the nearest town and substation.
 
-## The visual rework (2026-12-07, branch `feature/visual-rework`, not merged)
+## The visual rework (2026-12-07 to 09, branch `feature/visual-rework`, merged into `main` on 2026-12-09)
 
 Work package 37 is in the guide: chapter 3 (steps 2 to 4: the unverified ring, the Run button, the verdict, the map card and Run details), chapter 4 (the top bar and the results area) and chapter 26 (the phasing chart), with a new screenshot, `s01-results-first-screen.png` (in place of the header strip's), and `s18-dispatch-phasing.png` taken again, both taken with the app's own Playwright and saved with `tools/common.py`'s `save_figure`. `tools/screenshots/shot_real.py` and `crop.py` follow the new screens; the boxes of `s19` and `s20` need checking before they are cut again, since the phasing chart above them changed height.
 

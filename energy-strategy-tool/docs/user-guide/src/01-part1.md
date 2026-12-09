@@ -190,7 +190,7 @@ Move the **weights** (cost, carbon, time-to-power, deliverability) or pick a pre
 :::
 
 ::: {.callout .built}
-**Built 9 December 2026** (work package 40, visual rework, item 13; not merged). **The inputs column:** the six first-run fields, then each section as **one closed line that shows its main values** (for T1: "100 MW IT · 4 phases · PUE 1.3 (max 1.5)" under "3 · Load and building"); select a line to open it. Each field's **"?"** sits beside its label; its text opens under the field. The currency shown and "Sample above cap" moved to the Settings panel.
+**Built 9 December 2026** (work package 40, visual rework, item 13; merged 9 December 2026). **The inputs column:** the six first-run fields, then each section as **one closed line that shows its main values** (for T1: "100 MW IT · 4 phases · PUE 1.3 (max 1.5)" under "3 · Load and building"); select a line to open it. Each field's **"?"** sits beside its label; its text opens under the field. The currency shown and "Sample above cap" moved to the Settings panel.
 :::
 
 ::: {.callout .built}
