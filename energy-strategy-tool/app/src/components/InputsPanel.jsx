@@ -6,6 +6,7 @@ import { plantCandidates, TECH_TICKS, techTicked , realismOn } from '../engine/d
 import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge, FX } from '../engine/index.js';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
+import EquipmentPanel, { equipmentSummary } from './EquipmentPanel.jsx';
 
 const YM = '^\\d{4}-(0[1-9]|1[0-2])$';
 
@@ -361,6 +362,10 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
       <Section title="7 · Choices (C1–C20)" badge={<ProjectedCount norm={norm} />}>
         <TechTicks inputs={inputs} update={update} />
         <ChoicesPanel inputs={inputs} norm={norm} update={update} />
+      </Section>
+
+      <Section title="8 · Equipment" sum={equipmentSummary(inputs)}>
+        <EquipmentPanel inputs={inputs} update={update} />
       </Section>
 
       <Section title="Run and dispatch settings" sum={sums.run}>

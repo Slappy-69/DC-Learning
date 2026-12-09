@@ -10,6 +10,7 @@ import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
 import { RealismDetail, allowanceOf, Mk, TierBadge, ItBadge } from './Realism.jsx';
 import { splitOptionName, fullBuildSupply, sourceOf } from './optionParts.js';
+import EquipmentSuggestions from './EquipmentSuggestions.jsx';
 
 function FitBadge({ s }) {
   const cls = s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : s === 'Not laid out' ? 'arch' : 'bad';
@@ -227,6 +228,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
         <button type="button" onClick={() => go('carbon')}>Carbon and energy</button>
         <button type="button" onClick={() => go('res')}>Resilience and permitting</button>
         <button type="button" onClick={() => go('sizing')}>Sizing</button>
+        <button type="button" onClick={() => go('equip')}>Equipment</button>
         <button type="button" onClick={() => go('flags')}>Flags {realFlags.length}</button>
         <button type="button" onClick={() => go('defaults')}>Defaults {nAssumed}</button>
         <button type="button" onClick={() => go('choices')}>Choices</button>
@@ -376,6 +378,11 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           <summary><strong>Sizing</strong> <span className="od-sum">{sz.sentences.length} worked lines: design load, plant, backup, fuel, solar, PPA and grid</span></summary>
           <h4>Sizing</h4>
           <ul className="sizing">{sz.sentences.map((s, i) => <li key={i}>{s}</li>)}</ul>
+        </details>
+        <details className="od-sec" id={sec('equip')}>
+          <summary><strong>Equipment</strong> <span className="od-sum">named models that fit this option's plant best · advice only</span></summary>
+          <h4>Equipment suggestions</h4>
+          <EquipmentSuggestions o={o} run={run} />
         </details>
         <details className="od-sec" id={sec('flags')}>
           <summary><strong>All flags ({realFlags.length})</strong> <span className="od-sum">{major.length} major · {minor.length} minor · {notes.length} notes, each with "Add comment"</span></summary>

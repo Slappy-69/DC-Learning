@@ -1480,3 +1480,19 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .rank-compact .name-cell.rl-name { max-width: none; }
 .rank-compact .rl-variant { display: inline; }
 .rank-compact .rl-tags { display: inline; margin-left: 6px; }
+
+/* Work package 36: the Equipment section of the inputs and the equipment suggestions in the option detail. */
+.equipment .eq-class { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--sp-2); padding: 0 var(--sp-2); background: var(--surface); }
+.equipment .eq-class > summary { cursor: pointer; padding: var(--sp-2) 0; }
+.equipment .eq-class[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: var(--sp-2); }
+.eq-class-name { font-weight: 600; }
+.eq-class-sum { color: var(--ink-3); font-size: var(--fs-caption); margin-left: var(--sp-1); }
+.eq-table { width: 100%; }
+.eq-table .eq-input { width: 7.5em; max-width: 100%; }
+.eq-table tr.eq-changed > * { background: var(--warn-bg); }
+.eq-mark { color: var(--warn); font-weight: 600; }
+.eq-src-t { margin-left: var(--sp-1); color: var(--ink-2); }
+.eq-suggestions .eq-sugg { margin: var(--sp-3) 0; }
+.eq-sugg-h { margin: 0 0 var(--sp-1); font-size: var(--fs-body); }
+.eq-sugg-table { width: 100%; }
+.eq-sugg-table th[scope="row"] { font-weight: 600; text-align: left; }

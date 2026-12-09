@@ -1331,7 +1331,7 @@ async function portAxe(colorScheme) {
   out.push(await runAxe(page, `Dispatch tab, tables open, readout shown (${colorScheme})`));
   const reviewD = await verifyNeedsReviewContrast(page);
   // An option with firm on-site plant and a battery (hatched firm bands, battery charge level chart).
-  const pick = await page.evaluate(() => { const o = [...document.querySelectorAll('#dv-option option')].find((x) => /fuel cells|gas recips|CHP/i.test(x.textContent) && /BESS/.test(x.textContent)); return o ? o.value : null; });
+  const pick = await page.evaluate(() => { const o = [...document.querySelectorAll('#dv-option option')].find((x) => /fuel cells|gas recips|gas engines|CHP/i.test(x.textContent) && /BESS/.test(x.textContent)); return o ? o.value : null; });
   if (pick) {
     await page.locator('#dv-option').selectOption(pick);
     await page.waitForFunction(() => !document.querySelector('.dv-wait') && document.querySelector('#dispatch-chart'), null, { timeout: 60000 });
@@ -2037,7 +2037,7 @@ await check('B49. Visual rework, package 38 item 6: the option detail opens as a
     ok(Math.abs(g.p[0] - g.r[0]) <= 2 && Math.abs(g.p[1] - g.r[1]) <= 2, `panel ${g.p.join('/')} px against the results column ${g.r.join('/')} px`);
     ok(g.focus && g.inert, `focus in the panel ${g.focus}, page behind inert ${g.inert}`);
     ok(g.strategy.trim() === want.strategy && g.score.trim() === want.score, `the panel shows "${g.strategy}" ${g.score}; the row "${want.strategy}" ${want.score}`);
-    ok(g.figs === 5 && g.marks >= 3 && g.folds === 8 && g.openFolds === 0, `top: ${g.figs} figures, ${g.marks} marks; ${g.folds} folds (${g.openFolds} open)`);
+    ok(g.figs === 5 && g.marks >= 3 && g.folds === 9 && g.openFolds === 0, `top: ${g.figs} figures, ${g.marks} marks; ${g.folds} folds (${g.openFolds} open)`);
     ok(g.h <= 1700, `the detail is ${g.h} px tall`);
     let out = false;
     for (let i = 0; i < 45 && !out; i++) { await page.keyboard.press(i % 9 === 8 ? 'Shift+Tab' : 'Tab'); out = await page.evaluate(() => !document.activeElement.closest('.od-panel')); }
@@ -2232,6 +2232,74 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
       }
       ok(errors.length === 0, errors.join(' | '));
       out.push(`${colorScheme}: ${sec.length} sections closed with their values ("${sec[2].sum}"); "?" beside the label in ${help.n} fields; the panel holds focus (24 Tab and Shift+Tab presses), the page behind inert, Escape${colorScheme === 'light' ? ' and "Close settings"' : ''} give focus back${colorScheme === 'light' ? '; euro set in the panel shows € in the verdict, back to £' : ''}; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
+});
+
+// Work package 36: the Equipment section of the inputs and the equipment suggestions in the option detail.
+async function waitRunAfter(page, act) {
+  const before = await page.evaluate(() => (document.querySelector('.status') || {}).textContent || '');
+  await act();
+  // A run starts (by itself, or from the Run button where package 42 has added one), then ends.
+  await page.waitForFunction((b) => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Screening options/.test(t) || (t !== b && /Last run/.test(t)); }, before, { timeout: 30000, polling: 100 });
+  await page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
+}
+await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section 8 lists every equipment class folded shut, each figure with its default, unit and source; a figure entered is marked as your value and counted in the section line, the next run uses it and flags it on the options that use the class as the engineer\'s value, and "Use the defaults" removes it; the option detail has an Equipment fold with the named models that fit best, marked as advice only; axe passes in light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    try {
+      const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Equipment' }) });
+      ok(await sec.count() === 1, 'no Equipment section');
+      ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not say the classes are at their defaults');
+      await sec.locator('summary').first().click();
+      const classes = await sec.locator('details.eq-class').count();
+      const openAtFirst = await sec.locator('details.eq-class[open]').count();
+      ok(classes === 15 && openAtFirst === 0, `${classes} classes, ${openAtFirst} open at first`);
+      const blk = sec.locator('details.eq-class[data-class="backupHvo"]');
+      await blk.locator('summary').click();
+      const rows = await blk.locator('tbody tr').count();
+      const cells = await blk.locator('tbody tr').first().locator('td').allInnerTexts();
+      ok(rows >= 8 && cells.length === 4 && cells[1].trim() !== '' && /sourced|unverified/.test(cells[3]), `rows ${rows}; first row ${JSON.stringify(cells)}`);
+      let flagged = '';
+      if (colorScheme === 'light') {
+        const inp = blk.getByLabel(/^Capital cost, HVO standby gensets/);
+        await waitRunAfter(page, async () => { await inp.fill('1234'); await inp.press('Enter'); });
+        ok(/1 figure changed/.test(await sec.locator('.section-sum').innerText()) && await blk.locator('tr.eq-changed').count() === 1, 'the entered figure is not marked');
+        // An option with HVO standby gensets carries the engineer's value.
+        const row = page.locator('table.rank-table tbody tr[data-row-id]', { hasText: /HVO (N\+1|2N|N\b)/ }).first();
+        await row.locator('.row-btn').scrollIntoViewIfNeeded();
+        await row.locator('.row-btn').click();
+        await page.waitForSelector('.od-panel section.detail h3');
+        await page.locator('.od-panel .od-nav').getByRole('button', { name: /^Flags \d+/ }).click();
+        const fl = await page.locator('.od-panel details.od-sec', { hasText: 'All flags' }).innerText();
+        const m = fl.match(/Engineer's value: HVO standby gensets, capital cost 1,234[^\n]*/);
+        ok(m, 'no engineer\'s value flag on an option with HVO standby gensets');
+        flagged = m[0].slice(0, 110);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('.od-panel'));
+        // "Use the defaults" removes it again.
+        await waitRunAfter(page, async () => { await blk.getByRole('button', { name: /^Use the defaults for/ }).click(); });
+        ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'not back to the defaults');
+      }
+      const ax1 = await runAxe(page, `Equipment section open (${colorScheme})`);
+      // The leader's Equipment fold.
+      const vd = page.locator('.verdict').getByRole('button', { name: /^Option detail/ });
+      await vd.scrollIntoViewIfNeeded();
+      await vd.click();
+      await page.waitForSelector('.od-panel section.detail h3');
+      await page.locator('.od-panel .od-nav').getByRole('button', { name: 'Equipment', exact: true }).click();
+      const fold = page.locator('.od-panel details.od-sec', { has: page.locator('summary', { hasText: 'Equipment' }) });
+      ok(await fold.evaluate((d) => d.open), 'the Equipment button did not open its fold');
+      const txt = await fold.innerText();
+      const tables = await fold.locator('table.eq-sugg-table').count();
+      ok(/Advice only/.test(txt) && (tables >= 1 || /no on-site plant/.test(txt)), `fold: ${tables} tables; ${txt.slice(0, 160)}`);
+      const ax2 = await runAxe(page, `Option detail, Equipment fold open (${colorScheme})`);
+      const bad = [ax1, ax2].flatMap((a) => (a.skipped ? [] : serious(a).map((v) => `${a.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target})`)));
+      ok(bad.length === 0, bad.join(' | '));
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: ${classes} classes closed; ${rows} HVO standby figures with default and source${flagged ? `; flagged: "${flagged}"; back to the defaults` : ''}; the leader's Equipment fold: ${tables} tables of named models`);
     } finally { await ctx.close(); }
   }
   return out.join('\n      ');
