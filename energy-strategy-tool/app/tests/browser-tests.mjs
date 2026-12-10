@@ -2193,14 +2193,20 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
     ok(r6.split.lateWithin === 0 && r6.split.lateBeyond > 0, `plan check split at 6 months: ${JSON.stringify(r6.split)}`);
     await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
     await page.waitForSelector('#dispatch-timeline');
-    const arrows6 = await page.$$eval('#dispatch-timeline .ph-late, #dispatch-timeline .ph-late-bad', (e) => e.map((x) => x.getAttribute('class')));
-    ok(arrows6.length >= 1 && arrows6.every((c) => /ph-late-bad/.test(c)), `phasing arrows at 6 months: ${arrows6.join(' | ')}`);
+    // Each late building's arrow against its own months late (work package 36 changed T1's leader: one building beyond
+    // the six months, red, and one within them, amber).
+    const arrows6 = await page.$$eval('#dispatch-timeline .ph-late, #dispatch-timeline .ph-late-bad', (e) => e.map((x) => {
+      const m = (x.parentNode.textContent.match(/(\d+) months? late/) || [])[1];
+      return [x.getAttribute('class'), m == null ? null : Number(m)];
+    }));
+    ok(arrows6.length >= 1 && arrows6.some(([c]) => /ph-late-bad/.test(c)) && arrows6.every(([c, m]) => m != null && /ph-late-bad/.test(c) === m > 6),
+      `phasing arrows at 6 months: ${arrows6.map(([c, m]) => `${c} (${m} months)`).join(' | ')}`);
     await optionsTab(page).click();
     await setAllowance(24);
     const r24 = await read();
     ok(r24.cards.every((c) => !c.beyond && c.mk === '▲') && r24.rows.every(([bad, mk]) => !bad && mk === '▲'), `back at 24 months: cards ${JSON.stringify(r24.cards)}, ${r24.rows.filter(([bad]) => bad).length} red rows`);
     ok(errors.length === 0, errors.join(' | '));
-    return `6 months: ${r6.cards.length} cards, the verdict chip, ${r6.rows.length} row marks and ${arrows6.length} phasing arrow(s) red with ✕; plan check ${r6.split.lateBeyond} beyond and ${r6.split.lateWithin} within the window; 24 months: amber with ▲ again (${r24.split.lateWithin} within).`;
+    return `6 months: ${r6.cards.length} cards, the verdict chip, ${r6.rows.length} row marks and ${arrows6.filter(([c]) => /ph-late-bad/.test(c)).length} of ${arrows6.length} phasing arrow(s) red with ✕ (the others within six months, amber); plan check ${r6.split.lateBeyond} beyond and ${r6.split.lateWithin} within the window; 24 months: amber with ▲ again (${r24.split.lateWithin} within).`;
   } finally { await ctx.close(); }
 });
 

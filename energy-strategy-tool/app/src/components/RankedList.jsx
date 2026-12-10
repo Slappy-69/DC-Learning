@@ -386,16 +386,21 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
         <td className="num">{o.rank}</td>
         <td className="name-cell rl-name">
           <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => setOpenId(o.id)}>
-            <span className="rl-strategy">{strategy}</span>{variant ? <><span className="sr-only"> · </span><span className="rl-variant">{variant}</span></> : null}
+            <span className="rl-strategy">{strategy}</span>{variant ? <><span className="rl-sep"> · </span><span className="rl-variant">{variant}</span></> : null}
           </button>
-          {o.archetype || same || dom ? (
-            <span className="rl-tags">
-              {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
-              {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
-              {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
+          {/* The tags and the late start share one line under the name (work package 36: twelve rows within a screen). */}
+          {o.archetype || same || dom || lateWords ? (
+            <span className="rl-sub">
+              {o.archetype || same || dom ? (
+                <span className="rl-tags">
+                  {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
+                  {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
+                  {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
+                </span>
+              ) : null}
+              {lateWords ? <span className={`rl-late rl-late-${plan.cls}`}>{lateWords}</span> : null}
             </span>
           ) : null}
-          {lateWords ? <span className={`rl-late rl-late-${plan.cls}`}>{lateWords}</span> : null}
           {/* Sonnet review N-2 (2026-12-09): a failed power check in words on the page too, with the unmet energy. */}
           {o.adequacy && !o.adequacy.adequate ? <span className="rl-late rl-late-bad"><span aria-hidden="true">✕ </span>Power not adequate: {adequacyReasons(o.adequacy)}; unmet {sig(o.unmet.mwh, 2)} MWh in the dispatched years.</span> : null}
         </td>

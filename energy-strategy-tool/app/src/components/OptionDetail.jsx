@@ -266,7 +266,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           {major.length || minor.length ? (
             <ul className="plain od-attn-list">
               {[...major, ...minor].slice(0, 8).map((f, i) => (
-                <li key={i} className={`od-attn-${f.severity}`}><span className="sev"><Mk c={f.severity === 'major' ? '✕' : '▲'} />{f.severity}</span> <span className="cat">{f.category}</span> · {inDisplayCurrency(firstSentence(f.message))}</li>
+                <li key={i} className={`od-attn-${f.severity}`} title={`${f.severity} · ${f.category} · ${inDisplayCurrency(firstSentence(f.message))}`}><span className="sev"><Mk c={f.severity === 'major' ? '✕' : '▲'} />{f.severity}</span> <span className="cat">{f.category}</span> · {inDisplayCurrency(firstSentence(f.message))}</li>
               ))}
               {major.length + minor.length > 8 ? <li className="small">+{major.length + minor.length - 8} more under Flags.</li> : null}
             </ul>
