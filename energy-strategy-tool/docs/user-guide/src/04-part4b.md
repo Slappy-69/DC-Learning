@@ -239,12 +239,14 @@ Flags are how the tool reports problems without enforcing them. Each has an iden
 | fuel-water | minor | water use above availability |
 | fuel-diesel-prime | minor | HVO-diesel prime bridging |
 
+**Model** (built 9 December 2026, work package 41 part 2, known issue 52): `dispatch-base-prices`, info, on each option whose gas-fired bridging or firm plant runs. The dispatch compares the plant with the grid at the base year's gas and carbon prices in every year, while the cost ledger bills each year's own prices; the note gives both running costs and says whether the plant's run hours, fuel and carbon are upper or lower estimates (chapter 37). It changes no figure, score or rank.
+
 ## Targets and ceilings
 
 | Flag | Severity | Raised when |
 |---|---|---|
 | target-carbon | minor | location-based carbon above the target |
-| target-ttp | minor | first power or full load after its target date |
+| target-ttp | minor | first power or full load after its target date; since 9 December 2026, with the realism rebuild on, also any building that starts later than planned (the most delayed one) |
 | target-capex | minor | capex above the ceiling |
 | target-capex-p90 | info | only the high estimate above the ceiling |
 | target-landtake | minor | land take above the ceiling |

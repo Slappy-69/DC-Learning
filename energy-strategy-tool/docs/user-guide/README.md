@@ -74,3 +74,7 @@ In the text of chapters 8 (the classes and their figures), 20 (the new choice va
 ## Work package 42: runs only when asked (2026-12-09, branch `feature/packages-36-42`, not merged)
 
 In the text of chapters 3 (Step 3 "Run it" and the top bar: "Run simulation", the out-of-date pill and notice), 29 (the out-of-date PDF) and 56 (status). No new screenshots: the pictures of the top bar still show the "Run" button and the "Results up to date" pill of work package 37.
+
+## Work package 41, part 2: known issues 49, 50, 52 and 53 (2026-12-09, branch `feature/packages-36-42`, not merged)
+
+In the text of chapters 22 (the top five's ladder and dates, the options table's column), 23 (the two months in the option detail), 37 (dispatch at the base year's prices and the note), 38 (the two months, "on the programme" and the target flag), 42 (the note and the target flag) and 56 (status). No new screenshots: the pictures of the cards and the table still show "full load".
