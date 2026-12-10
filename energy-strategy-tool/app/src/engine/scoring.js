@@ -21,7 +21,7 @@ export function axisMetrics(o, settings) {
   const carbon = settings.carbonMetric === 'market' ? o.carbon.marketG : settings.carbonMetric === 'cfe' ? 1 - o.carbon.cfePct : o.carbon.locationG;
   // The same cost measure without the end-of-period residual credit (known issue 53, OPEN-QUESTIONS 288): read by the
   // step-down cards only; it is not an axis and changes no score (non-finite only when the cost is).
-  const pvRes = o.eco.pvResidual || 0, pvE = o.eco.reconciliation ? o.eco.reconciliation.pvEnergy : 0;
+  const pvRes = o.eco.pvResidual || 0, pvE = o.eco.pvEnergy ?? (o.eco.reconciliation ? o.eco.reconciliation.pvEnergy : 0);
   const costNoResidual = settings.costMetric === 'npv' ? o.eco.npvCost + pvRes : pvE > 0 && Number.isFinite(o.eco.lcoe) ? (o.eco.npvCost + pvRes) / pvE : o.eco.lcoe;
   return { cost, carbon, ttp: o.ttp.metric, deliverability: o.deliv.score, costNoResidual };
 }

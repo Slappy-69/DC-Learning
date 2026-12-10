@@ -561,6 +561,9 @@ function economicsFor(ctx, v, sz, disp, ttp) {
     capexShare: pvCost !== 0 ? pvCapex / pvCost : 0,
     // The present value of the end-of-period residual credit (a positive figure; already in npvCost and LCOE as a credit).
     pvResidual: residualEnd * Math.pow(1 + r, -N),
+    // The discounted energy delivered (the LCOE's denominator), kept beside the reconciliation because a light record
+    // drops the reconciliation (detail.js) and the cost without the residual credit needs it (scoring.js).
+    pvEnergy,
     reconciliation: { lcoeTimesEnergy: lcoe * pvEnergy, npv: pvCost, pvEnergy },
     ppaHedge: hedge, // outside the ledger (see above); null without a PPA
     plantIncome, // work package 29: uses C and D of a nearby plant

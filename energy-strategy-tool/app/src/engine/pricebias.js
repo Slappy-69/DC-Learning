@@ -22,7 +22,9 @@ export const PRICE_BIAS_TOL = 0.05;
 export function priceBias(ctx, tech) {
   const t = TECH[tech];
   if (!t || t.fuel !== 'gas' || t.contract || t.offsite || !(t.p && t.p.eff > 0)) return null;
-  const E = ctx.inputs.economics;
+  // A context without the economics (a hand-made one in a test) has no price paths to compare: no direction.
+  const E = ctx && ctx.inputs && ctx.inputs.economics;
+  if (!E || !Number.isFinite(ctx.baseYear)) return null;
   const N = Math.max(1, E.periodYears || 1);
   const eff = t.p.eff;
   const fuel = fuelPrice(ctx, 'gas') / eff, vom = t.p.vomPerMWh || 0, co2 = (ctx.carbonPrice * fuelEF('gas')) / eff;

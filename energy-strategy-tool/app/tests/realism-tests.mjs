@@ -12,7 +12,7 @@ import { generateOptions, RULES, optionName } from '../src/engine/generator.js';
 import { sizeOption } from '../src/engine/sizing.js';
 import { supplyByMonth } from '../src/engine/supply.js';
 import { evaluateOption } from '../src/engine/option.js';
-import { topCards, strategyKey, supplyKey, dependsOnOthers } from '../src/engine/cards.js';
+import { topCards, strategyKey, supplyKey, dependsOnOthers, gridAloneITOf } from '../src/engine/cards.js';
 import { plainSummary } from '../src/engine/summary.js';
 import { lateInfo, lateLine } from '../src/engine/labels.js';
 import { DC_RULES, campusRules } from '../src/engine/dcrules.js';
@@ -388,24 +388,32 @@ export async function realismTests(test, ctxRuns) {
     assert.equal(new Set(lead.map((c) => supplyKey(c.o))).size, lead.length, 'distinct permanent supplies');
     const topIT = cards[0].o.sizing.energise.poweredIT;
     for (const c of lead) assert.equal(c.o.sizing.energise.poweredIT >= topIT - 1e-6 || lead.indexOf(c) >= 3, true);
-    let floor = cards[0].o.metrics.cost, prevIT = topIT;
+    // Known issue 53 (OPEN-QUESTIONS 288 (a), 2026-12-09): a step down is shown only when its plant powers more IT than
+    // the grid alone, and only when it is cheaper than every card above it both with and without the residual credit.
+    // T1's step before the fix (three buildings on the grid alone) is no longer a card.
+    const itOf = (o) => Math.round(o.sizing.energise.poweredIT * 100) / 100;
+    const gridAlone = gridAloneITOf(r.options, itOf);
+    const noRes = (o) => o.metrics.costNoResidual ?? o.metrics.cost;
+    let floor = cards[0].o.metrics.cost, floorNoRes = noRes(cards[0].o), prevIT = topIT;
     for (const c of steps) {
       const it = c.o.sizing.energise.poweredIT;
-      assert.ok(it < prevIT && c.o.metrics.cost < floor, `step ${it} MW at ${c.o.metrics.cost}`);
+      assert.ok(it < prevIT && c.o.metrics.cost < floor && noRes(c.o) < floorNoRes, `step ${it} MW at ${c.o.metrics.cost}`);
+      assert.ok(gridAlone == null || itOf(c.o) > gridAlone, `step ${it} MW is above the grid alone's ${gridAlone} MW`);
       assert.ok(c.o.rankKeys.adequate && c.o.rankKeys.likely && c.o.rankKeys.resilient);
       // The best-ranked option of its level among those a developer could build.
       const best = r.options.filter((o) => near(o.sizing.energise.poweredIT, it) && o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient).reduce((a, b) => (a.rank < b.rank ? a : b));
       assert.equal(c.o.id, best.id);
-      floor = c.o.metrics.cost; prevIT = it;
+      floor = c.o.metrics.cost; floorNoRes = noRes(c.o); prevIT = it;
     }
-    assert.ok(steps.length >= 1, 'T1 has a cheaper step down (three buildings on the grid alone)');
+    assert.ok(gridAlone != null && gridAlone < topIT, `T1 has options on the grid alone, below the leaders' IT (${gridAlone} MW)`);
+    assert.ok(!cards.some((c) => c.step && itOf(c.o) <= gridAlone), 'no step-down card on the grid alone (known issue 53)');
     // One plant, one strategy.
     const v = { C1: 'wait', C4s: 'shortfall', C21: 'none' };
     assert.equal(supplyKey({ v: { ...v, C4: 'xl:abc' } }), supplyKey({ v: { ...v, C4: 'xb:abc' } }));
     assert.notEqual(supplyKey({ v: { ...v, C4: 'xl:abc' } }), supplyKey({ v: { ...v, C4: 'xl:def' } }));
     assert.equal(supplyKey({ v: { ...v, C1: 'bridge', C2: 'rented', C3: 'remove', C4: 'none' } }), supplyKey({ v: { ...v, C4: 'none' } }), 'a bridge that leaves is a variant of the same supply');
     assert.equal(strategyKey(cards[0].o), supplyKey(cards[0].o));
-    return `${lead.length} leading strategies at ${topIT} MW IT; step${steps.length === 1 ? '' : 's'} down: ${steps.map((c) => `${c.o.sizing.energise.poweredIT} MW at ${c.o.eco.lcoe.toFixed(1)}/MWh against ${cards[0].o.eco.lcoe.toFixed(1)}`).join(', ')}`;
+    return `${lead.length} leading strategies at ${topIT} MW IT; the grid alone powers ${gridAlone} MW IT; ${steps.length ? `step${steps.length === 1 ? '' : 's'} down: ${steps.map((c) => `${c.o.sizing.energise.poweredIT} MW at ${c.o.eco.lcoe.toFixed(1)}/MWh against ${cards[0].o.eco.lcoe.toFixed(1)}`).join(', ')}` : 'no step down above it (known issue 53)'}`;
   });
 
   await test('76. Realism rebuild: country rules for data centres: every record has its status, date, source and link; the campus rules of a country (with the European Union\'s for a member state) are listed with the run; the Netherlands\' hyperscale rule is checked against the site', () => {
