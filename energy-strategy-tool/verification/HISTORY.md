@@ -190,3 +190,14 @@ Fixed on `feature/weather-fixes` with the owner's decision OPEN-QUESTIONS 115 (k
 | H5, package 40 and the fixes after H4 against the code and the records (`visual-rework-40/H5-check.md`), on 487e54e | Haiku | 12 items: 8 verified, 4 failed (11 failures: dead styles and an import, a weak Node test 95 and B52 measure, logs without their code, wording). All fixed after it (see `app/BUILD-NOTES.md`); the full browser run (51/52) came before the B27 and B48 fixes, which were re-run after; GitHub's run on 487e54e passed. The Sonnet review is due after H6 |
 | Sonnet N-1 (card height) closed by the owner's decision, 2026-12-09: "Accept" (OPEN-QUESTIONS 298) | — | The cards keep their height (777 to 826 px at 1440 px) and everything on them |
 
+
+## Work package 36: equipment classes, editable figures and the catalogue (2026-12-09 and 10, branch feature/packages-36-42, not merged)
+
+No Opus review (the owner's rule of 2026-12-09: Sonnet reviews instead); no Haiku check yet.
+
+| Check | Model | Result |
+|---|---|---|
+| Builder's own checks: Node tests 96 to 101 (new) and the full `npm test` | Claude Opus 5.5 (builder) | `npm test` 137/137 (2026-12-09, 16:22 to 20:14, this computer; details in `app/BUILD-NOTES.md`, "Work package 36") |
+| Full browser run (`npm run test:browser`) on the package's build (6f9621b), this computer (Windows 10, Intel i3-4170, Chromium 141), 2026-12-09 20:17:42 to 21:34:47 | Claude Opus 5.5 (builder) | **47/53 passed.** B9 (weight-change repaint, median 524 ms against the 300 ms bound), B38 (summary after a weight change, 538 ms against 300 ms) and B15 (a Site tab re-run not finished within 180 s; B16's took 165 s) failed here and passed on GitHub, so they are this computer's speed with T1's 10,710 options (74 % more than before the package). B48 (twelve compact rows 1,027 px against 900), B49 (option detail 1,733 px against 1,700) and B51 (one phasing arrow amber) failed here and on GitHub: fixed after it |
+| GitHub's checks on 6f9621b (CI run 48395692895, 2026-12-09 20:16 to 20:45 UTC) | GitHub runner | Node suite passed (6 min 39 s); PWA tests passed; browser **50/53**: B48 (1,065 px), B49 (1,845 px) and B51 failed |
+| Fixes after the browser runs (2026-12-10): B48, the compact row's variant follows the strategy in one flow and its tags and late start share one line (twelve rows 812 px, 869 px with Verdana, whose letters are as wide as GitHub's DejaVu Sans); B49, each item of "What needs attention" in two lines at most, the whole text on hover and under Flags (detail 1,465 px, 1,504 px with Verdana); B51, each phasing arrow judged by its own building's months late (T1's leader now has one building beyond six months and one within) | Claude Opus 5.5 (builder) | See the next section for the re-run |
