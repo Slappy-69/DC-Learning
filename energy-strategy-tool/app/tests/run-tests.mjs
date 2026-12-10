@@ -106,6 +106,7 @@ import { correctnessTests } from './correctness-tests.mjs';
 import { visualReworkTests } from './visual-rework-tests.mjs';
 import { equipmentTests } from './equipment-tests.mjs';
 import { runRequestTests } from './run-request-tests.mjs';
+import { buildingTests } from './building-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1352,6 +1353,8 @@ await visualReworkTests(test, siteRuns);
 await equipmentTests(test, siteRuns);
 // 102. Work package 42: a run only when asked for, and the out-of-date notice (tests/run-request-tests.mjs).
 await runRequestTests(test, siteRuns);
+// 104 to 109. The building block ported from the owner's artifact; not wired into the run (tests/building-tests.mjs).
+await buildingTests(test);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);
