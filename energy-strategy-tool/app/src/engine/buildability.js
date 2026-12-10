@@ -21,6 +21,7 @@
 import { TECH } from './defaults.js';
 import { takeoverRule, takeoverOutlook, TAKEOVER_GENERAL } from './countryrules.js';
 import { dcRule, ruleSource, isEUMember } from './dcrules.js';
+import { priceBias, hoursNote } from './pricebias.js';
 
 export const TIER_TEXT = { A: 'Buildable: no conditions', B: 'Buildable with conditions', C: 'Unlikely to be built as it stands' };
 // Judgement thresholds of the tests that have no input of their own (recorded in BUILD-NOTES).
@@ -99,7 +100,7 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
       if (prev) prev.text = prev.text.replace(/^([^:]+):/, `$1 and ${t.name}:`);
       else C('eia', `${t.name}: ${eia.text}, then the environmental permit${cc === 'GB' ? ' with a decarbonisation readiness report' : ''}`, { tech: p.tech, source: ruleSource(cc === 'GB' ? dcRule('gb-dr') : null) });
     }
-    else if (t.combustion && ((p.permitRegimes && p.permitRegimes.length) || h > req.limitedRunHours)) C('permit-running', `${t.name}: environmental permit for plant that runs (up to ${r0(h)} h a year here; above ${req.limitedRunHours} h the emission limits apply, and the cost of abatement is not in the figures)${cc === 'GB' ? ', with a decarbonisation readiness report' : ''}`, { tech: p.tech });
+    else if (t.combustion && ((p.permitRegimes && p.permitRegimes.length) || h > req.limitedRunHours)) C('permit-running', `${t.name}: environmental permit for plant that runs (up to ${r0(h)} h a year here${hoursNote(priceBias(ctx, p.tech))}; above ${req.limitedRunHours} h the emission limits apply, and the cost of abatement is not in the figures)${cc === 'GB' ? ', with a decarbonisation readiness report' : ''}`, { tech: p.tech });
     if (dco && !(prime && bridge && p === bridge && onSite(prime) && prime.consent && prime.consent.steps.some((s) => s.id === 'DCO'))) C('dco', `England: ${dco.text}`, { source: ruleSource(dcRule('gb-dco')) });
   }
 

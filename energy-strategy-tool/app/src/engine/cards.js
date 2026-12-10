@@ -141,6 +141,21 @@ export function prosCons(o, options, sortedCache = new Map()) {
   return { pros: pros.slice(0, 3), cons: cons.slice(0, 3) };
 }
 
+// The IT the grid alone powers (known issue 53): the IT of the options with no firm supply of their own, or null when
+// the run has none (then the step-down test on it is not made).
+export function gridAloneITOf(options, itOf) {
+  let best = null;
+  for (const o of options) {
+    const v = o.v || {}, sz = o.sizing || {};
+    if (v.C1 !== 'wait' || (sz.prime && sz.prime.mw > 0) || (sz.bridge && sz.bridge.units > 0)) continue;
+    if (v.C21 && v.C21 !== 'none' && v.C21 !== 'n/a') continue;
+    if (sz.shortfallBess && sz.shortfallBess.mw > 0 && sz.shortfallBess.rechargeOK) continue;
+    const it = itOf(o);
+    if (it != null && (best == null || it > best)) best = it;
+  }
+  return best;
+}
+
 // The options the top-five cards show: five (n) distinct strategies in rank order, skipping identical results.
 export function cardOptions(options, n = 5) {
   const same = identicalResults(options);
@@ -154,6 +169,10 @@ export function cardOptions(options, n = 5) {
   const itOf = (o) => (o.sizing && o.sizing.energise ? Math.round(o.sizing.energise.poweredIT * 100) / 100 : null);
   if (ranked.length && ranked[0].deliv && ranked[0].deliv.buildability && itOf(ranked[0]) != null) {
     const topIT = itOf(ranked[0]);
+    // Known issue 53 (OPEN-QUESTIONS 288 (a), 2026-12-09): a step down needs its plant to power more IT than the grid
+    // alone. The grid alone powers what an option with no firm supply of its own powers: one that waits for the grid
+    // with no firm plant, no connection taken over and no battery counted as firm (all such options power the same IT).
+    const gridAloneIT = gridAloneITOf(ranked, itOf);
     const steps = [];
     const seenIT = new Set([topIT]);
     for (const o of ranked) {
@@ -161,13 +180,21 @@ export function cardOptions(options, n = 5) {
       if (it == null || it >= topIT || it <= 0 || seenIT.has(it) || same.has(o.id)) continue;
       // Only a step a developer could build: adequate, tier A or B, resilience met.
       if (!(o.rankKeys && o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient)) continue;
-      seenIT.add(it); steps.push(o);
+      seenIT.add(it);
+      if (gridAloneIT != null && it <= gridAloneIT + 1e-9) continue; // its plant powers no building the grid alone does not
+      steps.push(o);
     }
     // A step down is worth a card only when it is cheaper than every step above it (less IT at a higher cost is
-    // no one's choice).
+    // no one's choice), with and without the residual credit at the end of the evaluation period (known issue 53:
+    // the credit for a long-lived plant's unused life can make a dearer plant look cheaper).
     steps.sort((a, b) => itOf(b) - itOf(a));
-    let floor = ranked[0].metrics ? ranked[0].metrics.cost : Infinity;
-    for (let i = 0; i < steps.length;) { const c = steps[i].metrics ? steps[i].metrics.cost : Infinity; if (c < floor) { floor = c; i++; } else steps.splice(i, 1); }
+    const costOf = (o) => (o.metrics ? o.metrics.cost : Infinity);
+    const costNoRes = (o) => (o.metrics ? o.metrics.costNoResidual ?? o.metrics.cost : Infinity);
+    let floor = costOf(ranked[0]), floorNoRes = costNoRes(ranked[0]);
+    for (let i = 0; i < steps.length;) {
+      const c = costOf(steps[i]), c0 = costNoRes(steps[i]);
+      if (c < floor && c0 < floorNoRes) { floor = c; floorNoRes = c0; i++; } else steps.splice(i, 1);
+    }
     const nSteps = Math.min(2, steps.length);
     for (const o of ranked) {
       if (out.length >= n - nSteps) break;

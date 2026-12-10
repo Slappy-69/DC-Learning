@@ -115,8 +115,8 @@ export default function UncertaintyPanel({ run, onResult = null }) {
           <p className="mc-key" aria-hidden="true"><span className="mc-sw mc-sw-1" /> leads <span className="mc-sw mc-sw-3" /> in the top three · score: <span className="mc-line-k" /> P10 to P90, <span className="mc-dot-k" /> P50, on one scale from {sLo} to {sHi}</p>
           <div className="dv-scroll" role="region" aria-label="Monte Carlo results" tabIndex={0}>
             <table className="mini mc-table dv-num">
-              <caption className="sr-only">For each option: how often it leads, is in the top three and is within the robust band, and the P10, P50 and P90 of its score, LCOE, carbon and full-load date</caption>
-              <thead><tr><th scope="col">Option</th><th scope="col">Leads · top 3</th><th scope="col">Within {Math.round(mc.band * 100)} % of best</th><th scope="col">Score range <span className="mc-th-sub">{sLo} to {sHi}</span></th><th scope="col">Score P10 · P50 · P90</th><th scope="col">LCOE P10 · P50 · P90</th><th scope="col">Carbon P50 (g/kWh)</th><th scope="col">Full load P10 – P90</th><th scope="col">Adequate</th></tr></thead>
+              <caption className="sr-only">For each option: how often it leads, is in the top three and is within the robust band, and the P10, P50 and P90 of its score, LCOE, carbon and the month its last building reaches full load</caption>
+              <thead><tr><th scope="col">Option</th><th scope="col">Leads · top 3</th><th scope="col">Within {Math.round(mc.band * 100)} % of best</th><th scope="col">Score range <span className="mc-th-sub">{sLo} to {sHi}</span></th><th scope="col">Score P10 · P50 · P90</th><th scope="col">LCOE P10 · P50 · P90</th><th scope="col">Carbon P50 (g/kWh)</th><th scope="col">Last building at full load P10 – P90</th><th scope="col">Adequate</th></tr></thead>
               <tbody>
                 {mc.rows.map((r) => (
                   <tr key={r.id} data-option={r.id} className={r.id === mc.leaderId || (robust && r.id === robust.id) ? 'mc-marked' : undefined}>
@@ -132,7 +132,7 @@ export default function UncertaintyPanel({ run, onResult = null }) {
                     <td>{sig(r.scoreBand.p10, 3)} · <strong>{sig(r.scoreBand.p50, 3)}</strong> · {sig(r.scoreBand.p90, 3)}</td>
                     <td>{perMWh(r.lcoe.p10)} · {perMWh(r.lcoe.p50)} · {perMWh(r.lcoe.p90)}</td>
                     <td>{sig(r.carbon.p50, 3)}</td>
-                    <td>{dates(r.fullLoadM)}{r.fullLoadM.nonFinite ? ` (not reached in ${r.fullLoadM.nonFinite})` : ''}</td>
+                    <td>{r.lastFullM ? <>{dates(r.lastFullM)}{r.lastFullM.nonFinite ? ` (not reached in ${r.lastFullM.nonFinite})` : ''}</> : '—'}</td>
                     <td>{pc(r.pAdequate)}</td>
                   </tr>
                 ))}

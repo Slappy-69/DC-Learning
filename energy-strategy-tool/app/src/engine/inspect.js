@@ -165,7 +165,7 @@ export function inspectOption(rawInputs, v, { site = null } = {}) {
     plants: cfg.plants.map((p) => ({ role: p.role, tech: p.tech, source: plantSource(p.tech), mw: p.mw })),
     solarMWp: sz.solarMWp, solarGroundMWp: sz.solarGroundMWp, windMW: sz.windMW,
     ppa: sz.ppa ? { ...sz.ppa } : null,
-    ttp: { firstPowerM: ttp.firstPowerM, fullLoadM: ttp.fullLoadM, reachedFull: ttp.reachedFull, gapMWm: ttp.gapMWm, gapMonths: ttp.gapMonths, metric: ttp.metric },
+    ttp: { firstPowerM: ttp.firstPowerM, fullLoadM: ttp.fullLoadM, lastFullM: ttp.lastFullM, reachedFull: ttp.reachedFull, gapMWm: ttp.gapMWm, gapMonths: ttp.gapMonths, metric: ttp.metric },
     eco: { lcoe: e.eco.lcoe, npvCost: e.eco.npvCost, capex: e.eco.capex, ppaHedge: e.eco.ppaHedge || null },
     delivScore: e.deliv.score,
     siteFitStatus: e.siteFit.status,
@@ -202,7 +202,8 @@ export function compareWithRun(I, o) {
   });
   cmp('time-to-power metric', I.ttp.metric, o.ttp.metric);
   cmp('first power month', I.ttp.firstPowerM, o.ttp.firstPowerM);
-  cmp('full load month', I.ttp.fullLoadM, o.ttp.fullLoadM);
+  cmp('supply ready for the full design load (month)', I.ttp.fullLoadM, o.ttp.fullLoadM);
+  cmp('last building at full load (month)', I.ttp.lastFullM, o.ttp.lastFullM);
   cmp('LCOE', I.eco.lcoe, o.eco.lcoe);
   cmp('NPV of net cost', I.eco.npvCost, o.eco.npvCost);
   cmp('solar MWp', I.solarMWp, o.sizing.solarMWp);

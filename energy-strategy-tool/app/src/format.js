@@ -52,6 +52,17 @@ export function monthLabel(start, m) {
   return addMonths(start, m);
 }
 
+// Known issue 49 (OPEN-QUESTIONS 285, both, 2026-12-09): the month the last building reaches full load (ttp.lastFullM),
+// or why there is none. ttp.fullLoadM is a different month: the supply ready for the full design load. fmt: a month
+// formatter (start, m) → text, monthLabel ("2032-08") by default.
+export function lastFullText(o, start, fmt = monthLabel) {
+  const T = (o && o.ttp) || {};
+  if (T.lastFullM != null) return fmt(start, T.lastFullM);
+  const en = o && o.sizing && o.sizing.energise;
+  if (en && en.powered < en.buildings) return `not reached (${en.buildings - en.powered} of ${en.buildings} buildings not built)`;
+  return 'not reached';
+}
+
 export function pct(x, n = 0) {
   if (x == null || !Number.isFinite(x)) return '—';
   return `${(x * 100).toFixed(n)} %`;

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { prosCons } from '../engine/cards.js';
 import { lateInfo, isRealismRun } from '../engine/labels.js';
 import { isSiteFlag } from '../engine/view.js';
-import { sig, money, perMWh, inDisplayCurrency } from '../format.js';
+import { sig, money, perMWh, inDisplayCurrency, lastFullText } from '../format.js';
 import { monthName } from './PhasingChart.jsx';
 import { Mk, allowanceOf } from './Realism.jsx';
 import { splitOptionName } from './optionParts.js';
@@ -97,7 +97,7 @@ export default function Verdict({ run, leader: L, start, siteBeta = false, monte
         <div className="vd-fig"><dt>LCOE</dt><dd>{perMWh(L.eco.lcoe)}<span className="vd-fig-sub">{lcoeShare === 0 ? 'lowest in the run' : share <= 50 ? `best ${Math.max(1, share)} % of the options` : `${share} % of the options cost less`}</span></dd></div>
         <div className="vd-fig"><dt>Capex</dt><dd>{money(L.eco.capex, 3)}<span className="vd-fig-sub">range {money(L.eco.capexLow, 2)}–{money(L.eco.capexHigh, 2)}</span></dd></div>
         <div className="vd-fig"><dt>Carbon</dt><dd>{sig(L.carbon.locationG)} g/kWh<span className="vd-fig-sub">location · {sig(L.carbon.marketG)} market</span></dd></div>
-        <div className="vd-fig"><dt>First power</dt><dd>{T.firstPowerM == null ? 'not reached' : monthName(start, T.firstPowerM)}<span className="vd-fig-sub">full load {T.fullLoadM == null ? 'not reached' : monthName(start, T.fullLoadM)}</span></dd></div>
+        <div className="vd-fig"><dt>First power</dt><dd>{T.firstPowerM == null ? 'not reached' : monthName(start, T.firstPowerM)}<span className="vd-fig-sub">last building at full load {lastFullText(L, start, monthName)}</span></dd></div>
       </dl>
       {compact ? (
         <details className="vd-fold">

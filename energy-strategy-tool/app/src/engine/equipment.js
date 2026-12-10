@@ -11,6 +11,7 @@
 
 import { TECH, NOX, EQUIPMENT_BASE, equipmentEdits, applyEquipment, getRegistry } from './defaults.js';
 import { MODELS, RENTAL, CATALOGUE_AS_OF, RENTAL_AS_OF } from '../data/equipment-catalogue.js';
+import { priceBias, hoursNote } from './pricebias.js';
 
 // Plain names of the equipment figures (the Equipment section of the inputs and the flags).
 export const FIGURE_NAMES = {
@@ -67,7 +68,7 @@ export function equipmentFlags(ctx, v, sz, disp, flag) {
     const mwth = p.mw / (t.p.eff || 1);
     const { limit, rule } = noxLimit(t.noxKind, mwth);
     if (t.p.noxMg <= limit) continue;
-    out.push(flag('nox-scr', 'minor', 'Permitting', `Needs SCR: ${t.name} runs up to ${r0(hours)} h a year, above the ${exempt} h a year below which the emission limits need not apply (${exemptRule(country)}); at about ${fmt(t.p.noxMg)} mg/Nm³ NOx (15 % O₂, the class figure without clean-up) it is above the limit of ${limit} mg/Nm³ (${rule}). Selective catalytic reduction (SCR) would be needed; its cost is not in the figures (OPEN-QUESTIONS 264). Screening flag, not a permitting determination.`, { tech: p.tech, value: hours, threshold: exempt }));
+    out.push(flag('nox-scr', 'minor', 'Permitting', `Needs SCR: ${t.name} runs up to ${r0(hours)} h a year${hoursNote(priceBias(ctx, p.tech))}, above the ${exempt} h a year below which the emission limits need not apply (${exemptRule(country)}); at about ${fmt(t.p.noxMg)} mg/Nm³ NOx (15 % O₂, the class figure without clean-up) it is above the limit of ${limit} mg/Nm³ (${rule}). Selective catalytic reduction (SCR) would be needed; its cost is not in the figures (OPEN-QUESTIONS 264). Screening flag, not a permitting determination.`, { tech: p.tech, value: hours, threshold: exempt }));
   }
   // 2. Step loads (OPEN-QUESTIONS 265): an island, bridging or prime option on gas engines, turbines or fuel cells whose
   // batteries are below 30 % of that plant's MW.

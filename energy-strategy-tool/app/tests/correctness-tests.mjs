@@ -1,7 +1,8 @@
 // 83 onwards. Work package 41: correctness fixes from the numbers audit and the realism review of 2026-11-14
 // (verification/numbers-audit-2026-11-14/AUDIT.md, "Tests that would have caught the A and B findings";
 // verification/realism-review-2026-11-14/REALISM.md, root causes 6 and 7). Known issues 45 to 48, 51, 54 to 59, 73
-// and 76. Known issues 49, 50, 52 and 53 wait for OPEN-QUESTIONS 285 to 288 and are not tested here.
+// and 76. Test 103: work package 41 part 2, known issues 49, 50, 52 and 53 (OPEN-QUESTIONS 285 to 288, decided
+// 2026-12-09).
 // The suite pins the engine before the realism rebuild (tests/test-env.mjs), so the runs here switch it on.
 
 import assert from 'node:assert/strict';
@@ -17,6 +18,7 @@ import { carbonPathFactor } from '../src/engine/countryrules.js';
 import { visibleFlags, isSiteFlag } from '../src/engine/view.js';
 import { topCards } from '../src/engine/cards.js';
 import { buildReport, againstNoBridge, rankingRuleText } from '../src/report/report.js';
+import { package41bTests } from './package41b-tests.mjs';
 import { pdfPageTexts, toWinAnsi } from '../src/report/pdf.js';
 import { setDisplayCurrency, inDisplayCurrency, perMWh, sig } from '../src/format.js';
 import { FX } from '../src/engine/index.js';
@@ -218,4 +220,6 @@ export async function correctnessTests(test, ctxRuns) {
     assert.ok(kept.sz.area.parts.bridge > 0 && kept.sz.area.temporaryM2 === 0, 'a bridge kept as backup stays on the site');
     return `split bridge ${sig(b.mw, 3)} MW, ${sig(b.primeMW, 3)} kept: ${(ar.parts.bridge / 1e4).toFixed(2)} ha permanent, ${(ar.temporaryM2 / 1e4).toFixed(2)} ha temporary; on a ${(a2.netM2 / 1e4).toFixed(2)} ha net site the permanent ${(a2.landTakeM2 / 1e4).toFixed(2)} ha fits and the temporary share is an information flag; T1 bridge kept as backup: ${(kept.sz.area.parts.bridge / 1e4).toFixed(2)} ha permanent.`;
   });
+
+  await package41bTests(test, getRun, ctxRuns);
 }

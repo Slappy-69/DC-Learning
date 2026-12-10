@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { topCards } from '../engine/cards.js';
-import { sig, money, perMWh, inDisplayCurrency } from '../format.js';
+import { sig, money, perMWh, inDisplayCurrency, lastFullText } from '../format.js';
 import { LABEL } from '../engine/defaults.js';
 import { axisLabels, isRealismRun } from '../engine/labels.js';
 import { isSiteFlag } from '../engine/view.js';
@@ -26,14 +26,14 @@ function yearMonth(start) {
   return { y, mo };
 }
 // The time axis shared by the five cards: whole years from the earliest planned date or first power to the year after
-// the latest full load or planned date.
+// the latest month a last building reaches full load, or planned date (known issue 49).
 function cardAxis(cards, start, realism) {
   const ms = [];
   for (const { o } of cards) {
     const T = o.ttp || {};
     const en = o.sizing && o.sizing.energise;
     if (Number.isFinite(T.firstPowerM)) ms.push(T.firstPowerM);
-    if (Number.isFinite(T.fullLoadM)) ms.push(T.fullLoadM);
+    if (Number.isFinite(T.lastFullM)) ms.push(T.lastFullM);
     if (realism && en && en.planned && en.planned.length) ms.push(en.planned[0], en.planned[en.planned.length - 1]);
   }
   if (!ms.length) return null;
@@ -53,7 +53,7 @@ function SupplyBox({ o, run, scale, axis, start, realism }) {
   const planned = realism && en && en.planned && en.planned.length ? en.planned[0] : null;
   const x = (m) => `${Math.max(0, Math.min(100, ((m - axis.m0) / (axis.m1 - axis.m0)) * 100)).toFixed(2)}%`;
   const first = Number.isFinite(T.firstPowerM) ? T.firstPowerM : null;
-  const full = Number.isFinite(T.fullLoadM) ? T.fullLoadM : null;
+  const full = Number.isFinite(T.lastFullM) ? T.lastFullM : null; // the last building at full load (known issue 49)
   const years = [];
   if (axis) { const step = axis.y1 - axis.y0 > 6 ? 2 : 1; for (let yy = axis.y0; yy <= axis.y1; yy += step) years.push(yy); if (years[years.length - 1] !== axis.y1) years.push(axis.y1); }
   const said = f.supply.map((it) => `${it.label} ${mwText(it.mw)} ${it.unit}`).join(', ');
@@ -87,7 +87,7 @@ function SupplyBox({ o, run, scale, axis, start, realism }) {
           {years.map((yy) => <span key={yy} className="tc-tl-year" style={{ left: x(axis.janOf(yy)) }}>{yy}</span>)}
         </div>
       ) : null}
-      <p className="tc-dates">First power <strong>{first == null ? 'not reached' : monthName(start, first)}</strong>{planned != null ? ` (planned ${monthName(start, planned)})` : ''} · full load <strong>{full == null ? 'not reached' : monthName(start, full)}</strong></p>
+      <p className="tc-dates">First power <strong>{first == null ? 'not reached' : monthName(start, first)}</strong>{planned != null ? ` (planned ${monthName(start, planned)})` : ''} · last building at full load <strong>{lastFullText(o, start, monthName)}</strong></p>
     </div>
   );
 }
@@ -109,7 +109,7 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
         <details className="top5-how">
           <summary>How the five are chosen and ranked</summary>
           {realism
-            ? <p className="note">The best-ranked option of each of five distinct strategies, in rank order. A strategy is the campus's permanent supply: on the grid or islanded, the firm plant, the bridging plant that keeps running, a grid connection taken over. How the first buildings are bridged, solar, batteries and PPAs are variants of one strategy; the card shows the best-ranked one. The last cards can be a ladder: a card marked "Step down" is the best buildable option that powers fewer buildings, shown when it is cheaper; a card marked "Stands on its own" is the best buildable option that needs no other owner's plant or grid connection, shown when every leading card needs one. Ranked first: options that serve every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT and start every building within the latest acceptable start; then the weighted score. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>
+            ? <p className="note">The best-ranked option of each of five distinct strategies, in rank order. A strategy is the campus's permanent supply: on the grid or islanded, the firm plant, the bridging plant that keeps running, a grid connection taken over. How the first buildings are bridged, solar, batteries and PPAs are variants of one strategy; the card shows the best-ranked one. The last cards can be a ladder: a card marked "Step down" is the best buildable option that powers fewer buildings, shown when it is cheaper than every card above it both with and without the credit for unused plant life at the end of the evaluation period, and only when its plant powers more IT than the grid alone; a card marked "Stands on its own" is the best buildable option that needs no other owner's plant or grid connection, shown when every leading card needs one. Ranked first: options that serve every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT and start every building within the latest acceptable start; then the weighted score. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>
             : <p className="note">The best-ranked option of each of five distinct strategies (grid strategy, bridging plant, firm generation and backup), in rank order. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>}
         </details>
       </div>

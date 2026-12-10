@@ -565,6 +565,13 @@ export function generateOptions(inputs) {
   };
 }
 
+// What a bridging plant with no bridging duty is (known issue 50, OPEN-QUESTIONS 286 (a), 2026-12-09): the plant kept,
+// named for its use after the grid. Kept for a share of the load, it is bought before that use needs it ("bought
+// early"); kept as the campus backup, it is needed from the first building, so it is just the backup plant.
+export function noDutyRole(v) {
+  return v.C3 === 'split' ? 'top-up bought early' : v.C3 === 'prime' ? 'prime plant bought early' : v.C3 === 'gridServices' ? 'plant for grid services bought early' : 'backup plant';
+}
+
 export function optionName(v, s) {
   const parts = [];
   if (v.C1 === 'wait') parts.push('Grid');
@@ -576,6 +583,10 @@ export function optionName(v, s) {
     parts.push(s.bridge && s.bridge.units > 0
       ? `Grid + ${c2} for the shortfall left${late ? ' (too late to bridge)' : ''}`
       : late ? `Grid (${c2} bridge too late: ready after the grid)` : s.bridgeDropped.reason === 'none' ? 'Grid (no bridge needed)' : `Grid (${c2} bridge not needed)`);
+  } else if (v.C1 === 'bridge' && s && s.bridgeNoDuty) {
+    // Known issue 50: the bridging plant has no gap to bridge on the option's own building dates (it is ready only after
+    // the gap, or the buildings start after it) and every unit is kept after the grid arrives.
+    parts.push(noDutyRole(v) === 'backup plant' ? `Grid + ${c2} as backup (no gap to bridge)` : `Grid + ${c2} ${noDutyRole(v)}`);
   } else if (v.C1 === 'bridge') parts.push(`Grid + ${c2} bridge → ${choiceLabel('C3', v.C3).toLowerCase()}`);
   else if (v.C1 === 'islanded') parts.push(`Islanded ${c2}`);
   else if (v.C1 === 'export') parts.push('Grid + export');

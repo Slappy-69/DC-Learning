@@ -8,7 +8,7 @@
 // Pure: no browser APIs.
 
 import { CHOICES, choiceLabel, TECH, getRegistry, LABEL, normalizeInputs } from './defaults.js';
-import { NA } from './generator.js';
+import { NA, noDutyRole } from './generator.js';
 import { sameFigures } from './cards.js';
 import { nearestFlips } from './breakeven.js';
 import { shortFlag } from './summary.js';
@@ -103,7 +103,13 @@ export function recommendations(run, opts = {}) {
   // 3. The bridging plant.
   const g = gapFacts(run);
   const br = L.sizing && L.sizing.bridge;
-  if (br && br.mw > 0 && g && g.temporary && g.temporary.months > 0) {
+  const nd = L.sizing && L.sizing.bridgeNoDuty;
+  if (nd && br && br.mw > 0) {
+    // Known issue 50 (OPEN-QUESTIONS 286 (a)): bridging plant ready only after the gap bridges nothing; it is the plant
+    // kept after the grid arrives, bought early. The recommendation says so and claims no bridging.
+    const gapTxt = g && g.temporary && g.temporary.months > 0 ? ` (${plural(g.temporary.months, 'month')} from ${monthText(start, g.temporary.firstMonth)})` : '';
+    add('bridge', `**Plan the ${lower(techName(br.tech))} as a ${noDutyRole(L.v)}, not as bridging plant.** ${sig(br.mw, 3)} MW${br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : ''} could be ready in ${monthText(start, nd.readyMonth)}, ${nd.why === 'noGap' ? `but the leader's buildings start later than planned, and on their dates there is no gap before the grid${gapTxt ? ` (the plan's gap: ${gapTxt.slice(2, -1)})` : ''}` : `after the gap before the grid${gapTxt}`}: it bridges none of it. ${noDutyRole(L.v) === 'backup plant' ? 'Every unit is needed as the campus backup, so it is kept.' : 'Every unit is needed after the grid arrives, so it is kept; ordering it now buys it earlier than the need.'}`);
+  } else if (br && br.mw > 0 && g && g.temporary && g.temporary.months > 0) {
     const permit = br.permitRegimes && br.permitRegimes.length ? ` It needs ${br.permitRegimes.length === 1 ? 'a permit' : 'permits'} under ${listText(br.permitRegimes)}; the programme allows ${plural(br.permitM || 0, 'month')} for ${br.permitRegimes.length === 1 ? 'it' : 'them'}.` : '';
     const after = { remove: 'removed when the grid is ready', backup: 'kept as the campus backup', prime: 'kept running as prime power', split: 'kept for the permanent shortfall, the rest as backup', gridServices: 'kept for grid services' }[L.v.C3] || '';
     const hire = TECH[br.tech] && TECH[br.tech].rental ? hirePerYear(L) : 0;

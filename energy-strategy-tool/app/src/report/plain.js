@@ -59,7 +59,7 @@ function flagHeadline0(f, start) {
       return x ? `Does not meet the power need in every hour: ${x[1]} MWh not served over ${x[2]} hours` : 'Does not meet the power need in every hour';
     case 'target-ttp':
       x = /missed by (\d+) months/.exec(m);
-      return x ? `Misses the programme: full load ${x[1]} months late` : 'Misses the programme';
+      return x ? `Misses the programme: ${x[1]} months late` : 'Misses the programme';
     case 'fuel-gas-assumed': return 'Gas supply assumed: confirm the capacity and the date with the gas network';
     case 'fuel-diesel-prime': return 'Diesel or HVO running as prime power: hard to permit';
     case 'fuel-h2-unavailable': return 'No hydrogen supply at these inputs';

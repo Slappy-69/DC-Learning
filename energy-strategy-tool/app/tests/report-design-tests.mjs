@@ -4,7 +4,7 @@
 // report details (question, prepared for and by) kept with the study.
 
 import assert from 'node:assert/strict';
-import { buildReport, gapSeries, REPORT_SECTIONS, monthName } from '../src/report/report.js';
+import { buildReport, gapSeries, REPORT_SECTIONS, monthName, programmeLate } from '../src/report/report.js';
 import { PdfDoc, wrapRich, textWidth, pdfPageTexts, toWinAnsi, FONTS } from '../src/report/pdf.js';
 import { recommendations, gapFacts, runnerUp, CLOSE_POINTS, CLOSE_LCOE } from '../src/engine/recommend.js';
 import { referenceT1, normalizeInputs } from '../src/engine/defaults.js';
@@ -60,7 +60,10 @@ export async function reportDesignTests(test, ctxRuns) {
     for (const t of ['ENERGY STRATEGY SCREENING STUDY', toWinAnsi(details.question), 'Prepared for: Example client', 'Prepared by: Energy team', 'What decides it']) assert.ok(p0.includes(t), `front page lacks "${t}"`);
     assert.ok(flatOf([p0]).includes(toWinAnsi(`The leading option is #1 ${L.name}`)), 'the answer names the leader');
     // Work package 22: the front figures follow the study report (gap, bridging plant, against waiting, months late).
-    const tiles = [g.temporary.months > 0 ? `${sig(g.temporary.peakMW, 3)} MW` : null, L.sizing.bridge && L.sizing.bridge.mw > 0 ? `${sig(L.sizing.bridge.mw, 3)} MW` : null, `${Math.round(L.ttp.delayFull || 0)} month${Math.round(L.ttp.delayFull || 0) === 1 ? '' : 's'}`].filter(Boolean);
+    // Work package 41 part 2 (known issue 49): the months late are the most delayed building's (programmeLate).
+    const pl = programmeLate(L);
+    const lateTile = pl.notBuilt > 0 ? `${pl.notBuilt} of ${pl.buildings}` : `${Math.round(pl.late)} month${Math.round(pl.late) === 1 ? '' : 's'}`;
+    const tiles = [g.temporary.months > 0 ? `${sig(g.temporary.peakMW, 3)} MW` : null, L.sizing.bridge && L.sizing.bridge.mw > 0 ? `${sig(L.sizing.bridge.mw, 3)} MW` : null, lateTile].filter(Boolean);
     for (const t of tiles) assert.ok(p0.split('\n').includes(toWinAnsi(t)), `tile ${t} missing`);
     assert.ok(flatOf([p0]).includes(toWinAnsi(perMWh(L.eco.lcoe, 3))), 'the LCOE is not in the answer');
     const pageOf = (t) => pages.findIndex((p) => p.split('\n').includes(toWinAnsi(t)));

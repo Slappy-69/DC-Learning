@@ -4,7 +4,7 @@ import { annotateFlags, optionNoteKey } from '../engine/flagnotes.js';
 import { rebuildOption } from '../engine/detail.js';
 import { CHOICES, choiceLabel } from '../engine/defaults.js';
 import { NA } from '../engine/generator.js';
-import { sig, money, monthLabel, pct, perMWh, inDisplayCurrency } from '../format.js';
+import { sig, money, monthLabel, pct, perMWh, inDisplayCurrency, lastFullText } from '../format.js';
 import { visibleFlags } from '../engine/view.js';
 import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
@@ -217,8 +217,11 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
       <dl className="od-figs">
         <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd><dd className="od-fig-sub">{scoringYears ? `${scoringYears} years` : 'scoring period'}{otherPer.length ? ` · ${otherPer.map((p) => `${p.years} years ${perMWh(p.lcoe)}`).join(' · ')}` : ''}</dd></div>
         <div><dt>Capex</dt><dd>{money(o.eco.capex)}</dd><dd className="od-fig-sub">range {money(o.eco.capexLow, 2)} to {money(o.eco.capexHigh, 2)}</dd></div>
-        <div><dt>Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd><dd className="od-fig-sub">location-based · market {sig(o.carbon.marketG)}</dd></div>
-        <div><dt>First power</dt><dd>{monthLabel(start, o.ttp.firstPowerM)}</dd><dd className="od-fig-sub">full load {monthLabel(start, o.ttp.fullLoadM)}{planned ? ` · plan ${planned}` : ''}</dd></div>
+        <div><dt>Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd><dd className="od-fig-sub">location-based · market {sig(o.carbon.marketG)}{(() => { // known issue 52: gas plant dispatched at the base year's prices
+          const d = new Set(o.flags.filter((f) => f.id === 'dispatch-base-prices').map((f) => f.carbonDir));
+          return d.size ? ` · ${d.size === 1 && d.has('upper') ? 'an upper estimate' : d.size === 1 && d.has('lower') ? 'a lower estimate' : 'an estimate'} (gas prices: see Flags)` : '';
+        })()}</dd></div>
+        <div><dt>First power</dt><dd>{monthLabel(start, o.ttp.firstPowerM)}</dd><dd className="od-fig-sub">{planned ? `plan ${planned} · ` : ''}last building at full load {lastFullText(o, start)}</dd></div>
         <div><dt>Hourly carbon-free</dt><dd>{pct(o.carbon.cfePct)}</dd><dd className="od-fig-sub">{ppa || 'no PPA'}</dd></div>
       </dl>
       <nav className="od-nav" aria-label="Sections of this option detail">
@@ -310,13 +313,14 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
       <div className="od-rest">
         <p className="od-rest-h">The rest, one click away</p>
         <details className="od-sec" id={sec('prog')}>
-          <summary><strong>Programme</strong> <span className="od-sum">{realism && late ? `${late.en.buildings} building${late.en.buildings === 1 ? '' : 's'} against the plan · ` : ''}first power {monthLabel(start, o.ttp.firstPowerM)} · full load {monthLabel(start, o.ttp.fullLoadM)}</span></summary>
+          <summary><strong>Programme</strong> <span className="od-sum">{realism && late ? `${late.en.buildings} building${late.en.buildings === 1 ? '' : 's'} against the plan · ` : ''}first power {monthLabel(start, o.ttp.firstPowerM)} · last building at full load {lastFullText(o, start)}</span></summary>
           {realism ? <RealismDetail o={o} start={start} allowance={allowanceOf(run)} /> : null}
           <h4>Time-to-power</h4>
           <table className="mini">
             <tbody>
               <tr><th scope="row">First power</th><td>{monthLabel(start, o.ttp.firstPowerM)}</td></tr>
-              <tr><th scope="row">Full load</th><td>{monthLabel(start, o.ttp.fullLoadM)}</td></tr>
+              <tr><th scope="row">Supply ready for the full design load</th><td>{monthLabel(start, o.ttp.fullLoadM)}</td></tr>
+              <tr><th scope="row">Last building at full load</th><td>{lastFullText(o, start)}</td></tr>
               <tr><th scope="row">Power gap</th><td className="num">{sig(o.ttp.gapMWm)} MW-months</td></tr>
               <tr><th scope="row">Axis metric (months late against the phasing plan, plus half the power gap)</th><td className="num">{sig(o.ttp.metric)} months</td></tr>
             </tbody>

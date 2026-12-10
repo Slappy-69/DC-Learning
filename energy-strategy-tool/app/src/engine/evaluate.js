@@ -18,6 +18,7 @@ import { utilitiesText } from './utilities.js';
 import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
 import { plantCandidates, PLANT_DEFAULTS } from './defaults.js';
 import { equipmentFlags } from './equipment.js';
+import { priceBias } from './pricebias.js';
 
 const PERMIT_NOTE = 'Screening flag, not a permitting determination.';
 const PROXY_NOTE = 'EU threshold used as a proxy; national equivalent not checked by this tool.';
@@ -76,6 +77,11 @@ export function timeToPower(ctx, v, sz) {
   // campus, so plant bought years early ranked better on a phased campus.
   const metric = delayFirst + delayFull + (0.5 * gapMWm) / Math.max(1e-9, sz.designMW);
   void cp;
+  // Known issue 49 (OPEN-QUESTIONS 285, decided 2026-12-09: both): fullLoadM is the month the supply could first carry
+  // the full design load ("supply ready for the full design load"), not the month the campus reaches it. lastFullM is the
+  // month the last building reaches full load: its start plus the load ramp, and not before the supply carries the full
+  // design load; null when a building is never powered (realism) or the supply never carries the load (before it).
+  const rampM = Math.max(0, ctx.inputs.load.rampMonths || 0);
   // Realism rebuild (OPEN-QUESTIONS 248, 251): buildings start when they can be powered (sz.energise), so the measure
   // is the delay against the plan: months late, averaged over the planned IT (a building that is never built counts
   // as late to the end of the timeline). The power gap term stays for a supply that still falls short.
@@ -84,13 +90,15 @@ export function timeToPower(ctx, v, sz) {
     const lateFirst = en.late[0] == null ? n - en.planned[0] : en.late[0];
     const lastK = en.buildings - 1;
     const lateLast = en.late[lastK] == null ? n - en.planned[lastK] : en.late[lastK];
+    const lastFullM = en.powered === en.buildings && en.starts[lastK] != null ? en.starts[lastK] + rampM : null;
     return {
-      firstPowerM: en.starts[0], supplyReadyM, fullLoadM, reachedFull: en.powered === en.buildings, monthsToFull, gapMWm, gapMonths,
+      firstPowerM: en.starts[0], supplyReadyM, fullLoadM, lastFullM, reachedFull: en.powered === en.buildings, monthsToFull, gapMWm, gapMonths,
       metric: en.avgLate + (0.5 * gapMWm) / Math.max(1e-9, sz.designMW), delayFirst: lateFirst, delayFull: lateLast, supplyByMonth: supply,
       avgLate: en.avgLate, maxLate: en.maxLate, buildings: en.buildings, powered: en.powered,
     };
   }
-  return { firstPowerM, supplyReadyM, fullLoadM, reachedFull, monthsToFull, gapMWm, gapMonths, metric, delayFirst, delayFull, supplyByMonth: supply };
+  const lastFullM = fullLoadM === null ? null : Math.max(fullLoadM, ctx.lastPhaseM + rampM);
+  return { firstPowerM, supplyReadyM, fullLoadM, lastFullM, reachedFull, monthsToFull, gapMWm, gapMonths, metric, delayFirst, delayFull, supplyByMonth: supply };
 }
 
 // ---------------------------------------------------------------------------
@@ -266,7 +274,10 @@ function economicsFor(ctx, v, sz, disp, ttp) {
   // same in every option, so it does not change the comparison.
   // Heat reuse not costed in this slice (C15 locked None by default)
 
-  // Replacements and residual value
+  // Replacements and residual value. residualEnd: the credit at the end of the evaluation period for plant life not yet
+  // used (known issue 53, OPEN-QUESTIONS 288: a step-down card must be cheaper with and without it); a plant removed
+  // earlier is sold, which is a cash flow, not this credit.
+  let residualEnd = 0;
   for (const a of assets) {
     // An existing plant can stop after the evaluation period (work package 19): the period ends first.
     const endYear = a.removeYear !== null && a.removeYear !== undefined ? Math.min(a.removeYear, N) : N;
@@ -285,6 +296,7 @@ function economicsFor(ctx, v, sz, disp, ttp) {
       ledger[a.removeYear].residual -= a.amount * (1 + cont) * remainingFrac * E.salvageFraction;
     } else {
       ledger[N].residual -= a.amount * (1 + cont) * remainingFrac;
+      residualEnd += a.amount * (1 + cont) * remainingFrac;
     }
   }
 
@@ -547,6 +559,8 @@ function economicsFor(ctx, v, sz, disp, ttp) {
     capexPerMWIT: capexInitial / Math.max(1e-9, sz.itMW),
     opexYear1: year1.opex, opexYear1Index: y1, opexSteady: ss.opex,
     capexShare: pvCost !== 0 ? pvCapex / pvCost : 0,
+    // The present value of the end-of-period residual credit (a positive figure; already in npvCost and LCOE as a credit).
+    pvResidual: residualEnd * Math.pow(1 + r, -N),
     reconciliation: { lcoeTimesEnergy: lcoe * pvEnergy, npv: pvCost, pvEnergy },
     ppaHedge: hedge, // outside the ledger (see above); null without a PPA
     plantIncome, // work package 29: uses C and D of a nearby plant
@@ -835,6 +849,30 @@ export function optionFlags(ctx, v, sz, disp, ttp, eco, carb, res) {
   if (usesGas && inputs.utilities.gasAvailable === 'Unknown') flags.push(flag('fuel-gas-unknown', 'minor', 'Fuel and utilities', 'Gas connection unconfirmed (gas availability "Unknown")'));
   if (usesGas && inputs.utilities.gasAvailable !== 'No') flags.push(flag('fuel-gas-assumed', 'info', 'Fuel and utilities', 'Gas capacity and date assumed, not confirmed'));
   if (usesGas && inputs.utilities.gasAvailable === 'No') flags.push(flag('fuel-gas-none', 'major', 'Fuel and utilities', 'Gas-using plant with gas availability "No": the plant does not run'));
+  // Known issue 52 (OPEN-QUESTIONS 287 (c), 2026-12-09): gas plant is dispatched at the base year's gas and carbon
+  // prices in every year while the ledger bills each year's own prices. The dispatch stays; the option says which way
+  // its plant's run hours, fuel and carbon would move with each year's prices (pricebias.js). A note: it changes no figure.
+  for (const p of [sz.bridge, sz.prime]) {
+    if (!p || !(p.mw > 0)) continue;
+    let hours = 0;
+    const roles = p === sz.bridge ? ['bridge', 'bridgeKept'] : ['prime'];
+    for (const y of disp.years) for (const q of y.plants) if (q.tech === p.tech && roles.includes(q.role) && q.mwh > 0) hours = Math.max(hours, q.hours || 0);
+    const b = hours > 0 ? priceBias(ctx, p.tech) : null;
+    if (!b) continue;
+    const t = TECH[p.tech];
+    const eur = (x) => `€${Number(x.toPrecision(3)).toLocaleString('en-GB')}/MWh`;
+    const last = disp.years[disp.years.length - 1];
+    const gridG = last && last.gridMWh > 0 ? (last.gridCarbonT / last.gridMWh) * 1000 * decarbFactor(ctx.country, b.fromYear, ctx.baseYear) : null;
+    const plantG = (fuelEF('gas') / t.p.eff) * 1000;
+    const hoursDir = b.dir === 'upper' ? 'fewer' : 'more';
+    // Fewer plant hours mean more grid energy: carbon falls when the grid emits less than the plant, and the other way.
+    const carbonDir = b.dir === 'mixed' || gridG == null ? null : (b.dir === 'upper') === (gridG < plantG) ? 'upper' : 'lower';
+    const est = (d) => (d === 'upper' ? 'an upper estimate' : d === 'lower' ? 'a lower estimate' : 'an estimate');
+    const moveText = b.dir === 'mixed'
+      ? `Against the grid it costs ${b.upFrom != null && b.downFrom != null ? `more than it was dispatched at in some years (from ${b.upFrom}) and less in others (from ${b.downFrom})` : b.upFrom != null ? `more than it was dispatched at in some years (from ${b.upFrom})` : `less than it was dispatched at in some years (from ${b.downFrom})`}, so its run hours (up to ${Math.round(hours).toLocaleString('en-GB')} h a year), its fuel and its carbon are estimates that could move either way`
+      : `From ${b.fromYear} it costs ${b.dir === 'upper' ? 'more' : 'less'} against the grid than it was dispatched at${(b.dir === 'upper' ? b.downFrom : b.upFrom) != null ? ` (in some years ${b.dir === 'upper' ? 'less' : 'more'})` : ''}, so over the period it would run ${hoursDir} hours: its run hours (up to ${Math.round(hours).toLocaleString('en-GB')} h a year) and its fuel are ${est(b.dir)}, and its carbon is ${est(carbonDir)}${carbonDir ? ` (the grid it would ${b.dir === 'upper' ? 'use instead' : 'displace'} emits ${gridG < plantG ? 'less' : 'more'} than the plant, about ${Math.round(gridG)} against ${Math.round(plantG)} g/kWh in ${b.fromYear})` : ''}`;
+    flags.push(flag('dispatch-base-prices', 'info', 'Model', `${t.name} (${p.role === 'bridge' ? 'bridging' : 'firm'}) is dispatched at the base year's gas and carbon prices in every year (running cost ${eur(b.mcDispatch)}), while the cost ledger bills each year's own prices (${eur(b.mcFirst)} in ${b.firstYear} to ${eur(b.mcLast)} in ${b.lastYear}). ${moveText}. Costs are billed at each year's prices (known issue 52)`, { tech: p.tech, dir: b.dir, carbonDir, hours }));
+  }
   const usesH2 = sz.prime && sz.prime.tech === 'hydrogen';
   if (usesH2 && inputs.utilities.hydrogenAvailable !== 'Yes') flags.push(flag('fuel-h2-unavailable', 'major', 'Fuel and utilities', 'Hydrogen supply unavailable at current inputs'));
   if (usesH2 && inputs.utilities.hydrogenAvailable === 'Yes') flags.push(flag('fuel-h2-assumed', 'minor', 'Fuel and utilities', 'Hydrogen supply assumed (date and price unconfirmed)'));
@@ -846,8 +884,9 @@ export function optionFlags(ctx, v, sz, disp, ttp, eco, carb, res) {
 
   // Targets and ceilings
   if (req.carbonTarget != null && carb.locationG > req.carbonTarget) flags.push(flag('target-carbon', 'minor', 'Targets and ceilings', `Carbon target not met: ${carb.locationG.toFixed(0)} > ${req.carbonTarget} gCO₂e/kWh`));
-  const delay = Math.max(ttp.delayFirst, ttp.delayFull);
-  if (delay > 0) flags.push(flag('target-ttp', 'minor', 'Targets and ceilings', `Time-to-power target missed by ${delay} months${ttp.reachedFull ? '' : ` (full load not reached within ${ctx.nMonthsTimeline} months)`}`));
+  // Known issue 49: every building counts (the most delayed one, ttp.maxLate), not only the first and the last.
+  const delay = Math.max(ttp.delayFirst, ttp.delayFull, ttp.maxLate || 0);
+  if (delay > 0) flags.push(flag('target-ttp', 'minor', 'Targets and ceilings', `Time-to-power target missed by ${delay} months${ttp.reachedFull ? '' : ttp.buildings ? ` (${ttp.buildings - ttp.powered} of ${ttp.buildings} buildings not built within ${ctx.nMonthsTimeline} months)` : ` (the supply does not carry the full design load within ${ctx.nMonthsTimeline} months)`}`));
   if (req.capexCeiling != null) {
     if (eco.capex > req.capexCeiling) flags.push(flag('target-capex', 'minor', 'Targets and ceilings', 'Capex P50 above ceiling'));
     else if (eco.capexHigh > req.capexCeiling) flags.push(flag('target-capex-p90', 'info', 'Targets and ceilings', 'Only capex high (P90 proxy) above ceiling'));

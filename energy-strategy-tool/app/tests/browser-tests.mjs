@@ -563,10 +563,11 @@ await check('B31. Top five cards, Compare and the weight-change description (wor
   await page.getByRole('group', { name: 'Rows shown' }).getByRole('button', { name: 'All rows' }).click();
   const allRows = await page.locator('.compare-table').first().locator('tbody tr').count();
   const diffRows = await page.locator('.compare-table').nth(1).locator('tr').count().catch(() => 0);
-  // Haiku check H4: the counts themselves. T1 runs with the realism rebuild in the app: 3 + 16 rows in All rows.
-  ok(allRows === 19, `All rows shows ${allRows} rows (19 expected)`);
-  // Differences first: the 19 figure rows less one (rank and score share a row), plus a row a differing choice.
-  ok(differ >= 1 && same >= 1 && differ + same === 18 + Math.max(1, diffRows), `differences first: ${differ} rows that differ and ${same} the same, for 18 figure rows and ${diffRows} differing choices`);
+  // Haiku check H4: the counts themselves. T1 runs with the realism rebuild in the app: 3 + 17 rows in All rows (work
+  // package 41 part 2 added "Supply ready for the full design load" beside the last building's month).
+  ok(allRows === 20, `All rows shows ${allRows} rows (20 expected)`);
+  // Differences first: the 20 figure rows less one (rank and score share a row), plus a row a differing choice.
+  ok(differ >= 1 && same >= 1 && differ + same === 19 + Math.max(1, diffRows), `differences first: ${differ} rows that differ and ${same} the same, for 19 figure rows and ${diffRows} differing choices`);
   await page.getByRole('group', { name: 'Rows shown' }).getByRole('button', { name: 'Differences first' }).click();
   await page.getByRole('button', { name: 'Clear the comparison' }).click();
   await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
@@ -1866,7 +1867,7 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     for (let k = 0; k < n; k++) {
       const c = cards.nth(k);
       ok(await c.locator('.tc-supply .tc-bar .tc-seg').count() >= 1, `card ${k + 1}: no supply bar`);
-      ok(/First power .+ · full load .+/.test(await c.locator('.tc-dates').innerText()), `card ${k + 1}: no dates line`);
+      ok(/First power .+ · last building at full load .+/.test(await c.locator('.tc-dates').innerText()), `card ${k + 1}: no dates line`);
       ok(await c.locator('.tc-figs dd').count() === 3, `card ${k + 1}: not three figures`);
       ok(/^Axis scores: cost \d+, carbon \d+, .+ \d+, .+ \d+$/.test(await c.locator('.tc-bars').getAttribute('aria-label')), `card ${k + 1}: axis scores not in words`);
     }

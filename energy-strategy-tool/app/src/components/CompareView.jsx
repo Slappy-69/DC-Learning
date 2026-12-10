@@ -3,7 +3,7 @@ import { Mk } from './Realism.jsx';
 import { rebuildOption } from '../engine/detail.js';
 import { CHOICES, choiceLabel } from '../engine/defaults.js';
 import { NA } from '../engine/generator.js';
-import { sig, money, monthLabel, pct, perMWh } from '../format.js';
+import { sig, money, monthLabel, pct, perMWh, lastFullText } from '../format.js';
 import OptionDetail from './OptionDetail.jsx';
 import { isRealismOption, lateInfo, lateLine, TIER_SHORT } from '../engine/labels.js';
 import { visibleFlags } from '../engine/view.js';
@@ -21,7 +21,9 @@ const ROWS = [
   ['Carbon, location-based', (o) => `${sig(o.carbon.locationG)} g/kWh`],
   ['Carbon, market-based', (o) => `${sig(o.carbon.marketG)} g/kWh`],
   ['Hourly CFE', (o) => pct(o.carbon.cfePct)],
-  ['First power · full load', null],
+  ['First power · last building at full load', null],
+  // Known issue 49 (OPEN-QUESTIONS 285): the supply month is a different month from the last building's.
+  ['Supply ready for the full design load', (o, siteBeta, start) => monthLabel(start, o.ttp.fullLoadM)],
   ['Deliverability', (o) => sig(o.deliv.score, 2)],
   ['Resilience', (o) => o.resilience.status],
   ['Unmet load (dispatched years)', (o) => `${sig(o.unmet.mwh, 2)} MWh`],
@@ -69,7 +71,7 @@ export default function CompareView({ run, ids, onRemove, onClear, start, siteBe
       <div className="cmp-head">
         <div>
           <h2 id="cmp-h">Compare ({opts.length} of 3)</h2>
-          {opts.length > 1 ? <p className="cmp-sub">{differencesFirst ? `Choices first. Rows that differ are in bold with the best value marked (lowest cost and carbon, highest score, earliest full load: a marking only, the order does not change). Rows that are the same are grey, in one line.` : 'Every row, in the order of before.'}</p> : null}
+          {opts.length > 1 ? <p className="cmp-sub">{differencesFirst ? `Choices first. Rows that differ are in bold with the best value marked (lowest cost and carbon, highest score, earliest last building at full load: a marking only, the order does not change). Rows that are the same are grey, in one line.` : 'Every row, in the order of before.'}</p> : null}
         </div>
         <div className="cmp-tools">
           {opts.length > 1 ? (
@@ -132,7 +134,7 @@ export default function CompareView({ run, ids, onRemove, onClear, start, siteBe
                 {ROWS.map(([label, f]) => (
                   <tr key={label}>
                     <th scope="row">{realism ? label.replace('TTP · deliverability', 'delay · buildability').replace(/^Deliverability$/, 'Buildability score') : label}</th>
-                    {opts.map((o) => <td key={o.id}>{f ? f(o, siteBeta) : `${monthLabel(start, o.ttp.firstPowerM)} · ${monthLabel(start, o.ttp.fullLoadM)}`}</td>)}
+                    {opts.map((o) => <td key={o.id}>{f ? f(o, siteBeta, start) : `${monthLabel(start, o.ttp.firstPowerM)} · ${lastFullText(o, start)}`}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -178,7 +180,8 @@ function groupsFor(opts, start, siteBeta, realism, diff) {
     row('Hourly CFE', pick('Hourly CFE')),
   ] });
   g.push({ title: 'Programme and risk', rows: [
-    row('First power → full load', (o) => `${monthLabel(start, o.ttp.firstPowerM)} → ${monthLabel(start, o.ttp.fullLoadM)}`, { num: (o) => (o.ttp.fullLoadM == null ? Infinity : o.ttp.fullLoadM), better: 'low' }),
+    row('First power → last building at full load', (o) => `${monthLabel(start, o.ttp.firstPowerM)} → ${lastFullText(o, start)}`, { num: (o) => (o.ttp.lastFullM == null ? Infinity : o.ttp.lastFullM), better: 'low' }),
+    row('Supply ready for the full design load', (o) => monthLabel(start, o.ttp.fullLoadM)),
     ...(realism ? [row('Against the plan', (o) => pickR('Against the plan')(o, start), { cls: (o) => (o.sizing.energise.shifted ? 'flag-text' : undefined) })] : []),
     row(realism ? 'Buildability score' : 'Deliverability', pick('Deliverability')),
     row('Resilience', pick('Resilience')),

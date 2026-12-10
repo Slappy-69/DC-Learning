@@ -104,7 +104,7 @@ export function* monteCarloSteps(run, { site = null, samples = mcSamples(), nOpt
   const skipLayout = !inputs.deliverability.siteFitPenalty || !!(run.layoutSummary && run.layoutSummary.onDemand); // N-9
   const ctx0 = buildContext(normalizeInputs(inputs), { site: baseSite });
   const lineScore = (m) => SCORE_KEYS.reduce((a, k) => a + weights[k] * (ranges[k] ? axisScore(k, m[k], ranges[k].lo, ranges[k].hi) : 0), 0);
-  const per = new Map(opts.map((o) => [o.id, { lcoe: [], npv: [], capex: [], carbon: [], firstPowerM: [], fullLoadM: [], score: [], rank1: 0, top3: 0, robust: 0, adequate: 0 }]));
+  const per = new Map(opts.map((o) => [o.id, { lcoe: [], npv: [], capex: [], carbon: [], firstPowerM: [], fullLoadM: [], lastFullM: [], score: [], rank1: 0, top3: 0, robust: 0, adequate: 0 }]));
   const values = [];
   const firstSamples = []; // the first three samples in full, so a test can re-run one on its own
   const total = samples * opts.length;
@@ -131,7 +131,7 @@ export function* monteCarloSteps(run, { site = null, samples = mcSamples(), nOpt
       const r = { o, line: lineScore(m), adequate: e.adequacy ? e.adequacy.adequate !== false : true, compliant: !(e.res && e.res.status === 'Does not meet'), group: groupRank(e, inputs) };
       const p = per.get(o.id);
       p.lcoe.push(e.eco.lcoe); p.npv.push(e.eco.npvCost); p.capex.push(e.eco.capex); p.carbon.push(e.carb.locationG);
-      p.firstPowerM.push(e.ttp.firstPowerM ?? NaN); p.fullLoadM.push(e.ttp.fullLoadM ?? NaN); p.score.push(r.line);
+      p.firstPowerM.push(e.ttp.firstPowerM ?? NaN); p.fullLoadM.push(e.ttp.fullLoadM ?? NaN); p.lastFullM.push(e.ttp.lastFullM ?? NaN); p.score.push(r.line);
       if (r.adequate) p.adequate++;
       res.push(r);
       done++;
@@ -156,7 +156,7 @@ function summariseMC(run, opts, per, n, values, drivers, meta) {
     const p = per.get(o.id);
     return {
       id: o.id, rank: o.rank, name: o.name, score: o.score,
-      lcoe: band(p.lcoe), npv: band(p.npv), capex: band(p.capex), carbon: band(p.carbon), firstPowerM: band(p.firstPowerM), fullLoadM: band(p.fullLoadM), scoreBand: band(p.score),
+      lcoe: band(p.lcoe), npv: band(p.npv), capex: band(p.capex), carbon: band(p.carbon), firstPowerM: band(p.firstPowerM), fullLoadM: band(p.fullLoadM), lastFullM: band(p.lastFullM), scoreBand: band(p.score),
       pRank1: p.rank1 / n, pTop3: p.top3 / n, pRobust: p.robust / n, pAdequate: p.adequate / n,
       nRobust: p.robust, // the counts behind the shares, so a one-sample margin can be shown as such (H6, MED-3)
     };

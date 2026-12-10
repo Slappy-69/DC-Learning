@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { inspectOption, weekPresets, weekRange, WEEKS_PER_YEAR, compareWithRun } from '../engine/inspect.js';
 import { normalizeInputs, TECH } from '../engine/defaults.js';
-import { sig, money, monthLabel } from '../format.js';
+import { sig, money, monthLabel, lastFullText } from '../format.js';
 import StackChart, { fmtMW } from './StackChart.jsx';
 import PhasingChart, { buildPeriod, tightestMonth, monthName, yearOf } from './PhasingChart.jsx';
 import { lateInfo } from '../engine/labels.js';
@@ -311,7 +311,8 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
       </p>
       <p className="dv-facts">
         First power <strong>{T.firstPowerM == null ? 'not reached' : `month ${T.firstPowerM} (${monthLabel(start, T.firstPowerM)})`}</strong>
-        {' · '}Full load <strong>{T.fullLoadM == null ? `not reached in ${tl.months} months` : `month ${T.fullLoadM} (${monthLabel(start, T.fullLoadM)})`}</strong>
+        {' · '}Supply ready for the full design load <strong>{T.fullLoadM == null ? `not reached in ${tl.months} months` : `month ${T.fullLoadM} (${monthLabel(start, T.fullLoadM)})`}</strong>
+        {' · '}Last building at full load <strong>{T.lastFullM == null ? lastFullText({ ttp: T, sizing: option.sizing }, start) : `month ${T.lastFullM} (${monthLabel(start, T.lastFullM)})`}</strong>
         {' · '}Power gap <strong>{T.gapMWm > 0 ? `${sig(T.gapMWm, 3)} MW-months over ${T.gapMonths} month${T.gapMonths === 1 ? '' : 's'}` : 'none'}</strong>
         {!I.islanded ? <>{' · '}Full grid connection month {I.fullGridM} ({monthLabel(start, I.fullGridM)})</> : <>{' · '}Islanded: the grid connection is not counted as supply</>}
         {hasBridgeBess ? <>{' · '}Bridging battery {sig(I.bess.bridgeMW, 3)} MW from month {I.bess.bridgeAvailMonth} (its planning, procurement and construction)</> : null}

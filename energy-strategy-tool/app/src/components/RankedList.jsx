@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { applyView } from '../engine/scoring.js';
 import { defaultView, tablePageSize, flagFilters, visibleFlags, activeFilterChips } from '../engine/view.js';
-import { sig, money, monthLabel, pct, cur, displayCurrency } from '../format.js';
+import { sig, money, monthLabel, pct, cur, displayCurrency, lastFullText } from '../format.js';
 import OptionDetail from './OptionDetail.jsx';
 import DetailPanel from './DetailPanel.jsx';
 import FilterChips from './FilterChips.jsx';
@@ -254,7 +254,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const OPT_COLS = [
     ['axes', `Axis bars (${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()})`],
     ['lcoe', `LCOE ${cur().trim()}/MWh`], ['capex', 'Capex'], ['carbon', 'Carbon'], ['cfe', 'CFE'],
-    ['dates', 'First power → full load'], ['unmet', 'Unmet MWh'], ['status', realism ? 'Status marks (power, resilience, tier, plan)' : 'Status marks (power, resilience)'],
+    ['dates', 'First power → last building at full load'], ['unmet', 'Unmet MWh'], ['status', realism ? 'Status marks (power, resilience, tier, plan)' : 'Status marks (power, resilience)'],
     ...(siteBeta ? [['landTake', 'Land take ha (Beta)'], ['siteFit', 'Site fit (Beta)']] : []), ['flags', 'Flags'],
   ];
   const colOn = (id) => (id in colPick ? colPick[id] : COMPACT_DEFAULT.includes(id) && !(narrowCols && id === 'axes'));
@@ -339,7 +339,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     capex: (o) => <td className="num">{money(o.eco.capex, 2)}</td>,
     carbon: carbonCell,
     cfe: (o) => <td className="num">{pct(o.carbon.cfePct)}</td>,
-    dates: (o) => <td className="rl-dates">{monthLabel(start, o.ttp.firstPowerM)}<span aria-hidden="true"> → </span><span className="sr-only"> first power, full load </span>{monthLabel(start, o.ttp.fullLoadM)}</td>,
+    dates: (o) => <td className="rl-dates">{monthLabel(start, o.ttp.firstPowerM)}<span aria-hidden="true"> → </span><span className="sr-only"> first power, last building at full load </span>{lastFullText(o, start)}</td>,
     unmet: unmetCell,
     status: (o) => <td><StatusMarks o={o} plan={planOf.get(o.id)} realism={realism} itSaid={!!(pageFacts && pageFacts.it)} /></td>,
     landTake: landCell,
@@ -363,7 +363,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     capex: () => th('capex', 'Capex', 'num'),
     carbon: () => th('carbon', 'Carbon', 'num'),
     cfe: () => th('cfe', 'CFE', 'num'),
-    dates: () => <th scope="col">First power → full load</th>,
+    dates: () => <th scope="col">First power → last building at full load</th>,
     unmet: () => th('unmet', 'Unmet MWh', 'num'),
     status: () => <th scope="col">{realism ? 'Power · resilience · tier · plan' : 'Power · resilience'}</th>,
     landTake: () => th('landTake', 'Land take ha (Beta)', 'num'),
@@ -434,7 +434,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
         {carbonCell(o)}
         <td className="num">{pct(o.carbon.cfePct)}</td>
         <td>{monthLabel(start, o.ttp.firstPowerM)}</td>
-        <td>{monthLabel(start, o.ttp.fullLoadM)}</td>
+        <td>{lastFullText(o, start)}</td>
         <td><AdequacyBadge a={o.adequacy} />{o.adequacy && !o.adequacy.adequate ? <div className="sub">{adequacyReasons(o.adequacy)}</div> : null}</td>
         {unmetCell(o)}
         {siteBeta ? landCell(o) : null}
@@ -569,7 +569,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
                   {th('carbon', 'Carbon', 'num')}
                   {th('cfe', 'CFE', 'num')}
                   <th scope="col">First power</th>
-                  <th scope="col">Full load</th>
+                  <th scope="col">Last building at full load</th>
                   <th scope="col">Adequacy</th>
                   {th('unmet', 'Unmet MWh', 'num')}
                   {siteBeta ? th('landTake', 'Land take ha (Beta)', 'num') : null}

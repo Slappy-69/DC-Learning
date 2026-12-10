@@ -5,7 +5,7 @@
 import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
 import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor } from './context.js';
-import { NA } from './generator.js';
+import { NA, noDutyRole } from './generator.js';
 import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitting.js';
 import { triggerSet } from './triggers.js';
 import { bridgeActive, bridgeMWAt, primeMWAt } from './supply.js';
@@ -108,16 +108,24 @@ export function sizeOption(ctx, v) {
   // Bridging duty (OPEN-QUESTIONS 248): bridging plant is sized for the largest gap before the grid, but it may be
   // ready only after part of that gap has passed, or a firm plant may already carry it. The option is sized once more
   // with the bridging plant's own ready month; if the building dates still hold, the smaller plant stands.
+  let noDuty = null;
   if (v.C1 === 'bridge' && sz.bridge && sz.bridge.units > 0 && sz.bridge.shortfallMW > 0) {
     const used = en.shifted ? energisedCtx(base, en) : base;
     const ready = Math.max(sz.bridge.earliestMonth ?? sz.bridge.availMonth, sz.bridge.fuelMonth === Infinity ? 0 : sz.bridge.fuelMonth);
     const lean = sizeOn(used, v, { bridgeFrom: ready });
+    const leanDuty = !!(lean.bridge && lean.bridge.shortfallMW > 0);
     if ((lean.bridge ? lean.bridge.units : 0) < sz.bridge.units) {
       const chk = energise(base, v, lean, en.starts);
       if (chk.key === en.key) {
-        if (!(lean.bridge && lean.bridge.shortfallMW > 0)) dropped = { tech: sz.bridge.tech, units: sz.bridge.units, mw: sz.bridge.mw, readyMonth: ready, gridMonth: sz.T, reason: ready >= sz.T ? 'late' : 'covered' };
+        if (!leanDuty) dropped = { tech: sz.bridge.tech, units: sz.bridge.units, mw: sz.bridge.mw, readyMonth: ready, gridMonth: sz.T, reason: ready >= sz.T ? 'late' : 'covered' };
         sz = lean; en = chk;
       }
+    } else if (!leanDuty && energise(base, v, lean, en.starts).key === en.key) {
+      // Known issue 50 (OPEN-QUESTIONS 286 (a), 2026-12-09): the plant is as large without its bridging duty (its kept
+      // share or the backup it becomes needs every unit) and it is ready only after the gap has passed, so it bridges
+      // nothing: the same plant as a top-up, bought early. It is kept as sized and costed; the name and the report say
+      // what it does.
+      noDuty = { tech: sz.bridge.tech, units: sz.bridge.units, mw: sz.bridge.mw, readyMonth: ready, gridMonth: sz.T, gapMonth: sz.bridge.shortfallMonth, why: 'late' };
     }
   }
   sz.energise = en;
@@ -137,6 +145,21 @@ export function sizeOption(ctx, v) {
     sz.sentences.push(dropped.reason === 'late'
       ? `${TECH[dropped.tech].name} as bridging plant (${dropped.units} units, ${r1(dropped.mw)} MW) could be ready in month ${dropped.readyMonth}, not before the grid (month ${dropped.gridMonth}): there is nothing left for it to bridge, so the bridging share is not bought.`
       : `${TECH[dropped.tech].name} as bridging plant (${dropped.units} units, ${r1(dropped.mw)} MW) has nothing to bridge from the month it is ready (month ${dropped.readyMonth}): the firm plant already carries the load before the grid. The bridging share is not bought.`);
+  }
+  // Known issue 50 (OPEN-QUESTIONS 286 (a)), the other way to have no bridging duty: units bought with no gap before the
+  // grid on the option's own building dates (they start later than planned, so the grid carries the load until it is
+  // fully connected), while every unit is still needed after the grid (the kept share, or the retained backup).
+  if (!noDuty && !sz.bridgeDropped && v.C1 === 'bridge' && v.C2 !== 'bessSolar' && sz.bridge && sz.bridge.units > 0 && !(sz.bridge.shortfallMW > 0)) {
+    const b = sz.bridge;
+    const ready = Math.max(b.earliestMonth ?? b.availMonth, b.fuelMonth === Infinity ? 0 : b.fuelMonth);
+    noDuty = { tech: b.tech, units: b.units, mw: b.mw, readyMonth: ready, gridMonth: sz.T, gapMonth: first.bridge && first.bridge.shortfallMW > 0 ? first.bridge.shortfallMonth : null, why: 'noGap' };
+  }
+  if (noDuty) {
+    sz.bridgeNoDuty = noDuty;
+    const kept = `Every unit is still needed after the grid arrives (${v.C3 === 'split' ? 'its kept share for the permanent shortfall' : 'as the plant kept after the grid'}), so it is kept: in effect a ${noDutyRole(v)}.`;
+    sz.sentences.push(noDuty.why === 'late'
+      ? `${TECH[noDuty.tech].name} as bridging plant (${noDuty.units} units, ${r1(noDuty.mw)} MW) is ready in month ${noDuty.readyMonth}, after the gap it was sized for (largest shortfall in month ${noDuty.gapMonth}): on this option's building dates there is nothing left for it to bridge. ${kept}`
+      : `${TECH[noDuty.tech].name} as bridging plant (${noDuty.units} units, ${r1(noDuty.mw)} MW): on this option's building dates there is no gap before the grid's full connection (month ${noDuty.gridMonth})${noDuty.gapMonth != null ? `; the gap on the planned dates (largest in month ${noDuty.gapMonth}) has gone because the buildings start later` : ''}, so it bridges nothing. ${kept}`);
   }
   return sz;
 }
