@@ -107,6 +107,7 @@ import { visualReworkTests } from './visual-rework-tests.mjs';
 import { equipmentTests } from './equipment-tests.mjs';
 import { runRequestTests } from './run-request-tests.mjs';
 import { buildingTests } from './building-tests.mjs';
+import { versionTests } from './version-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1355,6 +1356,8 @@ await equipmentTests(test, siteRuns);
 await runRequestTests(test, siteRuns);
 // 104 to 109. The building block ported from the owner's artifact; not wired into the run (tests/building-tests.mjs).
 await buildingTests(test);
+// 111. The program version 1.0 (version-tests.mjs).
+await versionTests(test);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

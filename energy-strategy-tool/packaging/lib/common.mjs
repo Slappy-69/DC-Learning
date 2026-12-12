@@ -51,6 +51,16 @@ export function engineVersionFromHtml(html) {
   return [...versions][0];
 }
 
+/**
+ * Reads the program version from the built single-file app: <meta name="program-version" content="x.y.z"> in its head
+ * (app/index.html, set from app/src/version.js; version 1.0 since 2026-12-12). Null when the page has none (a build made
+ * before the program had its own version): the engine version is used then.
+ */
+export function programVersionFromHtml(html) {
+  const m = /<meta\s+name="program-version"\s+content="(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"/.exec(html);
+  return m ? m[1] : null;
+}
+
 /** Splits "0.2.0-site" into the numeric core used where platforms need numbers only (Windows file version, macOS bundle version). */
 export function numericVersion(v) {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v);

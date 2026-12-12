@@ -1,6 +1,8 @@
 /* global __HOSTED__ */
 import { setStations, setStationsMissing, nearestStations, stationWeather } from './engine/stations.js';
 import { realismOn } from './engine/defaults.js';
+import { ENGINE_VERSION } from './engine/run.js';
+import { APP_VERSION_LABEL } from './version.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import InputsPanel, { mapMarkers } from './components/InputsPanel.jsx';
 import MapPicker from './components/MapPicker.jsx';
@@ -221,7 +223,7 @@ export default function App() {
     if (!canSave) return;
     try {
       const hash = hashInputs(normalizeInputs(inputs));
-      const f = studyFile(inputs, compute.run && compute.run.inputHash === hash ? compute.run : null, { note: summaryNote, report: reportDetails });
+      const f = studyFile(inputs, compute.run && compute.run.inputHash === hash ? compute.run : null, { note: summaryNote, report: reportDetails, appVersion: APP_VERSION_LABEL });
       const done = () => setStudyMsg(`Study saved: ${f.name}${f.result ? `, with the result of the last run (leader ${f.result.leader.name})` : ' (inputs only: run it before saving to keep a record of the result)'}.`);
       const saving = saveFile(studyFileName(inputs), JSON.stringify(f, null, 1), 'application/json');
       if (__HOSTED__) { setStudyMsg('Saving the study: confirm the save to keep the file.'); saving.then(done, (e) => setStudyMsg(saveRefusal(e, 'Study'))); } else done();
@@ -274,7 +276,7 @@ export default function App() {
       const created = new Date();
       // Work package 42 (OPEN-QUESTIONS 300): a report of out-of-date results says so on its first page.
       const stale = outOfDate ? { ranAt: compute.ranAt } : null;
-      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, outOfDate: stale });
+      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, outOfDate: stale, appVersion: APP_VERSION_LABEL });
       const saving = saveFile(reportFileName(run, created), r.bytes, 'application/pdf');
       if (__HOSTED__) {
         setPdfMsg(`PDF report made (${r.pages} pages): confirm the save to keep the file.`);
@@ -448,7 +450,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <h1>Concept energy optioneering</h1>
-          <span className="sub">{projectLine || 'Data centre campus'}<span className="sub-tail"> · data centre campus energy options</span></span>
+          <span className="sub">{projectLine || 'Data centre campus'}<span className="sub-tail"> · data centre campus energy options</span><span className="app-version" title={`Program version ${APP_VERSION_LABEL} (model engine ${ENGINE_VERSION})`}> · version {APP_VERSION_LABEL}</span></span>
         </div>
         <div className="topbar-actions">
           <button type="button" ref={panelToggle} className="chip-btn panel-toggle" aria-expanded={panelOpen} aria-controls="inputs-panel" onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? 'Close inputs' : 'Inputs'}</button>

@@ -8,7 +8,7 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_ID, APP_NAME, DEFAULT_SINGLE_FILE, ICONS_DIR, PACKAGING_ROOT, args, engineVersionFromHtml, numericVersion, sha256, sha256b64 } from '../lib/common.mjs';
+import { APP_ID, APP_NAME, DEFAULT_SINGLE_FILE, ICONS_DIR, PACKAGING_ROOT, args, engineVersionFromHtml, programVersionFromHtml, numericVersion, sha256, sha256b64 } from '../lib/common.mjs';
 
 export const CONFIG = JSON.parse(readFileSync(join(PACKAGING_ROOT, 'desktop', 'desktop-config.json'), 'utf8'));
 
@@ -49,7 +49,9 @@ export function stage({ input = DEFAULT_SINGLE_FILE, out = join(PACKAGING_ROOT, 
   if (!existsSync(input)) throw new Error(`input not found: ${input} (build the web app first: npm run build in the app folder)`);
   const html = readFileSync(input, 'utf8');
   if (!/<div id="root">/.test(html) || /src="app\.js"|["'`]worker\.js["'`]/.test(html)) throw new Error('input is not the single-file web app build');
-  const full = version || engineVersionFromHtml(html);
+  // The program's own version (1.0 since 2026-12-12) names the program and its files; the engine version is kept beside it.
+  const engine = engineVersionFromHtml(html);
+  const full = version || programVersionFromHtml(html) || engine;
   const numeric = numericVersion(full);
   const { csp, hashes } = cspFor(html);
   for (const f of ['icon.ico', 'icon.icns', 'icon-linux-512.png']) if (!existsSync(join(ICONS_DIR, f))) throw new Error(`icon missing: ${f} (run node icons/build-icons.mjs)`);
@@ -85,7 +87,7 @@ export function stage({ input = DEFAULT_SINGLE_FILE, out = join(PACKAGING_ROOT, 
     private: true,
   };
   writeFileSync(join(app, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
-  const info = { name: APP_NAME, appId: APP_ID, version: full, engineVersion: full, numericVersion: numeric, webSha256: sha256(readFileSync(input)), csp, scriptHashes: hashes, weatherStations: weatherInfo };
+  const info = { name: APP_NAME, appId: APP_ID, version: full, engineVersion: engine, numericVersion: numeric, webSha256: sha256(readFileSync(input)), csp, scriptHashes: hashes, weatherStations: weatherInfo };
   writeFileSync(join(app, 'build-info.json'), `${JSON.stringify(info, null, 2)}\n`);
   return { out, app, resources: res, version: full, numeric, csp, info };
 }
