@@ -1560,6 +1560,9 @@ export function buildDefaultInputs(opts = {}) {
   inputs.techs = rec('techs', LEGACY_ADDERS ? null : Object.fromEntries(TECH_TICKS.map(([k, , on]) => [k, on])), 'technologies ticked into the search', { basis: 'judgement', ref: '§8', note: 'Owner, 2026-11-07 (OPEN-QUESTIONS 181, 182): a starter set ticked (grid, backup gensets, on-site gas engines, solar, battery); every other technology one click away.' });
   // The engineer's equipment figures (work package 36, OPEN-QUESTIONS 267): none by default.
   inputs.equipment = rec('equipment', {}, 'the engineer\'s equipment figures { class: { figure: value } }', { basis: 'judgement', ref: '§6', note: 'Owner 2026-11-13 (OPEN-QUESTIONS 267): every figure of each equipment class can be changed in the Equipment section (folded shut by default); each shows its default and source, and a changed figure is flagged on every option that uses it as the engineer\'s value.' });
+  // The Site tab's building designer (work package 43, OPEN-QUESTIONS 291 to 297): the building type and the engineer's
+  // values. Space planning only (row 296): normalizeInputs leaves it out, so no run reads it and changing it needs no run.
+  inputs.siteDesign = rec('siteDesign', { type: 'cloud', values: {} }, 'the Site tab\'s building design (Beta) { type, values }', { basis: 'judgement', ref: '§10.7', note: 'Cloud (air-cooled) by default, with the preset\'s values; the AI (liquid-cooled) preset is one choice away (OPEN-QUESTIONS 293). Each value has its own source record in the Site tab (engine/building.js, checked against its source on 2026-12-10, OPEN-QUESTIONS 294). It changes no result.' });
   // The engineer's comments on flags (work package 27, OPEN-QUESTIONS 170–176): applied after the run, no re-run.
   inputs.flagNotes = rec('flagNotes', { byOption: {}, byType: {} }, 'comments on flags { byOption, byType }', { basis: 'judgement', ref: '§15', note: 'None by default. A comment can mark a flag mitigated and lower its severity; a lowered permitting flag changes the deliverability score (OPEN-QUESTIONS 172–174).' });
   // Ireland's de-rating factors (work package 26, OPEN-QUESTIONS 213): the bundled T-4 table unless the engineer
@@ -1606,6 +1609,9 @@ export function buildDefaultInputs(opts = {}) {
 export function normalizeInputs(inputs) {
   const out = JSON.parse(JSON.stringify(inputs));
   resolveUnknowns(out);
+  // The Site tab's building design is space planning only (work package 43, OPEN-QUESTIONS 296): no run reads it, the
+  // input hash leaves it out, and a saved study keeps its result record when only the design changed.
+  delete out.siteDesign;
   if (!Array.isArray(out.load.phases) || out.load.phases.length === 0) {
     out.load.phases = [{ itMW: out.load.itMW, date: out.grid.fullDate }];
   }

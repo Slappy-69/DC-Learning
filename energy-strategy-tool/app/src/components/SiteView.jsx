@@ -3,6 +3,7 @@ import SitePlan, { SourceSwatch, planExtent } from './site/SitePlan.jsx';
 import SiteFitPanel, { FitBadge } from './site/SiteFitPanel.jsx';
 import SiteEditor, { TypedCoords } from './site/SiteEditor.jsx';
 import BlocksTable from './site/BlocksTable.jsx';
+import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
 
@@ -11,6 +12,18 @@ import { listedOptions } from '../engine/detail.js';
 // multiples of the top options at one scale; the plan as a table; and the site editor (area + aspect,
 // draw, typed coordinates, GeoJSON/KML import). Layouts are recomputed on demand with the run's own
 // functions (HOOKS.layout), so the plan is the layout the option's site-fit status came from.
+// Work package 43 (OPEN-QUESTIONS 291 to 297): five views. "Campus layout" (the first, as before) and the building
+// designer's four (the building in 3D and plan, the area schedule, the plant and checks, the comparison with today's
+// tool), for space planning only: the designer changes no result and needs no run.
+const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS];
+
+function ViewNav({ view, setView }) {
+  return (
+    <div className="site-views" role="group" aria-label="Site tab view">
+      {SITE_VIEWS.map(([k, l]) => <button key={k} type="button" className="chip-btn" aria-pressed={view === k} onClick={() => setView(k)} data-view={k}>{l}</button>)}
+    </div>
+  );
+}
 
 // Site models by site key (building one rasterises the site, so it is cached; small LRU).
 const siteCache = new Map();
@@ -145,6 +158,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
   const [drawError, setDrawError] = useState('');
   const [active, setActive] = useState(null);
   const [notice, setNotice] = useState('');
+  const [view, setView] = useState('campus');
   const planRef = useRef(null);
 
   const site = editSite; // the plan always shows the current site inputs; blocks only when the run matches them
@@ -192,7 +206,18 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
   };
   const onTyped = (ll) => { if (edit) endEdit(commitShape({ ...edit, typed: true }, ll)); };
 
-  if (!option) return <section className="site"><h2>Site</h2><p className="empty">No options to lay out. Site fit needs a site boundary or an area.</p></section>;
+  if (view !== 'campus') {
+    return (
+      <section className="site" aria-labelledby="site-h">
+        <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
+        <ViewNav view={view} setView={setView} />
+        <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page, and needs no run (OPEN-QUESTIONS 296).</p>
+        <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run}
+          siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null} />
+      </section>
+    );
+  }
+  if (!option) return <section className="site"><h2>Site</h2><ViewNav view={view} setView={setView} /><p className="empty">No options to lay out. Site fit needs a site boundary or an area.</p></section>;
   // An option the run did not lay out (large campus, work package 13) takes the site fit of its on-demand layout.
   const f = option.siteFit && option.siteFit.skipped && res ? res.siteFit : option.siteFit;
   const placedN = res ? res.layout.placed.length : 0;
@@ -211,6 +236,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
         </label>
         {f ? <FitBadge s={f.status} /> : null}
       </div>
+      <ViewNav view={view} setView={setView} />
       {stale ? <p className="site-stale" role="status">The site inputs changed. The plan shows the new site; layouts and site-fit statuses update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
       {notice ? <p className="small" role="status">{notice}</p> : null}
 

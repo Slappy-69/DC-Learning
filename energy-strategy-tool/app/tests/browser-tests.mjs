@@ -2416,6 +2416,62 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
   return out.join('\n      ');
 });
 
+// Work package 43 (OPEN-QUESTIONS 291 to 297): the Site tab's building designer, for space planning only.
+await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on "Campus layout" as before, with four more views; "Building" shows T1\'s four buildings of 25 MW from the main inputs, a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
+    try {
+      await openSite(page);
+      const views = await page.locator('.site-views button').allInnerTexts();
+      ok(views.join('|') === 'Campus layout|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
+      ok(await page.locator('.site-views button[data-view="campus"]').getAttribute('aria-pressed') === 'true', 'the Site tab does not open on Campus layout');
+      await page.locator('.site-views button[data-view="building"]').click();
+      await page.waitForSelector('#bd-3d');
+      const tiles = (await page.locator('.bd-tiles').innerText()).replace(/\s+/g, ' ');
+      ok(/4 buildings of 25\.0 MW IT/.test(tiles) && /2 storeys/.test(tiles), `tiles: ${tiles}`);
+      const lab0 = await page.locator('#bd-3d').getAttribute('aria-label');
+      await page.getByRole('button', { name: 'Turn right' }).click();
+      const lab1 = await page.locator('#bd-3d').getAttribute('aria-label');
+      ok(/^3D view of one building/.test(lab0) && lab0 !== lab1, `3D label did not turn: ${lab1}`);
+      ok(/^Plan of one block, north up/.test(await page.locator('#bd-plan').getAttribute('aria-label')), 'no plan');
+      const axB = await runAxe(page, `Site tab, building designer (${colorScheme})`);
+      // A design input: marked as the engineer's, the drawing follows, the results stay up to date.
+      await page.evaluate(() => document.querySelectorAll('.bd-group').forEach((d) => { d.open = true; }));
+      await page.locator('#bd-in-storeys').fill('3');
+      await page.waitForFunction(() => /3 storeys/.test((document.querySelector('.bd-tiles') || {}).textContent || ''), null, { timeout: 10000 });
+      ok(await page.locator('.bd-field.bd-eng #bd-in-storeys').count() === 1 && /Your value · preset 2/.test(await page.locator('.bd-field.bd-eng').first().innerText()), 'the changed value is not marked as the engineer\'s');
+      await page.waitForTimeout(400);
+      ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1 && !/Screening options/.test(await page.locator('.status').innerText()), 'a design change made the results out of date or started a run');
+      // The type: one for the campus; with a changed value it asks first.
+      // The radio stays on the current type until the change is confirmed, so it is clicked, not checked.
+      await page.locator('.bd-type input[value="ai"]').click();
+      ok(await page.locator('.bd-type input[value="cloud"]').isChecked(), 'the type changed before it was confirmed');
+      await page.waitForSelector('.bd-confirm');
+      await page.getByRole('button', { name: 'Change the type' }).click();
+      await page.waitForFunction(() => /AI, liquid-cooled buildings/.test((document.querySelector('#bd-view-h') || {}).textContent || ''), null, { timeout: 10000 });
+      ok(/2 storeys/.test(await page.locator('.bd-tiles').innerText()), 'the AI preset did not replace the changed values');
+      await page.locator('.site-views button[data-view="schedule"]').click();
+      const tables = await page.locator('.bd-table caption').allInnerTexts();
+      ok(tables.length === 3 && await page.locator('#bd-campus').count() === 1 && /Site needed/.test(await page.locator('#bd-campus-t tfoot').innerText()), `schedule: ${tables.join(' | ')}`);
+      const axS = await runAxe(page, `Site tab, area schedule (${colorScheme})`);
+      await page.locator('.site-views button[data-view="plant"]').click();
+      const checks = await page.locator('.bd-check').count();
+      ok(checks >= 8 && /needs [\d.]+ ha of the site/.test(await page.locator('.bd-check').first().innerText()), `${checks} checks`);
+      await page.locator('.site-views button[data-view="compare"]').click();
+      const rows = await page.locator('#bd-compare-t tbody tr').count();
+      ok(rows === 4 && /changes no result/.test(await page.locator('.bd-compare').innerText()), `compare rows ${rows}`);
+      await page.locator('.site-views button[data-view="campus"]').click();
+      await page.waitForSelector('#site-plan');
+      const bad = [axB, axS].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
+      ok(bad.length === 0, bad.join(' | '));
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: ${tiles}; 3D turned; storeys 3 marked, no run, no notice; AI asked and changed; ${tables.length} schedule tables; ${checks} checks; ${rows} comparison rows; axe ${axB.skipped ? 'skipped' : `${axB.violations.length}/${axS.violations.length} violations`}`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;

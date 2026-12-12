@@ -17,9 +17,11 @@
 // The checks compare the results with the ranges the research report found.
 //
 // Pure functions: inputs in, numbers and plain text out. No page, no drawing, no network, no imports.
-// Not wired into anything: no engine file imports this module, so the run, the ranking, the costs, the PDF and the
-// screens do not change. Every default keeps the label the artifact gives it (Sourced, Calculated, Inference,
-// Judgement, Your input) with its reason and link. None is verified: the source check is a later, separate step.
+// Work package 43 (2026-12-10): the Site tab's building designer (components/site/) reads it, for space planning only
+// (OPEN-QUESTIONS 296). No engine file, run, report or PDF imports it (test 109), so the run, the ranking, the costs
+// and the PDF do not change. Every default keeps the label the artifact gives it (Sourced, Calculated, Inference,
+// Judgement, Your input) with its reason and link, and the source check of 2026-12-10 adds what was found at the link
+// and the project's label (`buildingRecord`). None is presented as verified.
 // The arithmetic follows the artifact line for line, in the same order, so the rounding comes out the same.
 
 export const BUILDING_REPORT = 'Research report "Data centre building block layout" (15 November 2026)';
@@ -212,6 +214,81 @@ const SOURCES_AI = {
   hrH: ['S', 'Dry cooler module 2.9 m high.', LINK.smc],
 };
 
+// The source check of 2026-12-10 (OPEN-QUESTIONS 294, decision D: every default checked against its source before
+// the build). Each link was opened and the figure looked for (Haiku check H1, `verification/site-tab-43/
+// H1-source-check.md`; the Poyle statement, over the check's 10 MB limit, downloaded and read by the builder).
+// [result, what was found]. result: 'found' (the page states the default or a range that holds it), 'partly' (some of
+// the reason's figures found, the default itself not stated), 'different' (the page gives another figure),
+// 'not reachable' (the link failed on the day), 'not checked' (no link and no search made), 'main inputs' (the Site
+// tab takes the value from the main inputs, OPEN-QUESTIONS 292 and 297). Inference and judgement records keep their
+// label; the check's note is shown beside them where a link was opened.
+export const BUILDING_CHECK_DATE = '2026-12-10';
+export const BUILDING_CHECK_REPORT = 'verification/site-tab-43/H1-source-check.md';
+const CHECK = {
+  itMW: ['main inputs', 'Each building takes the IT load of its phase in the main inputs. RICS: "A mid-sized 30MW centre" is a worked example; the 20 to 72 MW range was not found.'],
+  hallMW: ['different', 'Herbata: no figure per hall; 180 MW over at most 44 halls is 4.1 MW or more per hall, not 3.75. CyrusOne LON6: "ten 9 MW data halls" (found).'],
+  density: ['found', 'RICS (10 July 2024): "typically 2,500–4,000W/m2 of net data hall space". LON6 3.0 is 90 MW over 30,000 m² of "technical space" (arithmetic, not stated).'],
+  grossUp: ['found', 'RICS: net hall "generally 40–50% of the gross internal area", which is a gross-up of 2.0 to 2.5. LON6 2.1 was not found in its data sheet.'],
+  storeys: ['found', 'Herbata: "6 no. two storey data centre buildings" on "a greenfield site" (design statement, p6).', LINK.herb],
+  f2f: ['partly', 'RICS: "8–9m between the structural floor slab and the structural ceiling or soffit" (a clear height, not floor to floor); Herbata: data halls 18 m to the parapet over two storeys.'],
+  roofAllow: ['not checked', 'No link; the planning articles searched refused automated reading.'],
+  depth: ['found', 'Aungierstown: "292.2m in length by some 65.2m in width" (planning report, p4), for the halls and office together.'],
+  shSup: ['partly', 'Herbata: admin block "approx. 90m x 15m" (p28); the 9.2 % share is not stated.'],
+  genMWe: ['not reachable', 'The Didcot permit summary link gave "not found" (404).'],
+  stackLevels: ['partly', 'Poyle: "The generator units are located in a 3-storey gantry structure" (found); the Didcot and Iron Mountain links failed.'],
+  stackMin: ['not reachable', 'The Didcot permit summary link gave "not found" (404).'],
+  autonomy: ['not reachable', 'The Iron Mountain operations report link gave "not found" (404).'],
+  bellyH: ['not reachable', 'The Iron Mountain operations report link gave "not found" (404).'],
+  fuelRate: ['not reachable', 'The KD3500-E data sheet refused automated reading; search excerpts (not checked) give about 252 to 258 L/MWh, not 272. The mtu figure was not found.'],
+  coolRatio: ['not reachable', 'The Schneider RD99 link redirects to a page that gives "not found" (404).'],
+  hrMW: ['found', 'Airedale TurboChill DCS: "Nominal cooling (gross) kW … 1600" (model TCF24R24G).'],
+  hrL: ['found', 'Airedale TurboChill DCS: 14,385 mm, which the page labels "Width L".'],
+  hrW: ['partly', 'Airedale TurboChill DCS: 2,900 mm is on the page but labelled "Depth H", so it may be the height, not the width.'],
+  parkRatio: ['not checked', 'No link and no search made.'],
+  blockGap: ['partly', 'NFCC: a minimum road width of 3.7 m between kerbs for pumps and high-reach appliances (found); the 6.2 m high-reach strip was not found.'],
+  fenceZone: ['found', 'Poyle: "an anti-climb perimeter fence, with a 3-meter no-build buffer on each side" (design and access statement, part 2).'],
+  setback: ['found', 'South Dublin County Council: "a minimum 10m vegetated riparian buffer from the top of the riverbank" (hydromorphological assessment guidance, December 2023, p3).', 'https://www.sdcc.ie/en/devplan2022/adopted-plan/environmental-reports/hydromorphological-assessment-guidance-note.pdf'],
+  gatehouse: ['partly', 'Poyle: the gatehouse area (37 m²) was not found in part 2 of the statement.'],
+  importRatio: ['partly', 'CyrusOne LON6: "160 MVA" for "90 MW of IT capacity" (1.78, arithmetic); Pure DC Park Royal: "70MVA" for "56MW of IT capacity" (1.25, arithmetic, bebeez.eu); VIRTUS Saunderton not searched.'],
+  campusMW: ['main inputs', 'The campus IT load is the sum of the phases in the main inputs.'],
+  siteHa: ['main inputs', 'The site area is the main inputs’ site area, or the boundary’s.'],
+  subType: ['found', 'Aungierstown: "an area of c. 0.9163 hectares", "110kV Gas Insulated Switchgear (GIS)" with "two transformers" (planning report, p1).'],
+};
+const CHECK_AI = {
+  itMW: ['main inputs', 'Each building takes the IT load of its phase in the main inputs. Start Campus SIN02: "180 MW IT Power. Three 60 MW data halls." (found); Pure DC: 56 MW of IT on the site, not per building.'],
+  hallMW: ['not reachable', 'The Schneider blog refused automated reading (403).'],
+  density: ['not reachable', 'The Schneider RD99 link gives "not found" (404).'],
+  shEl: ['found', 'w.media: "the electrical infrastructure serving them measured 9.6 metres" and "a further six to seven metres of mechanical infrastructure".'],
+  importRatio: ['not checked', 'No link and no search made.'],
+  coolRatio: ['not reachable', 'The Schneider blog refused automated reading (403).'],
+  hrMW: ['not reachable', 'The Supermicro data sheet refused automated reading.'],
+  hrL: ['not reachable', 'The Supermicro data sheet refused automated reading.'],
+  hrW: ['not reachable', 'The Supermicro data sheet refused automated reading.'],
+  hrH: ['not reachable', 'The Supermicro data sheet refused automated reading.'],
+};
+// The project's labels (brief §18; the same words as `LABEL` and `LABEL_SOURCED` in defaults.js, written out because
+// this module imports nothing).
+export const BUILDING_PROJECT_LABEL = {
+  checked: 'sourced — not independently checked',
+  indicative: 'indicative — unverified',
+  judgement: 'judgement',
+};
+
+// A default's full record: the artifact's label, reason and link, the source check, and the project's label. A
+// sourced or calculated default whose figure was found at its link on the day is "sourced — not independently
+// checked" (the owner has not approved it yet, so no approval date); every other sourced, calculated or example value
+// stays "indicative — unverified"; inference and judgement are "judgement" with the artifact's reason. Never
+// presented as verified.
+export function buildingRecord(key, preset = 'cloud') {
+  const src = buildingSource(key, preset);
+  const c = (preset === 'ai' && CHECK_AI[key]) || CHECK[key] || (src.url ? ['not checked', 'Not looked at by the check.'] : ['not checked', '']);
+  const [result, found, foundUrl] = c;
+  const project = src.kind === 'I' || src.kind === 'J' ? BUILDING_PROJECT_LABEL.judgement
+    : (src.kind === 'S' || src.kind === 'C') && result === 'found' ? BUILDING_PROJECT_LABEL.checked
+      : BUILDING_PROJECT_LABEL.indicative;
+  return { ...src, url: src.url || foundUrl || null, check: { result, found, date: BUILDING_CHECK_DATE, report: BUILDING_CHECK_REPORT }, project };
+}
+
 // The artifact's number formats (en-GB grouping): whole, one decimal, two decimals.
 const f0 = (n) => Math.round(n).toLocaleString('en-GB');
 const f1 = (n) => (Math.round(n * 10) / 10).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -389,8 +466,10 @@ export function computeBlock(P) {
 // round them, the setback outside, then the site allowances. One building per phase, capped at the block's IT load:
 // the campus splits into equal buildings, each worked out with the same rules. Every grid and both substation
 // positions are tried; the one needing the least land wins, with a penalty for long thin sites (ratio over 2.5).
-export function computeCampus(P, block) {
-  const n = Math.max(1, Math.ceil(P.campusMW / P.itMW - 1e-9)), mwEach = P.campusMW / n;
+// nBuildings (the Site tab, OPEN-QUESTIONS 297): the number of buildings from the main inputs' phases, in place of the
+// artifact's split by the block's IT load; the campus IT is still shared equally between them.
+export function computeCampus(P, block, nBuildings = null) {
+  const n = nBuildings > 0 ? Math.round(nBuildings) : Math.max(1, Math.ceil(P.campusMW / P.itMW - 1e-9)), mwEach = P.campusMW / n;
   const unit = Math.abs(mwEach - P.itMW) > 1e-6 ? computeBlock({ ...P, itMW: mwEach }) : (block || computeBlock(P));
   const N = unit, gap = P.blockGap, Lc = N.block.lengthM, Wc = N.block.widthM;
   const mva = P.campusMW * P.importRatio, sub = substationArea(P.subType, String(P.subKV), mva), Asub = sub.ha * 1e4;

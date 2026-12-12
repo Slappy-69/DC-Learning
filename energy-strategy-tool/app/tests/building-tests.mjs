@@ -13,7 +13,13 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import {
   BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND, BUILDING_NOT_VERIFIED, buildingPreset, buildingSource, buildingInputLabels,
   prepareBuildingInputs, substationArea, computeBlock, computeCampus, buildingChecks, buildingBlock,
+  buildingRecord, BUILDING_PROJECT_LABEL,
 } from '../src/engine/building.js';
+import { designerModel, siteDesignOf, FROM_MAIN } from '../src/components/site/designerModel.js';
+import { referenceT1, normalizeInputs, buildDefaultInputs } from '../src/engine/defaults.js';
+import { computeKeyOf } from '../src/runState.js';
+import { hashInputs } from '../src/engine/runlog.js';
+import { studyFile, readStudyFile } from '../src/engine/study.js';
 
 const f0 = (n) => Math.round(n).toLocaleString('en-GB');
 const f1 = (n) => (Math.round(n * 10) / 10).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -349,26 +355,89 @@ export async function buildingTests(test) {
     return '55 inputs; cloud 19 sourced, 4 calculated, 12 inference, 16 judgement, 4 your input; AI 18, 4, 15, 14, 4; none verified';
   });
 
-  await test('109. Building block (artifact port): not wired in — no other file imports it, it imports nothing and makes no network call, and the built page does not carry it', () => {
+  // Work package 43 (2026-12-10): the Site tab's building designer reads the module, for space planning only
+  // (OPEN-QUESTIONS 296). Before it, nothing imported the module and the built page did not carry it.
+  await test('109. Building block (artifact port): only the Site tab\'s building designer reads it (components/site/); no engine file, report, worker or run does; it imports nothing and makes no network call; the worker that runs the model does not carry it', () => {
     const srcDir = new URL('../src/', import.meta.url);
     const files = readdirSync(srcDir, { recursive: true }).map(String).filter((f) => /\.(m?js|jsx)$/.test(f));
-    const importers = files.filter((f) => !/engine[\\/]building\.js$/.test(f)).filter((f) => {
+    const reads = (f, mod) => {
       const t = readFileSync(new URL(f.replace(/\\/g, '/'), srcDir), 'utf8');
-      return /from\s+['"][^'"]*\/building(\.js)?['"]/.test(t) || /import\(\s*['"][^'"]*\/building(\.js)?['"]/.test(t);
-    });
-    assert.deepEqual(importers, [], 'no file imports engine/building.js');
+      return new RegExp(`from\\s+['"][^'"]*\\/${mod}(\\.jsx?)?['"]`).test(t) || new RegExp(`import\\(\\s*['"][^'"]*\\/${mod}(\\.jsx?)?['"]`).test(t);
+    };
+    const importers = files.filter((f) => !/engine[\\/]building\.js$/.test(f)).filter((f) => reads(f, 'building')).map((f) => f.replace(/\\/g, '/')).sort();
+    assert.deepEqual(importers, ['components/site/BuildingDesigner.jsx', 'components/site/designerModel.js'], 'only the building designer imports engine/building.js');
+    const designerReaders = files.filter((f) => reads(f, 'designerModel') || reads(f, 'BuildingDesigner')).map((f) => f.replace(/\\/g, '/')).sort();
+    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx'], 'only the Site tab shows the designer');
     const own = readFileSync(new URL('engine/building.js', srcDir), 'utf8');
     assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'building.js imports nothing');
     for (const bad of [/\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /\bimport\s*\(/, /\brequire\s*\(/, /navigator\./, /document\./, /window\./]) {
       assert.ok(!bad.test(own), `building.js has no ${bad}`);
     }
-    const dist = new URL('../dist/energy-tool-single-file.html', import.meta.url);
+    const worker = new URL('../dist/worker.js', import.meta.url);
     let built = 'not built';
-    if (existsSync(dist)) {
-      const html = readFileSync(dist, 'utf8');
-      assert.ok(!html.includes('a6fe145d-6c43-4ee1-a558-a231d83b1cc6') && !html.includes('Data centre building block layout'), 'the built page does not carry the module');
-      built = 'the built page does not carry it';
+    if (existsSync(worker)) {
+      const w = readFileSync(worker, 'utf8');
+      assert.ok(!w.includes('a6fe145d-6c43-4ee1-a558-a231d83b1cc6') && !w.includes('Data centre building block layout'), 'the worker that runs the model does not carry the module');
+      const html = readFileSync(new URL('../dist/energy-tool-single-file.html', import.meta.url), 'utf8');
+      assert.ok(html.includes('Roof plant and screens above the parapet') && !w.includes('Roof plant and screens above the parapet'), 'the page carries the designer; the worker does not');
+      built = 'the page carries it for the Site tab; the worker does not';
     }
-    return `${files.length} source files checked; none imports building.js; ${built}`;
+    return `${files.length} source files checked; read by ${importers.join(' and ')} only; ${built}`;
+  });
+
+  await test('110. The Site tab\'s building designer (work package 43, OPEN-QUESTIONS 291 to 297): one building per phase of the main inputs, the campus IT and the site area from the main inputs; one type for the campus; the source check on every default with the project\'s labels; a campus too big for the site is drawn in full and flagged; the design needs no run and changes no input hash; saved and reopened with a study', () => {
+    const t1 = referenceT1('2027-01');
+    const n1 = normalizeInputs(t1);
+    // Space planning only: left out of the run's inputs, its key and its hash.
+    assert.ok(!('siteDesign' in n1) && t1.siteDesign && t1.siteDesign.type === 'cloud', 'normalizeInputs leaves the design out');
+    const changed = { ...t1, siteDesign: { type: 'ai', values: { storeys: 3 } } };
+    assert.equal(computeKeyOf(changed), computeKeyOf(t1), 'a design change needs no run');
+    assert.equal(hashInputs(normalizeInputs(changed)), hashInputs(n1), 'a design change leaves the input hash');
+    // T1: four phases of 25 MW give four buildings; the artifact's own campus for 100 MW is also four of 25 MW.
+    const cloud = designerModel(n1, siteDesignOf(t1), null);
+    assert.ok(cloud.ok && cloud.main.buildings.length === 4 && cloud.main.campusMW === 100 && cloud.main.siteHa === 15);
+    const art = buildingBlock({}, 'cloud');
+    assert.equal(cloud.campus.buildings, art.campus.buildings);
+    assert.ok(Math.abs(cloud.campus.siteM2 - art.campus.siteM2) < 1e-6, `campus ${cloud.campus.siteM2} against the artifact's ${art.campus.siteM2}`);
+    assert.equal(cloud.checks[0].key, 'site-fits');
+    // The main inputs set the buildings: three phases of 40 MW, then unequal phases (a note), then a small site (a flag).
+    const three = { ...t1, load: { ...t1.load, itMW: 120, phases: [12, 24, 36].map((m, i) => ({ itMW: 40, date: t1.load.phases[i].date })) } };
+    const m3 = designerModel(normalizeInputs(three), siteDesignOf(three), null);
+    assert.ok(m3.ok && m3.campus.buildings === 3 && Math.abs(m3.campus.mwEach - 40) < 1e-9 && Math.abs(m3.block.itMW - 40) < 1e-9);
+    const uneven = { ...t1, load: { ...t1.load, itMW: 100, phases: [20, 30, 50].map((mw, i) => ({ itMW: mw, date: t1.load.phases[i].date })) } };
+    const mu = designerModel(normalizeInputs(uneven), siteDesignOf(uneven), null);
+    assert.ok(mu.ok && mu.campus.buildings === 3 && mu.checks.some((c) => c.key === 'phases-differ' && c.level === 'note'));
+    const small = designerModel(n1, siteDesignOf(t1), 5);
+    assert.ok(small.ok && small.campus.buildings === 4 && small.checks[0].key === 'site-short' && small.checks[0].level === 'caution', 'a campus that does not fit is drawn in full and flagged');
+    // One type for the campus; the engineer's values (never the main inputs' three).
+    const ai = designerModel(n1, siteDesignOf({ siteDesign: { type: 'ai', values: { storeys: 3, itMW: 999, campusMW: 5 } } }), null);
+    assert.ok(ai.ok && ai.type === 'ai' && ai.P.storeys === 3 && ai.P.itMW === 25 && ai.P.campusMW === 100 && ai.changed === 1, 'the main inputs\' values cannot be entered in the designer');
+    assert.ok(ai.checks.some((c) => c.key === 'changed'));
+    const bad = designerModel(n1, siteDesignOf({ siteDesign: { type: 'cloud', values: { density: 99 } } }), null);
+    assert.ok(!bad.ok && bad.errors.density && bad.records.find((r) => r.input.key === 'density').value === BUILDING_PRESETS.cloud.density);
+    // The source check (OPEN-QUESTIONS 294): every default has the project's label and a check result.
+    const results = new Set(['found', 'partly', 'different', 'not reachable', 'not checked', 'main inputs']);
+    const tally = {};
+    for (const type of ['cloud', 'ai']) {
+      for (const p of BUILDING_INPUTS) {
+        const r = buildingRecord(p.key, type);
+        assert.ok(Object.values(BUILDING_PROJECT_LABEL).includes(r.project), `${type} ${p.key}: label ${r.project}`);
+        assert.ok(results.has(r.check.result) && r.check.date === '2026-12-10', `${type} ${p.key}: check ${r.check.result}`);
+        if (r.kind === 'I' || r.kind === 'J') assert.equal(r.project, 'judgement');
+        if (r.project === BUILDING_PROJECT_LABEL.checked) assert.ok(r.check.result === 'found' && /^https:\/\//.test(r.url || '') && (r.kind === 'S' || r.kind === 'C'), `${type} ${p.key}: sourced needs a link where it was found`);
+        if (FROM_MAIN.includes(p.key)) assert.equal(r.check.result, 'main inputs');
+        assert.equal(r.verified, false);
+        tally[`${type} ${r.project}`] = (tally[`${type} ${r.project}`] || 0) + 1;
+      }
+    }
+    // Saved and reopened with a study; a study saved before the package opens with the cloud preset and no notice.
+    const file = studyFile(changed, null, { savedAt: new Date('2026-12-10T12:00:00Z') });
+    const back = readStudyFile(JSON.stringify(file));
+    assert.ok(back.ok && back.inputs.siteDesign.type === 'ai' && back.inputs.siteDesign.values.storeys === 3, 'the design is kept in a study');
+    const old = JSON.parse(JSON.stringify(file)); delete old.inputs.siteDesign;
+    const back2 = readStudyFile(JSON.stringify(old));
+    assert.ok(back2.ok && back2.inputs.siteDesign.type === 'cloud' && Object.keys(back2.inputs.siteDesign.values).length === 0 && !back2.added.some((a) => /siteDesign/.test(a)), 'an older study opens with the cloud preset');
+    assert.ok(buildDefaultInputs().siteDesign.type === 'cloud');
+    return `T1: ${cloud.campus.buildings} buildings of ${cloud.campus.mwEach} MW, ${(cloud.campus.siteM2 / 1e4).toFixed(2)} ha (the artifact's ${(art.campus.siteM2 / 1e4).toFixed(2)}); 3 × 40 MW; uneven phases noted; 5 ha site flagged with all 4 drawn; labels ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}; no run needed and the hash unchanged; kept in a study`;
   });
 }

@@ -126,6 +126,12 @@ export function readStudyFile(text) {
     const j = added.indexOf('equipment'); if (j >= 0) added.splice(j, 1);
     before36 = off;
   }
+  // Saved before work package 43 (no building design): the cloud preset, without a notice (it changes no result).
+  // A damaged design takes the default.
+  { const j = added.indexOf('siteDesign'); if (j >= 0) added.splice(j, 1); }
+  if (!isObj(inputs.siteDesign) || !isObj(inputs.siteDesign.values)) inputs.siteDesign = { type: inputs.siteDesign && inputs.siteDesign.type === 'ai' ? 'ai' : 'cloud', values: {} };
+  if (inputs.siteDesign.type !== 'ai') inputs.siteDesign.type = 'cloud';
+  for (const k of ['siteDesign.type', 'siteDesign.values']) { const j = added.indexOf(k); if (j >= 0) added.splice(j, 1); }
   const savedChoices = isObj(f.inputs.choices) ? f.inputs.choices : {};
   for (const k of Object.keys(savedChoices)) if (!(k in def.choices)) dropped.push(`choices.${k}`);
   inputs.choices = { ...def.choices, ...Object.fromEntries(Object.entries(savedChoices).filter(([k]) => k in def.choices)) };

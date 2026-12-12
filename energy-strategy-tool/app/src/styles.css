@@ -1514,3 +1514,55 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .eq-sugg-h { margin: 0 0 var(--sp-1); font-size: var(--fs-body); }
 .eq-sugg-table { width: 100%; }
 .eq-sugg-table th[scope="row"] { font-weight: 600; text-align: left; }
+
+/* Work package 43: the Site tab's building designer (components/site/BuildingDesigner.jsx). Space planning only. */
+.site-views { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.bd-intro { margin: 4px 0 8px; }
+.bd-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 1100px) { .bd-columns { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); align-items: start; } }
+.bd-inputs { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 8px 10px; }
+.bd-type { border: 0; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.bd-type legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.bd-confirm { border: 1px solid var(--warn); background: var(--warn-bg); border-radius: var(--radius); padding: 6px 8px; margin: 6px 0; }
+.bd-confirm p { margin: 0 0 6px; }
+.bd-group { border-top: 1px solid var(--line); padding: 4px 0; }
+.bd-group > summary { cursor: pointer; padding: 4px 0; min-height: 28px; }
+.bd-g { font-weight: 600; }
+.bd-field { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; gap: 2px 8px; align-items: center; padding: 5px 0; border-bottom: 1px dotted var(--line); }
+.bd-field > .bd-label { grid-column: 1; }
+.bd-field > input, .bd-field > select { grid-column: 2; min-height: 30px; width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 6px; }
+.bd-field > .bd-lbl, .bd-field > .flag-text, .bd-field > .bd-src, .bd-field > .small { grid-column: 1 / -1; }
+.bd-field.bd-main { grid-template-columns: minmax(0, 1fr) auto; }
+.bd-field.bd-main .bd-value { font-weight: 600; text-align: right; }
+.bd-field.bd-eng > input, .bd-field.bd-eng > select { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bd-field.bd-err > input { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.bd-src > summary { cursor: pointer; font-size: 12px; color: var(--ink-2); }
+.bd-src p { margin: 2px 0; font-size: 12px; overflow-wrap: anywhere; }
+.bd-main h3 { margin-top: 0; }
+.bd-tiles { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; }
+.bd-drawings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 1400px) { .bd-drawings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bd-drawings figure, .bd-campus { margin: 0; }
+.bd-svg { display: block; width: 100%; height: auto; max-height: 460px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.bd-3d-ctl { margin-bottom: 6px; }
+.bd-table { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: 13px; }
+.bd-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
+.bd-table th, .bd-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.bd-table th[scope="row"] { font-weight: normal; text-align: left; }
+.bd-table thead th { text-align: left; color: var(--ink-2); font-weight: 600; }
+.bd-table .num { text-align: right; white-space: nowrap; }
+.bd-table tfoot th, .bd-table tfoot td { font-weight: 600; }
+.bd-checks { margin: 0 0 6px; }
+.bd-check { padding: 3px 0; }
+.bd-mark { display: inline-block; width: 1.1em; font-weight: 700; }
+.bd-ok .bd-mark { color: var(--good, var(--ink)); }
+.bd-caution .bd-mark { color: var(--warn); }
+.bd-note .bd-mark { color: var(--ink-3); }
+.bd-kv-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 18px; }
+@media (min-width: 1200px) { .bd-kv-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bd-kv-grid h4 { margin: 10px 0 4px; }
+.bd-kv { margin: 0; }
+.bd-kv > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 8px; padding: 2px 0; border-bottom: 1px dotted var(--line); }
+.bd-kv dt { color: var(--ink-2); }
+.bd-kv dd { margin: 0; }
+.bd-errors { border: 1px solid var(--bad); background: var(--bad-bg); border-radius: var(--radius); padding: 6px 10px; }
