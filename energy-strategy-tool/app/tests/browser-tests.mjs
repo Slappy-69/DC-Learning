@@ -2474,6 +2474,54 @@ await check('B55. The Site tab\'s building designer (work package 43): the Site 
   return out.join('\n      ');
 });
 
+await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 runs with the search by default; the options table tags a size the search found "sized by search", with what changed on hover, and its detail says what the search did and that the menu stays as the cross-check; the run notes say what the search did; the run settings show "How options are sized" on the search and the count limit 2,000 ("a setting to be tuned"); "Menu sizes only" and a run give the menu alone, with no tag and a note that the search is off; axe light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    try {
+      await optionsTab(page).click();
+      const row = page.locator('table.rank-table tbody tr[data-row-id]', { has: page.locator('.rl-tag-search') }).first();
+      await row.waitFor({ timeout: 30000 });
+      const title = await row.locator('.rl-tag-search').getAttribute('title');
+      ok(/^Sized by the search: battery /.test(title || ''), `tag title: ${title}`);
+      await row.locator('.row-btn').scrollIntoViewIfNeeded();
+      await row.locator('.row-btn').click();
+      await page.waitForSelector('.od-panel section.detail h3');
+      const para = (await page.locator('.od-panel .od-search').innerText()).replace(/\s+/g, ' ');
+      ok(/^Sized by the search\. It started from the menu.s best size of this technology mix \(now #\d+/.test(para) && /Changed: battery/.test(para) && /cross-check/.test(para), `detail: ${para.slice(0, 220)}`);
+      const ax = await runAxe(page, `Option detail of a size found by the search (${colorScheme})`);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('.od-panel'));
+      const bad = ax.skipped ? [] : serious(ax).map((v) => `${ax.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target})`);
+      ok(bad.length === 0, bad.join(' | '));
+      let menu = '';
+      if (colorScheme === 'light') {
+        const notes = () => page.evaluate(() => [...document.querySelectorAll('ul.run-flags li')].map((li) => li.textContent.replace(/\s+/g, ' ')).find((t) => /Sizing search/.test(t)) || '');
+        const n1 = await notes();
+        ok(/Sizing search: [\d,]+ sizes tried for the best [\d,]+ of [\d,]+ technology mixes/.test(n1) && /a setting to be tuned/.test(n1), `run note: ${n1.slice(0, 200)}`);
+        const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Run and dispatch settings' }) });
+        ok(/sizing search, 2,000 sizes/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not name the search');
+        await sec.locator('summary').first().click();
+        const sel = page.getByLabel(/^How options are sized/);
+        ok(await sel.inputValue() === 'search', 'the search is not the default');
+        const cnt = await page.getByLabel(/^Search count limit \(a setting to be tuned\)/).inputValue();
+        ok(/^2,?000$/.test(cnt), `the count limit is ${cnt}, not 2,000`);
+        const tagged = await page.locator('table.rank-table .rl-tag-search').count();
+        await waitRunAfter(page, async () => { await sel.selectOption('menu'); });
+        const after = await page.locator('table.rank-table .rl-tag-search').count();
+        const n2 = await notes();
+        ok(after === 0 && /Sizing search off/.test(n2), `menu sizes only: ${after} tags; note "${n2.slice(0, 120)}"`);
+        ok(/menu sizes only/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not say menu sizes only');
+        ok(await page.getByLabel(/^Search count limit/).count() === 0, 'the count limit is shown with the search off');
+        menu = `; run notes: "${n1.slice(0, 90)}…"; menu sizes only: ${tagged} tags on the page → ${after}`;
+      }
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: tag "${(title || '').slice(0, 90)}"; detail "${para.slice(0, 90)}…"${menu}`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;
