@@ -117,3 +117,13 @@ Report: `../verification/packaging/H1-packaging.md` (commit f797cca).
   packages 37 to 40) is on `main` (452fea5). A Claude session cannot press "Run workflow" (no GitHub sign-in), so this
   note, on branch `feature/windows-build-2026-12-09` (`main` plus this note only), starts the "Desktop builds"
   workflow, as the rebuild of 2026-10-30 did. The program built from it is `main` at 452fea5.
+
+## Windows build of 2026-12-12: version 1.0
+
+- The coordinating session passed on the owner's wish for the program at version 1.0, built on
+  `feature/packages-36-42` (work packages 36 and 41 to 44; not merged into `main`). The program's version comes from
+  the built page's `program-version` tag (1.0.0; `lib/common.mjs` `programVersionFromHtml`, `desktop/stage.mjs`), so
+  the Windows files are named `Concept-Energy-Optioneering-1.0.0-win32-x64.zip` and the engine version (0.5.0) is kept
+  apart in `build-info.json`. "Desktop builds" run 30 (on 84fa902) built it before the sizing search (work package 44);
+  this note starts the workflow again on the branch with the sizing search, because a Claude session cannot press
+  "Run workflow". The build is an artifact on GitHub: the owner's own program folder is not replaced.
