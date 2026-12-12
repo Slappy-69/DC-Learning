@@ -22,7 +22,9 @@ jobs:
   test-and-build:
     name: Node tests, build, PWA
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to Ubuntu 26 from 2026-10-19
-    timeout-minutes: 45
+    # 90 (was 45, 2026-12-12): with work package 36 the T1 example has 10,710 options (6,170 before), and the job on
+    # 456cee5 (CI run 48522808955) was stopped at 45 minutes inside the browser tests (Node suite 11 min, PWA 3.5 min).
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: energy-strategy-tool/app
