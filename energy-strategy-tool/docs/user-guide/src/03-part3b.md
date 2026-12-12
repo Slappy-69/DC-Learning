@@ -384,6 +384,25 @@ The table fills in as it runs, every ten samples, and the page stays usable. 300
 
 How the layout works is in chapter 36.
 
+## The building designer (built 10 December 2026, Beta, not merged)
+
+::: {.callout .built}
+**Built (10 December 2026, work package 43, on `feature/packages-36-42`; not merged).** The owner's artifact "Data centre building block" now designs the buildings in the Site tab, for **space planning only**: it changes no cost, score, rank or PDF page, and changing it needs no run (OPEN-QUESTIONS 296). Like the rest of the Site tab it is Beta, hidden until the Site tab is turned on.
+:::
+
+The Site tab has five views, chosen with the buttons under its heading. **Campus layout** is the first and is the tab as before: the run's own site layout, which still sets the land for ground solar and the site-fit statuses. The other four are the building designer:
+
+- **Building**: one building drawn in 3D (turn it and zoom with the buttons) and as a plan to scale, north up, with the halls, the electrical and mechanical galleries, the offices at the west end, the generator yard, the heat rejection units and the flues. The 3D view is drawn by the tool itself, so nothing is loaded from the internet.
+- **Area schedule**: the block (building, yards, parking, corners), the floor inside the building (white space, galleries, offices) and the campus land (buildings, yards, gaps, substation, loop road and fence, setback and landscape, drainage and corridors), each in m², m² per MW of IT and as a share; then the campus drawn as the artifact arranges it.
+- **Plant and checks**: the checks first (✓ inside the published range, ▲ a caution, · a note), then the generators, heat rejection, fuel and the substation. Every check is a flag, never a limit: a campus that needs more land than the site has is drawn in full and flagged.
+- **Compare with today's tool**: the building design's figures beside the tool's own rules.
+
+**One type for the campus** (OPEN-QUESTIONS 293): cloud (air-cooled) or AI (liquid-cooled), chosen at the top of the designer's inputs. Changing the type after changing values asks first, because the new type's preset replaces them.
+
+**From the main inputs** (OPEN-QUESTIONS 292 and 297): the IT load, the campus load and the site area are not entered again. Each phase of "Load and phasing" is one building; the campus IT load is their sum. The artifact repeats one block, so when the phases differ the campus is drawn as that many equal buildings of the average IT load, with a note.
+
+**The inputs** sit in six groups, each closed at first with its main values on the closed line. A value you change is marked "Your value" with the preset beside it; "Use the preset values" clears them. Each input's **Source** shows the project's label, the artifact's label and reason, the link, and what the source check of 10 December 2026 found at the link (OPEN-QUESTIONS 294; `verification/site-tab-43/H1-source-check.md`). Of the cloud preset's 55 defaults, 8 are "sourced — not independently checked" (the figure was found at its link), 19 "indicative — unverified" (six links no longer work or refuse automated reading) and 28 "judgement"; of the AI preset's, 4, 22 and 29.
+
 # 29. Export: PDF report and run log {#ch29}
 
 ## Study files (built 24 October 2026)

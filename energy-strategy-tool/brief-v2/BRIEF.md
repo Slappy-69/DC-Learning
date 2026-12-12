@@ -652,6 +652,7 @@ Iteration with sizing: "fill residual" solar sizing is computed after the other 
 - 2D plan with layers: boundary, setbacks, exclusions, blocks (energy-source colour system), clearance rings, flags, dimensions on hover.
 - 2.5D massing (optional): extruded blocks with height labels, the height-limit plane shown as a translucent surface, simple sun position for the analysed location (for orientation only, not shading analysis).
 - Small-multiple plans: thumbnails of pinned or top options side by side at the same scale.
+- **The building designer (owner, 2026-12-08, OPEN-QUESTIONS 291 to 297; as built 2026-12-10, work package 43, not merged):** the owner's artifact "Data centre building block" designs the buildings in the Site tab, for space planning only: it changes no cost, score, rank or PDF page and needs no run (row 296). One building type for the campus, cloud or AI (row 293); the IT load, the campus load and the site area come from the main inputs, one building per phase (rows 292, 297). Views: the building in 3D (drawn by the tool, no 3D library) and in plan, the area schedule with the designer's campus, the plant and checks (flags only), and the comparison with today's tool; "Campus layout" (the run's site layout) stays the first view and still sets the land for ground solar. Every default was checked against its source before the build (row 294; `verification/site-tab-43/H1-source-check.md`).
 
 ---
 
