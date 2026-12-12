@@ -1662,16 +1662,18 @@ await check('B44. Realism rebuild (owner 2026-11-11, OPEN-QUESTIONS 247 to 254):
       const cards = page.locator('.top5-card');
       const n = await cards.count();
       ok(n >= 3 && n <= 5, `${n} cards`);
-      let late = 0, kinds = 0;
+      let late = 0, kinds = 0, steps = 0;
       for (let k = 0; k < n; k++) {
         const c = cards.nth(k);
         ok(await c.locator('.badge-tier').count() >= 1, `card ${k + 1}: no tier badge`);
         const lb = (await c.locator('.late-block').innerText()).replace(/\s+/g, ' ');
         ok(/On plan|Late · up to \d+ months?|Not built: building/.test(lb), `card ${k + 1}: ${lb.slice(0, 80)}`);
         if (/Late · /.test(lb)) { late++; ok(/Building \d+ starts \d+ months? late, in \d{4}-\d{2} \(planned \d{4}-\d{2}\): \S/.test(lb), `card ${k + 1}, late start in words: ${lb.slice(0, 160)}`); }
-        if (await c.locator('.tc-kind').count()) { kinds++; ok(/Step down|Stands on its own/.test(await c.locator('.tc-kind').innerText()), `card ${k + 1}: kind`); }
+        if (await c.locator('.tc-kind').count()) { kinds++; const kt = await c.locator('.tc-kind').innerText(); ok(/Step down|Stands on its own/.test(kt), `card ${k + 1}: kind`); if (/Step down/.test(kt)) steps++; }
       }
-      ok(kinds >= 1, 'T1 has a step-down card (three buildings on the grid alone)');
+      // Work package 41, part 2 (known issue 53, OPEN-QUESTIONS 288 (a), 2026-12-09): a step-down card is shown only when
+      // its plant powers more IT than the grid alone. T1's step-down was three buildings on the grid alone, so it has none.
+      ok(steps === 0, `T1 shows ${steps} step-down card(s); decision 288 (a) leaves out a step-down that powers no more IT than the grid alone`);
       await cards.nth(0).locator('.tc-name').click();
       // Work package 38: the detail opens as a panel; the building dates are under "Programme", one click away.
       await page.locator('.od-panel .od-nav').getByRole('button', { name: 'Programme', exact: true }).click();
