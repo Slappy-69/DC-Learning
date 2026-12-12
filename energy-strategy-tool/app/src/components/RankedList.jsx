@@ -23,6 +23,14 @@ const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
 // words on hover and for screen readers; a fact that is true of every row on the page is said once above the table.
 
 // Re-renders when the viewport crosses the query (the same helper as App.jsx).
+// Work package 44: what the sizing search did for an option, in one line (the tag's tooltip and its screen-reader text).
+export function searchTitle(o) {
+  const s = o.search;
+  if (!s) return '';
+  const ch = (s.changes || []).map((c) => `${c.what.toLowerCase()} ${c.from} → ${c.to}`).join('; ');
+  return `Sized by the search${ch ? `: ${ch}` : ''}; the menu's size of this mix stays in the list`;
+}
+
 function useMediaQuery(q) {
   const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false);
   const [m, setM] = useState(get);
@@ -389,11 +397,13 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
             <span className="rl-strategy">{strategy}</span>{variant ? <><span className="rl-sep"> · </span><span className="rl-variant">{variant}</span></> : null}
           </button>
           {/* The tags and the late start share one line under the name (work package 36: twelve rows within a screen). */}
-          {o.archetype || same || dom || lateWords ? (
+          {o.archetype || o.search || same || dom || lateWords ? (
             <span className="rl-sub">
-              {o.archetype || same || dom ? (
+              {o.archetype || o.search || same || dom ? (
                 <span className="rl-tags">
                   {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
+                  {/* Work package 44: a size found by the sizing search, with the menu option it started from. */}
+                  {o.search ? <span className="rl-tag rl-tag-search" title={searchTitle(o)}>sized by search<span className="sr-only">: {searchTitle(o)}</span></span> : null}
                   {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
                   {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
                 </span>
@@ -422,6 +432,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
           <div className="row-tags">
             {realism ? <><TierBadge o={o} /> <ItBadge o={o} /></> : null}
             {o.archetype ? <span className="badge badge-arch">{o.archetype} {o.archetypeName}</span> : null}
+            {o.search ? <span className="badge badge-arch badge-search" title={searchTitle(o)}>Sized by the search</span> : null}
             {sameAs.has(o.id) ? <span className="badge badge-arch" title="Every figure equals a better-ranked option's: the choices that differ change no number">Same results as #{sameAs.get(o.id).rank}</span> : null}
             {o.dominatedBy ? (() => { const d = nameById.get(o.dominatedBy); const t = `Dominated by #${d?.rank} ${d?.name}`; return <span className="badge badge-dom" title={t}>{t}</span>; })() : null}
           </div>

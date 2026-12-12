@@ -21,6 +21,7 @@ import { permanentShortfallCoolings, shortfallAnalysis } from './adequacy.js';
 import { COOLING_ID } from './defaults.js';
 import { buildContext } from './context.js';
 import { triggerSet } from './triggers.js';
+import { bessOf, MENU_BESS } from './sizeparts.js';
 
 // Trigger event hours for the inputs (rule j), once per inputs object.
 const TRIG = new WeakMap();
@@ -210,13 +211,17 @@ export function canonical(v) {
   const out = {};
   const m = { ...v };
   for (const id of IDS) { const x = isNA(id, m) ? NA : v[id]; out[id] = x; m[id] = x; }
+  // The solar and wind shares the sizing search found (work package 44, sizeparts.js) travel with the choices.
+  if (typeof v.SZ === 'string' && v.SZ) out.SZ = v.SZ;
   return out;
 }
 
 // C21 (work package 19) is left out of the key while it is None or n/a, so option keys and ids of studies without a
-// takeover are unchanged from before.
+// takeover are unchanged from before. The search's solar and wind shares (SZ, work package 44) are added only when
+// present, so menu options keep their keys and ids.
 export function choiceKey(v) {
-  return IDS.filter((id) => !((id === 'C21' || id === 'C22' || id === 'C23') && (v[id] === 'none' || v[id] === NA || v[id] === undefined))).map((id) => `${id}=${v[id]}`).join('|');
+  const k = IDS.filter((id) => !((id === 'C21' || id === 'C22' || id === 'C23') && (v[id] === 'none' || v[id] === NA || v[id] === undefined))).map((id) => `${id}=${v[id]}`).join('|');
+  return typeof v.SZ === 'string' && v.SZ ? `${k}|SZ=${v.SZ}` : k;
 }
 
 function firstFailingRule(v, inputs) {
@@ -599,6 +604,8 @@ export function optionName(v, s) {
   if (s && s.windMW > 0) parts.push(`Wind ${s.windMW.toFixed(0)} MW`);
   if (v.C12 === 'shortfall') { if (!(s && s.energise && !(s.shortfallBess && s.shortfallBess.mw > 0))) parts.push('BESS for the shortfall'); }
   else if (v.C12 === 'trigger') parts.push('BESS for the trigger hours');
+  // A battery size found by the sizing search (work package 44) is named with its power share too.
+  else if (v.C12 !== 'none' && !MENU_BESS.includes(v.C12) && bessOf(v.C12)) parts.push(`BESS ${bessOf(v.C12).h} h at ${bessOf(v.C12).pct} %`);
   else if (v.C12 !== 'none') parts.push(`BESS ${v.C12.slice(0, 2).replace('h', ' h')}`);
   if (v.C13 !== 'none') parts.push(`PPA ${choiceLabel('C13', v.C13).toLowerCase()} ${v.C14} %`);
   if (v.C22 === 'replace') parts.push('new standby gensets when the plant stops');

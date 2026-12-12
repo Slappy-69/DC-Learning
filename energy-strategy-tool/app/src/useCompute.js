@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   runModelSteps, mergeRuns, startPooledRun, normalizeInputs, hashInputs, verifySteps, refreshAdequacyFlag,
   createProgressTracker, mergeLogs, nowAbs, lightenRun, lightTransferable, partOwners, detailAsks, applyDetail, DETAIL_KEEP,
+  searchMergedSteps, appendLogEvents,
 } from './engine/index.js';
 
 function poolSize() {
@@ -193,7 +194,8 @@ export function useCompute(inputs, computeKey, tag = null) {
               stopWatchdog();
               try {
                 // Scoring and ranking events reach the panel through coord.log's onEvent.
-                const run = mergeRuns(parts, inputs, { log: coord.log });
+                // Work package 44: the sizing search runs after the merge, in time slices on this thread (below).
+                const run = mergeRuns(parts, inputs, { log: coord.log, search: false });
                 // Work package 23: each light option's worker, for the detail of the best options (none unless the parts are light).
                 const owner = partOwners(parts);
                 parts.length = 0; // let the slices go
@@ -225,26 +227,48 @@ export function useCompute(inputs, computeKey, tag = null) {
                   }
                   if (!pending.size) complete();
                 };
-                if (normalizeInputs(inputs).settings.screeningModel !== 'repDays') { finish(); return; }
-                // Screening tier (work package 8): verify the best options with the full year on this thread, in slices.
-                const vit = verifySteps(run, inputs, { slim: true });
-                const vstep = () => {
+                // Work package 44: the sizing search over the ranked menu, in time slices (the page stays live and the
+                // progress panel shows each mix searched), then the screening tier or the detail request.
+                const afterSearch = () => {
+                  if (normalizeInputs(inputs).settings.screeningModel !== 'repDays') { finish(); return; }
+                  // Screening tier (work package 8): verify the best options with the full year on this thread, in slices.
+                  const vit = verifySteps(run, inputs, { slim: true });
+                  const vstep = () => {
+                    if (id !== reqRef.current) return;
+                    try {
+                      const until = performance.now() + SLICE_MS;
+                      let r = vit.next();
+                      while (!r.done && performance.now() < until) r = vit.next();
+                      if (!r.done) { setState((s) => ({ ...s, notice: `Verifying the best options with the full-year model: ${r.value.done} of ${r.value.total}` })); setTimeout(vstep, 0); return; }
+                      refreshAdequacyFlag(run);
+                      setState((s) => ({ ...s, notice: null }));
+                      finish();
+                    } catch (err) {
+                      workers.forEach((x) => x.terminate());
+                      workersRef.current = [];
+                      setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err) }));
+                    }
+                  };
+                  setTimeout(vstep, 0);
+                };
+                const logged = coord.log.events.length;
+                const sit = searchMergedSteps(run, inputs, coord.log);
+                const sstep = () => {
                   if (id !== reqRef.current) return;
                   try {
                     const until = performance.now() + SLICE_MS;
-                    let r = vit.next();
-                    while (!r.done && performance.now() < until) r = vit.next();
-                    if (!r.done) { setState((s) => ({ ...s, notice: `Verifying the best options with the full-year model: ${r.value.done} of ${r.value.total}` })); setTimeout(vstep, 0); return; }
-                    refreshAdequacyFlag(run);
-                    setState((s) => ({ ...s, notice: null }));
-                    finish();
+                    let r = sit.next();
+                    while (!r.done && performance.now() < until) r = sit.next();
+                    if (!r.done) { setTimeout(sstep, 0); return; }
+                    run.log = appendLogEvents(run.log, coord.log.events.slice(logged));
+                    afterSearch();
                   } catch (err) {
                     workers.forEach((x) => x.terminate());
                     workersRef.current = [];
                     setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err) }));
                   }
                 };
-                setTimeout(vstep, 0);
+                setTimeout(sstep, 0);
               } catch (err) {
                 workers.forEach((x) => x.terminate());
                 workersRef.current = [];

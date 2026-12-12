@@ -30,6 +30,9 @@ export const STAGES = [
   { id: 'flags', label: 'Flags' },
   { id: 'deliverability', label: 'Deliverability' },
   { id: 'scoring-ranking', label: 'Scoring and ranking' },
+  // Work package 44 (owner's option B, OPEN-QUESTIONS 2): on the main thread, after the menu is ranked; with the menu
+  // alone (settings.sizingMethod 'menu') it starts and ends at once.
+  { id: 'sizing-search', label: 'Sizing search' },
 ];
 
 export const STAGE = Object.freeze({
@@ -46,6 +49,7 @@ export const STAGE = Object.freeze({
   flags: 'flags',
   deliverability: 'deliverability',
   scoring: 'scoring-ranking',
+  search: 'sizing-search',
 });
 
 export const STAGE_INDEX = Object.freeze(Object.fromEntries(STAGES.map((s, i) => [s.id, i])));
@@ -212,6 +216,7 @@ export function describeEvent(e) {
     if (d.cacheHits != null) s += ` · cache ${n0(d.cacheHits)} hit / ${n0(d.cacheMisses)} miss`;
     s += ` · ${d.warnings} warning${d.warnings === 1 ? '' : 's'}`;
     if (e.stage === 'scoring-ranking' && d.leader) s += ` · leader ${d.leader} (${d.leaderScore})`;
+    if (e.stage === 'sizing-search') s += d.method === 'menu' ? ' · menu sizes only (sizing search off)' : ` · ${n0(d.evaluations)} sizes tried for ${n0(d.mixesSearched)} technology mixes (count limit ${n0(d.countLimit)}) · ${n0(d.added)} options added${d.leader ? ` · leader ${d.leader} (${d.leaderScore})` : ''}`;
     if (e.stage === 'resilience' && d.statuses) s += ` · ${Object.entries(d.statuses).map(([k, v]) => `${k} ${n0(v)}`).join(', ')}`;
     if (e.stage === 'layout' && d.statuses) s += ` · ${n0(d.distinctLayouts)} distinct layouts · ${Object.entries(d.statuses).map(([k, v]) => `${k} ${n0(v)}`).join(', ')}`;
     return s;
@@ -227,6 +232,7 @@ export function describeEvent(e) {
     case 'merge': return `merged ${d.workers} worker slices · ${n0(d.options)} options · ${n0(d.distinctConfigurations)} distinct configurations, ${n0(d.duplicatedAcrossWorkers)} simulated in more than one worker`;
     case 'blocks': return `blocks built for ${n0(d.options)} options · ${n0(d.distinctLayouts)} distinct block sets (cache ${n0(d.cacheHits)} hit / ${n0(d.cacheMisses)} miss)`;
     case 'layout': return `${n0(e.count)}/${n0(e.total)} distinct layouts placed · ${n0(d.placements)} block placements, ${n0(d.searches)} searches`;
+    case 'search-mix': return `${n0(e.count)}/${n0(e.total)} sizes tried · mix ${n0(d.mixes)} (${d.mix}): ${n0(d.evals)} sizes, ${n0(d.found)} kept`;
     case 'site-fit': return `site fit for ${n0(e.count)} options · ${Object.entries(d.statuses || {}).map(([k, v]) => `${k} ${n0(v)}`).join(', ')}`;
     default: return `${n0(e.count)}/${n0(e.total)}`;
   }
@@ -266,7 +272,7 @@ export function createProgressTracker({ sources = ['main'], mainSource = 'main',
   function snapshot() {
     let warnings = 0;
     const stages = STAGES.map(({ id, label }, index) => {
-      const expected = id === STAGE.scoring ? [mainSource] : sources;
+      const expected = id === STAGE.scoring || id === STAGE.search ? [mainSource] : sources;
       const m = per[id] || {};
       let pctSum = 0, started = false, allEnded = true, w = 0, hits = null, misses = null, items = 0, total = 0;
       for (const src of expected) {

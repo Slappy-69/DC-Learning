@@ -26,7 +26,7 @@ function SiteFitSummary({ o, onShowSite }) {
     return (
       <div className="detail-site">
         <h4>Site fit <span className="beta-badge">Beta</span> <FitBadge s={f.status} /></h4>
-        <p className="small">Not laid out in the run: a large campus, and site fit does not change the ranking. The Site tab lays this option out when it shows it.</p>
+        <p className="small">{o.search ? 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off.' : 'Not laid out in the run: a large campus, and site fit does not change the ranking.'} The Site tab lays this option out when it shows it.</p>
         {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Lay out this option on the Site tab</button> : null}
       </div>
     );
@@ -214,6 +214,19 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           ? <>Dominated by #{dominator ? dominator.rank : '?'} {dominator ? dominator.name : o.dominatedBy}: equal or better on cost, carbon, time-to-power and deliverability, and better on at least one, with no worse resilience status. Still ranked and shown.</>
           : 'Not dominated on cost, carbon, time-to-power and deliverability.'}
       </p>
+      {/* Work package 44: a size found by the sizing search, against the menu's size it started from (the cross-check). */}
+      {o.search ? (() => {
+        const s = o.search;
+        const from = run && Array.isArray(run.options) ? run.options.find((x) => x.id === s.fromId) : null;
+        const nth = ['best', 'second best', 'third best'][s.place - 1] || `number ${s.place}`;
+        return (
+          <p className="small od-search">
+            <strong>Sized by the search.</strong> It started from the menu’s best size of this technology mix{from ? ` (now #${from.rank}, score ${from.score.toFixed(1)}, LCOE ${perMWh(from.eco.lcoe)})` : ''}, tried {s.tried.toLocaleString('en-GB')} sizes for the mix and keeps this one as its {nth}.
+            {(s.changes || []).length ? <> Changed: {s.changes.map((c) => `${c.what.toLowerCase()} ${c.from} → ${c.to}`).join('; ')}.</> : null}
+            {' '}The menu’s size stays in the list as the cross-check; the same sizing rules, dispatch and yearly ledger give both.
+          </p>
+        );
+      })() : null}
       <dl className="od-figs">
         <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd><dd className="od-fig-sub">{scoringYears ? `${scoringYears} years` : 'scoring period'}{otherPer.length ? ` · ${otherPer.map((p) => `${p.years} years ${perMWh(p.lcoe)}`).join(' · ')}` : ''}</dd></div>
         <div><dt>Capex</dt><dd>{money(o.eco.capex)}</dd><dd className="od-fig-sub">range {money(o.eco.capexLow, 2)} to {money(o.eco.capexHigh, 2)}</dd></div>

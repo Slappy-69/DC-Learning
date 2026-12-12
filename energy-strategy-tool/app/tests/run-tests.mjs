@@ -108,6 +108,7 @@ import { equipmentTests } from './equipment-tests.mjs';
 import { runRequestTests } from './run-request-tests.mjs';
 import { buildingTests } from './building-tests.mjs';
 import { versionTests } from './version-tests.mjs';
+import { searchTests } from './search-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -575,7 +576,8 @@ await test('6c. Worker pool: each worker returns its own events; merged log comp
     // Every stage except scoring and ranking runs in each worker, in order, each start→end. (The site slice
     // added the "layout" stage after sizing, so workers now run 12 stages; this was slice(0, 11) before.)
     const ws = own.filter((e) => e.event === 'start').map((e) => e.stage);
-    assert.deepEqual(ws, STAGE_IDS.filter((x) => x !== 'scoring-ranking'), `${src} stage order`);
+    // The sizing search (work package 44) runs on the main thread after the merge, like scoring and ranking.
+    assert.deepEqual(ws, STAGE_IDS.filter((x) => x !== 'scoring-ranking' && x !== 'sizing-search'), `${src} stage order`);
     // Merged log keeps every worker event, in the worker's own order (wseq)
     const inMerged = log.filter((e) => e.detail.source === src).map((e) => e.detail.wseq);
     assert.deepEqual(inMerged, own.map((e) => e.seq));
@@ -1358,6 +1360,8 @@ await runRequestTests(test, siteRuns);
 await buildingTests(test);
 // 111. The program version 1.0 (version-tests.mjs).
 await versionTests(test);
+// 112 to 115. The sizing search (work package 44) (search-tests.mjs).
+await searchTests(test, siteRuns);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

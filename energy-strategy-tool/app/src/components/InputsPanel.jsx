@@ -35,7 +35,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
     grid: `grid ${norm.grid.nowMW} MW now, ${norm.grid.fullMW} MW from ${norm.grid.fullDate}`,
     economics: `WACC ${Math.round(norm.economics.wacc * 1000) / 10} % · ${norm.economics.periodYears} years`,
     requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start ${norm.requirements.lateAllowanceM} months after plan`,
-    run: `cap ${Number(norm.settings.generationCap).toLocaleString('en-GB')} options`,
+    run: `cap ${Number(norm.settings.generationCap).toLocaleString('en-GB')} options · ${norm.settings.sizingMethod === 'search' && norm.settings.searchCount > 0 ? `sizing search, ${Number(norm.settings.searchCount).toLocaleString('en-GB')} sizes` : 'menu sizes only'}`,
   };
 
   return (
@@ -397,6 +397,12 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         {siteBeta ? <SelectField label="Site layout in the run (Site tab, Beta)" value={inputs.settings.siteLayoutScope || 'auto'} onCommit={set('settings.siteLayoutScope')} path="settings.siteLayoutScope" inputs={inputs}
           options={[['auto', 'Every option, unless the campus is large (default)'], ['all', 'Every option, always']]}
           hint="A large campus (hundreds of genset blocks) can take minutes to lay out option by option. By default the run then skips it, because site fit does not change the ranking, and the Site tab lays out each option it shows. With the site-fit penalty or compliant-first ranking on, every option is always laid out." /> : null}
+        {/* Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search. */}
+        <SelectField label="How options are sized" value={inputs.settings.sizingMethod || norm.settings.sizingMethod} onCommit={set('settings.sizingMethod')} path="settings.sizingMethod" inputs={inputs}
+          options={[['search', 'Sizing search: the menu, then better sizes for the best mixes (default)'], ['menu', 'Menu sizes only (the cross-check)']]}
+          hint="The run screens the menu of choices, then, for the best technology mixes in rank order, tries other sizes of the plant each mix sizes freely: the battery's power and hours, the PPA coverage, and the share of the solar and the turbines the menu would fit. A size joins the list when it ranks above the menu's best size of its mix; every menu option stays in the list. Menu sizes only gives the menu alone, to compare." />
+        {(inputs.settings.sizingMethod || norm.settings.sizingMethod) === 'search' ? <NumberField label="Search count limit (a setting to be tuned)" unit="sizes tried" value={inputs.settings.searchCount ?? norm.settings.searchCount} onCommit={(v) => update('settings.searchCount', Math.max(0, Math.min(20000, Math.round(v))))} path="settings.searchCount" inputs={inputs} min={0} max={20000} step={100}
+          hint="The most sizes the search tries in a run (first value 2,000, a setting to be tuned). A count, not a time, so the same inputs always give the same list. Each size tried takes about as long as one option of the menu; 0 turns the search off." /> : null}
         <NumberField label="Generation cap" unit="options" value={inputs.settings.generationCap} onCommit={(v) => update('settings.generationCap', Math.round(v))} path="settings.generationCap" inputs={inputs} min={20} step={1} />
         <NumberField label="Screen every combination below" unit="combinations" value={inputs.settings.screenAllBelow} onCommit={(v) => update('settings.screenAllBelow', Math.max(0, Math.round(v)))} path="settings.screenAllBelow" inputs={inputs} min={0} step={1000}
           hint="Up to this many valid combinations, the run screens all of them, so the best option is never missed by sampling (T1's 17,344 take about a minute). Above it, the run samples up to the generation cap. 0 always samples (quick look)." />

@@ -16,6 +16,7 @@ import { nearbyPlants, mergeDuplicates, plantValue, parsePlantValue, PLANT_SOURC
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
 import { RESEARCH_NOTE } from './countryrules.js';
 import { renewCandidates, renewChoiceValues, renewLabel } from './renewplants.js';
+import { offMenuLabel } from './sizeparts.js';
 
 export const LABEL = 'indicative — unverified';
 export const LABEL_SOURCED = 'sourced — not independently checked';
@@ -173,6 +174,10 @@ export const LEGACY_ENGINE = (() => { try { return typeof process !== 'undefined
 // (tests/test-env.mjs): the earlier figures stay and the new classes stay out of the default choices. The app and the
 // Windows program always use the new figures; tests/equipment-tests.mjs checks them.
 export const LEGACY_EQUIPMENT = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_EQUIPMENT === '1'; } catch { return false; } })();
+// Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search. The Node test
+// suite pins figures of the menu alone, so it sets ESTOOL_LEGACY_SIZING=1 (tests/test-env.mjs): settings.sizingMethod
+// then defaults to 'menu'. The app and the Windows program search; tests/search-tests.mjs checks the search.
+export const LEGACY_SIZING = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_SIZING === '1'; } catch { return false; } })();
 export function realismOn(inputs) {
   const x = inputs && inputs.settings ? inputs.settings.realism : undefined;
   return x === undefined || x === null ? !LEGACY_ENGINE : !!x;
@@ -286,7 +291,8 @@ export function choiceLabel(id, value) {
   const c = CHOICE_BY_ID[id];
   const v = c && c.values.find((x) => x[0] === value);
   if (v) return v[1];
-  return plantLabel(value) || renewPlantLabel(value) || value;
+  // A battery size or PPA coverage found by the sizing search (work package 44): "3 h at 35 %", "65 %".
+  return offMenuLabel(id, value) || plantLabel(value) || renewPlantLabel(value) || value;
 }
 // Labels of the nearby renewable plants' C23 values (work package 33), filled when their candidates are built.
 const RENEW_LABELS = new Map();
@@ -597,6 +603,22 @@ export const PLANT_DEFAULTS = {
     engines: rec('plants.unitMW.engines', 10, 'MW per unit', J('As the tool\'s gas recips.')),
     steam: rec('plants.unitMW.steam', 300, 'MW per unit', J('A typical gas-fired steam unit.')),
   },
+};
+
+// ---------------------------------------------------------------------------
+// The sizing search (work package 44; owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08). The sizes it
+// may try for each technology mix and how it shares the count limit (settings.searchCount) between the mixes. Each is a
+// judgement (Claude, 2026-12-12, OPEN-QUESTIONS 304): a step fine enough to move the cost and carbon by a few per cent,
+// coarse enough that a mix converges within its share of the count limit. Each value is the step; the range is in the unit.
+// ---------------------------------------------------------------------------
+const JS = (note) => ({ basis: 'judgement', ref: '§7.2, §8', note });
+export const SEARCH_DEFAULTS = {
+  bessPctStep: rec('search.bessPctStep', 5, '% of the design facility load, step (battery power 5 to 100 %)', JS('The menu offers 25 % and 50 %; the search tries every 5 % from 5 % to 100 %.')),
+  bessHoursMax: rec('search.bessHoursMax', 8, 'h, longest battery (1 to 8 h in steps of 1 h)', JS('The menu offers 1, 2 and 4 h; the search tries 1 to 8 h. Longer batteries are not modelled for standby (the bridging battery has its own hours, settings.bridgeBessHours).')),
+  ppaPctStep: rec('search.ppaPctStep', 5, '% of each year’s facility consumption, step (PPA coverage 5 to 100 %)', JS('The engineer’s coverage is the menu’s value and the search’s starting point; the search tries every 5 % from 5 % to 100 %.')),
+  shareStep: rec('search.shareStep', 10, '% of what the menu would fit, step (solar and wind 10 to 100 %)', JS('The menu fits all the solar the roof or the ground area takes and all the turbines the land takes; the search tries 10 % to 100 % of that.')),
+  perMix: rec('search.perMix', 40, 'sizes tried for one technology mix, at most', JS('The count limit divided by this gives the number of mixes searched (50 at 2,000): the best mixes of the menu, in rank order. With fewer mixes, each gets an equal share of the count limit.')),
+  bestPerMix: rec('search.bestPerMix', 3, 'sizes kept for each mix searched', JS('Decision D (2026-12-08): the best few sizes of each mix; the menu’s own sizes count among them when they are as good.')),
 };
 
 const finite = (x) => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x));
@@ -1499,6 +1521,9 @@ export function buildDefaultInputs(opts = {}) {
       // Realism rebuild (2026-11-11; OPEN-QUESTIONS 247 onward, taken by Claude under the owner's carte blanche).
       realism: rec('settings.realism', !LEGACY_ENGINE, 'toggle', { basis: 'run setting', ref: '§7, §9, §11', note: 'On: buildings start when their power and standby are ready, plant is bought in step with the need, the consent step and the 2026 lead times set the programme, every option gets buildability tests and a tier, and the ranking puts options that are likely to be built first. Off: the engine as merged on 2026-11-11.' }),
       generationCap: rec('settings.generationCap', 2000, 'options', { basis: 'run setting', ref: '§7.2' }),
+      // Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search.
+      sizingMethod: rec('settings.sizingMethod', LEGACY_SIZING ? 'menu' : 'search', '"search" | "menu"', { basis: 'run setting', ref: '§7.2, §8', note: 'search: the run screens the menu, then searches other sizes of the plant each of the best technology mixes sizes freely (solar and wind shares, battery power and hours, PPA coverage), and adds the best few sizes it finds for each mix; the menu’s options stay in the list as the cross-check (decision E). menu: the menu alone, as before work package 44.' }),
+      searchCount: rec('settings.searchCount', 2000, 'sizes tried (count limit)', { basis: 'judgement', ref: '§7.2', note: 'A setting to be tuned (owner, 2026-12-08, decision C: a count limit, so the same inputs always give the same answer; the first value 2,000). The search tries at most this many sizes in a run; 0 turns the search off.' }),
       // Work package 23 (owner 2026-11-02, OPEN-QUESTIONS 153): screen every combination below this many, sample above it.
       screenAllBelow: rec('settings.screenAllBelow', SCREEN_ALL_DEFAULT, 'combinations', { basis: 'run setting', ref: '§7.2', note: 'A run screens every valid combination when there are no more than this many, and samples up to the generation cap above it; 0 always samples. Owner, 2026-11-02, after a trial in which the 2,000-option sample missed the best option on T1 and T3 (docs/research/local-search-trial-2026-11-02.md). The Node test suite sets 0 through ESTOOL_SCREEN_ALL_BELOW so its sampled reference runs keep their figures.' }),
       sampleAboveCap: rec('settings.sampleAboveCap', true, 'toggle', { basis: 'judgement', ref: '§7.2' }),
@@ -1637,6 +1662,9 @@ export function normalizeInputs(inputs) {
   if (!out.weather || typeof out.weather !== 'object') out.weather = { source: 'none' };
   // Inputs saved before the realism rebuild (2026-11-11): the rebuild is on, with the default tests and allowances.
   if (out.settings.realism === undefined || out.settings.realism === null) out.settings.realism = !LEGACY_ENGINE;
+  // Inputs saved before work package 44: the sizing search with its first count limit.
+  if (out.settings.sizingMethod !== 'search' && out.settings.sizingMethod !== 'menu') out.settings.sizingMethod = LEGACY_SIZING ? 'menu' : 'search';
+  { const n = Number(out.settings.searchCount); out.settings.searchCount = out.settings.searchCount === null || out.settings.searchCount === undefined || out.settings.searchCount === '' || !Number.isFinite(n) ? 2000 : Math.max(0, Math.min(20000, Math.round(n))); }
   out.requirements = { eiaMWth: 300, eiaAllowanceM: 18, dcoMWe: 50, dcoAllowanceM: 30, limitedRunHours: 500, lateAllowanceM: 24, rentalConditionM: 24, rentalUnlikelyM: 60, unitCountCondition: 60, ...out.requirements };
   out.deliverability = { conditionPenalty: 6, unlikelyPenalty: 30, ...out.deliverability };
   if (out.utilities.gasCapacityMWth === undefined) out.utilities.gasCapacityMWth = null;

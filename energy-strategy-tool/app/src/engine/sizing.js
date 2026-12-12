@@ -12,6 +12,7 @@ import { bridgeActive, bridgeMWAt, primeMWAt } from './supply.js';
 import { energise } from './energise.js';
 import { consentFacts, consentFor } from './programme.js';
 import { energisedCtx } from './context.js';
+import { sharesOf } from './sizeparts.js';
 
 export { bridgeActive, bridgeMWAt, primeMWAt };
 
@@ -710,14 +711,20 @@ function sizeOn(ctx, v, hint = null) {
   let windMW = 0;
   let windTurbines = 0;
   const wt = TECH.wind.p;
+  // The sizing search (work package 44) may take a share of the solar and the turbines the menu would fit (sizeparts.js).
+  const share = sharesOf(v);
+  const windShare = (n) => (share.wt < 100 && n > 0 ? Math.max(1, Math.round((n * share.wt) / 100)) : n);
+  const windShareText = (n, all) => (share.wt < 100 && all > 0 ? `; the sizing search takes ${share.wt} % of the ${all} that fit = ${n}` : '');
   if (v.C11 === 'fit') {
-    windTurbines = Math.floor(netM2 / 10000 / wt.haPerTurbine);
+    const all = Math.floor(netM2 / 10000 / wt.haPerTurbine);
+    windTurbines = windShare(all);
     windMW = windTurbines * wt.turbineMW;
-    sentences.push(`Wind (on site): ${(netM2 / 10000).toFixed(1)} ha net ÷ ${wt.haPerTurbine} ha per turbine (spacing; topple and noise buffers not checked without a layout) = ${windTurbines} turbine${windTurbines === 1 ? '' : 's'} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`);
+    sentences.push(`Wind (on site): ${(netM2 / 10000).toFixed(1)} ha net ÷ ${wt.haPerTurbine} ha per turbine (spacing; topple and noise buffers not checked without a layout) = ${all} turbine${all === 1 ? '' : 's'}${windShareText(windTurbines, all)} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`);
   } else if (v.C11 === 'offsite') {
-    windTurbines = Math.floor((site.offsiteLandHa || 0) / wt.haPerTurbine);
+    const all = Math.floor((site.offsiteLandHa || 0) / wt.haPerTurbine);
+    windTurbines = windShare(all);
     windMW = windTurbines * wt.turbineMW;
-    sentences.push(`Wind (off-site land ${site.offsiteLandHa || 0} ha): ${windTurbines} turbine${windTurbines === 1 ? '' : 's'} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`);
+    sentences.push(`Wind (off-site land ${site.offsiteLandHa || 0} ha): ${all} turbine${all === 1 ? '' : 's'}${windShareText(windTurbines, all)} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`);
   }
   const windM2 = v.C11 === 'fit' ? windTurbines * 1000 : 0; // 0.1 ha pad each
 
@@ -755,6 +762,12 @@ function sizeOn(ctx, v, hint = null) {
   if (v.C10 === 'roofGround') {
     solarGroundMWp = pvGroundHa / TECH.solarGround.p.haPerMWp;
     sentences.push(`Ground PV: ground area for PV ${pvGroundHa} ha (entered) ÷ ${TECH.solarGround.p.haPerMWp} ha/MWp = ${solarGroundMWp.toFixed(2)} MWp.`);
+  }
+  // The sizing search's solar share (work package 44): the roof first, then the ground. "Roof only" takes the share of
+  // the roof PV; "Roof + ground" keeps the whole roof and takes the share of the ground PV.
+  if (share.pv < 100 && (v.C10 === 'roof' || (v.C10 === 'roofGround' && solarGroundMWp > 0))) {
+    if (v.C10 === 'roof') { const all = solarRoofMWp; solarRoofMWp = (all * share.pv) / 100; sentences.push(`Solar size found by the sizing search: ${share.pv} % of the ${all.toFixed(2)} MWp the roof takes = ${solarRoofMWp.toFixed(2)} MWp.`); }
+    else { const all = solarGroundMWp; solarGroundMWp = (all * share.pv) / 100; sentences.push(`Solar size found by the sizing search: the whole roof, and ${share.pv} % of the ${all.toFixed(2)} MWp the ground area takes = ${solarGroundMWp.toFixed(2)} MWp on the ground.`); }
   }
   const solarMWp = solarRoofMWp + solarGroundMWp;
   const groundSolarM2 = solarGroundMWp * TECH.solarGround.p.haPerMWp * 10000;

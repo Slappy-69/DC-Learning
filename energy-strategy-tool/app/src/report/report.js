@@ -718,7 +718,7 @@ export function buildReport(run0, view = {}) {
   for (const c of tc5.cards) {
     const o = c.o;
     doc.ensure(110);
-    doc.para(`#${o.rank} ${o.name}`, { bold: true, size: 9.5, gap: 2 });
+    doc.para(`#${o.rank} ${o.name}${o.search ? ' (sized by the search)' : ''}`, { bold: true, size: 9.5, gap: 2 });
     doc.table([{ label: 'Score' }, { label: `LCOE ${cur().trim()}/MWh` }, { label: 'Capex' }, { label: 'Carbon g/kWh' }, { label: 'First power' }, { label: 'Last building at full load' }, { label: 'Resilience' }, { label: 'Adequacy' }],
       [[sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.firstPowerM), lastFullText(o, start), resCell(o), adeqCell(o)]], { size: 7.3, headSize: 7.3, zebra: false, headFill: HEAD_FILL });
     if (c.pros.length) doc.bullets(c.pros.map((p) => `Pro: ${p.text}`), { size: 8 });
@@ -728,7 +728,7 @@ export function buildReport(run0, view = {}) {
   }
   doc.heading('Ranked list (top 20)', 3);
   doc.table([{ label: '#', w: 0.3, align: 'right' }, { label: 'Option', w: 3 }, { label: 'Score', w: 0.55, align: 'right' }, { label: `LCOE ${cur().trim()}/MWh`, w: 0.55, align: 'right' }, { label: 'Capex', w: 0.7, align: 'right' }, { label: 'g/kWh', w: 0.55, align: 'right' }, { label: 'Last building at full load', w: 0.75 }, { label: 'Adequate', w: 0.6 }],
-    ranked.slice(0, 20).map((o) => [String(o.rank), `${o.name}${tcAll.identical.has(o.id) ? ' (same results as a better-ranked option)' : ''}`, sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), lastFullText(o, start), o.adequacy && o.adequacy.status === 'Adequate' ? `${MARK.ok}yes` : `${MARK.bad}no`]), { size: 6.8, headSize: 7.3, headFill: HEAD_FILL });
+    ranked.slice(0, 20).map((o) => [String(o.rank), `${o.name}${o.search ? ' (sized by the search)' : ''}${tcAll.identical.has(o.id) ? ' (same results as a better-ranked option)' : ''}`, sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), lastFullText(o, start), o.adequacy && o.adequacy.status === 'Adequate' ? `${MARK.ok}yes` : `${MARK.bad}no`]), { size: 6.8, headSize: 7.3, headFill: HEAD_FILL });
   doc.ensure(330); // keep the heading, its line and the chart together
   doc.heading('Trade-offs: cost against carbon', 3);
   doc.para('Cost (LCOE, up) against carbon (location-based, across) for every option. Filled dots are adequate options, hollow dots are not; the top five are numbered by rank.', { size: 8.5 });
@@ -805,7 +805,7 @@ export function buildReport(run0, view = {}) {
     isRealismRun(run) ? 'Ranking: in groups (power-adequate; likely to be built, tier A or B; meeting the resilience requirement; more IT powered; every building within the latest acceptable start), then within each group by the weighted score of the four axes, each scaled 0-100 across the leading group. Below the leading group an axis score can fall outside 0-100: the score shown holds each axis to 0-100, while the order uses the score before it is held, so the shown score can rise a little down the list.' : 'Ranking: power-adequate options first, then by the weighted score of the four axes, each scaled 0-100 across the run.',
     'Recommendations (section 8): fixed rules from the run\'s figures (the leader, a runner-up within 3 points or 2 % of LCOE, the bridging plant, the grid margin, the major flags, the key inputs left at default, the nearest breakeven, a more robust Monte Carlo pick, measured weather and tests not run); no judgement.',
     `Profiles: ${run.profileLabel || 'synthetic hourly profiles'}.`,
-    `Run settings: generation cap ${I.settings.generationCap}; grid handling "${I.settings.gridHandling}"; run-hour handling "${I.settings.runHourHandling}"; evaluation period ${I.economics.periodYears} years; WACC ${pct(I.economics.wacc, 1)}.`,
+    `Run settings: generation cap ${I.settings.generationCap}; ${run.search && run.search.method === 'search' ? `options sized by the sizing search (${Number(run.search.evaluations).toLocaleString('en-GB')} sizes tried for ${Number(run.search.mixesSearched).toLocaleString('en-GB')} technology mixes, count limit ${Number(run.search.countLimit).toLocaleString('en-GB')}; ${Number(run.search.added).toLocaleString('en-GB')} options added beside the menu's)` : 'menu sizes only'}; grid handling "${I.settings.gridHandling}"; run-hour handling "${I.settings.runHourHandling}"; evaluation period ${I.economics.periodYears} years; WACC ${pct(I.economics.wacc, 1)}.`,
     `Report: inputs fingerprint ${run.inputHash || '—'}; engine ${run.engineVersion || '—'}${appVersion ? `, app ${appVersion}` : ''}; made on this computer with no network connection.`,
   ], { size: 8 });
   doc.para(GUARDRAIL, { size: 8.5, bold: true });

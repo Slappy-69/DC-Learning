@@ -6,8 +6,12 @@ process.env.ESTOOL_SCREEN_ALL_BELOW = process.env.ESTOOL_SCREEN_ALL_BELOW ?? '0'
 process.env.ESTOOL_LEGACY_ADDERS = process.env.ESTOOL_LEGACY_ADDERS ?? '1';
 // Realism rebuild (2026-11-11, OPEN-QUESTIONS 247 onward): the suite's pinned figures are those of the engine as merged on
 // 2026-11-11, so the rebuild is switched off for it (settings.realism defaults to off, the lead times keep their earlier
-// values). The engine version is 0.4.1 either way. tests/realism-tests.mjs checks the rebuild on its own, with the switch on.
+// values). The engine version is the same either way (0.5.0 since work package 44). tests/realism-tests.mjs checks the rebuild on its own, with the switch on.
 process.env.ESTOOL_LEGACY_ENGINE = process.env.ESTOOL_LEGACY_ENGINE ?? '1';
 // Work package 36 (2026-12-09, OPEN-QUESTIONS 261–269): the suite's pinned figures were set with the earlier equipment
 // figures, so the research of November 2026 is switched off for it; tests/equipment-tests.mjs checks it on its own.
 process.env.ESTOOL_LEGACY_EQUIPMENT = process.env.ESTOOL_LEGACY_EQUIPMENT ?? '1';
+// Work package 44 (2026-12-12, owner's option B, OPEN-QUESTIONS 2): the suite's pinned figures are those of the menu alone,
+// so the sizing search is switched off for it (settings.sizingMethod defaults to 'menu'); tests/search-tests.mjs checks the
+// search on its own, with the method set on its inputs.
+process.env.ESTOOL_LEGACY_SIZING = process.env.ESTOOL_LEGACY_SIZING ?? '1';
