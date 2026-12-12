@@ -25,6 +25,7 @@ A run is a fixed sequence of stages. Each per-option stage is a pass over the wh
 11. **Flags** (chapter 42).
 12. **Deliverability** (chapter 43).
 13. **Scoring and ranking** (chapter 44).
+14. **Sizing search** (chapter 34, step 6; since 12 December 2026, work package 44, not merged): the best technology mixes of the ranked menu sized again, the sizes that rank higher added, and the whole list scored again. In a run on worker threads it runs on the main thread after the merge, in short slices.
 
 ## Background threads
 
@@ -56,7 +57,7 @@ Two options with the same dispatch configuration (for example differing only in 
 
 ## Re-scoring without re-running
 
-Weights, the cost and carbon metrics and "rank requirement-compliant options first" only affect stage 13. Changing them re-scores the existing options without running stages 1 to 12 again.
+Weights, the cost and carbon metrics and "rank requirement-compliant options first" only affect stage 13. Changing them re-scores the existing options without running stages 1 to 12 again. The sizing search (stage 14) is not repeated: the sizes it found stay those found under the run's weights, which its run flag names. Press **Run simulation** to search under new weights.
 
 ## Timing
 
@@ -260,6 +261,19 @@ If the total exceeds the cap (2,000) and sampling is on, the engine keeps every 
 - A draw that is invalid, repeats an earlier draw, or equals an archetype is a miss. Misses are replaced by valid combinations not yet chosen, picked at random ("repaired"). T1: 364 repairs.
 
 Combinations not drawn are not sized, simulated, scored or shown. The run summary and header say so, and "Screen all" switches sampling off.
+
+## Step 6. The sizing search (built 12 December 2026, work package 44, not merged)
+
+The owner chose a sizing search on 8 December 2026 (OPEN-QUESTIONS 2, decisions A to E). As built, it sits beside the menu: steps 1 to 5 still make, screen and rank the menu, and then the search sizes the best technology mixes again.
+
+- **A technology mix** is a menu option with its sizes left open: the battery's power and hours (C12), the PPA coverage (C14), and the shares of the solar and of the wind turbines that the menu's rules fit. Every other choice stays as the menu option has it, so the search uses only the technologies you ticked. Plant that the rules size for the load (bridging, firm and backup plant) is not searched, so the resilience and adequacy rules still set it.
+- **The grid of sizes** (judgement values in the register, `search.*`): battery power 5 to 100 % of the design load in 5 % steps and 1 to 8 hours; PPA coverage 5 to 100 % in 5 % steps; solar and wind 10 to 100 % of what the menu fits, in 10 % steps. Nothing goes above what the menu fits: more roof solar does not fit the roof, and more turbines need more land.
+- **The search** for one mix starts from its best menu size. It tries one step up and one step down on each size and moves to the best if it ranks higher; when none does, it halves the steps; it stops at one grid step with nothing better, or after 40 sizes. "Ranks higher" is the ranked list's own order (chapter 44): the rank group first, then the weighted score, on the scales of the menu's ranking. Each size goes through the same per-option chain and yearly ledger as every menu option.
+- **The count limit.** The mixes are searched best first until the run's **Search count limit** is used (2,000 sizes, labelled "a setting to be tuned"). There are no random numbers, so the same inputs always give the same list.
+- **What joins the list.** For each mix, up to three of its best sizes, and only those that rank above the mix's best menu size. Every menu option stays in the list, unchanged, as the cross-check, and the whole list is scored again. **How options are sized: Menu sizes only (the cross-check)** gives the menu alone.
+- **The layout.** The sizes tried are not laid out unless the Beta site-fit penalty is on, because site fit cannot change the ranking otherwise; the Site tab lays out an option when it shows it.
+
+**T1, 12 December 2026** (the app's defaults; `verification/sizing-search-44/COMPARISON-T1.md`): the menu gives 10,710 options. The search tried 2,000 sizes for the best 267 of 7,226 mixes with sizes to search and added 201 options, so the list holds 10,911. The leader is unchanged. The best option found is #14: the battery of a menu option cut from 2 h at 25 % (37.5 MW, 75 MWh) to 1 h at 5 % (7.5 MW, 7.5 MWh). Every option found changes the battery, and the options with no battery still lead: on T1 a battery does not pay its way under the default figures. Fourteen of the menu's top 20 stay in the top 20. No menu option's figures change; their ranks move only because options were added above them. The search adds about 5 to 7 seconds to the run on the computer used (about 7 seconds of a 49-second first run in the browser), because most sizes tried reuse a dispatch already worked out.
 
 ## Values not generated
 

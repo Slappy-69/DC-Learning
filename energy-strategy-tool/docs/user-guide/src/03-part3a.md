@@ -232,6 +232,8 @@ Since 23 October 2026 the economic inputs have their own section, **5 · Economi
 | Screen every combination below | 20,000 combinations | Up to this many valid combinations the run screens all of them; above it the run samples up to the generation cap; 0 always samples (built 6 November 2026, work package 23, OPEN-QUESTIONS 153). With more than 2,000 options, the best 2,000 keep their full detail; the others keep every figure the ranking and the filters use, and are rebuilt, figure for figure, when you open, compare or inspect one, or when the PDF needs it. The option lists on the Dispatch, Site and Sensitivity tabs offer the best 2,000 and the option shown (OPEN-QUESTIONS 154) |
 | Generation cap | 2,000 options | Maximum options screened when the run samples (above the screen-all limit) |
 | Sample above cap (in the Settings panel since 9 December 2026) | on | Samples down to the cap; off screens all |
+| How options are sized (built 12 December 2026, work package 44, not merged) | Sizing search | After the menu is ranked, the search sizes the best technology mixes again and adds the sizes that rank higher (chapter 34, step 6). "Menu sizes only (the cross-check)" gives the menu alone |
+| Search count limit (a setting to be tuned) | 2,000 sizes | The most sizes the search tries in a run (0 to 20,000); shown with the search on. A judgement, to be tuned |
 | Wind default site threshold | 20 ha | Wind not generated on smaller sites |
 | Layout raster cell / large-site cell / threshold | 2 m / 5 m / 50 ha | Resolution of the auto-layout |
 | Site layout in the run (shown with the Site tab on) | Every option, unless the campus is large | A large campus (layout work above 20 million block²) is not laid out option by option unless the site-fit penalty or compliant-first ranking is on; the Site tab lays out what it shows (built 24 October 2026). "Every option, always" forces the full layout |
@@ -331,7 +333,7 @@ A study saved before 9 December 2026 opens with the three new classes (high-spee
 
 ## Run progress
 
-The **Run progress** panel lists the 13 stages of the run (chapter 31), each with a bar, its cache counts and any warnings. Below it, the **event log** shows the last 200 events; **Download run log** saves the full log as JSON or CSV (in the Windows program, through a save dialog). The log is the audit trail of the run: every stage's start and end, progress every 250 items, every warning, the input hash and the leader.
+The **Run progress** panel lists the stages of the run (chapter 31; 14 since 12 December 2026, the last being "Sizing search"), each with a bar, its cache counts and any warnings. Below it, the **event log** shows the last 200 events; **Download run log** saves the full log as JSON or CSV (in the Windows program, through a save dialog). The log is the audit trail of the run: every stage's start and end, progress every 250 items, every warning, the input hash and the leader.
 
 ## Run summary
 
@@ -357,4 +359,4 @@ This list matters: it tells you which strategies the run did **not** look at. If
 
 ![Current version: run-level flags for the T1 run.](img/s12-run-flags.png)
 
-Run flags apply to the whole run rather than to one option: how many combinations the rules removed; how many choices have values not generated; that sampling is active; that wind was not generated on a small site; that the IT utilisation assumption applies to energy but not sizing; and, when the workload is AI training, that transient loads are not modelled.
+Run flags apply to the whole run rather than to one option: how many combinations the rules removed; what the sizing search did (the sizes tried, the mixes searched, the options added, the count limit and the weights the sizes were found under; since 12 December 2026); how many choices have values not generated; that sampling is active; that wind was not generated on a small site; that the IT utilisation assumption applies to energy but not sizing; and, when the workload is AI training, that transient loads are not modelled.

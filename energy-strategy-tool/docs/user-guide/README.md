@@ -78,3 +78,8 @@ In the text of chapters 3 (Step 3 "Run it" and the top bar: "Run simulation", th
 ## Work package 41, part 2: known issues 49, 50, 52 and 53 (2026-12-09, branch `feature/packages-36-42`, not merged)
 
 In the text of chapters 22 (the top five's ladder and dates, the options table's column), 23 (the two months in the option detail), 37 (dispatch at the base year's prices and the note), 38 (the two months, "on the programme" and the target flag), 42 (the note and the target flag) and 56 (status). No new screenshots: the pictures of the cards and the table still show "full load".
+
+
+## Work packages 43 and 44: the building designer and the sizing search (2026-12-10 to 12, branch `feature/packages-36-42`, not merged)
+
+Work package 43 is in the text of chapter 28 (the building designer, Beta) and chapter 56 (status). Work package 44 (the sizing search) is in the text of chapters 20 (the two run settings), 21 (the stage and the run flag), 22 (the "sized by search" tag), 23 (the paragraph in the option detail), 29 (the marks in the PDF), 31 (stage 14 and re-scoring), 34 (step 6, with the T1 comparison) and 56 (status). No new screenshots: the pictures of the options table and the option detail show runs made before the search. The registry appendices are not regenerated (eight run settings and judgement records were added: `settings.sizingMethod`, `settings.searchCount` and `search.*`).

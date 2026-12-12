@@ -1,0 +1,6177 @@
+{
+ "engine": "0.5.0",
+ "date": "2026-12-12T19:06:15.269Z",
+ "menu": {
+  "options": 10710,
+  "s": 38.283,
+  "leader": {
+   "rank": 1,
+   "id": "O1KXUFPX",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 92.17,
+   "lcoe": 222.55,
+   "capexM": 254.3,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": null
+  }
+ },
+ "search": {
+  "options": 10911,
+  "s": 33.532,
+  "summary": {
+   "method": "search",
+   "countLimit": 2000,
+   "perMix": 40,
+   "bestPerMix": 3,
+   "mixes": 7926,
+   "mixesSearchable": 7226,
+   "mixesSearched": 267,
+   "evaluations": 2000,
+   "added": 201,
+   "weights": {
+    "cost": 35,
+    "carbon": 25,
+    "ttp": 25,
+    "deliverability": 15
+   }
+  },
+  "leader": {
+   "rank": 1,
+   "id": "O1KXUFPX",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 92.17,
+   "lcoe": 222.55,
+   "capexM": 254.3,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": null
+  },
+  "cacheEnd": {
+   "source": "main",
+   "items": 2000,
+   "cacheHits": 1607,
+   "cacheMisses": 393,
+   "warnings": 0,
+   "method": "search",
+   "countLimit": 2000,
+   "mixesSearched": 267,
+   "evaluations": 2000,
+   "added": 201,
+   "leader": "O1KXUFPX",
+   "leaderScore": 92.169
+  }
+ },
+ "topA": [
+  {
+   "rank": 1,
+   "id": "O1KXUFPX",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 92.17,
+   "lcoe": 222.55,
+   "capexM": 254.3,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 2,
+   "id": "OAW2H7U",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 92.11,
+   "lcoe": 222.61,
+   "capexM": 253,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 3,
+   "id": "O1K9G06P",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 92.08,
+   "lcoe": 221.94,
+   "capexM": 249.3,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 4,
+   "id": "OQBB72E",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 92.05,
+   "lcoe": 222.66,
+   "capexM": 251.6,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 5,
+   "id": "O1W5GRW6",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 92.02,
+   "lcoe": 221.99,
+   "capexM": 248,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 6,
+   "id": "O1B0TNKY",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 91.96,
+   "lcoe": 222.05,
+   "capexM": 246.6,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 7,
+   "id": "OHWY7HO",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 91.86,
+   "lcoe": 223.6,
+   "capexM": 254.3,
+   "carbon": 168,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 8,
+   "id": "O1G1R4WM",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PPA hybrid 100 %",
+   "score": 91.86,
+   "lcoe": 222.83,
+   "capexM": 247.7,
+   "carbon": 172,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 9,
+   "id": "O14OFX59",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 91.8,
+   "lcoe": 223.66,
+   "capexM": 253,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 10,
+   "id": "O1KPDLVE",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 91.77,
+   "lcoe": 222.99,
+   "capexM": 249.3,
+   "carbon": 168,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 11,
+   "id": "O1IFCTAY",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PPA hybrid 100 %",
+   "score": 91.77,
+   "lcoe": 222.22,
+   "capexM": 242.7,
+   "carbon": 172,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 12,
+   "id": "OKZTZ73",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 91.74,
+   "lcoe": 223.71,
+   "capexM": 251.6,
+   "carbon": 168.5,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 13,
+   "id": "O1BTMTXV",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 91.71,
+   "lcoe": 223.04,
+   "capexM": 248,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 14,
+   "id": "O1N4ZBD9",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 91.65,
+   "lcoe": 223.1,
+   "capexM": 246.6,
+   "carbon": 168.5,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 15,
+   "id": "O1AXDUQV",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PPA hybrid 100 %",
+   "score": 91.54,
+   "lcoe": 223.89,
+   "capexM": 247.7,
+   "carbon": 169.3,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 16,
+   "id": "OCFD7ZL",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PPA hybrid 100 %",
+   "score": 91.46,
+   "lcoe": 223.27,
+   "capexM": 242.7,
+   "carbon": 169.3,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 17,
+   "id": "O1WG4BI8",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 91.25,
+   "lcoe": 221.54,
+   "capexM": 281.5,
+   "carbon": 177.5,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 18,
+   "id": "OE13AUJ",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 91.25,
+   "lcoe": 221.54,
+   "capexM": 281.5,
+   "carbon": 177.5,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 19,
+   "id": "O1K1PM3C",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 91.18,
+   "lcoe": 221.59,
+   "capexM": 280.2,
+   "carbon": 177.8,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 20,
+   "id": "OXFD05T",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 91.18,
+   "lcoe": 221.59,
+   "capexM": 280.2,
+   "carbon": 177.8,
+   "group": 7000100001,
+   "search": null
+  }
+ ],
+ "topB": [
+  {
+   "rank": 1,
+   "id": "O1KXUFPX",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 92.17,
+   "lcoe": 222.55,
+   "capexM": 254.3,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 2,
+   "id": "OAW2H7U",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 92.11,
+   "lcoe": 222.61,
+   "capexM": 253,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 3,
+   "id": "O1K9G06P",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 92.08,
+   "lcoe": 221.94,
+   "capexM": 249.3,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 4,
+   "id": "OQBB72E",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 92.05,
+   "lcoe": 222.66,
+   "capexM": 251.6,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 5,
+   "id": "O1W5GRW6",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 92.02,
+   "lcoe": 221.99,
+   "capexM": 248,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 6,
+   "id": "O1B0TNKY",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 91.96,
+   "lcoe": 222.05,
+   "capexM": 246.6,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 7,
+   "id": "OHWY7HO",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 91.86,
+   "lcoe": 223.6,
+   "capexM": 254.3,
+   "carbon": 168,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 8,
+   "id": "O1G1R4WM",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PPA hybrid 100 %",
+   "score": 91.86,
+   "lcoe": 222.83,
+   "capexM": 247.7,
+   "carbon": 172,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 9,
+   "id": "O14OFX59",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 91.8,
+   "lcoe": 223.66,
+   "capexM": 253,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 10,
+   "id": "O1KPDLVE",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · PPA hybrid 100 %",
+   "score": 91.77,
+   "lcoe": 222.99,
+   "capexM": 249.3,
+   "carbon": 168,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 11,
+   "id": "O1IFCTAY",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PPA hybrid 100 %",
+   "score": 91.77,
+   "lcoe": 222.22,
+   "capexM": 242.7,
+   "carbon": 172,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 12,
+   "id": "OKZTZ73",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 91.74,
+   "lcoe": 223.71,
+   "capexM": 251.6,
+   "carbon": 168.5,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 13,
+   "id": "O1BTMTXV",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · PPA hybrid 100 %",
+   "score": 91.71,
+   "lcoe": 223.04,
+   "capexM": 248,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 14,
+   "id": "O1683NJV",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.67,
+   "lcoe": 223.39,
+   "capexM": 259.1,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKKH2DC",
+    "fromRankMenu": 121,
+    "fromRankNow": 322,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 15,
+   "id": "O1N4ZBD9",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 4.0 MWp · PPA hybrid 100 %",
+   "score": 91.65,
+   "lcoe": 223.1,
+   "capexM": 246.6,
+   "carbon": 168.5,
+   "group": 7000100001,
+   "search": null
+  },
+  {
+   "rank": 16,
+   "id": "OTTXP51",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.64,
+   "lcoe": 223.42,
+   "capexM": 258.5,
+   "carbon": 170.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKKH2DC",
+    "fromRankMenu": 121,
+    "fromRankNow": 322,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 17,
+   "id": "O1EHNSU6",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.61,
+   "lcoe": 223.45,
+   "capexM": 257.8,
+   "carbon": 170.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XYYCHJ",
+    "fromRankMenu": 122,
+    "fromRankNow": 323,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 18,
+   "id": "OS5WXH8",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.61,
+   "lcoe": 223.45,
+   "capexM": 257.8,
+   "carbon": 170.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKKH2DC",
+    "fromRankMenu": 121,
+    "fromRankNow": 322,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 19,
+   "id": "OUEST3U",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.59,
+   "lcoe": 223.47,
+   "capexM": 257.3,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XYYCHJ",
+    "fromRankMenu": 122,
+    "fromRankNow": 323,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 20,
+   "id": "OERKJLR",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.59,
+   "lcoe": 222.78,
+   "capexM": 254.1,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YJZB5O",
+    "fromRankMenu": 123,
+    "fromRankNow": 324,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  }
+ ],
+ "top20Kept": 14,
+ "foundTop20": 6,
+ "found": [
+  {
+   "rank": 14,
+   "id": "O1683NJV",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.67,
+   "lcoe": 223.39,
+   "capexM": 259.1,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKKH2DC",
+    "fromRankMenu": 121,
+    "fromRankNow": 322,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 16,
+   "id": "OTTXP51",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.64,
+   "lcoe": 223.42,
+   "capexM": 258.5,
+   "carbon": 170.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKKH2DC",
+    "fromRankMenu": 121,
+    "fromRankNow": 322,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 17,
+   "id": "O1EHNSU6",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.61,
+   "lcoe": 223.45,
+   "capexM": 257.8,
+   "carbon": 170.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XYYCHJ",
+    "fromRankMenu": 122,
+    "fromRankNow": 323,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 18,
+   "id": "OS5WXH8",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.61,
+   "lcoe": 223.45,
+   "capexM": 257.8,
+   "carbon": 170.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKKH2DC",
+    "fromRankMenu": 121,
+    "fromRankNow": 322,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 19,
+   "id": "OUEST3U",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.59,
+   "lcoe": 223.47,
+   "capexM": 257.3,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XYYCHJ",
+    "fromRankMenu": 122,
+    "fromRankNow": 323,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 20,
+   "id": "OERKJLR",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.59,
+   "lcoe": 222.78,
+   "capexM": 254.1,
+   "carbon": 170.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YJZB5O",
+    "fromRankMenu": 123,
+    "fromRankNow": 324,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 21,
+   "id": "ON76AKJ",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.56,
+   "lcoe": 223.49,
+   "capexM": 256.7,
+   "carbon": 171.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XYYCHJ",
+    "fromRankMenu": 122,
+    "fromRankNow": 323,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 22,
+   "id": "ONGS5I9",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.56,
+   "lcoe": 222.81,
+   "capexM": 253.4,
+   "carbon": 170.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YJZB5O",
+    "fromRankMenu": 123,
+    "fromRankNow": 324,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 23,
+   "id": "O11ONA1U",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.55,
+   "lcoe": 223.5,
+   "capexM": 256.5,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "ORR4PLF",
+    "fromRankMenu": 124,
+    "fromRankNow": 325,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 25,
+   "id": "O1SALW3Q",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.53,
+   "lcoe": 223.52,
+   "capexM": 256.1,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "ORR4PLF",
+    "fromRankMenu": 124,
+    "fromRankNow": 325,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 26,
+   "id": "O1LBAB14",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.53,
+   "lcoe": 222.84,
+   "capexM": 252.8,
+   "carbon": 170.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YJZB5O",
+    "fromRankMenu": 123,
+    "fromRankNow": 324,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 27,
+   "id": "O1OIZZ6A",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.53,
+   "lcoe": 222.84,
+   "capexM": 252.8,
+   "carbon": 170.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1VZ5I6B",
+    "fromRankMenu": 125,
+    "fromRankNow": 326,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 28,
+   "id": "O1TYMNRJ",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.51,
+   "lcoe": 223.54,
+   "capexM": 255.7,
+   "carbon": 171.3,
+   "group": 7000100001,
+   "search": {
+    "fromId": "ORR4PLF",
+    "fromRankMenu": 124,
+    "fromRankNow": 325,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 29,
+   "id": "O1YP0ZNA",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.5,
+   "lcoe": 222.86,
+   "capexM": 252.3,
+   "carbon": 171,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1VZ5I6B",
+    "fromRankMenu": 125,
+    "fromRankNow": 326,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 30,
+   "id": "O1BXPBZ",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.48,
+   "lcoe": 222.88,
+   "capexM": 251.7,
+   "carbon": 171.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1VZ5I6B",
+    "fromRankMenu": 125,
+    "fromRankNow": 326,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 31,
+   "id": "O10CRE06",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.47,
+   "lcoe": 222.89,
+   "capexM": 251.5,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O2H50DR",
+    "fromRankMenu": 126,
+    "fromRankNow": 327,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 33,
+   "id": "ORDKYIQ",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.45,
+   "lcoe": 222.91,
+   "capexM": 251.1,
+   "carbon": 171.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O2H50DR",
+    "fromRankMenu": 126,
+    "fromRankNow": 327,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 34,
+   "id": "OT1LQ6J",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.43,
+   "lcoe": 222.93,
+   "capexM": 250.7,
+   "carbon": 171.3,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O2H50DR",
+    "fromRankMenu": 126,
+    "fromRankNow": 327,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 35,
+   "id": "OW9JVT0",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.36,
+   "lcoe": 224.44,
+   "capexM": 259.1,
+   "carbon": 168,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1C1KW8X",
+    "fromRankMenu": 127,
+    "fromRankNow": 328,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 36,
+   "id": "O1LJSOZ6",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.36,
+   "lcoe": 223.67,
+   "capexM": 252.5,
+   "carbon": 172,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OYSYPUR",
+    "fromRankMenu": 128,
+    "fromRankNow": 329,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 37,
+   "id": "OSDY2RK",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.33,
+   "lcoe": 224.46,
+   "capexM": 258.5,
+   "carbon": 168.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1C1KW8X",
+    "fromRankMenu": 127,
+    "fromRankNow": 328,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 38,
+   "id": "O1TKJZ7T",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.3,
+   "lcoe": 224.49,
+   "capexM": 257.8,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1C1KW8X",
+    "fromRankMenu": 127,
+    "fromRankNow": 328,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 39,
+   "id": "O1YEHAYR",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.3,
+   "lcoe": 224.49,
+   "capexM": 257.8,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1F4Q2E0",
+    "fromRankMenu": 129,
+    "fromRankNow": 330,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 40,
+   "id": "OSA2LAM",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.28,
+   "lcoe": 223.82,
+   "capexM": 254.1,
+   "carbon": 168,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O16Z38QV",
+    "fromRankMenu": 130,
+    "fromRankNow": 331,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 41,
+   "id": "O90BK19",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.28,
+   "lcoe": 224.52,
+   "capexM": 257.3,
+   "carbon": 168.3,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1F4Q2E0",
+    "fromRankMenu": 129,
+    "fromRankNow": 330,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 42,
+   "id": "OCDTDA",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.27,
+   "lcoe": 223.06,
+   "capexM": 247.5,
+   "carbon": 172,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OYHL7ON",
+    "fromRankMenu": 132,
+    "fromRankNow": 333,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 43,
+   "id": "O1H3JQUJ",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 91.27,
+   "lcoe": 223.84,
+   "capexM": 253.5,
+   "carbon": 171.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OYSYPUR",
+    "fromRankMenu": 128,
+    "fromRankNow": 329,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 44,
+   "id": "O16UTPK4",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.25,
+   "lcoe": 224.54,
+   "capexM": 256.7,
+   "carbon": 168.4,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1F4Q2E0",
+    "fromRankMenu": 129,
+    "fromRankNow": 330,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 45,
+   "id": "O1JIUSH6",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.25,
+   "lcoe": 223.85,
+   "capexM": 253.4,
+   "carbon": 168.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O16Z38QV",
+    "fromRankMenu": 130,
+    "fromRankNow": 331,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 48,
+   "id": "O1H0UDKH",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.24,
+   "lcoe": 224.55,
+   "capexM": 256.5,
+   "carbon": 168.4,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1N5ZBHE",
+    "fromRankMenu": 131,
+    "fromRankNow": 332,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 49,
+   "id": "O1TWGRWR",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.22,
+   "lcoe": 224.57,
+   "capexM": 256.1,
+   "carbon": 168.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1N5ZBHE",
+    "fromRankMenu": 131,
+    "fromRankNow": 332,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 50,
+   "id": "O1CB89XV",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.22,
+   "lcoe": 223.88,
+   "capexM": 252.8,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O16Z38QV",
+    "fromRankMenu": 130,
+    "fromRankNow": 331,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 51,
+   "id": "ONVSQFH",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.22,
+   "lcoe": 223.88,
+   "capexM": 252.8,
+   "carbon": 168.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1EX74X2",
+    "fromRankMenu": 133,
+    "fromRankNow": 334,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 52,
+   "id": "O1S8G08Y",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.2,
+   "lcoe": 224.58,
+   "capexM": 255.7,
+   "carbon": 168.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1N5ZBHE",
+    "fromRankMenu": 131,
+    "fromRankNow": 332,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 53,
+   "id": "O10GK3DR",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.19,
+   "lcoe": 223.9,
+   "capexM": 252.3,
+   "carbon": 168.3,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1EX74X2",
+    "fromRankMenu": 133,
+    "fromRankNow": 334,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 56,
+   "id": "O8TUFBB",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 91.18,
+   "lcoe": 223.23,
+   "capexM": 248.5,
+   "carbon": 171.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OYHL7ON",
+    "fromRankMenu": 132,
+    "fromRankNow": 333,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 57,
+   "id": "O1GYPMU4",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 91.17,
+   "lcoe": 224.03,
+   "capexM": 254.5,
+   "carbon": 171.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OYSYPUR",
+    "fromRankMenu": 128,
+    "fromRankNow": 329,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 58,
+   "id": "OYSJBPY",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.17,
+   "lcoe": 223.93,
+   "capexM": 251.7,
+   "carbon": 168.4,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1EX74X2",
+    "fromRankMenu": 133,
+    "fromRankNow": 334,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 61,
+   "id": "O16VKN43",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.16,
+   "lcoe": 223.94,
+   "capexM": 251.5,
+   "carbon": 168.4,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKRVLNC",
+    "fromRankMenu": 134,
+    "fromRankNow": 335,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 62,
+   "id": "O12AP8X9",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.14,
+   "lcoe": 223.96,
+   "capexM": 251.1,
+   "carbon": 168.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKRVLNC",
+    "fromRankMenu": 134,
+    "fromRankNow": 335,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 65,
+   "id": "O143CH0",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.12,
+   "lcoe": 223.97,
+   "capexM": 250.7,
+   "carbon": 168.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKRVLNC",
+    "fromRankMenu": 134,
+    "fromRankNow": 335,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 68,
+   "id": "OW5ZNEG",
+   "name": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 91.08,
+   "lcoe": 223.42,
+   "capexM": 249.5,
+   "carbon": 171.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OYHL7ON",
+    "fromRankMenu": 132,
+    "fromRankNow": 333,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 69,
+   "id": "O1UAPH95",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 91.04,
+   "lcoe": 224.73,
+   "capexM": 252.5,
+   "carbon": 169.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OEKZ5MI",
+    "fromRankMenu": 165,
+    "fromRankNow": 366,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 72,
+   "id": "O7Q2D1B",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.96,
+   "lcoe": 224.11,
+   "capexM": 247.5,
+   "carbon": 169.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O13OTMK",
+    "fromRankMenu": 186,
+    "fromRankNow": 387,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 73,
+   "id": "O7GBFM4",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 90.96,
+   "lcoe": 224.88,
+   "capexM": 253.5,
+   "carbon": 169.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OEKZ5MI",
+    "fromRankMenu": 165,
+    "fromRankNow": 366,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 76,
+   "id": "O3W8V7Q",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 90.87,
+   "lcoe": 224.27,
+   "capexM": 248.5,
+   "carbon": 169.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O13OTMK",
+    "fromRankMenu": 186,
+    "fromRankNow": 387,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 77,
+   "id": "OMRBD3V",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 90.86,
+   "lcoe": 225.06,
+   "capexM": 254.5,
+   "carbon": 169,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OEKZ5MI",
+    "fromRankMenu": 165,
+    "fromRankNow": 366,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 80,
+   "id": "O8J2SB1",
+   "name": "Grid · High-speed gas engines top-up · HVO N+1 pooled · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 90.78,
+   "lcoe": 224.45,
+   "capexM": 249.5,
+   "carbon": 169,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O13OTMK",
+    "fromRankMenu": 186,
+    "fromRankNow": 387,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 81,
+   "id": "O16PEIJC",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.69,
+   "lcoe": 222.43,
+   "capexM": 285,
+   "carbon": 177.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1J3GO2L",
+    "fromRankMenu": 217,
+    "fromRankNow": 418,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 82,
+   "id": "O1M3O7MN",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.69,
+   "lcoe": 222.43,
+   "capexM": 285,
+   "carbon": 177.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O4ME58",
+    "fromRankMenu": 218,
+    "fromRankNow": 419,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 83,
+   "id": "O16ZE8N0",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.66,
+   "lcoe": 222.45,
+   "capexM": 284.5,
+   "carbon": 177.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1J3GO2L",
+    "fromRankMenu": 217,
+    "fromRankNow": 418,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 84,
+   "id": "O1UFHIO1",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.66,
+   "lcoe": 222.45,
+   "capexM": 284.5,
+   "carbon": 177.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O4ME58",
+    "fromRankMenu": 218,
+    "fromRankNow": 419,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 85,
+   "id": "O18NF0AT",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.64,
+   "lcoe": 222.47,
+   "capexM": 284,
+   "carbon": 177.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1J3GO2L",
+    "fromRankMenu": 217,
+    "fromRankNow": 418,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 86,
+   "id": "O1SRGR08",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.64,
+   "lcoe": 222.47,
+   "capexM": 284,
+   "carbon": 177.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O4ME58",
+    "fromRankMenu": 218,
+    "fromRankNow": 419,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 87,
+   "id": "O1AQ6UY5",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.63,
+   "lcoe": 222.48,
+   "capexM": 283.7,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O61PMH2",
+    "fromRankMenu": 220,
+    "fromRankNow": 421,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 88,
+   "id": "O1BLQ5A4",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.63,
+   "lcoe": 222.48,
+   "capexM": 283.7,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O10P5RVT",
+    "fromRankMenu": 219,
+    "fromRankNow": 420,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 89,
+   "id": "O186N08V",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.61,
+   "lcoe": 222.5,
+   "capexM": 283.3,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O61PMH2",
+    "fromRankMenu": 220,
+    "fromRankNow": 421,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 90,
+   "id": "O1U4NKNS",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.61,
+   "lcoe": 222.5,
+   "capexM": 283.3,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O10P5RVT",
+    "fromRankMenu": 219,
+    "fromRankNow": 420,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 91,
+   "id": "O1A9Y5WG",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.6,
+   "lcoe": 221.82,
+   "capexM": 280,
+   "carbon": 177.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OCNWF4L",
+    "fromRankMenu": 222,
+    "fromRankNow": 423,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 92,
+   "id": "O1YEBKRT",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.6,
+   "lcoe": 221.82,
+   "capexM": 280,
+   "carbon": 177.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O161LLZE",
+    "fromRankMenu": 221,
+    "fromRankNow": 422,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 93,
+   "id": "O16IM8L2",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.59,
+   "lcoe": 222.51,
+   "capexM": 282.9,
+   "carbon": 178.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O61PMH2",
+    "fromRankMenu": 220,
+    "fromRankNow": 421,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 94,
+   "id": "OWA5F4X",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.59,
+   "lcoe": 222.51,
+   "capexM": 282.9,
+   "carbon": 178.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O10P5RVT",
+    "fromRankMenu": 219,
+    "fromRankNow": 420,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 95,
+   "id": "O1B0V4XW",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.58,
+   "lcoe": 221.84,
+   "capexM": 279.5,
+   "carbon": 177.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OCNWF4L",
+    "fromRankMenu": 222,
+    "fromRankNow": 423,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 96,
+   "id": "OF0AL9F",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.58,
+   "lcoe": 221.84,
+   "capexM": 279.5,
+   "carbon": 177.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O161LLZE",
+    "fromRankMenu": 221,
+    "fromRankNow": 422,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 97,
+   "id": "O1COVWLP",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.55,
+   "lcoe": 221.86,
+   "capexM": 279,
+   "carbon": 177.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OCNWF4L",
+    "fromRankMenu": 222,
+    "fromRankNow": 423,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 98,
+   "id": "O1LQG0ZE",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.55,
+   "lcoe": 221.86,
+   "capexM": 279,
+   "carbon": 177.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O161LLZE",
+    "fromRankMenu": 221,
+    "fromRankNow": 422,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 99,
+   "id": "O1PWNB4V",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.54,
+   "lcoe": 221.87,
+   "capexM": 278.7,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O6BLGNW",
+    "fromRankMenu": 224,
+    "fromRankNow": 425,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 100,
+   "id": "O6I7GHG",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.54,
+   "lcoe": 221.87,
+   "capexM": 278.7,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1K2FQLT",
+    "fromRankMenu": 223,
+    "fromRankNow": 424,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 101,
+   "id": "O170OGG1",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.52,
+   "lcoe": 221.89,
+   "capexM": 278.3,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O6BLGNW",
+    "fromRankMenu": 224,
+    "fromRankNow": 425,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 102,
+   "id": "OIQQAI8",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.52,
+   "lcoe": 221.89,
+   "capexM": 278.3,
+   "carbon": 178,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1K2FQLT",
+    "fromRankMenu": 223,
+    "fromRankNow": 424,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 103,
+   "id": "O15CNOS8",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.5,
+   "lcoe": 221.9,
+   "capexM": 277.9,
+   "carbon": 178.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O6BLGNW",
+    "fromRankMenu": 224,
+    "fromRankNow": 425,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 104,
+   "id": "OKER261",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.5,
+   "lcoe": 221.9,
+   "capexM": 277.9,
+   "carbon": 178.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1K2FQLT",
+    "fromRankMenu": 223,
+    "fromRankNow": 424,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 115,
+   "id": "O10MN0ZC",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.44,
+   "lcoe": 222.64,
+   "capexM": 279.7,
+   "carbon": 178.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1PHZHDP",
+    "fromRankMenu": 225,
+    "fromRankNow": 426,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 116,
+   "id": "O1PYDWRH",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.44,
+   "lcoe": 222.64,
+   "capexM": 279.7,
+   "carbon": 178.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OVD81TI",
+    "fromRankMenu": 226,
+    "fromRankNow": 427,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 147,
+   "id": "O1YUJDC0",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.36,
+   "lcoe": 222.03,
+   "capexM": 274.7,
+   "carbon": 178.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XACM7P",
+    "fromRankMenu": 228,
+    "fromRankNow": 429,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 148,
+   "id": "OPFGCDF",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 90.36,
+   "lcoe": 222.03,
+   "capexM": 274.7,
+   "carbon": 178.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1JPGWS8",
+    "fromRankMenu": 227,
+    "fromRankNow": 428,
+    "place": 1,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 149,
+   "id": "O18PH334",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 90.35,
+   "lcoe": 222.81,
+   "capexM": 280.7,
+   "carbon": 178.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OVD81TI",
+    "fromRankMenu": 226,
+    "fromRankNow": 427,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 150,
+   "id": "O1NOD3MD",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 90.35,
+   "lcoe": 222.81,
+   "capexM": 280.7,
+   "carbon": 178.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1PHZHDP",
+    "fromRankMenu": 225,
+    "fromRankNow": 426,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 171,
+   "id": "O1ITVLRE",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 90.27,
+   "lcoe": 222.2,
+   "capexM": 275.7,
+   "carbon": 178.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1JPGWS8",
+    "fromRankMenu": 227,
+    "fromRankNow": 428,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 172,
+   "id": "OEU1R7H",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 90.27,
+   "lcoe": 222.2,
+   "capexM": 275.7,
+   "carbon": 178.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XACM7P",
+    "fromRankMenu": 228,
+    "fromRankNow": 429,
+    "place": 2,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 173,
+   "id": "O1C0TQ33",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 90.26,
+   "lcoe": 223,
+   "capexM": 281.7,
+   "carbon": 178.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OVD81TI",
+    "fromRankMenu": 226,
+    "fromRankNow": 427,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 174,
+   "id": "O4T16Y6",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 90.26,
+   "lcoe": 223,
+   "capexM": 281.7,
+   "carbon": 178.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1PHZHDP",
+    "fromRankMenu": 225,
+    "fromRankNow": 426,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 175,
+   "id": "OVW2ZNL",
+   "name": "Grid + medium-speed gas engines top-up bought early · HVO N+1 pooled · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 90.17,
+   "lcoe": 222.39,
+   "capexM": 276.7,
+   "carbon": 178.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1JPGWS8",
+    "fromRankMenu": 227,
+    "fromRankNow": 428,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 176,
+   "id": "OYDSHIU",
+   "name": "Grid · Medium-speed gas engines top-up · HVO N+1 pooled · BESS 3 h at 5 % · PPA hybrid 100 %",
+   "score": 90.17,
+   "lcoe": 222.39,
+   "capexM": 276.7,
+   "carbon": 178.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1XACM7P",
+    "fromRankMenu": 228,
+    "fromRankNow": 429,
+    "place": 3,
+    "tried": 15,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "3 h at 5 % (7.5 MW, 22.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 198,
+   "id": "O15KV2EJ",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O13KJG4W",
+    "fromRankMenu": 229,
+    "fromRankNow": 430,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 199,
+   "id": "O1H51BG7",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1RVR0V8",
+    "fromRankMenu": 233,
+    "fromRankNow": 434,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 200,
+   "id": "O3K2UHP",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1BLOJA",
+    "fromRankMenu": 232,
+    "fromRankNow": 433,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 201,
+   "id": "OG37Y26",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKCG3QF",
+    "fromRankMenu": 236,
+    "fromRankNow": 437,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 202,
+   "id": "OJTOP6X",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O14E4O8A",
+    "fromRankMenu": 230,
+    "fromRankNow": 431,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 203,
+   "id": "OJYTPJO",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O19HYXQP",
+    "fromRankMenu": 231,
+    "fromRankNow": 432,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 204,
+   "id": "OL5Y5E2",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YAOQSR",
+    "fromRankMenu": 234,
+    "fromRankNow": 435,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 205,
+   "id": "ON33G10",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OD877C1",
+    "fromRankMenu": 235,
+    "fromRankNow": 436,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 206,
+   "id": "OVR1OC8",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OTGTP8D",
+    "fromRankMenu": 237,
+    "fromRankNow": 438,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 207,
+   "id": "OZ5ZP6D",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.99,
+   "lcoe": 224.39,
+   "capexM": 259.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OVR58IM",
+    "fromRankMenu": 238,
+    "fromRankNow": 439,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 209,
+   "id": "O1242BOV",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1BLOJA",
+    "fromRankMenu": 232,
+    "fromRankNow": 433,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 210,
+   "id": "O1GP8OLM",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKCG3QF",
+    "fromRankMenu": 236,
+    "fromRankNow": 437,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 211,
+   "id": "O1L5VE74",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OD877C1",
+    "fromRankMenu": 235,
+    "fromRankNow": 436,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 212,
+   "id": "O1PTK5NR",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OVR58IM",
+    "fromRankMenu": 238,
+    "fromRankNow": 439,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 213,
+   "id": "O1T4FY26",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YAOQSR",
+    "fromRankMenu": 234,
+    "fromRankNow": 435,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 214,
+   "id": "O3PSXMD",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O13KJG4W",
+    "fromRankMenu": 229,
+    "fromRankNow": 430,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 215,
+   "id": "O96DBK3",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O14E4O8A",
+    "fromRankMenu": 230,
+    "fromRankNow": 431,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 216,
+   "id": "ODXWD5L",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1RVR0V8",
+    "fromRankMenu": 233,
+    "fromRankNow": 434,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 217,
+   "id": "OS19WGG",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O19HYXQP",
+    "fromRankMenu": 231,
+    "fromRankNow": 432,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 218,
+   "id": "OYG3I70",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.96,
+   "lcoe": 224.42,
+   "capexM": 258.5,
+   "carbon": 166.7,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OTGTP8D",
+    "fromRankMenu": 237,
+    "fromRankNow": 438,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 220,
+   "id": "O10449UT",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OTGTP8D",
+    "fromRankMenu": 237,
+    "fromRankNow": 438,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 221,
+   "id": "O12PFT3R",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OSN0EBO",
+    "fromRankMenu": 248,
+    "fromRankNow": 449,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 222,
+   "id": "O1DAZG1K",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1035DA5",
+    "fromRankMenu": 239,
+    "fromRankNow": 440,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 223,
+   "id": "O1EBTEQH",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1W0RTA2",
+    "fromRankMenu": 243,
+    "fromRankNow": 444,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 224,
+   "id": "O1LY20BY",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1I7AJ1J",
+    "fromRankMenu": 241,
+    "fromRankNow": 442,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 225,
+   "id": "O1MAYC9M",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OLNE0VV",
+    "fromRankMenu": 247,
+    "fromRankNow": 448,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 226,
+   "id": "O1MTW5UX",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OD877C1",
+    "fromRankMenu": 235,
+    "fromRankNow": 436,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 227,
+   "id": "O1O5JDZY",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OVR58IM",
+    "fromRankMenu": 238,
+    "fromRankNow": 439,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 228,
+   "id": "O1QCP35C",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OCDVC9X",
+    "fromRankMenu": 245,
+    "fromRankNow": 446,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 229,
+   "id": "O1RXIGO3",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1AWLM0O",
+    "fromRankMenu": 240,
+    "fromRankNow": 441,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 230,
+   "id": "O1USGPPZ",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1YAOQSR",
+    "fromRankMenu": 234,
+    "fromRankNow": 435,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 231,
+   "id": "O1XRREWS",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKD5NQH",
+    "fromRankMenu": 246,
+    "fromRankNow": 447,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 232,
+   "id": "O21S5YK",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O13KJG4W",
+    "fromRankMenu": 229,
+    "fromRankNow": 430,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 233,
+   "id": "O75CQLP",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O28BAME",
+    "fromRankMenu": 244,
+    "fromRankNow": 445,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 234,
+   "id": "O9Z38VN",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKCG3QF",
+    "fromRankMenu": 236,
+    "fromRankNow": 437,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 235,
+   "id": "OC9VLHS",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1RVR0V8",
+    "fromRankMenu": 233,
+    "fromRankNow": 434,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 236,
+   "id": "OGDZU3E",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O14E4O8A",
+    "fromRankMenu": 230,
+    "fromRankNow": 431,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 237,
+   "id": "OGYEHN7",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1S8FN1K",
+    "fromRankMenu": 242,
+    "fromRankNow": 443,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 238,
+   "id": "OTPAO49",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O19HYXQP",
+    "fromRankMenu": 231,
+    "fromRankNow": 432,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 239,
+   "id": "OXGF8M",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.93,
+   "lcoe": 224.45,
+   "capexM": 257.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1BLOJA",
+    "fromRankMenu": 232,
+    "fromRankNow": 433,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 240,
+   "id": "O12PCFI7",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O28BAME",
+    "fromRankMenu": 244,
+    "fromRankNow": 445,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 241,
+   "id": "O16D3DA1",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OSN0EBO",
+    "fromRankMenu": 248,
+    "fromRankNow": 449,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 242,
+   "id": "O1HC74NS",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKD5NQH",
+    "fromRankMenu": 246,
+    "fromRankNow": 447,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 243,
+   "id": "O1IYNBWZ",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1W0RTA2",
+    "fromRankMenu": 243,
+    "fromRankNow": 444,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 244,
+   "id": "O1M8X2DP",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1AWLM0O",
+    "fromRankMenu": 240,
+    "fromRankNow": 441,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 245,
+   "id": "OAFP3PW",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OCDVC9X",
+    "fromRankMenu": 245,
+    "fromRankNow": 446,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 246,
+   "id": "OQ475AI",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1I7AJ1J",
+    "fromRankMenu": 241,
+    "fromRankNow": 442,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 247,
+   "id": "OQA0ME4",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1035DA5",
+    "fromRankMenu": 239,
+    "fromRankNow": 440,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 248,
+   "id": "ORHCO1Q",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OLNE0VV",
+    "fromRankMenu": 247,
+    "fromRankNow": 448,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 249,
+   "id": "OZJPRJX",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.8 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.91,
+   "lcoe": 224.47,
+   "capexM": 257.3,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1S8FN1K",
+    "fromRankMenu": 242,
+    "fromRankNow": 443,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "90 % (4.8 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 250,
+   "id": "O12YU2CG",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1EJQX79",
+    "fromRankMenu": 250,
+    "fromRankNow": 451,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 251,
+   "id": "O15C8ZGR",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OB2RGY8",
+    "fromRankMenu": 258,
+    "fromRankNow": 459,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 252,
+   "id": "O1H5O2PA",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O6QSINB",
+    "fromRankMenu": 257,
+    "fromRankNow": 458,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 253,
+   "id": "O1KCFUVJ",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1KN1570",
+    "fromRankMenu": 252,
+    "fromRankNow": 453,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 254,
+   "id": "O1NTMW8D",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1QUFYPY",
+    "fromRankMenu": 254,
+    "fromRankNow": 455,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 255,
+   "id": "O1T5UR0K",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1MDQ1FL",
+    "fromRankMenu": 253,
+    "fromRankNow": 454,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 256,
+   "id": "O1X90HQT",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O2LOF0E",
+    "fromRankMenu": 255,
+    "fromRankNow": 456,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 257,
+   "id": "O3Y4282",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1KCVUWJ",
+    "fromRankMenu": 251,
+    "fromRankNow": 452,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 258,
+   "id": "OEKU3I9",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O4HEO6Q",
+    "fromRankMenu": 256,
+    "fromRankNow": 457,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 259,
+   "id": "OZSJ9J2",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.9,
+   "lcoe": 223.78,
+   "capexM": 254.1,
+   "carbon": 166.5,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O15PP3ZR",
+    "fromRankMenu": 249,
+    "fromRankNow": 450,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 262,
+   "id": "O111BNUE",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O28BAME",
+    "fromRankMenu": 244,
+    "fromRankNow": 445,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 263,
+   "id": "O14P2LM8",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OSN0EBO",
+    "fromRankMenu": 248,
+    "fromRankNow": 449,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 264,
+   "id": "O1IF5RJN",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1I7AJ1J",
+    "fromRankMenu": 241,
+    "fromRankNow": 442,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 265,
+   "id": "O1KKWAPW",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1AWLM0O",
+    "fromRankMenu": 240,
+    "fromRankNow": 441,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 266,
+   "id": "O1Q69UGA",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1W0RTA2",
+    "fromRankMenu": 243,
+    "fromRankNow": 444,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 267,
+   "id": "O1SNYKHZ",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OLNE0VV",
+    "fromRankMenu": 247,
+    "fromRankNow": 448,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 268,
+   "id": "OC3PVDP",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OCDVC9X",
+    "fromRankMenu": 245,
+    "fromRankNow": 446,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 269,
+   "id": "OJHOZ4X",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OKD5NQH",
+    "fromRankMenu": 246,
+    "fromRankNow": 447,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 270,
+   "id": "ORY1E1X",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1035DA5",
+    "fromRankMenu": 239,
+    "fromRankNow": 440,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 271,
+   "id": "OXVOZW4",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.88,
+   "lcoe": 224.49,
+   "capexM": 256.7,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1S8FN1K",
+    "fromRankMenu": 242,
+    "fromRankNow": 443,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (5.3 MWp)",
+      "to": "80 % (4.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 272,
+   "id": "O17PU0KB",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O4HEO6Q",
+    "fromRankMenu": 256,
+    "fromRankNow": 457,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 273,
+   "id": "O197W89H",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OB2RGY8",
+    "fromRankMenu": 258,
+    "fromRankNow": 459,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 274,
+   "id": "O19CK57Q",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1KCVUWJ",
+    "fromRankMenu": 251,
+    "fromRankNow": 452,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 275,
+   "id": "O1FT1S00",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1MDQ1FL",
+    "fromRankMenu": 253,
+    "fromRankNow": 454,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 276,
+   "id": "O4C9GLJ",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O2LOF0E",
+    "fromRankMenu": 255,
+    "fromRankNow": 456,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 277,
+   "id": "O7ILYO4",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1EJQX79",
+    "fromRankMenu": 250,
+    "fromRankNow": 451,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 278,
+   "id": "OECSNTM",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O15PP3ZR",
+    "fromRankMenu": 249,
+    "fromRankNow": 450,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 279,
+   "id": "OLURKSQ",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O6QSINB",
+    "fromRankMenu": 257,
+    "fromRankNow": 458,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 280,
+   "id": "OMLD473",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1QUFYPY",
+    "fromRankMenu": 254,
+    "fromRankNow": 455,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 281,
+   "id": "OWGXVG1",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 6.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 223.81,
+   "capexM": 253.4,
+   "carbon": 166.6,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1KN1570",
+    "fromRankMenu": 252,
+    "fromRankNow": 453,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "90 % (6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 282,
+   "id": "O1FS1BHU",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1H28M03",
+    "fromRankMenu": 264,
+    "fromRankNow": 465,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 283,
+   "id": "O1IQMLD",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "ON7SW42",
+    "fromRankMenu": 267,
+    "fromRankNow": 468,
+    "place": 1,
+    "tried": 12,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 284,
+   "id": "O1L0FXW1",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1SO2RM",
+    "fromRankMenu": 265,
+    "fromRankNow": 466,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 285,
+   "id": "O1PDD4DF",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O19AXR94",
+    "fromRankMenu": 262,
+    "fromRankNow": 463,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 286,
+   "id": "O1R2T2WL",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O15YBQFY",
+    "fromRankMenu": 260,
+    "fromRankNow": 461,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 287,
+   "id": "O1TR088W",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O134S8OL",
+    "fromRankMenu": 259,
+    "fromRankNow": 460,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 288,
+   "id": "O2N9E1W",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1F2DHEP",
+    "fromRankMenu": 263,
+    "fromRankNow": 464,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 289,
+   "id": "O7RC1EM",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O183RMON",
+    "fromRankMenu": 261,
+    "fromRankNow": 462,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 290,
+   "id": "OH0HAL8",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.87,
+   "lcoe": 224.51,
+   "capexM": 256.5,
+   "carbon": 167,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OG4G1E1",
+    "fromRankMenu": 266,
+    "fromRankNow": 467,
+    "place": 1,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 291,
+   "id": "O19SU219",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O19AXR94",
+    "fromRankMenu": 262,
+    "fromRankNow": 463,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 292,
+   "id": "O3REO3C",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OG4G1E1",
+    "fromRankMenu": 266,
+    "fromRankNow": 467,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 293,
+   "id": "O9CALUO",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1F2DHEP",
+    "fromRankMenu": 263,
+    "fromRankNow": 464,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 294,
+   "id": "OG6PIZR",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O15YBQFY",
+    "fromRankMenu": 260,
+    "fromRankNow": 461,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 295,
+   "id": "OPP14MY",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O183RMON",
+    "fromRankMenu": 261,
+    "fromRankNow": 462,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 296,
+   "id": "OQHHKYZ",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1SO2RM",
+    "fromRankMenu": 265,
+    "fromRankNow": 466,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 297,
+   "id": "OS4PE3O",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O134S8OL",
+    "fromRankMenu": 259,
+    "fromRankNow": 460,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 298,
+   "id": "OZRW55I",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.6 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.85,
+   "lcoe": 224.52,
+   "capexM": 256.1,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1H28M03",
+    "fromRankMenu": 264,
+    "fromRankNow": 465,
+    "place": 2,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "90 % (3.6 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 299,
+   "id": "O126RM4E",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O2LOF0E",
+    "fromRankMenu": 255,
+    "fromRankNow": 456,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 300,
+   "id": "O161T8WI",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O4HEO6Q",
+    "fromRankMenu": 256,
+    "fromRankNow": 457,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 301,
+   "id": "O1E5Q71V",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O6QSINB",
+    "fromRankMenu": 257,
+    "fromRankNow": 458,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 302,
+   "id": "O7565AB",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O15PP3ZR",
+    "fromRankMenu": 249,
+    "fromRankNow": 450,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 303,
+   "id": "O81ABT8",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OB2RGY8",
+    "fromRankMenu": 258,
+    "fromRankNow": 459,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 304,
+   "id": "O96MQBX",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1EJQX79",
+    "fromRankMenu": 250,
+    "fromRankNow": 451,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 305,
+   "id": "OBI1ZOV",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1KCVUWJ",
+    "fromRankMenu": 251,
+    "fromRankNow": 452,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 306,
+   "id": "OHYJMH5",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1MDQ1FL",
+    "fromRankMenu": 253,
+    "fromRankNow": 454,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 307,
+   "id": "OKXCCJA",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1QUFYPY",
+    "fromRankMenu": 254,
+    "fromRankNow": 455,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 308,
+   "id": "OUSX3S8",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 pooled · PV 5.3 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.84,
+   "lcoe": 223.84,
+   "capexM": 252.8,
+   "carbon": 166.8,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1KN1570",
+    "fromRankMenu": 252,
+    "fromRankNow": 453,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (6.7 MWp)",
+      "to": "80 % (5.3 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 309,
+   "id": "O11FWWTB",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1H28M03",
+    "fromRankMenu": 264,
+    "fromRankNow": 465,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 310,
+   "id": "O184TADG",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O19AXR94",
+    "fromRankMenu": 262,
+    "fromRankNow": 463,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 311,
+   "id": "O1HZZQW3",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O183RMON",
+    "fromRankMenu": 261,
+    "fromRankNow": 462,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 312,
+   "id": "O1TBBAJX",
+   "name": "Grid (rented hvo generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O134S8OL",
+    "fromRankMenu": 259,
+    "fromRankNow": 460,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 313,
+   "id": "O5FFFR5",
+   "name": "Grid (hvo-diesel prime bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "OG4G1E1",
+    "fromRankMenu": 266,
+    "fromRankNow": 467,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 314,
+   "id": "OB0BDIH",
+   "name": "Grid (high-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1F2DHEP",
+    "fromRankMenu": 263,
+    "fromRankNow": 464,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 315,
+   "id": "OEIORBY",
+   "name": "Grid (medium-speed gas engines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O15YBQFY",
+    "fromRankMenu": 260,
+    "fromRankNow": 461,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 316,
+   "id": "OOTGTB6",
+   "name": "Grid (aeroderivative gas turbines bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 1 h at 5 % · PPA hybrid 100 %",
+   "score": 89.83,
+   "lcoe": 224.54,
+   "capexM": 255.7,
+   "carbon": 167.2,
+   "group": 7000100001,
+   "search": {
+    "fromId": "O1SO2RM",
+    "fromRankMenu": 265,
+    "fromRankNow": 466,
+    "place": 3,
+    "tried": 19,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "1 h at 5 % (7.5 MW, 7.5 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 318,
+   "id": "O1CXBE1G",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 4.0 MWp · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 89.78,
+   "lcoe": 224.66,
+   "capexM": 257.5,
+   "carbon": 166.9,
+   "group": 7000100001,
+   "search": {
+    "fromId": "ON7SW42",
+    "fromRankMenu": 267,
+    "fromRankNow": 468,
+    "place": 2,
+    "tried": 12,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     }
+    ]
+   }
+  },
+  {
+   "rank": 319,
+   "id": "O1G3GVRT",
+   "name": "Grid (rented gas generation bridge too late: ready after the grid) · High-speed gas engines top-up · HVO N+1 · PV 3.2 MWp · BESS 2 h at 5 % · PPA hybrid 100 %",
+   "score": 89.74,
+   "lcoe": 224.7,
+   "capexM": 256.7,
+   "carbon": 167.1,
+   "group": 7000100001,
+   "search": {
+    "fromId": "ON7SW42",
+    "fromRankMenu": 267,
+    "fromRankNow": 468,
+    "place": 3,
+    "tried": 12,
+    "changes": [
+     {
+      "what": "Battery",
+      "from": "2 h at 25 % (37.5 MW, 75 MWh)",
+      "to": "2 h at 5 % (7.5 MW, 15 MWh)"
+     },
+     {
+      "what": "Solar (share of what the menu fits)",
+      "from": "100 % (4 MWp)",
+      "to": "80 % (3.2 MWp)"
+     }
+    ]
+   }
+  }
+ ],
+ "kinds": {
+  "Battery": 201,
+  "Solar (share of what the menu fits)": 117
+ },
+ "dirs": {
+  "batterySmaller": 201,
+  "batteryLarger": 0,
+  "batteryAt1h5": 183,
+  "solarSmaller": 117,
+  "solarLarger": 0,
+  "ppaLower": 0,
+  "ppaHigher": 0,
+  "wind": 0
+ },
+ "gainMax": 337,
+ "gainMin": 145,
+ "gainMedian": 222,
+ "menuMoved": 10697,
+ "menuUp": 0,
+ "menuMaxDown": 201,
+ "menuFigureDiffs": 0,
+ "menuMovesExplained": 10710,
+ "foundSameFigures": 159,
+ "foundSameAsMenu": 0,
+ "menuSameFigures": 7261,
+ "mixesWithFound": 67,
+ "ranges": {
+  "menu": {
+   "cost": {
+    "lo": 220.92547787054832,
+    "hi": 279.5728703831235
+   },
+   "carbon": {
+    "lo": 162.96614105459298,
+    "hi": 380.05027862748335
+   },
+   "ttp": {
+    "lo": 0,
+    "hi": 24,
+    "fixed": true
+   },
+   "deliverability": {
+    "lo": 0,
+    "hi": 100,
+    "fixed": true
+   }
+  },
+  "search": {
+   "cost": {
+    "lo": 220.92547787054832,
+    "hi": 279.5728703831235
+   },
+   "carbon": {
+    "lo": 162.96614105459298,
+    "hi": 380.05027862748335
+   },
+   "ttp": {
+    "lo": 0,
+    "hi": 24,
+    "fixed": true
+   },
+   "deliverability": {
+    "lo": 0,
+    "hi": 100,
+    "fixed": true
+   }
+  }
+ },
+ "flag": "Sizing search: 2,000 sizes tried for the best 267 of 7,226 technology mixes with sizes to search (count limit 2,000, a setting to be tuned; up to 40 sizes a mix); 201 options added: for each mix, up to 3 sizes that rank above the menu's best size of that mix. The menu's options stay in the list as the cross-check; \"Menu sizes only\" (run setting \"How options are sized\") gives the menu alone. Sizes found under the run's weights (cost 35, carbon 25, time-to-power 25, buildability 15 %): a weight changed after the run ranks every option again without searching again; run again to search under the new weights.",
+ "searchStageS": 5.167162,
+ "firstMixes": [
+  {
+   "startId": "O1KXUFPX",
+   "startRank": 1,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "OAW2H7U",
+   "startRank": 2,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "O1K9G06P",
+   "startRank": 3,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 6.7 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "OQBB72E",
+   "startRank": 4,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PV 4.0 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "O1W5GRW6",
+   "startRank": 5,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 5.3 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "O1B0TNKY",
+   "startRank": 6,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 pooled · PV 4.0 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "OHWY7HO",
+   "startRank": 7,
+   "startName": "Grid · High-speed gas engines top-up · HVO N+1 · PV 6.7 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "O1G1R4WM",
+   "startRank": 8,
+   "startName": "Grid + high-speed gas engines top-up bought early · HVO N+1 · PPA hybrid 100 %",
+   "evals": 3,
+   "tried": 4,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "O14OFX59",
+   "startRank": 9,
+   "startName": "Grid · High-speed gas engines top-up · HVO N+1 · PV 5.3 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  },
+  {
+   "startId": "O1KPDLVE",
+   "startRank": 10,
+   "startName": "Grid · High-speed gas engines top-up · HVO N+1 pooled · PV 6.7 MWp · PPA hybrid 100 %",
+   "evals": 5,
+   "tried": 6,
+   "bestIsStart": true,
+   "found": 0
+  }
+ ]
+}

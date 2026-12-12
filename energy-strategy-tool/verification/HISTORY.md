@@ -202,3 +202,21 @@ No Opus review (the owner's rule of 2026-12-09: Sonnet reviews instead); no Haik
 | GitHub's checks on 6f9621b (CI run 48395692895, 2026-12-09 20:16 to 20:45 UTC) | GitHub runner | Node suite passed (6 min 39 s); PWA tests passed; browser **50/53**: B48 (1,065 px), B49 (1,845 px) and B51 failed |
 | Fixes after the browser runs (2026-12-10): B48, the compact row's variant follows the strategy in one flow and its tags and late start share one line (twelve rows 812 px, 869 px with Verdana, whose letters are as wide as GitHub's DejaVu Sans); B49, each item of "What needs attention" in two lines at most, the whole text on hover and under Flags (detail 1,465 px, 1,504 px with Verdana); B51, each phasing arrow judged by its own building's months late (T1's leader now has one building beyond six months and one within) | Claude Opus 5.5 (builder) | Committed as 3d5e041 |
 | Re-run of the checks the fixes touch (`BROWSER_ONLY='^B(31\|47\|48\|49\|51)\.'`), this computer, 2026-12-10 10:13:13 to 10:20:47, on a working copy that also held package 41 part 2 | Claude Opus 5.5 (builder) | **4/5 passed**: B48 (twelve rows 812 px, no sideways scroll at 1440 px), B49 (1,465 px of content), B51 (one arrow red, the other amber, at six months) and B47. B31 failed on a count: Compare shows 20 rows, not 19, because package 41 part 2 adds the row "Last building at full load"; its expected count changes in that package (efbfd11) |
+
+
+## Work packages 42, 41 part 2, 43 and 44, and version 1.0 (2026-12-09 to 12, branch feature/packages-36-42, not merged)
+
+No Opus review (the owner's rule of 2026-12-09: Sonnet reviews instead). No Haiku check or review of packages 42 to 44 (the owner, 2026-12-12, through the coordinating session: no other agents), except the Haiku source check of package 43's defaults.
+
+| Check | Model | Result |
+|---|---|---|
+| Package 41 part 2: `npm test`, this computer, 2026-12-10 10:21:53 to 10:36:28, and the re-run of its three fixes (10:41:59 to 10:43:30) | Claude Opus 5.5 (builder) | 136/139, then 4/4 (`app/BUILD-NOTES.md`) |
+| Package 43: source check H1 of the building designer's defaults, 2026-12-10 | Claude Haiku | 13 links and 6 claims; six links failed; no default changed (`verification/site-tab-43/H1-source-check.md`) |
+| Package 43: Node tests 5d and 104 to 110; browser checks B14 and B55, this computer, 2026-12-12 11:15:08 to 11:22:12 | Claude Opus 5.5 (builder) | 8/8 after a test fix; B14 and B55 passed (axe 0 violations in light and dark) |
+| GitHub's checks on 27d0c17 (packages 36, 42 and 41 part 2; CI run 48966772774, 2026-12-12 11:06:37 to 11:39:57 UTC) | GitHub runner | Node suite, build and installable web app passed; browser **53/54**: B44 failed, because it expected T1's step-down card, which decision 288 (a) removes |
+| B44 rewritten (f54df40: a step-down card is counted apart and none is expected), this computer, 2026-12-12 15:26:53 to 15:30:34 | Claude Opus 5.5 (builder) | 1/1 |
+| GitHub's checks on 84fa902 (version 1.0, with packages 36 and 41 to 43; CI run 48992268565, 2026-12-12 15:34:54 to 16:08:26 UTC) | GitHub runner | **Passed**: Node suite, build, installable web app and every browser check |
+| "Desktop builds" run 30 on 84fa902 (48992268600, 2026-12-12 15:34:54 to 15:37:14 UTC) | GitHub runner | Passed on Windows and Linux (the Linux launch test included); artifact `desktop-win32-x64`, 221 MB. Before package 44 |
+| Package 44: `npm test`, this computer, 2026-12-12 18:33:56 to 18:49:29 | Claude Opus 5.5 (builder) | **151/151** (before its last four changes) |
+| Package 44 after its last changes: `NODE_ONLY` 111 to 115 (18:49:42 to 18:51:31), then 113 and 115 (18:51:47 to 18:53:09) | Claude Opus 5.5 (builder) | 4/5 (a new check in 115 scored one mix on its own scales; fixed to the menu ranking's scales), then 2/2 |
+| Package 44: the T1 comparison through both methods (19:05:03 to 19:06:15) | Claude Opus 5.5 (builder) | Leader unchanged; 201 options added, the best at #14; every menu option's figures equal; each menu option's rank move equals the options added above it (`sizing-search-44/COMPARISON-T1.md`) |
