@@ -149,7 +149,12 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
   const ranked = useMemo(() => run.options.slice().sort((a, b) => a.rank - b.rank), [run.options]);
   const option = (optionId != null && run.options.find((o) => o.id === optionId)) || ranked[0] || null;
   const res = option && !stale ? layoutFor(run, runSite, nRun, option) : null;
-  const optionList = useMemo(() => listedOptions(ranked, option).map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name} · {o.siteFit ? o.siteFit.status : ''}</option>), [ranked, option]);
+  // An option the run did not lay out (large campus, work package 13) takes the site fit of its on-demand layout. The
+  // option shown gives that status in the list too, so its line there, the closed control's title and the badge agree
+  // (browser check B20, 2026-12-14: the launch study's leader read "Not laid out" in the list, "Does not fit" beside it).
+  const f = option ? (option.siteFit && option.siteFit.skipped && res ? res.siteFit : option.siteFit) : null;
+  const fShown = f ? f.status : '';
+  const optionList = useMemo(() => listedOptions(ranked, option).map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name} · {o === option ? fShown : o.siteFit ? o.siteFit.status : ''}</option>), [ranked, option, fShown]);
   const nMult = smallMultiplesCount();
   const multiples = useMemo(() => ranked.slice(0, nMult), [ranked, nMult]);
 
@@ -219,8 +224,6 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
     );
   }
   if (!option) return <section className="site"><h2>Site</h2><ViewNav view={view} setView={setView} /><p className="empty">No options to lay out. Site fit needs a site boundary or an area.</p></section>;
-  // An option the run did not lay out (large campus, work package 13) takes the site fit of its on-demand layout.
-  const f = option.siteFit && option.siteFit.skipped && res ? res.siteFit : option.siteFit;
   const placedN = res ? res.layout.placed.length : 0;
   const planLabel = edit ? `Site plan, ${edit.shape === 'polygon' ? 'drawing' : 'placing'} ${edit.label}` : `Site plan of #${option.rank} ${option.name}: ${f ? f.status : ''}${res ? `, ${placedN} blocks placed${res.layout.unplaced.length ? `, ${res.layout.unplaced.length} not placed` : ''}` : ''}`;
 
