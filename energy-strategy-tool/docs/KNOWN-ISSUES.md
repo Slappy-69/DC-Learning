@@ -90,5 +90,5 @@ Item 10 of the guide's list (the run time in `STATUS.md` was 9–10 s; the owner
 
 - Packaging: the Opus review of the packaging stopped at a usage limit (2026-10-19) and did not report. Run one before further packaging work.
 - Accessibility: the NVDA screen-reader walk-through has not been done.
-- Site tab: the Beta switch, label and exclusions were built in work package 2 (2026-10-22); the Site tab stays Beta.
+- Site tab: the Beta switch, label and exclusions were built in work package 2 (2026-10-22). Since 2026-12-14 the tab is shown by default with no Beta label (owner, 2026-12-12; OPEN-QUESTIONS 305); the site-fit penalty and the site-fit ranking inputs stay Beta controls. Some screen and PDF text still says "Beta", and edited summary notes are now left out of the PDF by default (found 2026-12-14; `STATUS.md`, top; not logged as known issues until the owner decides).
 - Defaults: 585 of 609 records are "indicative — unverified" and 24 are "sourced — not independently checked" (package 0, batches 1 and 2); none is verified. Chapter 50 of the user guide checked the important ones against published sources on 2026-10-21 and lists suggested updates.

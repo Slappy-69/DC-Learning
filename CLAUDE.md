@@ -18,7 +18,7 @@ Read these before doing anything, in this order:
 
 8. `energy-strategy-tool/docs/REALISM-REBUILD-2026-11-11.md`: the realism rebuild of 2026-11-11 (buildings start when powered, buildability tiers, the ranking in groups, the plan check, country rules). Merged into `main` on 2026-11-12 with the owner's yes. Its decisions are Claude's under the owner's carte blanche (OPEN-QUESTIONS 247 to 255), each reversible; one run setting turns it off, and the earlier tests run with it off (`tests/test-env.mjs`).
 
-**Development restarted on 2026-10-22.** Every package in the build plan (0 to 34, and 3b) is built and merged into `main` with the owner's yes (0 to 15 on 2026-10-24, 16 to 18 on 2026-10-25, 19 to 21 on 2026-11-02, 22 and 23 on 2026-11-06, 24 to 33 on 2026-11-08, 34 (the realism rebuild) on 2026-11-12, 41 part 1 on 2026-11-23, and 37 to 40 (the visual rework) on 2026-12-09); `STATUS.md` has the state, the open decisions and what is waiting for the owner. Build further only when the owner asks, and follow the build plan and `STATUS.md` unless the owner says otherwise.
+**Development restarted on 2026-10-22.** Every package in the build plan (0 to 34, and 3b) is built and merged into `main` with the owner's yes (0 to 15 on 2026-10-24, 16 to 18 on 2026-10-25, 19 to 21 on 2026-11-02, 22 and 23 on 2026-11-06, 24 to 33 on 2026-11-08, 34 (the realism rebuild) on 2026-11-12, 41 part 1 on 2026-11-23, 37 to 40 (the visual rework) on 2026-12-09, and 36, 41 part 2, 42, 43 and 44 with version 1.0 on 2026-12-12); the Site tab came out of Beta on 2026-12-14 (OPEN-QUESTIONS 305); `STATUS.md` has the state, the open decisions and what is waiting for the owner. Build further only when the owner asks, and follow the build plan and `STATUS.md` unless the owner says otherwise.
 
 ## Working with the owner
 
@@ -35,7 +35,7 @@ Read these before doing anything, in this order:
 - **Flag, never enforce** (brief §2, principle 5): a breached constraint raises a flag. It never hides, demotes or resizes an option.
 - **One ledger.** LCOE, NPV and every cost breakdown come from the same yearly cash-flow ledger.
 - **Offline.** The Windows program must make no network connection (packaging check D12 traces every process). Data is prepared at each release and bundled.
-- **Site tab.** Keep it working as a Beta feature: hidden by default, labelled Beta, kept out of the ranking and the PDF.
+- **Site tab.** Shown by default, with no Beta label, since 2026-12-14 (owner, 2026-12-12: "move the site tab out of beta"; OPEN-QUESTIONS 305). It is space planning only: it changes no score, rank, cost, PDF page or ground-solar land. The site-fit penalty and the site-fit ranking inputs stay Beta controls, off by default. The tab row (and so the Site tab) appears only once a run has finished.
 - **Records.** Update `STATUS.md` after every completed step; `app/BUILD-NOTES.md` for defaults, decisions and test runs; the user guide when a feature is built (`docs/user-guide/README.md` says how).
 - After changing the app, copy `app/dist/energy-tool-single-file.html` over `energy-strategy-tool/energy-tool-single-file.html`.
 - **Phone version: dropped** (owner, "Drop the phone build I don't care" (2026-11-12, 09:48 local); OPEN-QUESTIONS 256). The page at the private Claude link in `STATUS.md` (version 8, 2026-10-30) stays as it is. Do not republish it unless the owner asks. The hosted build (`app/dist/energy-tool-hosted.html`) and its browser checks stay.
