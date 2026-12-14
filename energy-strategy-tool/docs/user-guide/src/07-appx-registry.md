@@ -776,7 +776,7 @@ Check against: ISO 9613-2 (geometric divergence term only).
 - **view.pareto.display**: chart ("chart" | "table"); judg. Chart shown first; the table alternative is one click away and holds the same rows.
 - **view.site.smallMultiples**: 6 plans; run. Number of top-ranked options drawn as small-multiple plans on the Site tab, all at the same scale (§10.7 "thumbnails of pinned or top options"; pinning is not in this slice). 0 hides them.
 - **view.table.pageSize**: 50 rows per page; run. Rows per page in the ranked table and the trade-off table; every page is reachable with the pager.
-- **view.siteTabBeta**: off; judg. Site tab (Beta): site layout, boundary drawing, GeoJSON/KML import and site fit. Hidden by default; when on it is labelled Beta and never affects the ranking or the PDF.
+- **view.siteTabBeta**: on; judg. Site tab: site layout, building design (space planning), boundary drawing, GeoJSON/KML import and site fit. On by default (owner, 12 December 2026: moved out of Beta). It never affects a score, a rank or the PDF; the site-fit penalty and site-fit ranking inputs stay off by default.
 
 ## Sensitivity (tornado)
 

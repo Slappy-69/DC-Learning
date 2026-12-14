@@ -1748,6 +1748,30 @@ export function referenceT1(opts = {}) {
   return inputs;
 }
 
+// The study the app opens with (owner, 2026-12-13): ten buildings of 125 MW IT each (1,250 MW), a grid of about 750 MW,
+// in the UK (the T1 location). The owner's values are set here; the gaps are filled as follows. Grid now 100 MW, against
+// the T1 example's 20 of 100; grid full 750 MW at month 36 (T1: 120 at month 30); one building per phase, every six months
+// from month 18 (last at month 72); 170 ha of site (about 7.4 MW per hectare, inside the 3.4 to 11.6 the Site tab checks
+// against); gas available and the hybrid PPA at 100 %, as in the T1 example. Everything else keeps its default.
+export function launchStudy(opts = {}) {
+  const inputs = buildDefaultInputs(opts);
+  const s = inputs.project.analysisStart;
+  inputs.project.name = 'Launch example: 10 × 125 MW, UK';
+  inputs.project.lat = REQUIRED_EXAMPLE['project.lat'];
+  inputs.project.lon = REQUIRED_EXAMPLE['project.lon'];
+  inputs.site.areaHa = 170;
+  inputs.load.itMW = 1250;
+  inputs.load.phases = Array.from({ length: 10 }, (_, i) => ({ itMW: 125, date: addMonths(s, 18 + 6 * i) }));
+  inputs.grid.nowMW = 100;
+  inputs.grid.fullMW = 750;
+  inputs.grid.fullDate = addMonths(s, 36);
+  inputs.utilities.gasAvailable = 'Yes';
+  inputs.utilities.ppaInclude = true;
+  inputs.utilities.ppaType = 'hybrid';
+  inputs.utilities.ppaCoverage = 100;
+  return inputs;
+}
+
 export function referenceT3(opts = {}) {
   const inputs = referenceT1(opts);
   inputs.project.name = 'T3 no grid (example)';
@@ -1787,8 +1811,8 @@ export function isSourced(r) { return !!r && r.label === LABEL_SOURCED; }
 
 // Site tab (Beta) switch in the general settings (walkthrough, 2026-10-21; BRIEF §2 principle 3, §10, §12.12):
 // off by default. A view setting: it changes what is shown, never a score, a rank or a run.
-rec('view.siteTabBeta', false, 'toggle', { basis: 'judgement', dist: 'fixed', ref: '§12.12',
-  note: 'Site tab (Beta): site layout, boundary drawing, GeoJSON/KML import and site fit. Hidden by default; when on it is labelled Beta and never affects the ranking or the PDF.' });
+rec('view.siteTabBeta', true, 'toggle', { basis: 'judgement', dist: 'fixed', ref: '§12.12',
+  note: 'Site tab: site layout, building design (space planning), boundary drawing, GeoJSON/KML import and site fit. On by default (owner, 2026-12-12: moved out of Beta). It never affects a score, a rank or the PDF; the site-fit penalty and the site-fit ranking inputs stay off by default (they change the ranking).' });
 
 export function getRegistry() {
   return REGISTRY;

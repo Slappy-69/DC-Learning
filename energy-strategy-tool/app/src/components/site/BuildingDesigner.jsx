@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND } from '../../engine/building.js';
 import { designerModel, siteDesignOf, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
 
 // The Site tab's building designer (work package 43; OPEN-QUESTIONS 291 to 297; docs/planning/SITE-TAB-DESIGN-NOTE.md):
 // the building block of the owner's artifact for the campus of the main inputs, in four views (the building in 3D and
 // in plan, the area schedule, the plant and checks, and the comparison with today's tool). Space planning only: it
-// changes no result (row 296). The 3D view is drawn here as SVG, so there is no 3D library to bundle and nothing is
-// loaded from the internet (the Windows program stays offline).
+// changes no result (row 296). The 3D view is drawn with three.js (MIT licence, version 0.128.0, the version the
+// artifact used), bundled into the app by esbuild, so nothing is loaded from the internet (the Windows program stays
+// offline). A computer that cannot draw WebGL gets the SVG drawing below instead.
 
 const f0 = (n) => Math.round(n).toLocaleString('en-GB');
 const f1 = (n) => (Math.round(n * 10) / 10).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -182,9 +184,101 @@ function blockParts(P, b) {
 const FILL = { building: 'var(--src-building)', cooling: 'var(--src-cooling)', set: 'var(--src-diesel)', flue: 'var(--ink-3)', ground: 'var(--plan-ground)', west: 'var(--surface-2)', yard: 'var(--surface-2)', hrYard: 'var(--surface-2)' };
 const PART_NAME = { building: 'Building', cooling: 'Heat rejection', set: 'Standby generator sets', flue: 'Flues', yard: 'Generator yard', west: 'Parking, fuel and extras', hrYard: 'Heat rejection yard' };
 
-// ---- 3D view (SVG, orthographic, turned about the vertical) -----------------------------------------------------
+// ---- 3D view (three.js, the same parts as the plan) ---------------------------------------------------------------
+
+const HEX3 = { building: 0xcdbfac, cooling: 0x7d97ad, set: 0x8a9099, flue: 0x50555c, ground: 0xe1e7da, west: 0xd9dcd7, yard: 0xd9dcd7, hrYard: 0xd9dcd7 };
 
 function Building3D({ model }) {
+  // Turned to start from the north-west, so the generator yard on the north face is in front (as the SVG drawing).
+  const [az, setAz] = useState(145);
+  const [zoom, setZoom] = useState(1);
+  const [noWebGL, setNoWebGL] = useState(false);
+  const parts = useMemo(() => blockParts(model.P, model.block), [model.P, model.block]);
+  const hostRef = useRef(null);
+  const view = useRef(null);
+  const drag = useRef(null);
+  const b = model.block, g = b.generators, hr = b.heatRejection;
+  const label = `3D view of one building, turned ${((az % 360) + 360) % 360} degrees: ${f0(b.building.lengthM)} m long, ${f0(b.building.depthM)} m deep, ${f1(b.building.topOfRoofPlantM)} m to the top of the roof plant; ${g.sets} generator sets in ${g.twoYards ? 'two yards' : 'one yard'}; ${hr.units} heat rejection units.`;
+
+  // Scene: built once per block (re-built only when the parts change). The site's x (east), y (north) and z (up)
+  // become three.js X, -Z and Y.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return undefined;
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (err) { setNoWebGL(true); return undefined; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    host.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight(0xffffff, 0.66));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.position.set(-400, 700, 500); scene.add(sun);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.2); fillLight.position.set(500, 300, -400); scene.add(fillLight);
+    const camera = new THREE.PerspectiveCamera(30, 1, 1, 40000);
+    const geos = [], mats = {};
+    const material = (hex) => { if (!mats[hex]) mats[hex] = new THREE.MeshLambertMaterial({ color: hex }); return mats[hex]; };
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x20262c, transparent: true, opacity: 0.3 });
+    const add = (x0, x1, y0, y1, z0, z1, hex, edges) => {
+      const geo = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0); geos.push(geo);
+      const mesh = new THREE.Mesh(geo, material(hex)); mesh.position.set((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2); scene.add(mesh);
+      if (edges) { const eg = new THREE.EdgesGeometry(geo); geos.push(eg); const line = new THREE.LineSegments(eg, edgeMat); line.position.copy(mesh.position); scene.add(line); }
+    };
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, top = 0;
+    for (const f of parts.flats) add(f.x0, f.x1, f.y0, f.y1, -0.2, 0, HEX3[f.kind] ?? 0xdddddd, false);
+    for (const bx of parts.boxes) add(bx.x0, bx.x1, bx.y0, bx.y1, bx.z0, bx.z1, HEX3[bx.kind] ?? 0xdddddd, bx.kind !== 'flue');
+    for (const bx of [...parts.flats, ...parts.boxes]) { x0 = Math.min(x0, bx.x0); x1 = Math.max(x1, bx.x1); y0 = Math.min(y0, bx.y0); y1 = Math.max(y1, bx.y1); top = Math.max(top, bx.z1 ?? 0); }
+    const size = Math.max(x1 - x0, y1 - y0, top, 1);
+    const v = { renderer, camera, scene, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, size, fitDist: size * 1.9, draw: () => renderer.render(scene, camera) };
+    view.current = v;
+    const resize = () => {
+      const w = host.clientWidth || 600, h = host.clientHeight || 380;
+      renderer.setSize(w, h, false);
+      const cv = renderer.domElement; cv.style.width = '100%'; cv.style.height = '100%';
+      camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); v.draw();
+    };
+    v.resize = resize;
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(resize); ro.observe(host); } else window.addEventListener('resize', resize);
+    resize();
+    return () => {
+      if (ro) ro.disconnect(); else window.removeEventListener('resize', resize);
+      geos.forEach((geo) => geo.dispose()); Object.values(mats).forEach((m) => m.dispose()); edgeMat.dispose();
+      renderer.dispose(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
+      view.current = null;
+    };
+  }, [parts]);
+
+  // Camera: from the turn and zoom. Elevation 30 degrees; the view comes from the north-west at 145 degrees.
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return;
+    const th = (az * Math.PI) / 180, el = (30 * Math.PI) / 180, d = v.fitDist / zoom;
+    const hx = -Math.sin(th), hy = -Math.cos(th);
+    v.camera.position.set(v.cx + d * Math.cos(el) * hx, d * Math.sin(el), -(v.cy + d * Math.cos(el) * hy));
+    v.camera.lookAt(v.cx, v.size * 0.15, -v.cy);
+    v.draw();
+  }, [az, zoom, parts]);
+
+  if (noWebGL) return <Building3DSvg model={model} />;
+  const onDown = (e) => { drag.current = { x: e.clientX }; };
+  const onMove = (e) => { if (!drag.current) return; const dx = e.clientX - drag.current.x; drag.current.x = e.clientX; if (dx) setAz((a) => a - dx * 0.4); };
+  const onUp = () => { drag.current = null; };
+  return (
+    <figure className="bd-3d">
+      <div className="btn-row bd-3d-ctl" role="group" aria-label="Turn and zoom the 3D view">
+        <button type="button" className="chip-btn" onClick={() => setAz((a) => a - 30)}>Turn left</button>
+        <button type="button" className="chip-btn" onClick={() => setAz((a) => a + 30)}>Turn right</button>
+        <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.min(4, z * 1.4))}>Zoom in</button>
+        <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.max(1, z / 1.4))} disabled={zoom <= 1}>Zoom out</button>
+        <button type="button" className="chip-btn" onClick={() => { setAz(145); setZoom(1); }}>Reset view</button>
+      </div>
+      <div id="bd-3d" ref={hostRef} className="bd-gl" role="img" aria-label={label} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+      <figcaption className="small">Drawn to scale from the figures; drag or use the buttons to turn it. Sets, flues and units are placed by rule, not designed.</figcaption>
+    </figure>
+  );
+}
+
+// The SVG drawing (orthographic, turned about the vertical), used when the computer cannot draw WebGL.
+function Building3DSvg({ model }) {
   // Seen from the north-east at first, so the generator yard on the north face is in front.
   const [az, setAz] = useState(145);
   const [zoom, setZoom] = useState(1);

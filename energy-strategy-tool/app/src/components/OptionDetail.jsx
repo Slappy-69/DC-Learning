@@ -25,7 +25,7 @@ function SiteFitSummary({ o, onShowSite }) {
   if (f.skipped) {
     return (
       <div className="detail-site">
-        <h4>Site fit <span className="beta-badge">Beta</span> <FitBadge s={f.status} /></h4>
+        <h4>Site fit <FitBadge s={f.status} /></h4>
         <p className="small">{o.search ? 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off.' : 'Not laid out in the run: a large campus, and site fit does not change the ranking.'} The Site tab lays this option out when it shows it.</p>
         {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Lay out this option on the Site tab</button> : null}
       </div>
@@ -33,7 +33,7 @@ function SiteFitSummary({ o, onShowSite }) {
   }
   return (
     <div className="detail-site">
-      <h4>Site fit <span className="beta-badge">Beta</span> <FitBadge s={f.status} /></h4>
+      <h4>Site fit <FitBadge s={f.status} /></h4>
       {f.reasons.length ? <ul className="plain small">{f.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p className="small">Every block placed with the default clearances, separations and height limits.</p>}
       {f.unplaced.length ? (
         <p className="small"><strong>Unplaced tray:</strong> {f.unplaced.map((u) => `${u.name} (${u.areaM2.toLocaleString('en-GB')} m²; ${u.reason})`).join('; ')}.</p>

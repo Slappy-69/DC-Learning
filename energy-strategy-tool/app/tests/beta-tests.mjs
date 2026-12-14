@@ -18,11 +18,11 @@ function rescored(run, { stripSite, compliantFirst }) {
 }
 
 export async function betaTests(test, ctxRuns) {
-  await test('15. AC 27: the Site tab is a Beta feature: off by default; site fit never changes a score, a rank, "compliant first" or a dominance mark; with the tab off no site-fit status, flag or note is shown', async () => {
+  await test('15. AC 27: the Site tab is on by default (out of Beta, 2026-12-12); site fit never changes a score, a rank, "compliant first" or a dominance mark; with the tab off no site-fit status, flag or note is shown', async () => {
     const out = [];
     const reg = getRegistry();
-    assert.equal(reg['view.siteTabBeta'].value, false, 'the Site tab must be off by default');
-    out.push('switch off by default');
+    assert.equal(reg['view.siteTabBeta'].value, true, 'the Site tab must be on by default');
+    out.push('switch on by default');
 
     // T2 (tight site) has options that do not fit (AC 7).
     const runT2 = ctxRuns.runT2 || (ctxRuns.runT2 = runModel(referenceT2({ analysisStart: ctxRuns.START })));

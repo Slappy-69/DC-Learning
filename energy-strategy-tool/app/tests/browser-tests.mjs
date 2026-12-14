@@ -102,7 +102,7 @@ async function openPage({ width = 1400, height = 900, colorScheme = 'light', isM
     const st = document.querySelector('.status');
     const txt = st ? st.textContent : '';
     return /Run failed/.test(txt) || (/Last run/.test(txt) && !/Screening options/.test(txt));
-  }, null, { timeout: 180000, polling: 250 });
+  }, null, { timeout: 420000, polling: 250 });
   const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
   ok(!/Run failed/.test(status), `run failed: ${status}`);
   // The Site tab is a Beta feature, off by default (walkthrough, 2026-10-21): checks that use it turn it on in the
@@ -119,7 +119,7 @@ async function enableSiteBeta(page) {
   // Put the sequential focus starting point back at the top of the page, as on a fresh load.
   await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
 }
-const siteTab = (page) => page.getByRole('tab', { name: 'Site Beta', exact: true });
+const siteTab = (page) => page.getByRole('tab', { name: 'Site', exact: true });
 // Site tab helpers: wait for the thumbnails, open every collapsible section, wait for a re-run after a site edit.
 async function openSite(page) {
   await siteTab(page).click();
@@ -132,7 +132,7 @@ const openAllSiteDetails = (page) => page.evaluate(() => document.querySelectorA
 async function runNow(page) {
   await page.locator('#run-now').click();
   await page.waitForFunction(() => /Screening options/.test((document.querySelector('.status') || {}).textContent || ''), null, { timeout: 30000, polling: 50 });
-  await page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
+  await page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 420000, polling: 250 });
 }
 async function waitSiteRerun(page, editorText) {
   // The edit shows on the plan at once; the results are out of date until "Run simulation" (work package 42).
@@ -144,7 +144,7 @@ async function waitSiteRerun(page, editorText) {
     const ed = document.querySelector('.site-editor');
     const st = document.querySelector('.status');
     return ed && ed.textContent.includes(t) && !document.querySelector('.site-stale') && st && /Last run/.test(st.textContent) && !/Screening options/.test(st.textContent);
-  }, editorText, { timeout: 180000, polling: 250 });
+  }, editorText, { timeout: 420000, polling: 250 });
 }
 const pageWidths = (page) => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
 // Work package 40 (item 13): the input sections start closed; open the ones around a field before using it, as a user would.
@@ -413,6 +413,7 @@ await check('B5. SVG path (at or below the threshold): with "Hide dominated opti
 
 await check('B6. Table paging: every option reachable, page size as registered, rank order, the pick on page 1', async () => {
   const { page } = main;
+  await tradeoffsTab(page).click();
   await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Table', exact: true }).click();
   await page.waitForSelector('table.pareto-table');
   const caption = await page.locator('table.pareto-table caption').innerText();
@@ -1404,7 +1405,7 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
     await page.waitForFunction(() => { const st = document.querySelector('.status'); const t = st ? st.textContent : ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 180000, polling: 250 });
     const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
     ok(!/Run failed/.test(status), `run failed: ${status}`);
-    ok(await page.locator('[role=tab]').count() === 5, 'results tabs missing (five with the Site tab, a Beta feature, off by default)');
+    ok(await page.locator('[role=tab]').count() === 6, 'results tabs missing (six, with the Site tab shown by default, out of Beta)');
     ok(await page.locator('#save-pdf').count() === 0, 'the hosted page offers a PDF download');
     // Work package 37: the run progress sits inside the "Run details" fold, closed after a run.
     await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress']) { const d = document.querySelector(q); if (d) d.open = true; } });
@@ -1466,45 +1467,47 @@ await check('B29. Loading message and startup errors: with scripts off the singl
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'late test error' })); });
   await page.waitForTimeout(200);
   const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tab]').length }));
-  ok(!late.box && !late.boot && late.tabs === 5, `after the app runs (five tabs: the Site tab is Beta, off by default): ${JSON.stringify(late)}`);
+  ok(!late.box && !late.boot && late.tabs === 6, `after the app runs (six tabs: the Site tab is shown by default, out of Beta): ${JSON.stringify(late)}`);
   await ctx.close();
   out.push('running app: a later error event leaves the page as it is (no startup box, loading message gone)');
   return out.join('; ') + '.';
 });
 
 // Site tab as a Beta feature (walkthrough, 2026-10-21; BRIEF §12.12, AC 27).
-await check('B30. Site tab (Beta): hidden by default; turned on in the general settings it appears labelled Beta; the ranking (top 20 rows, scores, leader) is identical with it on or off and nothing re-runs; with it off the verdict, Run details and the options table show no site fit', async () => {
+await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default with no Beta label; the ranking (top 20 rows, scores, leader) is identical with it on or off and nothing re-runs; with it off the verdict, Run details and the options table show no site fit', async () => {
   const { ctx, page, errors } = await openPage();
   const tabNames = () => page.$$eval('[role=tab]', (ts) => ts.map((t) => t.textContent.trim()));
   const rows = () => page.$$eval('.rank-table tbody tr:not(.detail-row)', (trs) => trs.slice(0, 20).map((tr) => [...tr.querySelectorAll('td')].slice(0, 3).map((td) => td.textContent.trim()).join('|')));
   const leader = () => page.locator('.verdict').getAttribute('data-leader');
   const headers = () => page.$$eval('.rank-table thead th', (ths) => ths.map((t) => t.textContent.trim()));
   const strip = async () => `${await page.locator('.verdict').innerText()} ${await page.locator('.run-facts').textContent()}`;
-  const off1 = { tabs: await tabNames(), rows: await rows(), leader: await leader(), heads: await headers(), strip: await strip() };
-  ok(!off1.tabs.some((t) => /^Site/.test(t)), `Site tab shown by default: ${off1.tabs.join(', ')}`);
-  ok(!/Site fit/i.test(off1.strip), 'the verdict or Run details shows site fit with the tab off');
-  ok(!off1.heads.some((h) => /Site fit|Land take/.test(h)), `options table shows site columns with the tab off: ${off1.heads.join(', ')}`);
-  ok(!(await page.locator('a.skip', { hasText: 'Skip to site plan' }).count()), '"Skip to site plan" shown with the tab off');
-  await enableSiteBeta(page);
+  const snap = async () => ({ tabs: await tabNames(), rows: await rows(), leader: await leader(), heads: await headers(), strip: await strip() });
+  const toggleSite = async (on) => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    if (on) await page.locator('#gs-site-beta').check(); else await page.locator('#gs-site-beta').uncheck();
+    await page.getByRole('button', { name: 'Close settings' }).click();
+  };
+  const on1 = await snap();
+  ok(on1.tabs.some((t) => /^Site$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
+  ok(!on1.tabs.some((t) => /Beta/.test(t)), `the Site tab is labelled Beta: ${on1.tabs.join(', ')}`);
+  ok(/Site fit/i.test(on1.strip), 'the verdict or Run details show no site fit with the tab on');
   const status = await page.locator('.status').innerText();
-  ok(!/Screening options/.test(status), 'turning the Site tab on started a re-run');
-  const on = { tabs: await tabNames(), rows: await rows(), leader: await leader(), heads: await headers(), strip: await strip() };
-  ok(on.tabs.includes('Site Beta'), `Site tab not labelled Beta: ${on.tabs.join(', ')}`);
-  ok(/Site fit \(Beta\)/i.test(on.strip), 'the verdict and Run details have no site-fit item with the tab on');
-  ok(on.heads.some((h) => /Site fit \(Beta\)/.test(h)), 'options table has no site-fit column with the tab on');
-  ok(JSON.stringify(on.rows) === JSON.stringify(off1.rows) && on.leader === off1.leader, 'the ranking differs with the Site tab on');
-  // Off again from the Site tab: back to Options, the same ranking.
-  await siteTab(page).click();
-  await page.waitForSelector('#site-plan');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.locator('#gs-site-beta').uncheck();
-  await page.getByRole('button', { name: 'Close settings' }).click();
-  const off2 = { tabs: await tabNames(), sel: await page.$eval('[role=tab][aria-selected=true]', (t) => t.textContent.trim()), rows: await rows(), leader: await leader() };
-  ok(!off2.tabs.some((t) => /^Site/.test(t)) && off2.sel === 'Options', `after turning it off: tabs ${off2.tabs.join(', ')}, selected ${off2.sel}`);
-  ok(JSON.stringify(off2.rows) === JSON.stringify(off1.rows) && off2.leader === off1.leader, 'the ranking changed after turning the Site tab off');
+  await toggleSite(false);
+  const off = await snap();
+  ok(!/Screening options/.test(await page.locator('.status').innerText()) && !/Screening options/.test(status), 'turning the Site tab off started a re-run');
+  ok(!off.tabs.some((t) => /^Site/.test(t)), `Site tab hidden when turned off: ${off.tabs.join(', ')}`);
+  ok(!/Site fit/i.test(off.strip), 'the verdict or Run details shows site fit with the tab off');
+  ok(!off.heads.some((h) => /Site fit|Land take/.test(h)), `options table shows site columns with the tab off: ${off.heads.join(', ')}`);
+  ok(!(await page.locator('a.skip', { hasText: 'Skip to site plan' }).count()), '"Skip to site plan" shown with the tab off');
+  ok(JSON.stringify(off.rows) === JSON.stringify(on1.rows) && off.leader === on1.leader, 'the ranking changed with the Site tab off');
+  await toggleSite(true);
+  await page.waitForSelector('#tab-site');
+  const on2 = await snap();
+  ok(on2.tabs.some((t) => /^Site$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
+  ok(JSON.stringify(on2.rows) === JSON.stringify(on1.rows) && on2.leader === on1.leader, 'the ranking changed after turning the Site tab back on');
   ok(errors.length === 0, errors.join('; '));
   await ctx.close();
-  return `default tabs: ${off1.tabs.join(', ')}; on: ${on.tabs.join(', ')} (no re-run); top ${off1.rows.length} rows and leader identical off → on → off; site fit in the verdict, Run details and the table only when on; turning it off from the Site tab returns to Options.`;
+  return `default tabs: ${on1.tabs.join(', ')}; off: ${off.tabs.join(', ')}; top ${on1.rows.length} rows and leader identical on → off → on; no Beta label; site fit hidden only with the tab off.`;
 });
 
 await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in section 1 reads the file on this computer, says what it loaded (station, distance, design temperatures), the results say they are out of date until "Run simulation" (work package 42), and the options carry the weather; "Use the synthetic profile" removes it; no outside request, no console error', async () => {
@@ -1584,7 +1587,7 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('request', (r) => requests.push(r.url()));
   page.on('download', (d) => downloads.push(d.suggestedFilename()));
-  const ran = () => page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 240000, polling: 250 });
+  const ran = () => page.waitForFunction(() => { const t = (document.querySelector('.status') || {}).textContent || ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 420000, polling: 250 });
   const sideways = () => page.evaluate(() => ({ sw: document.scrollingElement.scrollWidth, w: innerWidth }));
   try {
     await page.goto(pathToFileURL(hostFile).href, { waitUntil: 'load' });
@@ -1962,7 +1965,7 @@ await check('B48. Visual rework, package 38 item 5: the options table opens in c
         await mode('Full');
         ok(await page.locator('table.rank-compact').count() === 0, 'Full did not bring back the full rows');
         const fullHeads = await t.locator('thead th').allInnerTexts();
-        ok(fullHeads.length === 14 && fullHeads.some((h) => /^Adequacy/.test(h)) && fullHeads.some((h) => /^Resilience/.test(h)), `full headings: ${fullHeads.join(', ')}`);
+        ok(fullHeads.length === 16 && fullHeads.some((h) => /^Adequacy/.test(h)) && fullHeads.some((h) => /^Resilience/.test(h)), `full headings: ${fullHeads.join(', ')}`);
         const f1 = await ids();
         ok(JSON.stringify(c1) === JSON.stringify(f1), 'Compact and Full list different rows on page 1');
         const fullRow1 = (await t.locator('tbody tr[data-row-id]').first().innerText()).replace(/\s+/g, ' ');

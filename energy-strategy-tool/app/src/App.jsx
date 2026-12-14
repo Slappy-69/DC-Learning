@@ -23,7 +23,7 @@ import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
 import { computeKeyOf, runState } from './runState.js';
 import { withDetail } from './engine/detail.js';
-import { referenceT1, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
+import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
 import { ResolveContext } from './components/Realism.jsx';
 import NearbyPlantsBox from './components/NearbyPlantsBox.jsx';
@@ -66,7 +66,7 @@ export default function App() {
   // Work package 42 (owner 2026-12-08 and 2026-12-09, OPEN-QUESTIONS 290 and 300): a run starts only on a request, not
   // when an input changes. The app requests one when it opens, after "Load T1 example", "Reset to defaults" and
   // opening a study, and when the engineer presses "Run simulation". runReq holds the inputs of the last request.
-  const [first] = useState(() => referenceT1());
+  const [first] = useState(() => launchStudy());
   const [inputs, setInputs] = useState(first);
   const [runReq, setRunReq] = useState(() => ({ n: 1, inputs: first, key: computeKeyOf(first) }));
   const requestRun = useCallback((ins) => setRunReq((r) => ({ n: r.n + 1, inputs: ins, key: computeKeyOf(ins) })), []);
@@ -252,7 +252,7 @@ export default function App() {
       }
       if (!siteBeta && ins.deliverability && ins.deliverability.siteFitPenalty) {
         ins = setIn(ins, 'deliverability.siteFitPenalty', false);
-        betaNote = 'The study used the site-fit penalty from the Site tab (Beta), which is off, so the penalty was cleared; turn the Site tab on in General settings to use it.';
+        betaNote = 'The study used the site-fit penalty from the Site tab, which is off, so the penalty was cleared; turn the Site tab on in General settings to use it.';
       }
       setInputs(ins);
       requestRun(ins); // work package 42: opening a study runs it (OPEN-QUESTIONS 300)
@@ -536,7 +536,7 @@ export default function App() {
                 <dl className="run-facts">
                   <div><dt>Options</dt><dd>{shown.toLocaleString('en-GB')} shown / {run.options.length.toLocaleString('en-GB')} screened / {run.generation.totalCombinations.toLocaleString('en-GB')} combinations · {dominated.toLocaleString('en-GB')} dominated</dd></div>
                   <div><dt>Power adequacy</dt><dd><span aria-hidden="true">✓ </span>{adequate.toLocaleString('en-GB')} adequate · <span aria-hidden="true">✕ </span>{(run.options.length - adequate).toLocaleString('en-GB')} not adequate. Adequate options rank first; none is hidden.</dd></div>
-                  {siteBeta ? <div><dt>Site fit (Beta)</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</dd></div> : null}
+                  {siteBeta ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</dd></div> : null}
                   <div><dt>Model</dt><dd>{run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'} · synthetic profiles · {COUNTRIES[run.country].name}</dd></div>
                   <div><dt>Settings</dt><dd>Sample above cap: {runSet.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{runSet.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{runSet.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
                   <div><dt>Weights</dt><dd>Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</dd></div>
@@ -566,7 +566,7 @@ export default function App() {
                       e.preventDefault();
                       const n = TABS[k][0];
                       setTab(n); setTimeout(() => document.getElementById(`tab-${n}`)?.focus(), 0);
-                    }}>{label}{id === 'site' ? <> <span className="beta-badge">Beta</span></> : null}</button>
+                    }}>{label}</button>
                 ))}
               </div>
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>

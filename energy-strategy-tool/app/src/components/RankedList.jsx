@@ -263,7 +263,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     ['axes', `Axis bars (${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()})`],
     ['lcoe', `LCOE ${cur().trim()}/MWh`], ['capex', 'Capex'], ['carbon', 'Carbon'], ['cfe', 'CFE'],
     ['dates', 'First power → last building at full load'], ['unmet', 'Unmet MWh'], ['status', realism ? 'Status marks (power, resilience, tier, plan)' : 'Status marks (power, resilience)'],
-    ...(siteBeta ? [['landTake', 'Land take ha (Beta)'], ['siteFit', 'Site fit (Beta)']] : []), ['flags', 'Flags'],
+    ...(siteBeta ? [['landTake', 'Land take ha'], ['siteFit', 'Site fit']] : []), ['flags', 'Flags'],
   ];
   const colOn = (id) => (id in colPick ? colPick[id] : COMPACT_DEFAULT.includes(id) && !(narrowCols && id === 'axes'));
   const shownCols = OPT_COLS.map(([id]) => id).filter(colOn);
@@ -374,8 +374,8 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     dates: () => <th scope="col">First power → last building at full load</th>,
     unmet: () => th('unmet', 'Unmet MWh', 'num'),
     status: () => <th scope="col">{realism ? 'Power · resilience · tier · plan' : 'Power · resilience'}</th>,
-    landTake: () => th('landTake', 'Land take ha (Beta)', 'num'),
-    siteFit: () => th('siteFit', 'Site fit (Beta)'),
+    landTake: () => th('landTake', 'Land take ha', 'num'),
+    siteFit: () => th('siteFit', 'Site fit'),
     flags: () => th('flags', 'Flags', 'num'),
   };
 
@@ -583,8 +583,8 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
                   <th scope="col">Last building at full load</th>
                   <th scope="col">Adequacy</th>
                   {th('unmet', 'Unmet MWh', 'num')}
-                  {siteBeta ? th('landTake', 'Land take ha (Beta)', 'num') : null}
-                  {siteBeta ? th('siteFit', 'Site fit (Beta)') : null}
+                  {siteBeta ? th('landTake', 'Land take ha', 'num') : null}
+                  {siteBeta ? th('siteFit', 'Site fit') : null}
                   <th scope="col">Resilience</th>
                   {th('flags', 'Flags', 'num')}
                 </tr>

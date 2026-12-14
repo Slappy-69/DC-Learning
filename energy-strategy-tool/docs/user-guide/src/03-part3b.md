@@ -355,7 +355,9 @@ The table fills in as it runs, every ten samples, and the page stays usable. 300
 
 **The T1 example** (100 samples, 30 October 2026, after known issue 22 was fixed). The leader comes first in 88 % of samples and is in the top three in 100 %; #7 (rented bridge) comes first in 12 %. The leader's LCOE runs from €145 to €171/MWh (P10 to P90), higher than its €152/MWh in the run because the input ranges lean upwards (the grid price can rise to × 1.5 but fall only to × 0.7, and the grid date can slip 24 months but come only 6 months early). The robust pick is the leader itself. With 300 samples the leader comes first in 86 %; #7 is within 1 % of the best in 300 of 300 samples and the leader in 299, a gap within sampling noise, so the robust pick is the leader, level with #7. (Before 30 October the tool named #7 on that one-sample margin; known issue 24.)
 
-# 28. Site (Beta) {#ch28}
+# 28. Site {#ch28}
+
+**Moved out of Beta (owner, 12 December 2026, "move the site tab out of beta").** The Site tab is shown by default, with no Beta label, and the building designer is on it: the building block in 3D (drawn with three.js 0.128.0, MIT licence, bundled into the program so it makes no outside request; a computer that cannot draw 3D gets a flat drawing), in plan, the area schedule, the plant and checks, and the comparison with today's tool. It is for space planning only: it changes no score, rank, cost, the PDF or the ground-solar land. The **site-fit penalty** and the site-fit ranking inputs stay Beta controls: off by default, and labelled as changing the ranking. Turning the Site tab off in the general settings hides it and clears the penalty.
 
 ::: {.callout .built}
 **Built (22 October 2026).** The Site tab is a **Beta** feature: hidden by default, turned on in the general settings (chapter 30), and labelled Beta. Site fit never changes a score or a rank: "Rank requirement-compliant options first" uses the resilience status only, and dominance marks ignore site fit. With the tab off, the main views show no site fit at all: no header item, table columns, filters, chart shapes, option-detail section or site-fit flags. Turning the tab off also switches off the optional site-fit penalty, which is a Beta setting. The site inputs other than the area are still used while the tab is off: the POC and gas main set the route costs, and the layout still runs. Ground solar no longer depends on the layout: it comes from the ground area for PV (chapter 15, built 22 October 2026). Keeping the Site tab out of the PDF follows when the PDF is built.
@@ -487,7 +489,7 @@ Run the sensitivity test, the breakevens and the Monte Carlo, and tick options t
 
 - **Display:** the **currency shown** (by country by default; kept with the study; chapter 14) and the options table's **Compact / Full** choice (the same switch is in the table's tool row).
 - **Run:** **Sample above cap** (kept with the study; the generation cap and the other run settings stay in "Run and dispatch settings" at the end of the inputs) and the **rows a page** of the options table and the trade-off table (50, a view setting of the program, shown with its source, not set from the screen).
-- **Features:** the **Site tab (Beta)** switch, off by default. It is a view setting: turning it on or off changes what is shown, never the ranking or the PDF.
+- **Features:** the **Site tab** switch, on by default (moved out of Beta, 12 December 2026). It is a view setting: turning it on or off changes what is shown, never the ranking or the PDF.
 - **Study:** **Load T1 example** and **Reset to defaults** (both replace your inputs and run).
 
 There is no colour theme switch: the program follows the computer's light or dark setting. The run-log option and an "About this copy" panel, proposed earlier, are not built.

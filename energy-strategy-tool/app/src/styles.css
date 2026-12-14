@@ -1545,6 +1545,8 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .bd-drawings figure, .bd-campus { margin: 0; }
 .bd-svg { display: block; width: 100%; height: auto; max-height: 460px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
 .bd-3d-ctl { margin-bottom: 6px; }
+.bd-gl { display: block; width: 100%; height: 380px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); cursor: grab; touch-action: none; overflow: hidden; }
+.bd-gl canvas { display: block; }
 .bd-table { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: 13px; }
 .bd-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
 .bd-table th, .bd-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }

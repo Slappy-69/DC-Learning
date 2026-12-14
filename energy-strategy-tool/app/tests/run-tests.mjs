@@ -1068,9 +1068,9 @@ await test('8f. Every registered view setting and run setting is the value the c
   out.push(`site smallMultiples ${breg['view.site.smallMultiples'].value} (top options in rank order; record 3 → 3, 0 → none)`);
   // (h2) view.siteTabBeta: the Site tab (Beta) switch, off by default; App.jsx starts from the record (the switch's
   // behaviour is checked in test 15 and browser check B30).
-  assert.equal(reg['view.siteTabBeta'].value, false, 'the Site tab (Beta) must be off by default');
+  assert.equal(reg['view.siteTabBeta'].value, true, 'the Site tab must be on by default (out of Beta)');
   assert.match(readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8'), /useState\(\(\) => viewSetting\('siteTabBeta'\) === true\)/, 'App.jsx does not start the Site tab switch from view.siteTabBeta');
-  out.push('siteTabBeta off (App starts from the record)');
+  out.push('siteTabBeta on by default (App starts from the record)');
   // (i) Coverage: every registered view setting has a check above.
   // (h3) view.pareto.encoding (work package 7): resilience by default; ParetoView.jsx starts its select from the record.
   assert.equal(reg['view.pareto.encoding'].value, 'resilience');

@@ -319,8 +319,8 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         </div>
         <NumberField label="Carbon target (annual average cap)" unit="gCO₂e/kWh" value={inputs.requirements.carbonTarget} onCommit={set('requirements.carbonTarget')} path="requirements.carbonTarget" inputs={inputs} nullable min={0} />
         <NumberField label="Capex ceiling" unit="€ m" scale={1e-6} value={inputs.requirements.capexCeiling} onCommit={set('requirements.capexCeiling')} path="requirements.capexCeiling" inputs={inputs} nullable min={0} />
-        {siteBeta ? <NumberField label="Land-take ceiling (on site, Site tab Beta)" unit="ha" value={inputs.requirements.landTakeCeilingHa} onCommit={set('requirements.landTakeCeilingHa')} path="requirements.landTakeCeilingHa" inputs={inputs} nullable min={0}
-          hint="Flag only, shown with the Site tab (Beta). Empty = the net developable area (where it coincides with &quot;Does not fit&quot;); a lower value raises a minor flag without changing the site-fit status." /> : null}
+        {siteBeta ? <NumberField label="Land-take ceiling (on site, Site tab)" unit="ha" value={inputs.requirements.landTakeCeilingHa} onCommit={set('requirements.landTakeCeilingHa')} path="requirements.landTakeCeilingHa" inputs={inputs} nullable min={0}
+          hint="Flag only, shown with the Site tab. Empty = the net developable area (where it coincides with &quot;Does not fit&quot;); a lower value raises a minor flag without changing the site-fit status." /> : null}
         <NumberField label="Resilience reserve battery (UPS ride-through)" unit="min at full IT" value={inputs.requirements.upsMin} onCommit={set('requirements.upsMin')} path="requirements.upsMin" inputs={inputs} min={0}
           hint="Always kept and never used for economic duties; its battery capex is in every option's ledger. Longer autonomy can be chosen site-wide." />
         <div className="row2">
@@ -380,11 +380,11 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <ToggleField label="Realism rebuild (11 November 2026)" checked={realismOn(inputs)} onCommit={set('settings.realism')} path="settings.realism" inputs={inputs}
           hint="On: buildings start when their power and standby are ready (late starts are shown), plant is bought in step with the need, the consent step and the 2026 lead times set the programme, every option gets buildability tests and a tier (A, B or C), and options that are likely to be built rank first. Off: the engine as merged on 11 November 2026." />
         <ToggleField label="Rank requirement-compliant options first" checked={inputs.settings.rankCompliantFirst} onCommit={set('settings.rankCompliantFirst')} path="settings.rankCompliantFirst" inputs={inputs}
-          hint={'Off by default. On: options whose resilience is "Does not meet" rank after the others; no score changes. Site fit does not count (Site tab is Beta).'} />
+          hint={'Off by default. On: options whose resilience is "Does not meet" rank after the others; no score changes. Site fit does not count unless the site-fit penalty is on (below).'} />
         <SelectField label="Client-perceived risk of pooled backup" value={inputs.deliverability.pooledBackupRisk} onCommit={set('deliverability.pooledBackupRisk')} path="deliverability.pooledBackupRisk" inputs={inputs}
           options={[['minor', 'Minor (default)'], ['major', 'Major']]}
           hint={`Options whose backup is pooled across the campus lose ${inputs.deliverability.minorFlagPenalty} deliverability points (minor) or ${inputs.deliverability.majorFlagPenalty} (major). Per-building backup is the rule (OPEN-QUESTIONS 47, 48).`} />
-        {siteBeta ? <ToggleField label="Include site-fit penalty in deliverability (Site tab, Beta)" checked={inputs.deliverability.siteFitPenalty} onCommit={set('deliverability.siteFitPenalty')} path="deliverability.siteFitPenalty" inputs={inputs}
+        {siteBeta ? <ToggleField label="Include site-fit penalty in deliverability (changes the ranking; off by default)" checked={inputs.deliverability.siteFitPenalty} onCommit={set('deliverability.siteFitPenalty')} path="deliverability.siteFitPenalty" inputs={inputs}
           hint={`Off by default: site fit is a status, not a weight. On: −${inputs.deliverability.siteFitFlagsPenalty} for "Fits with flags", −${inputs.deliverability.siteFitNoFitPenalty} for "Does not fit", and the axis reads "Deliverability (incl. site fit)". It is switched off whenever the Site tab is turned off.`} /> : null}
         <SelectField label="Dispatch model" value={inputs.settings.screeningModel} onCommit={set('settings.screeningModel')} path="settings.screeningModel" inputs={inputs}
           options={[['full', 'Full year, every hour, every option (default)'], ['repDays', 'Screening: representative days, then verify the best']]}
@@ -394,7 +394,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           hint="Each option is run hour by hour for every year until nothing changes (full load after the last phase and its ramp), then the last year repeats. This is the upper limit; a run flag says if it cuts an option short." />
         <NumberField label="Rented plant hired before it is needed" unit="months" value={inputs.settings.rentalLeadMonths} onCommit={(v) => update('settings.rentalLeadMonths', Math.max(0, Math.round(v)))} path="settings.rentalLeadMonths" inputs={inputs} min={0} max={6} step={1}
           hint="Rented bridging plant arrives and is paid for this many months before the first month it is needed (installation and commissioning), not from the month it could first arrive." />
-        {siteBeta ? <SelectField label="Site layout in the run (Site tab, Beta)" value={inputs.settings.siteLayoutScope || 'auto'} onCommit={set('settings.siteLayoutScope')} path="settings.siteLayoutScope" inputs={inputs}
+        {siteBeta ? <SelectField label="Site layout in the run (Site tab; changes no score or rank)" value={inputs.settings.siteLayoutScope || 'auto'} onCommit={set('settings.siteLayoutScope')} path="settings.siteLayoutScope" inputs={inputs}
           options={[['auto', 'Every option, unless the campus is large (default)'], ['all', 'Every option, always']]}
           hint="A large campus (hundreds of genset blocks) can take minutes to lay out option by option. By default the run then skips it, because site fit does not change the ranking, and the Site tab lays out each option it shows. With the site-fit penalty or compliant-first ranking on, every option is always laid out." /> : null}
         {/* Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search. */}
