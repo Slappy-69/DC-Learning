@@ -89,7 +89,7 @@ export function rectXY(site, r) {
 
 export default function SitePlan({
   site, res = null, layers = {}, mode = 'view', draft = [], onAddPoint, onFinish, onCancel, onUndo,
-  extent = null, initialWidth = null, small = false, svgId, label, describeId, onActiveChange,
+  extent = null, initialWidth = null, small = false, svgId, label, describeId, onActiveChange, outlines = [],
 }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
@@ -263,11 +263,13 @@ export default function SitePlan({
             <g key={x.p.index} data-block={x.p.index}>
               <path className={`sp-block${L.flags && x.flagged ? ' sp-flagged' : ''}`} d={path(x.poly)} style={{ fill: `var(--src-${x.b.source})` }} />
               {pk ? <path className="sp-block-pat" d={path(x.poly)} fill={`url(#${pid(`pat-${x.b.source}`)})`} /> : null}
-              {showLabel ? <text className="sp-label" x={X(x.cx)} y={Y(x.cy) + 4} textAnchor="middle">{SHORT[x.b.type] || x.b.type}{L.flags && x.flagged ? ' !' : ''}</text> : null}
+              {showLabel && x.b.label !== '' ? <text className="sp-label" x={X(x.cx)} y={Y(x.cy) + 4} textAnchor="middle">{x.b.label != null ? x.b.label : SHORT[x.b.type] || x.b.type}{L.flags && x.flagged ? ' !' : ''}</text> : null}
               {L.rings && (x.b.clearanceM || 0) > 0 ? <path className="sp-ring" d={path(x.ring)} /> : null}
             </g>
           );
         }) : null}
+        {/* Outlines drawn over the blocks (the building design on the site: the fence and the loop road's inner edge). */}
+        {L.blocks ? outlines.map((o) => <path key={o.key} className={o.className} d={path(o.xy)}>{o.title ? <title>{o.title}</title> : null}</path>) : null}
         {A ? <path className="sp-active" d={path(A.poly)} /> : null}
         {dims.map((d, i) => (
           <g key={i} className="sp-dim">

@@ -12,7 +12,8 @@ import { listedOptions } from '../engine/detail.js';
 // multiples of the top options at one scale; the plan as a table; and the site editor (area + aspect,
 // draw, typed coordinates, GeoJSON/KML import). Layouts are recomputed on demand with the run's own
 // functions (HOOKS.layout), so the plan is the layout the option's site-fit status came from.
-// Work package 43 (OPEN-QUESTIONS 291 to 297): five views. "Campus layout" (the first, as before) and the building
+// Work package 43 (OPEN-QUESTIONS 291 to 297): five views; a sixth, "Buildings on the site" (the designed campus on
+// the real site plan; owner, 2026-12-14; OPEN-QUESTIONS 307), sits after "Campus layout". "Campus layout" (the first, as before) and the building
 // designer's four (the building in 3D and plan, the area schedule, the plant and checks, the comparison with today's
 // tool), for space planning only: the designer changes no result and needs no run.
 const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS];
@@ -212,7 +213,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
         <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
         <ViewNav view={view} setView={setView} />
         <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page, and needs no run (OPEN-QUESTIONS 296).</p>
-        <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run}
+        <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite}
           siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null} />
       </section>
     );

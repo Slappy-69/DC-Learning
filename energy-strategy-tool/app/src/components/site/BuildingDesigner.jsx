@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND } from '../../engine/building.js';
 import { designerModel, siteDesignOf, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
+import SitePlan, { SourceSwatch, planExtent } from './SitePlan.jsx';
+import { placeCampusOnSite } from './campusOnSite.js';
 
 // The Site tab's building designer (work package 43; OPEN-QUESTIONS 291 to 297; docs/planning/SITE-TAB-DESIGN-NOTE.md):
 // the building block of the owner's artifact for the campus of the main inputs, in four views (the building in 3D and
@@ -15,7 +17,8 @@ const f1 = (n) => (Math.round(n * 10) / 10).toLocaleString('en-GB', { minimumFra
 const f2 = (n) => n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (x) => `${f0(x * 100)} %`;
 
-export const DESIGN_VIEWS = Object.freeze([['building', 'Building'], ['schedule', 'Area schedule'], ['plant', 'Plant and checks'], ['compare', 'Compare with today’s tool']]);
+// "Buildings on the site" (owner, 2026-12-14; OPEN-QUESTIONS 303 (1) and 307): the designed campus on the real site plan.
+export const DESIGN_VIEWS = Object.freeze([['onsite', 'Buildings on the site'], ['building', 'Building'], ['schedule', 'Area schedule'], ['plant', 'Plant and checks'], ['compare', 'Compare with today’s tool']]);
 
 // ---- Inputs ----------------------------------------------------------------------------------------------------
 
@@ -502,9 +505,71 @@ function CompareTool({ model, run }) {
   );
 }
 
+// ---- The designed buildings on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 303 (1) and 307) -------------------
+
+const ONSITE_PARTS = [['building', 'Building (data halls)'], ['diesel', 'Generator yard'], ['cooling', 'Heat rejection on the ground'], ['fuel', 'Parking, fuel and extras'], ['grid', 'Campus substation']];
+
+function OnSite({ model, site }) {
+  const pl = useMemo(() => placeCampusOnSite(site, model), [site, model]);
+  const ext = useMemo(() => (pl ? planExtent(site, pl.outlines[0].xy) : null), [site, pl]);
+  if (!site) return <p className="small">The site plan needs a site boundary or an area.</p>;
+  if (!pl) return <p className="small">The building design could not be placed on the site.</p>;
+  const n = pl.buildings.length;
+  const parts = new Set(pl.pieces.map((p) => p.source));
+  const byBuilding = new Map();
+  for (const p of pl.flagged) {
+    const k = p.building == null ? 'Campus substation' : `Building ${p.building}`;
+    const list = byBuilding.get(k) || new Set();
+    const placedRule = p.outsideShare > 0 ? 'partly outside the buildable area' : null;
+    if (placedRule) list.add(`${p.kind === 'building' ? 'the building' : p.kind === 'yard' ? 'a generator yard' : p.kind === 'hr' ? 'the heat rejection yard' : p.kind === 'west' ? 'the parking, fuel and extras zone' : 'the substation'} ${placedRule}`);
+    if (p.soft) list.add(`${p.kind === 'building' ? 'the building' : 'a part'} on a soft exclusion`);
+    if (p.overHeight) list.add(`the building above the ${p.heightLimitM} m height limit`);
+    byBuilding.set(k, list);
+  }
+  const label = `Site plan with the building design: ${n} building${n === 1 ? '' : 's'} of ${f1(model.campus.mwEach)} MW IT and the campus substation inside a fence of ${f0(pl.lengthM)} by ${f0(pl.widthM)} m; ${pl.fits ? 'it fits inside the buildable area' : `it does not fit: about ${f2(pl.outsideHa)} ha lies outside the buildable area`}.`;
+  const phases = model.main.buildings;
+  return (
+    <div className="bd-onsite">
+      <p className={`bd-fit ${pl.fits ? 'ok' : 'bad'}`} id="bd-onsite-fit">
+        <span aria-hidden="true">{pl.fits ? '✓ ' : '✕ '}</span>
+        {pl.fits
+          ? <>The fenced campus, {f0(pl.lengthM)} × {f0(pl.widthM)} m, <strong>fits inside the site's buildable area</strong> (inside the setbacks and clear of hard exclusions).</>
+          : <>The fenced campus, {f0(pl.lengthM)} × {f0(pl.widthM)} m, <strong>does not fit inside the site's buildable area</strong>: about {f2(pl.outsideHa)} ha of it lies outside. It is drawn where most of it is on buildable land, with every building shown (a flag, not a limit).</>}
+      </p>
+      <p className="small">Turned {pl.alongLongSide ? 'along' : 'across'} the site's long side{pl.mirrored.x || pl.mirrored.y ? ' and mirrored' : ''} so that the substation sits nearest the grid POC, about {f0(pl.subPocM)} m from it{pl.pocIsDefault ? ' (the POC is still the default point; place it on the "Campus layout" view)' : ''}. The building design needs {f2(model.needHa)} ha in all, with its landscaping, drainage and corridors, against the site's {f2(model.main.siteHa)} ha.</p>
+      {byBuilding.size ? (
+        <ul className="bd-onsite-flags">
+          {[...byBuilding.entries()].map(([k, set]) => <li key={k}><span aria-hidden="true">▲ </span>{k}: {[...set].join('; ')}.</li>)}
+        </ul>
+      ) : null}
+      <SitePlan site={site} res={pl.res} outlines={pl.outlines} extent={ext} layers={{ rings: false, edges: false }}
+        svgId="bd-site-plan" label={label} describeId="bd-site-plan-desc" />
+      <p id="bd-site-plan-desc" className="note">Arrow keys move between the buildings and their parts; the focused or hovered part shows its size. North up. The site, its setbacks, exclusions and points are the main inputs'; the buildings are the building design's (the inputs on the left).</p>
+      <div className="sp-legend" role="group" aria-label="Plan legend">
+        {ONSITE_PARTS.filter(([s]) => parts.has(s)).map(([s, l]) => <span key={s}><SourceSwatch src={s} /> {l}</span>)}
+        <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-fence" /></svg> Fence</span>
+        <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-road" /></svg> Loop road (inner edge)</span>
+      </div>
+      <table className="bd-table" id="bd-onsite-t">
+        <caption>The buildings on the site</caption>
+        <thead><tr><th scope="col">Building</th><th scope="col" className="num">MW IT</th><th scope="col">Phase date</th><th scope="col">On buildable land</th></tr></thead>
+        <tbody>
+          {pl.buildings.map((b) => {
+            const ph = phases[b.building - 1];
+            const all = pl.pieces.filter((p) => p.building === b.building);
+            const out = all.some((p) => p.outsideShare > 0);
+            return <tr key={b.building}><th scope="row">{b.building}</th><td className="num">{f1(model.campus.mwEach)}</td><td>{ph && ph.date ? ph.date : '—'}</td><td>{out ? <><span aria-hidden="true">▲ </span>Partly outside</> : <><span aria-hidden="true">✓ </span>Yes</>}</td></tr>;
+          })}
+        </tbody>
+      </table>
+      <p className="small">Space planning only: this drawing changes no cost, score, rank or PDF page. The run's own layout of each option (the "Campus layout" view) still sets the land for ground solar and the site-fit statuses (OPEN-QUESTIONS 296).</p>
+    </div>
+  );
+}
+
 // ---- The designer ---------------------------------------------------------------------------------------------
 
-export default function BuildingDesigner({ inputs, nInputs, update, view, run = null, siteAreaHa = null }) {
+export default function BuildingDesigner({ inputs, nInputs, update, view, run = null, siteAreaHa = null, site = null }) {
   const design = useMemo(() => siteDesignOf(inputs), [inputs]);
   const model = useMemo(() => designerModel(nInputs, design, siteAreaHa), [nInputs, design, siteAreaHa]);
   const title = DESIGN_VIEWS.find(([k]) => k === view)[1];
@@ -519,7 +584,8 @@ export default function BuildingDesigner({ inputs, nInputs, update, view, run = 
               <p>The building design needs {Object.keys(model.errors).length === 1 ? 'one input' : `${Object.keys(model.errors).length} inputs`} corrected:</p>
               <ul>{Object.entries(model.errors).map(([k, m]) => <li key={k}>{(BUILDING_INPUTS.find((p) => p.key === k) || { label: k }).label}: {m}</li>)}</ul>
             </div>
-          ) : view === 'building' ? (
+          ) : view === 'onsite' ? <OnSite model={model} site={site} />
+          : view === 'building' ? (
             <>
               <p className="bd-tiles">
                 <span><strong>{model.campus.buildings}</strong> building{model.campus.buildings === 1 ? '' : 's'} of {f1(model.campus.mwEach)} MW IT</span>

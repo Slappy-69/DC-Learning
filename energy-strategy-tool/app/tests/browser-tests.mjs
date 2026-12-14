@@ -2422,19 +2422,19 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
 });
 
 // Work package 43 (OPEN-QUESTIONS 291 to 297): the Site tab's building designer, for space planning only.
-await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on "Campus layout" as before, with four more views; "Building" shows T1\'s four buildings of 25 MW from the main inputs, a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
+await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on "Campus layout" as before, with five more views ("Buildings on the site" since 2026-12-14); "Building" shows the launch study\'s ten buildings of 125 MW from the main inputs (T1\'s four of 25 MW before 2026-12-14), a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
     try {
       await openSite(page);
       const views = await page.locator('.site-views button').allInnerTexts();
-      ok(views.join('|') === 'Campus layout|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
+      ok(views.join('|') === 'Campus layout|Buildings on the site|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
       ok(await page.locator('.site-views button[data-view="campus"]').getAttribute('aria-pressed') === 'true', 'the Site tab does not open on Campus layout');
       await page.locator('.site-views button[data-view="building"]').click();
       await page.waitForSelector('#bd-3d');
       const tiles = (await page.locator('.bd-tiles').innerText()).replace(/\s+/g, ' ');
-      ok(/4 buildings of 25\.0 MW IT/.test(tiles) && /2 storeys/.test(tiles), `tiles: ${tiles}`);
+      ok(/10 buildings of 125\.0 MW IT/.test(tiles) && /2 storeys/.test(tiles), `tiles: ${tiles}`);
       const lab0 = await page.locator('#bd-3d').getAttribute('aria-label');
       await page.getByRole('button', { name: 'Turn right' }).click();
       const lab1 = await page.locator('#bd-3d').getAttribute('aria-label');
@@ -2520,6 +2520,49 @@ await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 
       }
       ok(errors.length === 0, errors.join(' | '));
       out.push(`${colorScheme}: tag "${(title || '').slice(0, 90)}"; detail "${para.slice(0, 90)}…"${menu}`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
+});
+
+await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): "Buildings on the site" draws the launch study\'s ten designed buildings with their generator yards and parking zones, the campus substation, the fence and the loop road on the real site plan, says that the fenced campus fits the buildable area and how far the substation is from the POC, lists the buildings with their phase dates, and moves between the parts with the arrow keys; it needs no run; a site too small draws every building, says it does not fit and flags the buildings outside; axe light and dark', async () => {
+  const out = [];
+  for (const colorScheme of ['light', 'dark']) {
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
+    try {
+      await openSite(page);
+      await page.locator('.site-views button[data-view="onsite"]').click();
+      await page.waitForSelector('#bd-site-plan');
+      const fit = (await page.locator('#bd-onsite-fit').innerText()).replace(/\s+/g, ' ');
+      ok(/fits inside the site's buildable area/.test(fit), `fit: ${fit}`);
+      ok(/substation sits nearest the grid POC, about [\d,]+ m from it/.test(await page.locator('.bd-onsite').innerText()), 'no substation distance');
+      const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
+      for (let i = 1; i <= 10; i++) ok(labels.includes(`B${i}`), `no B${i} on the plan: ${labels.join(',')}`);
+      ok(labels.includes('Sub'), 'no substation label');
+      ok(await page.locator('#bd-site-plan .sp-fence').count() === 1 && await page.locator('#bd-site-plan .sp-road').count() === 1, 'no fence or loop road');
+      const rows = await page.locator('#bd-onsite-t tbody tr').count();
+      ok(rows === 10, `${rows} rows in the buildings table`);
+      ok(/^1\s+125\.0\s+\d{4}-\d{2}/.test((await page.locator('#bd-onsite-t tbody tr').first().innerText()).trim()), 'no phase date for building 1');
+      // The arrow keys move between the parts; the live text names the part.
+      await page.locator('#bd-site-plan').focus();
+      await page.keyboard.press('ArrowRight');
+      const live = ((await page.locator('.bd-onsite .site-plan [aria-live]').textContent()) || '').trim();
+      ok(/^Building 1: data halls, 125\.0 MW IT, phase 1/.test(live), `live: ${live}`);
+      ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the view made the results out of date');
+      const ax = await runAxe(page, `Site tab, buildings on the site (${colorScheme})`);
+      // A site too small: every building drawn, a flag, not a limit.
+      await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+      const area = page.getByRole('spinbutton', { name: /^Site area/ }).first();
+      await area.fill('60');
+      await area.press('Enter');
+      await page.waitForFunction(() => /does not fit inside the site's buildable area/.test((document.querySelector('#bd-onsite-fit') || {}).textContent || ''), null, { timeout: 20000 });
+      const flags = await page.locator('.bd-onsite-flags li').count();
+      const drawn = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
+      ok(flags > 0 && Array.from({ length: 10 }, (_, i) => `B${i + 1}`).every((b) => drawn.some((t) => t.startsWith(b))), `small site: ${flags} flag lines; labels ${drawn.join(',')}`);
+      const bad = [ax].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
+      ok(bad.length === 0, bad.join(' | '));
+      ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}: ${fit.slice(0, 80)}; 10 buildings, substation, fence and road drawn; ${rows} table rows; arrow keys "${live.slice(0, 40)}…"; 60 ha: ${flags} flag lines, all 10 drawn; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
     } finally { await ctx.close(); }
   }
   return out.join('\n      ');

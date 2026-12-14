@@ -16,6 +16,8 @@ import {
   buildingRecord, BUILDING_PROJECT_LABEL,
 } from '../src/engine/building.js';
 import { designerModel, siteDesignOf, FROM_MAIN } from '../src/components/site/designerModel.js';
+import { placeCampusOnSite, campusPieces } from '../src/components/site/campusOnSite.js';
+import { buildSiteModel } from '../src/engine/site.js';
 import { referenceT1, normalizeInputs, buildDefaultInputs } from '../src/engine/defaults.js';
 import { computeKeyOf } from '../src/runState.js';
 import { hashInputs } from '../src/engine/runlog.js';
@@ -439,5 +441,57 @@ export async function buildingTests(test) {
     assert.ok(back2.ok && back2.inputs.siteDesign.type === 'cloud' && Object.keys(back2.inputs.siteDesign.values).length === 0 && !back2.added.some((a) => /siteDesign/.test(a)), 'an older study opens with the cloud preset');
     assert.ok(buildDefaultInputs().siteDesign.type === 'cloud');
     return `T1: ${cloud.campus.buildings} buildings of ${cloud.campus.mwEach} MW, ${(cloud.campus.siteM2 / 1e4).toFixed(2)} ha (the artifact's ${(art.campus.siteM2 / 1e4).toFixed(2)}); 3 × 40 MW; uneven phases noted; 5 ha site flagged with all 4 drawn; labels ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}; no run needed and the hash unchanged; kept in a study`;
+  });
+  await test('116. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): the designer\'s campus is placed whole inside the buildable area when it fits, with the substation nearest the grid POC; each block shows its building, generator yards, heat rejection and parking parts with the schedule\'s areas; a site too small draws every building and reports the part outside; nothing in the run reads it', () => {
+    const t1 = referenceT1('2027-01');
+    const n1 = normalizeInputs(t1);
+    const model = designerModel(n1, siteDesignOf(t1), null);
+    const site = buildSiteModel(n1);
+    const pl = placeCampusOnSite(site, model);
+    assert.ok(pl && pl.fits && pl.outsideM2 === 0, `T1 should fit: ${pl && pl.outsideHa} ha outside`);
+    assert.equal(pl.buildings.length, 4);
+    assert.ok(pl.flagged.every((p) => !(p.outsideShare > 0)), 'a piece of a campus that fits lies outside');
+    // The parts carry the schedule's areas: buildings, generator yards, ground heat rejection and the west zones.
+    const area = (k) => pl.pieces.filter((p) => p.kind === k).reduce((s, p) => s + (p.uv.x1 - p.uv.x0) * (p.uv.y1 - p.uv.y0), 0);
+    const C = model.campus;
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, b), `${what}: ${a} against ${b}`);
+    near(area('building'), C.parts.buildings, 'buildings');
+    near(area('yard'), C.parts.yards, 'generator yards');
+    near(area('hr'), C.parts.heatRejection, 'heat rejection on the ground');
+    near(area('west'), C.parts.outsideYards, 'parking, fuel and extras');
+    near(area('substation'), C.parts.substation, 'substation');
+    // Every part lies inside the fence, and no two parts overlap.
+    const cp = campusPieces(model);
+    for (const p of cp.pieces) assert.ok(p.rect.x0 >= -1e-6 && p.rect.y0 >= -1e-6 && p.rect.x1 <= cp.lengthM + 1e-6 && p.rect.y1 <= cp.widthM + 1e-6, `${p.name} outside the fence`);
+    for (let i = 0; i < cp.pieces.length; i++) for (let j = i + 1; j < cp.pieces.length; j++) {
+      const a = cp.pieces[i].rect, b = cp.pieces[j].rect;
+      const ov = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oh = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      assert.ok(!(ov > 1e-6 && oh > 1e-6), `${cp.pieces[i].name} overlaps ${cp.pieces[j].name}`);
+    }
+    // The substation follows the POC: on the east edge, then on the west edge.
+    const bb = site.boundary.xy.reduce((m, q) => ({ x0: Math.min(m.x0, q[0]), x1: Math.max(m.x1, q[0]), y: m.y + q[1] / site.boundary.xy.length }), { x0: Infinity, x1: -Infinity, y: 0 });
+    const subX = (poc) => {
+      const t = { ...t1, site: { ...t1.site, poc: site.toLatLon(poc) } };
+      const s2 = buildSiteModel(normalizeInputs(t));
+      const p2 = placeCampusOnSite(s2, model);
+      const sub = p2.pieces.find((p) => p.kind === 'substation').uv;
+      return { x: s2.toXYfromUV([(sub.x0 + sub.x1) / 2, (sub.y0 + sub.y1) / 2])[0], d: p2.subPocM, fits: p2.fits };
+    };
+    const east = subX([bb.x1, bb.y]), west = subX([bb.x0, bb.y]);
+    assert.ok(east.fits && west.fits && east.x > west.x, `substation east ${east.x.toFixed(0)} m, west ${west.x.toFixed(0)} m`);
+    // A site too small: every building drawn, the part outside reported and flagged.
+    const tight = { ...t1, site: { ...t1.site, areaHa: 6 } };
+    const nt = normalizeInputs(tight);
+    const pt = placeCampusOnSite(buildSiteModel(nt), designerModel(nt, siteDesignOf(tight), null));
+    assert.ok(pt && !pt.fits && pt.outsideHa > 0 && pt.buildings.length === 4 && pt.flagged.length > 0, 'a 6 ha site should not fit four 25 MW buildings');
+    assert.ok(pt.res.layout.placed.some((q) => q.broken.some((r) => /outside the buildable area/.test(r.rule))));
+    // Space planning only: no engine file, report, worker or run imports it, and it imports nothing.
+    const srcDir = new URL('../src/', import.meta.url);
+    const own = readFileSync(new URL('components/site/campusOnSite.js', srcDir), 'utf8');
+    assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'campusOnSite.js imports nothing');
+    const readers = readdirSync(srcDir, { recursive: true }).map(String).filter((f) => /\.(m?js|jsx)$/.test(f))
+      .filter((f) => /from\s+['"][^'"]*\/campusOnSite(\.js)?['"]/.test(readFileSync(new URL(f.replace(/\\/g, '/'), srcDir), 'utf8'))).map((f) => f.replace(/\\/g, '/'));
+    assert.deepEqual(readers, ['components/site/BuildingDesigner.jsx'], 'only the building designer reads it');
+    return `T1: fence ${f0(pl.lengthM)} × ${f0(pl.widthM)} m fits, ${pl.alongLongSide ? 'along' : 'across'} the long side, substation ${f0(pl.subPocM)} m from the POC; POC east/west moves the substation (${f0(east.x)} / ${f0(west.x)} m); 6 ha: ${f2(pt.outsideHa)} ha outside, ${pt.flagged.length} parts flagged, 4 buildings drawn`;
   });
 }

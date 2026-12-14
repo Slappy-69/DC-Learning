@@ -1568,3 +1568,14 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .bd-kv dt { color: var(--ink-2); }
 .bd-kv dd { margin: 0; }
 .bd-errors { border: 1px solid var(--bad); background: var(--bad-bg); border-radius: var(--radius); padding: 6px 10px; }
+
+/* The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307). */
+.sp-fence { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 7 3; }
+.sp-road { fill: none; stroke: var(--ink-3); stroke-width: 1; }
+.bd-onsite .site-plan { display: block; margin-top: 6px; }
+.bd-fit { border-left: 3px solid var(--ok); background: var(--ok-bg); padding: 6px 10px; margin: 0 0 6px; }
+.bd-fit.bad { border-left-color: var(--bad); background: var(--bad-bg, transparent); }
+.bd-fit.ok > span:first-child { color: var(--ok); font-weight: 700; }
+.bd-fit.bad > span:first-child { color: var(--bad); font-weight: 700; }
+.bd-onsite-flags { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
+.bd-onsite-flags span { color: var(--warn); }
