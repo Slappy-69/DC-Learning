@@ -235,7 +235,8 @@ function Building3D({ model }) {
       if (edges) { const eg = new THREE.EdgesGeometry(geo); geos.push(eg); const line = new THREE.LineSegments(eg, edgeMat); line.position.copy(mesh.position); scene.add(line); }
     };
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, top = 0;
-    for (const f of parts.flats) add(f.x0, f.x1, f.y0, f.y1, -0.2, 0, HEX3[f.kind] ?? 0xdddddd, false);
+    // Flats sit just under the ground line; the yards and the road a little higher, so they show over the ground.
+    for (const f of parts.flats) add(f.x0, f.x1, f.y0, f.y1, -0.2, f.kind === 'ground' ? 0 : f.kind === 'road' ? 0.1 : 0.05, HEX3[f.kind] ?? 0xdddddd, false);
     for (const bx of parts.boxes) add(bx.x0, bx.x1, bx.y0, bx.y1, bx.z0, bx.z1, HEX3[bx.kind] ?? 0xdddddd, bx.kind !== 'flue');
     for (const bx of [...parts.flats, ...parts.boxes]) { x0 = Math.min(x0, bx.x0); x1 = Math.max(x1, bx.x1); y0 = Math.min(y0, bx.y0); y1 = Math.max(y1, bx.y1); top = Math.max(top, bx.z1 ?? 0); }
     const size = Math.max(x1 - x0, y1 - y0, top, 1);
