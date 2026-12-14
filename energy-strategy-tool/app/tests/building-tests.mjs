@@ -61,6 +61,22 @@ function shown(r) {
   };
 }
 const checksOf = (r) => r.checks.map((c) => `${c.level}: ${c.text}`);
+// The artifact has no road round each building: the owner's rule of 2026-12-14 (OPEN-QUESTIONS 308; inputs bldgRoad
+// and bldgClear) is turned off to compare with the artifact's own figures, and the count line those two values raise
+// is left out, so the artifact's words and figures stand as before.
+const NO_ROAD = Object.freeze({ bldgRoad: 0, bldgClear: 0 });
+function artBlock(values = {}, preset = 'cloud') {
+  const r = buildingBlock({ ...NO_ROAD, ...values }, preset);
+  if (!r.checks) return r;
+  const checks = [];
+  for (const c of r.checks) {
+    const m = /^(\d+) inputs? differs? from the preset/.exec(c.text);
+    if (!m) { checks.push(c); continue; }
+    const k = Number(m[1]) - Object.keys(NO_ROAD).length;
+    if (k > 0) checks.push({ ...c, text: `${k} input${k > 1 ? 's differ' : ' differs'} from the preset and ${k > 1 ? 'are' : 'is'} marked as your value.` });
+  }
+  return { ...r, checks };
+}
 // The figures of the artifact's "Copy inputs and results", for the keys given.
 function summaryHas(r, want) {
   for (const [k, v] of Object.entries(want)) {
@@ -77,7 +93,7 @@ const FLUES = [
 
 export async function buildingTests(test) {
   await test('104. Building block (artifact port), cloud preset: the artifact\'s tiles, area schedule, building and plant, campus table and copied results', () => {
-    const r = buildingBlock({}, 'cloud');
+    const r = artBlock({}, 'cloud');
     assert.deepEqual(r.errors, {});
     assert.deepEqual(shown(r), {
       tiles: [
@@ -134,7 +150,7 @@ export async function buildingTests(test) {
   });
 
   await test('105. Building block (artifact port), AI preset: the artifact\'s tiles, area schedule, building and plant, campus table and copied results', () => {
-    const r = buildingBlock({}, 'ai');
+    const r = artBlock({}, 'ai');
     assert.deepEqual(r.errors, {});
     assert.deepEqual(shown(r), {
       tiles: [
@@ -191,7 +207,7 @@ export async function buildingTests(test) {
   });
 
   await test('106. Building block (artifact port): the artifact\'s checks, word for word, for both presets', () => {
-    assert.deepEqual(checksOf(buildingBlock({}, 'cloud')), [
+    assert.deepEqual(checksOf(artBlock({}, 'cloud')), [
       'ok: Gross floor 733 m² per MW IT, inside the 500 to 910 seen for air-cooled cloud buildings.',
       'ok: 8 halls of 3.8 MW, inside the 3 to 9 MW range for cloud halls.',
       'ok: One yard: 19 sets use 56 % of the 169 m face. Sprinklers and the tanker stand fit in the spare length.',
@@ -202,7 +218,7 @@ export async function buildingTests(test) {
       'ok: Buildings cover 29 % of the campus site, inside the 15 to 30 % seen on Irish and UK campuses.',
       'ok: 8.0 MW IT per gross hectare, inside the 3.4 to 11.6 of edge-of-town campuses (median 6.6).',
     ]);
-    assert.deepEqual(checksOf(buildingBlock({}, 'ai')), [
+    assert.deepEqual(checksOf(artBlock({}, 'ai')), [
       'ok: Gross floor 350 m² per MW IT, inside the 230 to 450 seen for liquid-cooled AI buildings.',
       'ok: 6 halls of 10.0 MW, inside the 7 to 60 MW range for AI halls.',
       'note: Two yards: 31 sets use 50 % of the 162 m face on each side. Sprinklers and the tanker stand fit in the spare length.',
@@ -214,7 +230,7 @@ export async function buildingTests(test) {
       'note: 12.1 MW IT per gross hectare; edge-of-town campuses show 3.4 to 11.6 (median 6.6). Dense urban plots go higher.',
     ]);
     // The checks raise notes and cautions only: nothing is hidden or resized (brief §2, principle 5).
-    const r = buildingBlock({ itMW: 120 }, 'ai');
+    const r = artBlock({ itMW: 120 }, 'ai');
     assert.ok(r.block && r.campus, 'a block that breaks a range is still worked out');
     return 'cloud: 8 ok, 1 note, 1 caution (flues below the roof plant); AI: 6 ok, 3 notes, 1 caution';
   });
@@ -223,74 +239,74 @@ export async function buildingTests(test) {
     const out = [];
     // Substation type and voltage (report table 4). The report's own 100 MW campus figures are 12.8 ha cloud with GIS,
     // 14.7 with AIS, 9.6 ha AI with GIS, 11.8 with AIS; the artifact's calculation gives 12.58, 15.10, 8.25 and 10.79.
-    let r = buildingBlock({ subType: 'AIS' }, 'cloud');
+    let r = artBlock({ subType: 'AIS' }, 'cloud');
     summaryHas(r, { campusFenced_ha: 11.02, campusSite_ha: 15.1, campus_MW_per_ha: 6.6, buildingCover_pct: 24.3, substation_ha: 2.5, leftOnSite_ha: -0.1 });
     assert.equal(shown(r).tiles[3], 'Short on a 15.0 ha site: 0.1 ha');
-    r = buildingBlock({ subType: 'AIS' }, 'ai');
+    r = artBlock({ subType: 'AIS' }, 'ai');
     summaryHas(r, { campusFenced_ha: 7.88, campusSite_ha: 10.79, campus_MW_per_ha: 9.3, buildingCover_pct: 16.2, substation_ha: 2.5, leftOnSite_ha: 4.21 });
-    r = buildingBlock({ subKV: '400' }, 'cloud');
+    r = artBlock({ subKV: '400' }, 'cloud');
     summaryHas(r, { campusFenced_ha: 11.6, campusSite_ha: 15.89, campus_MW_per_ha: 6.3, buildingCover_pct: 23.1, substation_ha: 3, leftOnSite_ha: -0.89 });
-    r = buildingBlock({ subType: 'AIS', subKV: '400' }, 'ai');
+    r = artBlock({ subType: 'AIS', subKV: '400' }, 'ai');
     summaryHas(r, { campusFenced_ha: 13.97, campusSite_ha: 19.14, campus_MW_per_ha: 5.2, buildingCover_pct: 9.1, substation_ha: 8, leftOnSite_ha: -4.14 });
     assert.ok(checksOf(r).includes('note: Buildings cover 9 % of the campus site; Irish and UK campuses show 15 to 30 %.'));
     assert.ok(checksOf(r).includes('note: 2 inputs differ from the preset and are marked as your value.'));
     out.push('AIS 15.10 ha cloud, 10.79 ha AI');
     // A 600 MW campus: 20 buildings, three 110 to 150 kV stations, and the note that a higher voltage is more likely.
-    r = buildingBlock({ campusMW: 600 }, 'cloud');
+    r = artBlock({ campusMW: 600 }, 'cloud');
     summaryHas(r, { campusBlocks: 20, campusFenced_ha: 47.89, campusSite_ha: 65.6, campus_MW_per_ha: 9.1, buildingCover_pct: 33.5, substation_ha: 3.6, leftOnSite_ha: -50.6 });
     assert.equal(r.campusSchedule.rows.find((x) => x.key === 'substation').label, 'Substation, GIS, 3 stations of 3 to 4 transformers, 960 MVA');
     assert.ok(checksOf(r).includes('note: About 960 MVA at 110 to 150 kV needs 3 stations here; a 220 to 400 kV connection is more likely (inference).'));
     assert.ok(checksOf(r).includes('note: Buildings cover 34 % of the campus site; Irish and UK campuses show 15 to 30 %.'));
     // A 120 MW AI building: one long yard, the sprinklers and tanker stand go to the west end; stacked two high, they fit.
-    r = buildingBlock({ itMW: 120 }, 'ai');
+    r = artBlock({ itMW: 120 }, 'ai');
     summaryHas(r, { footprint_m2: 21000, building_LxDxH_m: [323.1, 65, 22], halls: 12, generatorSets: 62, generatorYards: 1, heatRejectionUnits: 156, roofUnits: 156, buildingAndYards_m2_per_MW: 232, block_m2: 32316, campusBlocks: 1, campusSite_ha: 8.25 });
     assert.ok(checksOf(r).includes('ok: One yard: 62 sets use 96 % of the 323 m face. Sprinklers and the tanker stand go to the west end.'));
     assert.ok(shown(r).schedule.includes('Sprinklers and tanker stand outside the yard | 800 | 7 | 2.5 %'), shown(r).schedule.join(' / '));
-    r = buildingBlock({ itMW: 120, stackLevels: 2 }, 'ai');
+    r = artBlock({ itMW: 120, stackLevels: 2 }, 'ai');
     summaryHas(r, { generatorSets: 62, generatorYards: 1, block_m2: 31258, campusFenced_ha: 5.33, campusSite_ha: 7.3, campus_MW_per_ha: 13.7, buildingCover_pct: 24 });
     assert.ok(checksOf(r).includes('ok: One yard: 62 sets use 48 % of the 323 m face. Sprinklers and the tanker stand fit in the spare length.'));
     assert.equal(shown(r).plant[4], 'Yards: North: 62 sets, 31 positions × 5 m, 2 levels');
     out.push('120 MW AI building: 62 sets, 96 % of the face; 48 % stacked two high');
     // Both long faces forced; heat rejection all on the ground.
-    r = buildingBlock({ yardMode: '2' }, 'cloud');
+    r = artBlock({ yardMode: '2' }, 'cloud');
     summaryHas(r, { generatorYards: 2, buildingAndYards_m2_per_MW: 604, block_m2: 20371, campusFenced_ha: 10.73, campusSite_ha: 14.7 });
     assert.ok(checksOf(r).includes('note: Two yards: 19 sets use 30 % of the 169 m face on each side. Sprinklers and the tanker stand fit in the spare length.'));
-    r = buildingBlock({ hrLoc: 'ground' }, 'cloud');
+    r = artBlock({ hrLoc: 'ground' }, 'cloud');
     summaryHas(r, { roofUnits: 0, heatRejectionUnits: 25, buildingAndYards_m2_per_MW: 597, block_m2: 20811, campusFenced_ha: 10.93, campusSite_ha: 14.97, leftOnSite_ha: 0.03 });
     assert.ok(checksOf(r).includes('note: All 25 heat rejection units on the ground: 3,354 m² of yard.'));
     assert.ok(shown(r).schedule.includes('Heat rejection on the ground | 3,354 | 112 | 16.1 %'), shown(r).schedule.join(' / '));
     // Four storeys of AI: the sets need two rows, and the roof holds only 40 of 78 units.
-    r = buildingBlock({ storeys: 4 }, 'ai');
+    r = artBlock({ storeys: 4 }, 'ai');
     summaryHas(r, { footprint_m2: 5250, building_LxDxH_m: [80.8, 65, 39], halls: 8, hall_MW: 7.5, generatorSets: 31, roofUnits: 40, buildingAndYards_m2_per_MW: 257, block_m2: 24728, campusSite_ha: 9.48 });
     assert.ok(checksOf(r).includes('caution: The sets need 2 rows in a yard. Stack them (generator levels) or use both faces.'));
     assert.ok(checksOf(r).includes('caution: The roof holds 40 of 78 heat rejection units. The other 38 go to a ground yard at the east end.'));
     assert.ok(checksOf(r).includes('note: Building 39.0 m to the top of the roof plant; flues 38.0 m. Dublin consents sit at 13 to 20 m, West London and Slough at 23 to 30 m.'));
     out.push('four AI storeys: 2 rows of sets, 40 of 78 units on the roof');
     // 72 h on site with 24 h in the belly tanks: a tank farm for the other 48 h.
-    r = buildingBlock({ autonomy: 72, bellyH: 24 }, 'cloud');
+    r = artBlock({ autonomy: 72, bellyH: 24 }, 'cloud');
     summaryHas(r, { block_m2: 17130, campusFenced_ha: 9.5, campusSite_ha: 13.01, campus_MW_per_ha: 7.7, buildingCover_pct: 28.2 });
     assert.ok(checksOf(r).includes('ok: Belly tanks of about 18 m³ per set hold 24 h at full load. Iron Mountain uses 42 m³ for 48 h.'));
     assert.ok(checksOf(r).includes('note: Bulk fuel 572 m³ for 48 h beyond the belly tanks: about 572 m² of tank farm (judgement).'));
     assert.equal(shown(r).plant[7], 'Fuel: About 18 m³ belly tank per set; bulk 572 m³; tanker stand 300 m²');
     // 2N sets and indoor transformers.
-    r = buildingBlock({ redundancy: 'N2N', trafo: 'in' }, 'cloud');
+    r = artBlock({ redundancy: 'N2N', trafo: 'in' }, 'cloud');
     summaryHas(r, { generatorSets: 34, generatorYards: 2, buildingAndYards_m2_per_MW: 604, campusSite_ha: 14.7 });
     assert.ok(checksOf(r).includes('caution: Installed standby 3.17 MWe per MW IT, outside the 1.2 to 2.0 seen in published schemes.'));
     assert.equal(r.block.generators.transformers, 'indoors');
     out.push('72 h with 24 h in belly tanks: 572 m³ bulk; 2N: 34 sets, 3.17 MWe per MW IT');
     // The page's input errors stop the calculation.
-    r = buildingBlock({ shSup: 40, grossUp: 1.2 }, 'cloud');
+    r = artBlock({ shSup: 40, grossUp: 1.2 }, 'cloud');
     assert.deepEqual(r.errors, { shSup: 'White space and offices leave no room for the galleries. Lower this or the gross-up.' });
     assert.equal(r.block, undefined);
-    r = buildingBlock({ bellyH: 60 }, 'cloud');
+    r = artBlock({ bellyH: 60 }, 'cloud');
     assert.deepEqual(r.errors, { bellyH: 'Belly tanks cannot hold more hours than the site holds.' });
     return out.join('; ');
   });
 
   await test('108. Building block (artifact port): every default keeps the artifact\'s label, reason and link; none is verified; changed inputs are marked as the engineer\'s; inputs and the substation table', () => {
     const keys = BUILDING_INPUTS.map((p) => p.key);
-    assert.equal(keys.length, 55);
-    assert.equal(new Set(keys).size, 55);
+    assert.equal(keys.length, 57);
+    assert.equal(new Set(keys).size, 57);
     for (const name of ['cloud', 'ai']) {
       const P = BUILDING_PRESETS[name];
       assert.deepEqual(Object.keys(P).filter((k) => k !== 'name').sort(), [...keys].sort(), `${name}: one value per input`);
@@ -314,8 +330,8 @@ export async function buildingTests(test) {
       }
       return c;
     };
-    assert.deepEqual(count('cloud'), { S: 19, C: 4, J: 16, I: 12, U: 4 });
-    assert.deepEqual(count('ai'), { S: 18, C: 4, I: 15, J: 14, U: 4 });
+    assert.deepEqual(count('cloud'), { S: 19, C: 4, J: 18, I: 12, U: 4 });
+    assert.deepEqual(count('ai'), { S: 18, C: 4, I: 15, J: 16, U: 4 });
     // The artifact's words for a few, and the AI overrides.
     assert.deepEqual(buildingSource('density', 'cloud'), { key: 'density', kind: 'S', label: 'Sourced', reason: '3.0 kW/m² (2.25 to 4.0): RICS 2024 gives 2.5 to 4.0 kW/m² of net hall; VIRTUS 2.25 to 2.5; CyrusOne LON6 3.0.', url: 'https://ww3.rics.org/uk/en/journals/construction-journal/data-centre-demand-retrofit.html', verified: false, note: BUILDING_NOT_VERIFIED });
     assert.equal(buildingSource('density', 'ai').kind, 'C');
@@ -354,7 +370,7 @@ export async function buildingTests(test) {
     assert.deepEqual(substationArea('AIS', '132', 720), { ha: 8.0, text: '2 stations of 3 to 4 transformers', stations: 2 });
     assert.deepEqual(substationArea('GIS', '400', 1000), { ha: 3.0, text: '220 to 400 kV', stations: 1 });
     assert.deepEqual(substationArea('AIS', 400, 1000), { ha: 8.0, text: '220 to 400 kV', stations: 1 });
-    return '55 inputs; cloud 19 sourced, 4 calculated, 12 inference, 16 judgement, 4 your input; AI 18, 4, 15, 14, 4; none verified';
+    return '57 inputs (55 from the artifact and the owner\'s two road inputs); cloud 19 sourced, 4 calculated, 12 inference, 18 judgement, 4 your input; AI 18, 4, 15, 16, 4; none verified';
   });
 
   // Work package 43 (2026-12-10): the Site tab's building designer reads the module, for space planning only
@@ -401,7 +417,10 @@ export async function buildingTests(test) {
     const art = buildingBlock({}, 'cloud');
     assert.equal(cloud.campus.buildings, art.campus.buildings);
     assert.ok(Math.abs(cloud.campus.siteM2 - art.campus.siteM2) < 1e-6, `campus ${cloud.campus.siteM2} against the artifact's ${art.campus.siteM2}`);
-    assert.equal(cloud.checks[0].key, 'site-fits');
+    // With the owner's road round each building (OPEN-QUESTIONS 308) T1's campus needs more than its 15 ha (flagged,
+    // not enforced); without the road it fits, as the artifact's own campus does.
+    assert.equal(cloud.checks[0].key, 'site-short');
+    assert.equal(designerModel(n1, { type: 'cloud', values: { ...NO_ROAD } }, null).checks[0].key, 'site-fits');
     // The main inputs set the buildings: three phases of 40 MW, then unequal phases (a note), then a small site (a flag).
     const three = { ...t1, load: { ...t1.load, itMW: 120, phases: [12, 24, 36].map((m, i) => ({ itMW: 40, date: t1.load.phases[i].date })) } };
     const m3 = designerModel(normalizeInputs(three), siteDesignOf(three), null);
@@ -440,10 +459,12 @@ export async function buildingTests(test) {
     const back2 = readStudyFile(JSON.stringify(old));
     assert.ok(back2.ok && back2.inputs.siteDesign.type === 'cloud' && Object.keys(back2.inputs.siteDesign.values).length === 0 && !back2.added.some((a) => /siteDesign/.test(a)), 'an older study opens with the cloud preset');
     assert.ok(buildDefaultInputs().siteDesign.type === 'cloud');
-    return `T1: ${cloud.campus.buildings} buildings of ${cloud.campus.mwEach} MW, ${(cloud.campus.siteM2 / 1e4).toFixed(2)} ha (the artifact's ${(art.campus.siteM2 / 1e4).toFixed(2)}); 3 × 40 MW; uneven phases noted; 5 ha site flagged with all 4 drawn; labels ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}; no run needed and the hash unchanged; kept in a study`;
+    return `T1: ${cloud.campus.buildings} buildings of ${cloud.campus.mwEach} MW, ${(cloud.campus.siteM2 / 1e4).toFixed(2)} ha (buildingBlock on the same preset: ${(art.campus.siteM2 / 1e4).toFixed(2)}; the artifact's 12.58 without the road); 3 × 40 MW; uneven phases noted; 5 ha site flagged with all 4 drawn; labels ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}; no run needed and the hash unchanged; kept in a study`;
   });
   await test('116. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): the designer\'s campus is placed whole inside the buildable area when it fits, with the substation nearest the grid POC; each block shows its building, generator yards, heat rejection and parking parts with the schedule\'s areas; a site too small draws every building and reports the part outside; nothing in the run reads it', () => {
-    const t1 = referenceT1('2027-01');
+    // T1 on 20 ha: with the owner's road round each building its campus needs about 16.2 ha, more than T1's own 15.
+    const t0 = referenceT1('2027-01');
+    const t1 = { ...t0, site: { ...t0.site, areaHa: 20 } };
     const n1 = normalizeInputs(t1);
     const model = designerModel(n1, siteDesignOf(t1), null);
     const site = buildSiteModel(n1);
@@ -460,6 +481,21 @@ export async function buildingTests(test) {
     near(area('hr'), C.parts.heatRejection, 'heat rejection on the ground');
     near(area('west'), C.parts.outsideYards, 'parking, fuel and extras');
     near(area('substation'), C.parts.substation, 'substation');
+    // The road round each building (the owner's rule, OPEN-QUESTIONS 308): 7.5 m wide, 3 m clear of every face, with
+    // the yards and the parking zone outside it; its land is the schedule's.
+    const cp0 = campusPieces(model);
+    assert.ok(cp0.road.widthM === 7.5 && cp0.road.clearM === 3 && cp0.roads.length === 4, 'a road round each of the four buildings');
+    const ringArea = cp0.roads.reduce((s, q) => s + (q.outer.x1 - q.outer.x0) * (q.outer.y1 - q.outer.y0), 0) - C.parts.buildings;
+    near(ringArea, C.parts.buildingRoads, 'roads round the buildings with their clear strips');
+    for (const q of cp0.roads) {
+      const b = cp0.pieces.find((p) => p.kind === 'building' && p.building === q.building).rect;
+      for (const [k, d] of [['x0', b.x0 - q.inner.x0], ['y0', b.y0 - q.inner.y0], ['x1', q.inner.x1 - b.x1], ['y1', q.inner.y1 - b.y1]]) assert.ok(Math.abs(d - 3) < 1e-6, `clear strip ${k}: ${d}`);
+      for (const [k, d] of [['x0', q.inner.x0 - q.outer.x0], ['y0', q.inner.y0 - q.outer.y0], ['x1', q.outer.x1 - q.inner.x1], ['y1', q.outer.y1 - q.inner.y1]]) assert.ok(Math.abs(d - 7.5) < 1e-6, `road ${k}: ${d}`);
+      for (const p of cp0.pieces.filter((x) => x.building === q.building && x.kind !== 'building')) {
+        const r = p.rect, inside = Math.min(r.x1, q.outer.x1) - Math.max(r.x0, q.outer.x0) > 1e-6 && Math.min(r.y1, q.outer.y1) - Math.max(r.y0, q.outer.y0) > 1e-6;
+        assert.ok(!inside, `${p.name} lies on the road round building ${q.building}`);
+      }
+    }
     // Every part lies inside the fence, and no two parts overlap.
     const cp = campusPieces(model);
     for (const p of cp.pieces) assert.ok(p.rect.x0 >= -1e-6 && p.rect.y0 >= -1e-6 && p.rect.x1 <= cp.lengthM + 1e-6 && p.rect.y1 <= cp.widthM + 1e-6, `${p.name} outside the fence`);
@@ -492,6 +528,6 @@ export async function buildingTests(test) {
     const readers = readdirSync(srcDir, { recursive: true }).map(String).filter((f) => /\.(m?js|jsx)$/.test(f))
       .filter((f) => /from\s+['"][^'"]*\/campusOnSite(\.js)?['"]/.test(readFileSync(new URL(f.replace(/\\/g, '/'), srcDir), 'utf8'))).map((f) => f.replace(/\\/g, '/'));
     assert.deepEqual(readers, ['components/site/BuildingDesigner.jsx'], 'only the building designer reads it');
-    return `T1: fence ${f0(pl.lengthM)} × ${f0(pl.widthM)} m fits, ${pl.alongLongSide ? 'along' : 'across'} the long side, substation ${f0(pl.subPocM)} m from the POC; POC east/west moves the substation (${f0(east.x)} / ${f0(west.x)} m); 6 ha: ${f2(pt.outsideHa)} ha outside, ${pt.flagged.length} parts flagged, 4 buildings drawn`;
+    return `T1 on 20 ha: fence ${f0(pl.lengthM)} × ${f0(pl.widthM)} m fits, ${pl.alongLongSide ? 'along' : 'across'} the long side, substation ${f0(pl.subPocM)} m from the POC; POC east/west moves the substation (${f0(east.x)} / ${f0(west.x)} m); 6 ha: ${f2(pt.outsideHa)} ha outside, ${pt.flagged.length} parts flagged, 4 buildings drawn`;
   });
 }

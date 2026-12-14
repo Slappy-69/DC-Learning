@@ -105,6 +105,8 @@ export const BUILDING_INPUTS = Object.freeze([
   { group: 'Campus', key: 'siteHa', label: 'Site area to test', unit: 'ha', step: 0.5, min: 0.5, max: 2000 },
   { group: 'Campus', key: 'blockGap', label: 'Clear gap between blocks', unit: 'm', step: 1, min: 0, max: 100 },
   { group: 'Campus', key: 'loopRoad', label: 'Perimeter loop road', unit: 'm', step: 0.5, min: 0, max: 30 },
+  { group: 'Campus', key: 'bldgRoad', label: 'Road round each building (0: none)', unit: 'm', step: 0.5, min: 0, max: 20 },
+  { group: 'Campus', key: 'bldgClear', label: 'Clear strip between the building and its road', unit: 'm', step: 0.5, min: 0, max: 20 },
   { group: 'Campus', key: 'fenceZone', label: 'Fence zone', unit: 'm', step: 0.5, min: 0, max: 30 },
   { group: 'Campus', key: 'setback', label: 'Boundary setback', unit: 'm', step: 1, min: 0, max: 150 },
   { group: 'Campus', key: 'landscape', label: 'Landscape and biodiversity, counting the setback', unit: '% of site', step: 1, min: 0, max: 60 },
@@ -117,7 +119,8 @@ export const BUILDING_INPUTS = Object.freeze([
   { group: 'Campus', key: 'subKV', label: 'Grid voltage', options: opt([['132', '110 to 150 kV'], ['400', '220 to 400 kV']]) },
 ].map((p) => Object.freeze(p)));
 
-// The two presets, exactly as the artifact defines them.
+// The two presets, as the artifact defines them, plus the owner's road round each building (2026-12-14, OPEN-QUESTIONS
+// 308: bldgRoad 7.5 m and bldgClear 3 m, which the artifact does not have; with both at 0 the figures are the artifact's).
 export const BUILDING_PRESETS = Object.freeze({
   cloud: Object.freeze({
     name: 'Cloud, air-cooled',
@@ -126,7 +129,7 @@ export const BUILDING_PRESETS = Object.freeze({
     autonomy: 48, bellyH: 48, fuelRate: 265, fuelArea: 1.0, tankerBay: 300, genL: 14, genH: 4.2, gantryH: 6,
     hrLoc: 'roof', coolRatio: 1.3, hrMW: 1.6, hrL: 14.4, hrW: 2.9, hrH: 2.6, hrSide: 2.5, hrEnd: 1.5, hrSpare: 0, roofUse: 70,
     sprinkler: 500, parkRatio: 400, spaceArea: 25,
-    campusMW: 100, siteHa: 15, blockGap: 15, loopRoad: 8, fenceZone: 6, setback: 10, landscape: 15, suds: 8, corridors: 4, entrances: 1, gatehouse: 0.075, importRatio: 1.6, subType: 'GIS', subKV: '132',
+    campusMW: 100, siteHa: 15, blockGap: 15, loopRoad: 8, bldgRoad: 7.5, bldgClear: 3, fenceZone: 6, setback: 10, landscape: 15, suds: 8, corridors: 4, entrances: 1, gatehouse: 0.075, importRatio: 1.6, subType: 'GIS', subKV: '132',
   }),
   ai: Object.freeze({
     name: 'AI, liquid-cooled',
@@ -135,7 +138,7 @@ export const BUILDING_PRESETS = Object.freeze({
     autonomy: 48, bellyH: 48, fuelRate: 265, fuelArea: 1.0, tankerBay: 300, genL: 14, genH: 4.2, gantryH: 6,
     hrLoc: 'roof', coolRatio: 1.3, hrMW: 1.0, hrL: 12.2, hrW: 2.45, hrH: 2.9, hrSide: 2.5, hrEnd: 1.5, hrSpare: 0, roofUse: 70,
     sprinkler: 500, parkRatio: 400, spaceArea: 25,
-    campusMW: 100, siteHa: 15, blockGap: 15, loopRoad: 8, fenceZone: 6, setback: 10, landscape: 15, suds: 8, corridors: 4, entrances: 1, gatehouse: 0.075, importRatio: 1.3, subType: 'GIS', subKV: '132',
+    campusMW: 100, siteHa: 15, blockGap: 15, loopRoad: 8, bldgRoad: 7.5, bldgClear: 3, fenceZone: 6, setback: 10, landscape: 15, suds: 8, corridors: 4, entrances: 1, gatehouse: 0.075, importRatio: 1.3, subType: 'GIS', subKV: '132',
   }),
 });
 
@@ -187,6 +190,8 @@ const SOURCES = {
   siteHa: ['U', 'T1 example: 15 ha.'],
   blockGap: ['I', '15 m (10 to 25): a 3.7 m fire road and a 6.2 m high-reach strip make 9.9 m; the rest is a crane margin.', LINK.nfcc],
   loopRoad: ['I', '8 m (5.5 to 10): 6 m carriageway and 2 m verge. Floors: 3.7 m fire road (Approved Document B), 5 m transformer road (SPEN).'],
+  bldgRoad: ['J', 'The owner\'s rule (14 December 2026, OPEN-QUESTIONS 308): a 7.5 m road against every face of each building, so there is road access to all four sides. The generator yards, the heat rejection yard and the parking zone sit outside the road. Not in the artifact.'],
+  bldgClear: ['J', 'The owner\'s rule (14 December 2026, OPEN-QUESTIONS 308): 3 m clear between each face of the building and its road. Used only with a road. Not in the artifact.'],
   fenceZone: ['S', '6 m: a 3 m anti-climb fence with 3 m clear on each side at Poyle.', LINK.poyle],
   setback: ['S', '10 m as a floor (10 to 65): South Dublin’s 10 m watercourse buffer; Dublin halls sit 65 m from a regional road.'],
   landscape: ['I', '15 % of the site (10 to 25), counting the setback strip. Enter ecology land and long road setbacks as their own constraints.'],
@@ -423,8 +428,13 @@ export function computeBlock(P) {
   const bulkH = Math.max(0, P.autonomy - P.bellyH), bulkM3 = bulkH * runMW * P.fuelRate / 1000, fuelLand = bulkM3 * P.fuelArea;
   const spaces = Math.ceil(gia / P.parkRatio), parkA = spaces * P.spaceArea, westA = parkA + ancOver + fuelLand, dW = westA / D;
 
-  // The block's rectangle: building, yards north and south, heat rejection to the east, the west zone.
-  const cx0 = -Lb / 2 - dW, cx1 = Lb / 2 + hrDepth, cy1 = D / 2 + north.depthM, cy0 = -D / 2 - south.depthM;
+  // The road round the building (the owner's rule, 2026-12-14, OPEN-QUESTIONS 308): a clear strip, then the road, on
+  // all four faces; the yards, the heat rejection yard and the west zone sit outside it. None when the road is 0.
+  const rdW = Math.max(0, P.bldgRoad || 0), rcW = rdW > 0 ? Math.max(0, P.bldgClear || 0) : 0, ringW = rdW + rcW;
+  const ringM2 = (Lb + 2 * ringW) * (D + 2 * ringW) - Lb * D, roadM2 = (Lb + 2 * ringW) * (D + 2 * ringW) - (Lb + 2 * rcW) * (D + 2 * rcW);
+
+  // The block's rectangle: building, its road, yards north and south, heat rejection to the east, the west zone.
+  const cx0 = -Lb / 2 - ringW - dW, cx1 = Lb / 2 + ringW + hrDepth, cy1 = D / 2 + ringW + north.depthM, cy0 = -D / 2 - ringW - south.depthM;
   const Lc = cx1 - cx0, Wc = cy1 - cy0, comp = Lc * Wc, yards = (north.depthM + south.depthM) * Lb, hrY = hrDepth * D;
 
   return {
@@ -455,9 +465,10 @@ export function computeBlock(P) {
     westAreaM2: westA,
     block: {
       lengthM: Lc, widthM: Wc, areaM2: comp,
-      cornersM2: Math.max(0, comp - fp - yards - hrY - westA),
+      cornersM2: Math.max(0, comp - fp - yards - hrY - westA - ringM2),
       buildingAndYardsM2: fp + yards + hrY,
       extent: { x0: cx0, x1: cx1, y0: cy0, y1: cy1 },
+      road: { widthM: rdW, clearM: rcW, ringM: ringW, roadM2, clearM2: ringM2 - roadM2, ringM2 },
     },
   };
 }
@@ -493,6 +504,7 @@ export function computeCampus(P, block, nBuildings = null) {
     yards: n * N.generators.yardAreaM2,
     heatRejection: n * N.heatRejection.groundAreaM2,
     outsideYards: n * N.westAreaM2,
+    buildingRoads: n * N.block.road.ringM2,
     gaps: B.Lg * B.Wg - n * N.block.areaM2 + n * N.block.cornersM2 + subGap + gateA,
     substation: Asub,
     roadAndFence: B.Lf * B.Wf - B.Lin * B.Win,
@@ -542,6 +554,7 @@ export function buildingChecks(P, block, campus, preset) {
   if (fu.bellyM3PerSet <= 42) add('ok', 'Belly tanks of about ' + f0(fu.bellyM3PerSet) + ' m³ per set hold ' + P.bellyH + ' h at full load. Iron Mountain uses 42 m³ for 48 h.');
   else add('caution', 'Belly tanks would need about ' + f0(fu.bellyM3PerSet) + ' m³ per set for ' + P.bellyH + ' h at full load, more than the 42 m³ seen. Hold fewer hours in the belly tanks.');
   if (fu.bulkM3 > 0) add('note', 'Bulk fuel ' + f0(fu.bulkM3) + ' m³ for ' + fu.bulkHours + ' h beyond the belly tanks: about ' + f0(fu.tankFarmM2) + ' m² of tank farm (judgement).');
+  if (n.block.road && n.block.road.widthM > 0) add('note', 'A ' + f1(n.block.road.widthM) + ' m road runs round every face of each building, ' + f1(n.block.road.clearM) + ' m clear of it; the yards and the parking zone sit outside the road (the owner\'s rule, 14 December 2026).');
   const top = n.building.topOfRoofPlantM, stackH = g.flueHeightM;
   add('note', 'Building ' + f1(top) + ' m to the top of the roof plant; flues ' + f1(stackH) + ' m. Dublin consents sit at 13 to 20 m, West London and Slough at 23 to 30 m.');
   if (stackH < top) add('caution', 'The flues end ' + f1(top - stackH) + ' m below the top of the roof plant. The parapet-plus rule is a planning value; the air-quality model may push the flues higher.');
@@ -563,6 +576,8 @@ export function blockSchedule(P, block) {
   const n = block, itMW = block.itMW, tot = n.block.areaM2, b = n.building, g = n.generators;
   const row = (key, label, m2, total) => ({ key, label, m2, m2PerMW: m2 / itMW, share: m2 / total });
   const parts = [row('footprint', 'Building footprint, ' + f0(b.lengthM) + ' × ' + f0(b.depthM) + ' m', b.footprintM2, tot)];
+  const rd = n.block.road;
+  if (rd && rd.ringM2 > 0) parts.push(row('road', 'Road round the building, ' + f1(rd.widthM) + ' m wide, ' + f1(rd.clearM) + ' m clear of each face', rd.ringM2, tot));
   parts.push(row('yards', 'Generator yard' + (g.twoYards ? 's, both long faces' : ', one long face') + ', ' + f0(P.yardD) + ' m deep', g.yardAreaM2, tot));
   if (n.heatRejection.groundAreaM2 > 0) parts.push(row('heatRejection', 'Heat rejection on the ground', n.heatRejection.groundAreaM2, tot));
   if (n.parking.areaM2 > 0) parts.push(row('parking', 'Parking, ' + n.parking.spaces + ' spaces', n.parking.areaM2, tot));
@@ -593,6 +608,7 @@ export function campusSchedule(P, campus) {
     row('yards', 'Generator yards', p.yards),
     row('heatRejection', 'Heat rejection on the ground', p.heatRejection),
     row('outsideYards', 'Parking and items outside the yards', p.outsideYards),
+    row('buildingRoads', 'Roads round the buildings, with the clear strips', p.buildingRoads),
     row('gaps', 'Gaps between blocks, corners, gatehouse', p.gaps),
     row('substation', 'Substation, ' + (P.subType === 'AIS' ? 'AIS' : 'GIS') + ', ' + C.substation.text + ', ' + f0(C.importMVA) + ' MVA', p.substation),
     row('roadAndFence', 'Loop road and fence zone', p.roadAndFence),

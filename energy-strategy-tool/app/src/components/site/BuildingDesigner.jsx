@@ -148,19 +148,28 @@ function blockParts(P, b) {
   const Lb = b.building.lengthM, D = b.building.depthM, Hb = b.building.heightM, g = b.generators, hr = b.heatRejection;
   const boxes = [], flats = [];
   const ext = b.block.extent;
+  // The road round the building (the owner's rule, OPEN-QUESTIONS 308): the clear strip, then the road; the yards,
+  // the heat rejection yard and the west zone sit outside it.
+  const rd = b.block.road || { ringM: 0, clearM: 0, widthM: 0 }, r = rd.ringM, rc = rd.clearM;
   flats.push({ kind: 'ground', x0: ext.x0, x1: ext.x1, y0: ext.y0, y1: ext.y1 });
-  if (b.westAreaM2 > 0) flats.push({ kind: 'west', x0: ext.x0, x1: -Lb / 2, y0: -D / 2, y1: D / 2 });
+  if (b.westAreaM2 > 0) flats.push({ kind: 'west', x0: ext.x0, x1: -Lb / 2 - r, y0: -D / 2, y1: D / 2 });
+  if (rd.widthM > 0) {
+    flats.push({ kind: 'road', x0: -Lb / 2 - r, x1: Lb / 2 + r, y0: D / 2 + rc, y1: D / 2 + r });
+    flats.push({ kind: 'road', x0: -Lb / 2 - r, x1: Lb / 2 + r, y0: -D / 2 - r, y1: -D / 2 - rc });
+    flats.push({ kind: 'road', x0: -Lb / 2 - r, x1: -Lb / 2 - rc, y0: -D / 2 - rc, y1: D / 2 + rc });
+    flats.push({ kind: 'road', x0: Lb / 2 + rc, x1: Lb / 2 + r, y0: -D / 2 - rc, y1: D / 2 + rc });
+  }
   boxes.push({ kind: 'building', x0: -Lb / 2, x1: Lb / 2, y0: -D / 2, y1: D / 2, z0: 0, z1: Hb });
   for (const u of roofGrid(P, b)) boxes.push({ kind: 'cooling', x0: u.x0, x1: u.x0 + u.w, y0: u.y0, y1: u.y0 + u.d, z0: Hb, z1: Hb + P.hrH });
   const setW = Math.min(P.pitch * 0.7, 3.5), Lv = g.levels;
   const yard = (side, y) => {
     if (!y.sets) return;
-    flats.push({ kind: 'yard', x0: -Lb / 2, x1: Lb / 2, y0: side > 0 ? D / 2 : -D / 2 - y.depthM, y1: side > 0 ? D / 2 + y.depthM : -D / 2 });
+    flats.push({ kind: 'yard', x0: -Lb / 2, x1: Lb / 2, y0: side > 0 ? D / 2 + r : -D / 2 - r - y.depthM, y1: side > 0 ? D / 2 + r + y.depthM : -D / 2 - r });
     let left = y.sets;
     for (let row = 0; row < y.rows && left > 0; row++) {
       for (let pos = 0; pos < y.positions && left > 0; pos++) {
         for (let lv = 0; lv < Lv && left > 0; lv++, left--) {
-          const x0 = -Lb / 2 + 5 + pos * P.pitch, yIn = (side > 0 ? D / 2 : -D / 2) + side * (row * P.yardD + 2);
+          const x0 = -Lb / 2 + 5 + pos * P.pitch, yIn = (side > 0 ? D / 2 + r : -D / 2 - r) + side * (row * P.yardD + 2);
           const ya = side > 0 ? yIn : yIn - P.genL, yb = ya + Math.min(P.genL, P.yardD - 4);
           boxes.push({ kind: 'set', x0, x1: x0 + setW, y0: ya, y1: yb, z0: lv * P.gantryH, z1: lv * P.gantryH + P.genH });
           if (lv === Lv - 1) {
@@ -174,22 +183,22 @@ function blockParts(P, b) {
   yard(1, g.north); yard(-1, g.south);
   if (hr.onGround > 0) {
     const perCol = Math.max(1, Math.floor((D - 2) / (P.hrL + P.hrEnd)));
-    flats.push({ kind: 'hrYard', x0: Lb / 2, x1: Lb / 2 + hr.groundDepthM, y0: -D / 2, y1: D / 2 });
+    flats.push({ kind: 'hrYard', x0: Lb / 2 + r, x1: Lb / 2 + r + hr.groundDepthM, y0: -D / 2, y1: D / 2 });
     for (let i = 0; i < hr.onGround; i++) {
       const c = Math.floor(i / perCol), k = i % perCol;
-      const x0 = Lb / 2 + 3 + c * (P.hrW + P.hrSide), y0 = -D / 2 + 1 + k * (P.hrL + P.hrEnd);
+      const x0 = Lb / 2 + r + 3 + c * (P.hrW + P.hrSide), y0 = -D / 2 + 1 + k * (P.hrL + P.hrEnd);
       boxes.push({ kind: 'cooling', x0, x1: x0 + P.hrW, y0, y1: y0 + P.hrL, z0: 0, z1: P.hrH });
     }
   }
   return { boxes, flats, ext };
 }
 
-const FILL = { building: 'var(--src-building)', cooling: 'var(--src-cooling)', set: 'var(--src-diesel)', flue: 'var(--ink-3)', ground: 'var(--plan-ground)', west: 'var(--surface-2)', yard: 'var(--surface-2)', hrYard: 'var(--surface-2)' };
-const PART_NAME = { building: 'Building', cooling: 'Heat rejection', set: 'Standby generator sets', flue: 'Flues', yard: 'Generator yard', west: 'Parking, fuel and extras', hrYard: 'Heat rejection yard' };
+const FILL = { road: 'var(--plan-road)', building: 'var(--src-building)', cooling: 'var(--src-cooling)', set: 'var(--src-diesel)', flue: 'var(--ink-3)', ground: 'var(--plan-ground)', west: 'var(--surface-2)', yard: 'var(--surface-2)', hrYard: 'var(--surface-2)' };
+const PART_NAME = { road: 'Road round the building', building: 'Building', cooling: 'Heat rejection', set: 'Standby generator sets', flue: 'Flues', yard: 'Generator yard', west: 'Parking, fuel and extras', hrYard: 'Heat rejection yard' };
 
 // ---- 3D view (three.js, the same parts as the plan) ---------------------------------------------------------------
 
-const HEX3 = { building: 0xcdbfac, cooling: 0x7d97ad, set: 0x8a9099, flue: 0x50555c, ground: 0xe1e7da, west: 0xd9dcd7, yard: 0xd9dcd7, hrYard: 0xd9dcd7 };
+const HEX3 = { road: 0x9da2a8, building: 0xcdbfac, cooling: 0x7d97ad, set: 0x8a9099, flue: 0x50555c, ground: 0xe1e7da, west: 0xd9dcd7, yard: 0xd9dcd7, hrYard: 0xd9dcd7 };
 
 function Building3D({ model }) {
   // Turned to start from the north-west, so the generator yard on the north face is in front (as the SVG drawing).
@@ -536,19 +545,20 @@ function OnSite({ model, site }) {
           ? <>The fenced campus, {f0(pl.lengthM)} × {f0(pl.widthM)} m, <strong>fits inside the site's buildable area</strong> (inside the setbacks and clear of hard exclusions).</>
           : <>The fenced campus, {f0(pl.lengthM)} × {f0(pl.widthM)} m, <strong>does not fit inside the site's buildable area</strong>: about {f2(pl.outsideHa)} ha of it lies outside. It is drawn where most of it is on buildable land, with every building shown (a flag, not a limit).</>}
       </p>
+      {pl.road && pl.road.widthM > 0 ? <p className="small" id="bd-onsite-road">A {f1(pl.road.widthM)} m road runs round every face of each building, {f1(pl.road.clearM)} m clear of it; the generator yards and the parking zone sit outside the road (the owner's rule; the inputs "Road round each building" and "Clear strip" under Campus).</p> : null}
       <p className="small">Turned {pl.alongLongSide ? 'along' : 'across'} the site's long side{pl.mirrored.x || pl.mirrored.y ? ' and mirrored' : ''} so that the substation sits nearest the grid POC, about {f0(pl.subPocM)} m from it{pl.pocIsDefault ? ' (the POC is still the default point; place it on the "Campus layout" view)' : ''}. The building design needs {f2(model.needHa)} ha in all, with its landscaping, drainage and corridors, against the site's {f2(model.main.siteHa)} ha.</p>
       {byBuilding.size ? (
         <ul className="bd-onsite-flags">
           {[...byBuilding.entries()].map(([k, set]) => <li key={k}><span aria-hidden="true">▲ </span>{k}: {[...set].join('; ')}.</li>)}
         </ul>
       ) : null}
-      <SitePlan site={site} res={pl.res} outlines={pl.outlines} extent={ext} layers={{ rings: false, edges: false }}
+      <SitePlan site={site} res={pl.res} outlines={pl.outlines} underlays={pl.roadShapes} extent={ext} layers={{ rings: false, edges: false }}
         svgId="bd-site-plan" label={label} describeId="bd-site-plan-desc" />
       <p id="bd-site-plan-desc" className="note">Arrow keys move between the buildings and their parts; the focused or hovered part shows its size. North up. The site, its setbacks, exclusions and points are the main inputs'; the buildings are the building design's (the inputs on the left).</p>
       <div className="sp-legend" role="group" aria-label="Plan legend">
         {ONSITE_PARTS.filter(([s]) => parts.has(s)).map(([s, l]) => <span key={s}><SourceSwatch src={s} /> {l}</span>)}
         <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-fence" /></svg> Fence</span>
-        <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-road" /></svg> Loop road (inner edge)</span>
+        <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-road-ring" /></svg> Roads{pl.road && pl.road.widthM > 0 ? ` (${f1(pl.road.widthM)} m round each building, ${f1(pl.road.clearM)} m clear of its faces)` : ''}</span>
       </div>
       <table className="bd-table" id="bd-onsite-t">
         <caption>The buildings on the site</caption>

@@ -89,7 +89,7 @@ export function rectXY(site, r) {
 
 export default function SitePlan({
   site, res = null, layers = {}, mode = 'view', draft = [], onAddPoint, onFinish, onCancel, onUndo,
-  extent = null, initialWidth = null, small = false, svgId, label, describeId, onActiveChange, outlines = [],
+  extent = null, initialWidth = null, small = false, svgId, label, describeId, onActiveChange, outlines = [], underlays = [],
 }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
@@ -249,6 +249,8 @@ export default function SitePlan({
           const c = G.ringCentroid(z.xy);
           return <g key={z.id}><path className="sp-zone" d={path(z.xy)} />{small ? null : <text className="sp-zone-label" x={X(c[0])} y={Y(c[1])} textAnchor="middle">≤ {z.limitM} m</text>}</g>;
         }) : null}
+        {/* Shapes under the blocks (the building design on the site: the loop road and the road round each building). */}
+        {L.blocks ? underlays.map((o) => <path key={o.key} className={o.className} d={o.rings.map(path).join(' ')}>{o.title ? <title>{o.title}</title> : null}</path>) : null}
         {L.blocks ? fillPolys.map((poly, i) => (
           <g key={`f${i}`}>
             <path className="sp-fill" d={path(poly)} style={{ fill: 'var(--src-solar)' }} />

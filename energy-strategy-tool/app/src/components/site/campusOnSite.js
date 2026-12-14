@@ -3,9 +3,10 @@
 // nothing here feeds the run, the site fit, the ground-solar land, a cost, a score, a rank or the PDF.
 //
 // The campus is the designer's own arrangement (computeCampus: equal blocks on a grid, the substation at the east end
-// or the north side, the loop road and fence round them). Each block shows its parts: the building, the generator
-// yards beside its long faces, the heat rejection yard at one end when some units sit on the ground, and the zone for
-// parking, fuel and extras at the other end. The fenced campus is placed whole inside the site's buildable area (the
+// or the north side, the loop road and fence round them). Each block shows its parts: the building, the road round it
+// (the owner's rule, 2026-12-14, OPEN-QUESTIONS 308: a clear strip, then the road, on all four faces), and outside the
+// road the generator yards beside its long faces, the heat rejection yard at one end when some units sit on the
+// ground, and the zone for parking, fuel and extras at the other end. The fenced campus is placed whole inside the site's buildable area (the
 // site's own setbacks and hard exclusions: the run's raster, site.grid.env), turned along or across the site's long
 // side and mirrored as needed; of the places where it fits, the one with the substation nearest the grid POC is used
 // (the shortest straight line from the POC to the substation's edge; a tie goes to the nearer substation centre).
@@ -24,7 +25,8 @@ export function campusPieces(model) {
   const north = C.substationSide !== 'east';
   const top = north ? C.substationWidthM + gap : 0; // the substation row above the blocks
   const yN = B.generators.north.depthM, yS = B.generators.south.depthM, hr = B.heatRejection.groundDepthM;
-  const pieces = [];
+  const rd = B.block.road || { ringM: 0, clearM: 0, widthM: 0 }, rw = rd.ringM, rc = rd.clearM; // rw: the clear strip and the road
+  const pieces = [], roads = [];
   const phases = (model.main && model.main.buildings) || [];
   for (let i = 0; i < C.buildings; i++) {
     const c = i % C.columns, r = Math.floor(i / C.columns);
@@ -36,18 +38,21 @@ export function campusPieces(model) {
     const tag = `Building ${n}`;
     pieces.push({ kind: 'building', building: n, label: `B${n}`, source: 'building', type: 'building', name: `${tag}: data halls, ${C.mwEach.toFixed(1)} MW IT${ph && ph.date ? `, phase ${n} (${ph.date})` : ''}`,
       rect: at(-Lb / 2, -D / 2, Lb / 2, D / 2), heightM: B.building.topOfRoofPlantM });
-    if (yN > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, D / 2, Lb / 2, D / 2 + yN), heightM: null });
-    if (yS > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, -D / 2 - yS, Lb / 2, -D / 2), heightM: null });
-    if (hr > 0) pieces.push({ kind: 'hr', building: n, source: 'cooling', type: 'heatRejection', name: `${tag}: heat rejection on the ground`, rect: at(Lb / 2, -D / 2, Lb / 2 + hr, D / 2), heightM: null });
-    if (ex.x0 < -Lb / 2 - 1e-6) pieces.push({ kind: 'west', building: n, source: 'fuel', type: 'fuel', label: '', name: `${tag}: parking, fuel and extras`, rect: at(ex.x0, -D / 2, -Lb / 2, D / 2), heightM: null });
+    if (yN > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, D / 2 + rw, Lb / 2, D / 2 + rw + yN), heightM: null });
+    if (yS > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, -D / 2 - rw - yS, Lb / 2, -D / 2 - rw), heightM: null });
+    if (hr > 0) pieces.push({ kind: 'hr', building: n, source: 'cooling', type: 'heatRejection', name: `${tag}: heat rejection on the ground`, rect: at(Lb / 2 + rw, -D / 2, Lb / 2 + rw + hr, D / 2), heightM: null });
+    if (ex.x0 < -Lb / 2 - rw - 1e-6) pieces.push({ kind: 'west', building: n, source: 'fuel', type: 'fuel', label: '', name: `${tag}: parking, fuel and extras`, rect: at(ex.x0, -D / 2, -Lb / 2 - rw, D / 2), heightM: null });
+    // The road: the outer edge of the ring and its inner edge (the clear strip stays inside, against the building).
+    if (rd.widthM > 0) roads.push({ building: n, outer: at(-Lb / 2 - rw, -D / 2 - rw, Lb / 2 + rw, D / 2 + rw), inner: at(-Lb / 2 - rc, -D / 2 - rc, Lb / 2 + rc, D / 2 + rc) });
   }
   const sub = north
     ? { x0: ring, y0: Wf - ring - C.substationWidthM, x1: ring + C.gridLengthM, y1: Wf - ring }
     : { x0: ring + C.gridLengthM + gap, y0: Wf - ring - C.gridWidthM, x1: ring + C.gridLengthM + gap + C.substationLengthM, y1: Wf - ring };
   pieces.push({ kind: 'substation', building: null, source: 'grid', type: 'substation', name: `Campus substation, ${Math.round(C.importMVA).toLocaleString('en-GB')} MVA`, rect: sub, heightM: null });
   return {
-    lengthM: Lf, widthM: Wf, ringM: ring, pieces,
+    lengthM: Lf, widthM: Wf, ringM: ring, pieces, roads, road: rd,
     fence: { x0: 0, y0: 0, x1: Lf, y1: Wf },
+    roadOuter: { x0: P.fenceZone, y0: P.fenceZone, x1: Lf - P.fenceZone, y1: Wf - P.fenceZone },
     roadInner: { x0: ring, y0: ring, x1: Lf - ring, y1: Wf - ring },
   };
 }
@@ -149,6 +154,11 @@ export function placeCampusOnSite(site, model) {
   });
   const ringXY = (r) => [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map((q) => site.toXYfromUV(T(q)));
   const outsideM2 = (pick.cells - pick.env) * cell * cell;
+  // The roads, drawn under the blocks: the loop road inside the fence zone, and the road round each building.
+  const roadShapes = [
+    ...(cp.roadOuter.x1 > cp.roadInner.x1 + 1e-6 ? [{ key: 'loop', className: 'sp-loop-road', rings: [ringXY(cp.roadOuter), ringXY(cp.roadInner)], title: 'Loop road' }] : []),
+    ...cp.roads.map((q) => ({ key: `road${q.building}`, className: 'sp-road-ring', rings: [ringXY(q.outer), ringXY(q.inner)], title: `Building ${q.building}: road round the building, ${cp.road.widthM} m wide, ${cp.road.clearM} m clear of each face` })),
+  ];
   return {
     fits: !!best,
     outsideM2, outsideHa: outsideM2 / 1e4,
@@ -160,9 +170,10 @@ export function placeCampusOnSite(site, model) {
     pieces,
     buildings: pieces.filter((p) => p.kind === 'building'),
     flagged: pieces.filter((p) => placed[pieces.indexOf(p)].broken.length > 0),
+    roadShapes,
+    road: cp.road,
     outlines: [
       { key: 'fence', className: 'sp-fence', xy: ringXY(cp.fence), title: `Fence, ${Math.round(L).toLocaleString('en-GB')} × ${Math.round(W).toLocaleString('en-GB')} m` },
-      { key: 'road', className: 'sp-road', xy: ringXY(cp.roadInner), title: 'Inner edge of the loop road and fence zone' },
     ],
     res: { layout: { placed, unplaced: [], fill: null, cell }, bs: { ground } },
   };

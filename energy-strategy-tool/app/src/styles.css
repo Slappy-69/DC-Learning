@@ -367,19 +367,19 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 :root {
   --src-grid: #2a78d6; --src-diesel: #8a9099; --src-bess: #1baf7a; --src-solar: #eda100; --src-nuclear: #e87ba4; --src-ppa: #008300;
   --src-fuelCell: #6250d6; --src-cooling: #a9a59b; --src-gas: #eb6834; --src-fuel: #a3a8ae; --src-hydrogen: #6250d6; --src-wind: #2a78d6;
-  --src-building: #d7d2c6; --pat-ink: rgba(20, 22, 26, 0.42); --plan-ground: #f1efe8; --plan-envelope: #fbfaf6; --plan-excl: #9b1c1c; --plan-soft: #7a5200; --plan-zone: #3f4a5a;
+  --src-building: #d7d2c6; --pat-ink: rgba(20, 22, 26, 0.42); --plan-ground: #f1efe8; --plan-road: #a3a8ae; --plan-envelope: #fbfaf6; --plan-excl: #9b1c1c; --plan-soft: #7a5200; --plan-zone: #3f4a5a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --src-grid: #3987e5; --src-diesel: #9aa0a7; --src-bess: #199e70; --src-solar: #c98500; --src-nuclear: #d55181; --src-ppa: #2f9e44;
     --src-fuelCell: #9085e9; --src-cooling: #80858d; --src-gas: #d95926; --src-fuel: #b0b5bb; --src-hydrogen: #9085e9; --src-wind: #3987e5;
-    --src-building: #5a5e66; --pat-ink: rgba(0, 0, 0, 0.5); --plan-ground: #23262b; --plan-envelope: #2a2e34; --plan-excl: #ff9c94; --plan-soft: #f0c96a; --plan-zone: #c0c8d4;
+    --src-building: #5a5e66; --pat-ink: rgba(0, 0, 0, 0.5); --plan-ground: #23262b; --plan-road: #5f646c; --plan-envelope: #2a2e34; --plan-excl: #ff9c94; --plan-soft: #f0c96a; --plan-zone: #c0c8d4;
   }
 }
 :root[data-theme="dark"] {
   --src-grid: #3987e5; --src-diesel: #9aa0a7; --src-bess: #199e70; --src-solar: #c98500; --src-nuclear: #d55181; --src-ppa: #2f9e44;
   --src-fuelCell: #9085e9; --src-cooling: #80858d; --src-gas: #d95926; --src-fuel: #b0b5bb; --src-hydrogen: #9085e9; --src-wind: #3987e5;
-  --src-building: #5a5e66; --pat-ink: rgba(0, 0, 0, 0.5); --plan-ground: #23262b; --plan-envelope: #2a2e34; --plan-excl: #ff9c94; --plan-soft: #f0c96a; --plan-zone: #c0c8d4;
+  --src-building: #5a5e66; --pat-ink: rgba(0, 0, 0, 0.5); --plan-ground: #23262b; --plan-road: #5f646c; --plan-envelope: #2a2e34; --plan-excl: #ff9c94; --plan-soft: #f0c96a; --plan-zone: #c0c8d4;
 }
 
 /* Site tab (§10.7) */
@@ -1579,3 +1579,5 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .bd-fit.bad > span:first-child { color: var(--bad); font-weight: 700; }
 .bd-onsite-flags { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
 .bd-onsite-flags span { color: var(--warn); }
+.sp-road-ring { fill: var(--plan-road); fill-rule: evenodd; stroke: none; }
+.sp-loop-road { fill: var(--plan-road); fill-rule: evenodd; stroke: none; opacity: 0.8; }

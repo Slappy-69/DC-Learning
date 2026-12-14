@@ -2525,7 +2525,7 @@ await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 
   return out.join('\n      ');
 });
 
-await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): "Buildings on the site" draws the launch study\'s ten designed buildings with their generator yards and parking zones, the campus substation, the fence and the loop road on the real site plan, says that the fenced campus fits the buildable area and how far the substation is from the POC, lists the buildings with their phase dates, and moves between the parts with the arrow keys; it needs no run; a site too small draws every building, says it does not fit and flags the buildings outside; axe light and dark', async () => {
+await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307 and 308): "Buildings on the site" draws the launch study\'s ten designed buildings, each with a 7.5 m road round every face 3 m clear of it and its generator yards and parking zone outside the road, the campus substation, the fence and the loop road on the real site plan, says that the fenced campus fits the buildable area and how far the substation is from the POC, lists the buildings with their phase dates, and moves between the parts with the arrow keys; it needs no run; a site too small draws every building, says it does not fit and flags the buildings outside; axe light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
@@ -2539,7 +2539,9 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
       for (let i = 1; i <= 10; i++) ok(labels.includes(`B${i}`), `no B${i} on the plan: ${labels.join(',')}`);
       ok(labels.includes('Sub'), 'no substation label');
-      ok(await page.locator('#bd-site-plan .sp-fence').count() === 1 && await page.locator('#bd-site-plan .sp-road').count() === 1, 'no fence or loop road');
+      ok(await page.locator('#bd-site-plan .sp-fence').count() === 1 && await page.locator('#bd-site-plan .sp-loop-road').count() === 1, 'no fence or loop road');
+      // The owner's rule (OPEN-QUESTIONS 308): a 7.5 m road round every face of each building, 3 m clear of it.
+      ok(await page.locator('#bd-site-plan .sp-road-ring').count() === 10 && /A 7\.5 m road runs round every face of each building, 3\.0 m clear of it/.test(await page.locator('#bd-onsite-road').innerText()), 'no road round each building');
       const rows = await page.locator('#bd-onsite-t tbody tr').count();
       ok(rows === 10, `${rows} rows in the buildings table`);
       ok(/^1\s+125\.0\s+\d{4}-\d{2}/.test((await page.locator('#bd-onsite-t tbody tr').first().innerText()).trim()), 'no phase date for building 1');
