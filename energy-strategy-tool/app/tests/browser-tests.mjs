@@ -2570,6 +2570,67 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
   return out.join('\n      ');
 });
 
+await check('B58. The site picture (owner, 2026-12-14; OPEN-QUESTIONS 310): on "Buildings on the site" a satellite picture is uploaded and shown under the plan with its scale marked "not set"; its width on the ground, then two points and their distance, set the scale; the site outline is drawn on it point by point, and the ten designed buildings arrange inside it; the results say they are out of date (the boundary changed); the campus layout shows the picture too; axe passes (light)', async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 1000, colorScheme: 'light', siteBeta: true });
+  try {
+    await openSite(page);
+    await page.locator('.site-views button[data-view="onsite"]').click();
+    await page.waitForSelector('#bd-site-plan');
+    // A made-up satellite picture, drawn in the page: fields, a road and the site in tan (fractions of the picture).
+    const SITE = [[0.18, 0.2], [0.82, 0.15], [0.88, 0.78], [0.25, 0.85], [0.12, 0.55]];
+    const b64 = await page.evaluate((site) => {
+      const c = document.createElement('canvas'); c.width = 1600; c.height = 1000;
+      const g = c.getContext('2d');
+      g.fillStyle = '#5d7a46'; g.fillRect(0, 0, 1600, 1000);
+      g.strokeStyle = '#9a9a9a'; g.lineWidth = 14; g.beginPath(); g.moveTo(0, 940); g.lineTo(1600, 900); g.stroke();
+      g.fillStyle = '#c9b48a'; g.beginPath(); site.forEach(([x, y], i) => (i ? g.lineTo(x * 1600, y * 1000) : g.moveTo(x * 1600, y * 1000))); g.closePath(); g.fill();
+      return c.toDataURL('image/png').split(',')[1];
+    }, SITE);
+    await page.locator('#pic-onsite-file').setInputFiles({ name: 'made-up-satellite.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') });
+    await page.waitForSelector('#bd-site-plan image.sp-picture', { timeout: 20000 });
+    const state0 = (await page.locator('#pic-onsite-state').innerText()).replace(/\s+/g, ' ');
+    ok(/1,600 × 1,000 px/.test(state0) && /scale not set/.test(state0), `state: ${state0}`);
+    // The scale: the width on the ground, then two points 80 % of the width apart said to be 1,040 m.
+    const stateHas = (re) => page.waitForFunction((src) => new RegExp(src).test((document.querySelector('#pic-onsite-state') || {}).textContent || ''), re.source, { timeout: 10000 });
+    await page.locator('#pic-onsite-width').fill('2600');
+    await page.locator('#pic-onsite-width').press('Enter');
+    await stateHas(/2,600 × 1,625 m on the ground/);
+    await page.getByRole('button', { name: 'Set the scale: click two points' }).click();
+    const pic = page.locator('#bd-site-plan image.sp-picture');
+    await pic.scrollIntoViewIfNeeded();
+    let box = await pic.boundingBox();
+    await page.mouse.click(box.x + 0.1 * box.width, box.y + 0.5 * box.height);
+    await page.mouse.click(box.x + 0.9 * box.width, box.y + 0.5 * box.height);
+    await page.locator('#scale-dist').fill('1040');
+    await page.getByRole('button', { name: 'Set the scale', exact: true }).click();
+    // Clicks land on whole pixels, so the scale comes out within a few metres of 1,300 × 813 m.
+    await stateHas(/1,(29\d|30\d) × 8(0\d|1\d) m on the ground/);
+    await page.locator('#pic-onsite-width').fill('2600');
+    await page.locator('#pic-onsite-width').press('Enter');
+    await stateHas(/2,600 × 1,625 m on the ground/);
+    // The site outline, point by point on the picture; the buildings arrange inside it.
+    await page.getByRole('button', { name: 'Draw the site outline on the picture' }).click();
+    await pic.scrollIntoViewIfNeeded();
+    box = await pic.boundingBox();
+    for (const [fx, fy] of SITE) await page.mouse.click(box.x + fx * box.width, box.y + fy * box.height);
+    ok(/\(5 so far\)/.test(await page.locator('.draw-banner').innerText()), 'the five points were not taken');
+    await page.getByRole('button', { name: 'Finish shape' }).click();
+    await page.waitForFunction(() => /fits inside the site's buildable area/.test((document.querySelector('#bd-onsite-fit') || {}).textContent || ''), null, { timeout: 20000 });
+    const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
+    ok(Array.from({ length: 10 }, (_, i) => `B${i + 1}`).every((b) => labels.includes(b)), `labels ${labels.join(',')}`);
+    ok(await page.locator('#bd-site-plan image.sp-picture').count() === 1 && await page.locator('#bd-site-plan .sp-boundary-line').count() === 1, 'the picture or the outline is not on the plan');
+    ok(await page.locator('.site-stale').count() === 1, 'the results should be out of date after the boundary changed');
+    const ax = await runAxe(page, 'Site tab, buildings on the site with a site picture (light)');
+    // The campus layout shows the picture too.
+    await page.locator('.site-views button[data-view="campus"]').click();
+    await page.waitForSelector('#site-plan image.sp-picture', { timeout: 20000 });
+    const bad = [ax].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
+    ok(bad.length === 0, bad.join(' | '));
+    ok(errors.length === 0, errors.join(' | '));
+    return `${state0.slice(0, 60)}…; width 2,600 m; two points → 1,300 m wide; outline of 5 points; ${(await page.locator('.bd-onsite').count()) ? '' : ''}ten buildings inside; results out of date; campus layout shows the picture; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`;
+  } finally { await ctx.close(); }
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;

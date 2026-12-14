@@ -10,6 +10,7 @@
 
 import { buildDefaultInputs, normalizeInputs, plantCandidates, NEW_TICKS_36 } from './defaults.js';
 import { hashInputs } from './runlog.js';
+import { cleanSitePicture } from './sitepicture.js';
 import { ENGINE_VERSION } from './run.js';
 
 export const STUDY_SCHEMA = 'dc-energy-study/1';
@@ -132,10 +133,16 @@ export function readStudyFile(text) {
   if (!isObj(inputs.siteDesign) || !isObj(inputs.siteDesign.values)) inputs.siteDesign = { type: inputs.siteDesign && inputs.siteDesign.type === 'ai' ? 'ai' : 'cloud', values: {} };
   if (inputs.siteDesign.type !== 'ai') inputs.siteDesign.type = 'cloud';
   for (const k of ['siteDesign.type', 'siteDesign.values']) { const j = added.indexOf(k); if (j >= 0) added.splice(j, 1); }
+  // The site picture (OPEN-QUESTIONS 310): none before it existed, without a notice; a damaged one is left out, with a
+  // notice. Only a picture held in the file (PNG, JPEG or WebP) is accepted.
+  { const j = added.indexOf('siteImage'); if (j >= 0) added.splice(j, 1); }
+  let pictureDropped = false;
+  if (inputs.siteImage != null) { const c = cleanSitePicture(inputs.siteImage); pictureDropped = !c; inputs.siteImage = c; }
   const savedChoices = isObj(f.inputs.choices) ? f.inputs.choices : {};
   for (const k of Object.keys(savedChoices)) if (!(k in def.choices)) dropped.push(`choices.${k}`);
   inputs.choices = { ...def.choices, ...Object.fromEntries(Object.entries(savedChoices).filter(([k]) => k in def.choices)) };
   const warnings = [];
+  if (pictureDropped) warnings.push('The site picture in the file could not be read (only PNG, JPEG or WebP pictures held in the file are accepted) and was left out.');
   if (added.length) warnings.push(`Saved by an earlier version: ${added.length} input${added.length === 1 ? '' : 's'} not in the file take${added.length === 1 ? 's' : ''} today's defaults (${added.slice(0, 6).join(', ')}${added.length > 6 ? ', …' : ''}).`);
   if (dropped.length) warnings.push(`${dropped.length} input${dropped.length === 1 ? '' : 's'} in the file ${dropped.length === 1 ? 'is' : 'are'} not known to this version and ${dropped.length === 1 ? 'was' : 'were'} left out (${dropped.slice(0, 6).join(', ')}${dropped.length > 6 ? ', …' : ''}).`);
   if (nulled.length) warnings.push(`${nulled.length} number${nulled.length === 1 ? ' was' : 's were'} empty in the file and take${nulled.length === 1 ? 's' : ''} today's default${nulled.length === 1 ? '' : 's'} (${nulled.slice(0, 6).join(', ')}${nulled.length > 6 ? ', …' : ''}).`);

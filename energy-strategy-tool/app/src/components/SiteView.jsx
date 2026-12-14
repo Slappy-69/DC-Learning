@@ -4,6 +4,8 @@ import SiteFitPanel, { FitBadge } from './site/SiteFitPanel.jsx';
 import SiteEditor, { TypedCoords } from './site/SiteEditor.jsx';
 import BlocksTable from './site/BlocksTable.jsx';
 import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
+import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
+import { cleanSitePicture, scaleByTwoPoints, widenExtent } from '../engine/sitepicture.js';
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
 
@@ -83,8 +85,27 @@ function Legend({ res }) {
   );
 }
 
-function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error }) {
+function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error, onScale }) {
   const poly = edit.shape === 'polygon';
+  const [dist, setDist] = useState('');
+  if (edit.shape === 'line') {
+    // The picture's scale (OPEN-QUESTIONS 310): two points a known distance apart, then the distance.
+    const d = parseFloat(dist);
+    return (
+      <div className="draw-banner" role="region" aria-label={`Drawing ${edit.label}`}>
+        <p><strong>Set the picture's scale:</strong> click two points on the picture a known distance apart ({draft.length} of 2 so far), for example the two ends of Google Earth's scale bar or of a line you measured there, then type the distance. A third click moves the second point.</p>
+        <div className="btn-row">
+          <label className="inline" htmlFor="scale-dist">Distance between the two points
+            <input id="scale-dist" type="number" inputMode="decimal" min={1} step={1} value={dist} onChange={(e) => setDist(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && draft.length === 2 && d > 0) onScale(d); }} /> m
+          </label>
+          <button type="button" className="chip-btn" disabled={draft.length < 2 || !(d > 0)} onClick={() => onScale(d)}>Set the scale</button>
+          <button type="button" className="chip-btn" disabled={!draft.length} onClick={onUndo}>Undo last point</button>
+          <button type="button" className="chip-btn" onClick={onCancel}>Cancel</button>
+        </div>
+        {error ? <p className="flag-text" role="alert">{error}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="draw-banner" role="region" aria-label={`Drawing ${edit.label}`}>
       <p><strong>{poly ? `Draw ${edit.label}` : `Place ${edit.label}`}:</strong> {poly
@@ -196,6 +217,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
     if (!edit) return;
     if (edit.shape === 'point') { endEdit(commitShape(edit, [site.toLatLon(xy)])); return; }
     setDrawError('');
+    if (edit.shape === 'line') { setDraft((d) => (d.length >= 2 ? [d[0], xy] : [...d, xy])); return; }
     setDraft((d) => [...d, xy]);
   };
   const onFinish = () => {
@@ -206,6 +228,17 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
     endEdit(commitShape(edit, draft.map((p) => site.toLatLon(p))));
   };
   const onTyped = (ll) => { if (edit) endEdit(commitShape({ ...edit, typed: true }, ll)); };
+  // The site picture (OPEN-QUESTIONS 310): its scale from two clicked points, and what the plans draw.
+  const onScale = (distanceM) => {
+    const pic = cleanSitePicture(inputs.siteImage);
+    if (!edit || edit.kind !== 'scale' || !pic || draft.length < 2) return;
+    update('siteImage', scaleByTwoPoints(pic, draft[0], draft[1], distanceM));
+    endEdit('Picture scale set. Draw the site outline on the picture when it lines up.');
+  };
+  const picPlan = useMemo(() => pictureForPlan(inputs, editSite), [inputs.siteImage, editSite]); // eslint-disable-line react-hooks/exhaustive-deps
+  const banner = edit ? <DrawBanner edit={edit} draft={draft} error={drawError} onFinish={onFinish} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => endEdit('Drawing cancelled.')} onTyped={onTyped} onScale={onScale} /> : null;
+  const planMode = edit ? (edit.shape === 'point' ? 'place' : 'draw') : 'view';
+  const planEdit = { mode: planMode, draft, onAddPoint, onFinish, onCancel: () => endEdit('Drawing cancelled.'), onUndo: () => setDraft((d) => d.slice(0, -1)), editing: !!edit };
 
   if (view !== 'campus') {
     return (
@@ -213,7 +246,11 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
         <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
         <ViewNav view={view} setView={setView} />
         <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page, and needs no run (OPEN-QUESTIONS 296).</p>
-        <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite}
+        {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
+        {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
+        {view === 'onsite' ? banner : null}
+        {view === 'onsite' && stale ? <p className="site-stale" role="status">The site inputs changed. The drawing follows them now; the results update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
+        <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite} picture={picPlan} planEdit={planEdit}
           siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null} />
       </section>
     );
@@ -249,9 +286,10 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
               <label key={k}><input type="checkbox" checked={!!layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>
             ))}
           </fieldset>
-          {edit ? <DrawBanner edit={edit} draft={draft} error={drawError} onFinish={onFinish} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => endEdit('Drawing cancelled.')} onTyped={onTyped} /> : null}
+          <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-campus" />
+          {banner}
           <div ref={planRef}>
-            <SitePlan site={site} res={res} layers={layers} mode={edit ? (edit.shape === 'polygon' ? 'draw' : 'place') : 'view'} draft={draft}
+            <SitePlan site={site} res={res} layers={layers} mode={planMode} draft={draft} picture={picPlan} extent={picPlan ? widenExtent(planExtent(site, draft), picPlan.corners) : null}
               onAddPoint={onAddPoint} onFinish={onFinish} onCancel={() => endEdit('Drawing cancelled.')} onUndo={() => setDraft((d) => d.slice(0, -1))}
               svgId="site-plan" label={planLabel} describeId="site-plan-desc" onActiveChange={setActive} />
           </div>

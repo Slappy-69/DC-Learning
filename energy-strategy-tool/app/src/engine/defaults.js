@@ -1588,6 +1588,9 @@ export function buildDefaultInputs(opts = {}) {
   // The Site tab's building designer (work package 43, OPEN-QUESTIONS 291 to 297): the building type and the engineer's
   // values. Space planning only (row 296): normalizeInputs leaves it out, so no run reads it and changing it needs no run.
   inputs.siteDesign = rec('siteDesign', { type: 'cloud', values: {} }, 'the Site tab\'s building design (Beta) { type, values }', { basis: 'judgement', ref: '§10.7', note: 'Cloud (air-cooled) by default, with the preset\'s values; the AI (liquid-cooled) preset is one choice away (OPEN-QUESTIONS 293). Each value has its own source record in the Site tab (engine/building.js, checked against its source on 2026-12-10, OPEN-QUESTIONS 294). It changes no result.' });
+  // The site picture (owner, 2026-12-14, OPEN-QUESTIONS 310): a satellite picture under the site plans, to trace the
+  // boundary on. A drawing aid only: normalizeInputs leaves it out, so no run reads it. None by default.
+  inputs.siteImage = rec('siteImage', null, 'the site picture under the site plans { src, w, h, mPerPx, centre, rotDeg, opacity, scaleSet }', { basis: 'judgement', ref: '§10.7', note: 'None by default. The engineer uploads a picture (a satellite view or a Google Earth screenshot) and sets its scale; it is kept with the study and read by no run (owner, 2026-12-14).' });
   // The engineer's comments on flags (work package 27, OPEN-QUESTIONS 170–176): applied after the run, no re-run.
   inputs.flagNotes = rec('flagNotes', { byOption: {}, byType: {} }, 'comments on flags { byOption, byType }', { basis: 'judgement', ref: '§15', note: 'None by default. A comment can mark a flag mitigated and lower its severity; a lowered permitting flag changes the deliverability score (OPEN-QUESTIONS 172–174).' });
   // Ireland's de-rating factors (work package 26, OPEN-QUESTIONS 213): the bundled T-4 table unless the engineer
@@ -1632,7 +1635,10 @@ export function buildDefaultInputs(opts = {}) {
 // Resolve derived defaults (phases, choice default states) into a fully specified copy.
 // The engine always runs on normalised inputs; the UI keeps null for "at default".
 export function normalizeInputs(inputs) {
-  const out = JSON.parse(JSON.stringify(inputs));
+  // The site picture (OPEN-QUESTIONS 310) is a drawing aid, left out before the copy: it can be a few megabytes.
+  const { siteImage, ...lean } = inputs;
+  void siteImage;
+  const out = JSON.parse(JSON.stringify(lean));
   resolveUnknowns(out);
   // The Site tab's building design is space planning only (work package 43, OPEN-QUESTIONS 296): no run reads it, the
   // input hash leaves it out, and a saved study keeps its result record when only the design changed.

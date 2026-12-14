@@ -5,10 +5,11 @@
 // The inputs as a run sees them. Left out, because changing them needs no run: the weights and the scoring settings
 // (the run on screen is re-scored with them), the engineer's comments on flags (applied after the run, work
 // package 27), "Hide dominated" (a view setting), the display currency (it converts the figures shown) and the Site
-// tab's building design (space planning only, work package 43, OPEN-QUESTIONS 296).
+// tab's building design (space planning only, work package 43, OPEN-QUESTIONS 296) and the site picture (a drawing aid,
+// OPEN-QUESTIONS 310).
 export function computeKeyOf(inputs) {
-  const { weights, flagNotes, siteDesign, ...rest } = inputs;
-  void weights; void flagNotes; void siteDesign;
+  const { weights, flagNotes, siteDesign, siteImage, ...rest } = inputs;
+  void weights; void flagNotes; void siteDesign; void siteImage;
   const s = { ...rest.settings };
   delete s.costMetric; delete s.carbonMetric; delete s.rankCompliantFirst; delete s.absoluteScaling; delete s.hideDominated;
   const p = { ...rest.project };

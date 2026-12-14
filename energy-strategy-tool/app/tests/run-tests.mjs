@@ -107,6 +107,7 @@ import { visualReworkTests } from './visual-rework-tests.mjs';
 import { equipmentTests } from './equipment-tests.mjs';
 import { runRequestTests } from './run-request-tests.mjs';
 import { buildingTests } from './building-tests.mjs';
+import { sitePictureTests } from './sitepicture-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
@@ -1358,6 +1359,7 @@ await equipmentTests(test, siteRuns);
 await runRequestTests(test, siteRuns);
 // 104 to 109. The building block ported from the owner's artifact; not wired into the run (tests/building-tests.mjs).
 await buildingTests(test);
+await sitePictureTests(test);
 // 111. The program version 1.0 (version-tests.mjs).
 await versionTests(test);
 // 112 to 115. The sizing search (work package 44) (search-tests.mjs).

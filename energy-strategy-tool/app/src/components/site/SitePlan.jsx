@@ -89,7 +89,7 @@ export function rectXY(site, r) {
 
 export default function SitePlan({
   site, res = null, layers = {}, mode = 'view', draft = [], onAddPoint, onFinish, onCancel, onUndo,
-  extent = null, initialWidth = null, small = false, svgId, label, describeId, onActiveChange, outlines = [], underlays = [],
+  extent = null, initialWidth = null, small = false, svgId, label, describeId, onActiveChange, outlines = [], underlays = [], picture = null,
 }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
@@ -243,6 +243,14 @@ export default function SitePlan({
         </defs>
         {L.boundary ? <path className="sp-boundary" d={path(site.boundary.xy)} /> : null}
         {L.setbacks && env ? <path className="sp-envelope" d={env.region.map((pc) => [pc.outer, ...pc.holes].map(path).join(' ')).join(' ')} /> : null}
+        {/* The site picture (OPEN-QUESTIONS 310): over the ground, under the setbacks, exclusions and blocks, turned about its
+            centre (SVG turns clockwise on screen, as the picture's north turn is clockwise on the plan). */}
+        {picture ? (() => {
+          const cx = X(picture.centre[0]), cy = Y(picture.centre[1]), w = picture.wM * k, h = picture.hM * k;
+          return <image className="sp-picture" href={picture.src} x={cx - w / 2} y={cy - h / 2} width={w} height={h} preserveAspectRatio="none" opacity={picture.opacity}
+            transform={picture.rotDeg ? `rotate(${picture.rotDeg} ${cx} ${cy})` : undefined} />;
+        })() : null}
+        {picture && L.boundary ? <path className="sp-boundary-line" d={path(site.boundary.xy)} /> : null}
         {L.setbacks && env ? env.region.map((pc, i) => <path key={i} className="sp-setback" d={path(pc.outer)} />) : null}
         {L.exclusions ? site.exclusions.map((x) => <path key={x.id} className={x.hard ? 'sp-excl-hard' : 'sp-excl-soft'} d={path(x.xy)} fill={`url(#${pid(x.hard ? 'pat-excl' : 'pat-soft')})`}><title>{`${x.name}: ${x.typeLabel}, ${x.hard ? 'hard' : 'soft'}`}</title></path>) : null}
         {L.exclusions ? site.heightZones.map((z) => {

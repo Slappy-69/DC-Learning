@@ -4,6 +4,7 @@ import { BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND } from '../../engine/b
 import { designerModel, siteDesignOf, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
 import SitePlan, { SourceSwatch, planExtent } from './SitePlan.jsx';
 import { placeCampusOnSite } from './campusOnSite.js';
+import { widenExtent } from '../../engine/sitepicture.js';
 
 // The Site tab's building designer (work package 43; OPEN-QUESTIONS 291 to 297; docs/planning/SITE-TAB-DESIGN-NOTE.md):
 // the building block of the owner's artifact for the campus of the main inputs, in four views (the building in 3D and
@@ -519,9 +520,11 @@ function CompareTool({ model, run }) {
 
 const ONSITE_PARTS = [['building', 'Building (data halls)'], ['diesel', 'Generator yard'], ['cooling', 'Heat rejection on the ground'], ['fuel', 'Parking, fuel and extras'], ['grid', 'Campus substation']];
 
-function OnSite({ model, site }) {
+function OnSite({ model, site, picture = null, planEdit = null }) {
   const pl = useMemo(() => placeCampusOnSite(site, model), [site, model]);
-  const ext = useMemo(() => (pl ? planExtent(site, pl.outlines[0].xy) : null), [site, pl]);
+  // The plan takes in the fence and the site picture (OPEN-QUESTIONS 310), however far they reach.
+  const ext = useMemo(() => (pl ? widenExtent(planExtent(site), [...pl.outlines[0].xy, ...(picture ? picture.corners : [])]) : null), [site, pl, picture]);
+  const editing = !!(planEdit && planEdit.editing);
   if (!site) return <p className="small">The site plan needs a site boundary or an area.</p>;
   if (!pl) return <p className="small">The building design could not be placed on the site.</p>;
   const n = pl.buildings.length;
@@ -553,8 +556,11 @@ function OnSite({ model, site }) {
           {[...byBuilding.entries()].map(([k, set]) => <li key={k}><span aria-hidden="true">▲ </span>{k}: {[...set].join('; ')}.</li>)}
         </ul>
       ) : null}
-      <SitePlan site={site} res={pl.res} outlines={pl.outlines} underlays={pl.roadShapes} extent={ext} layers={{ rings: false, edges: false }}
-        svgId="bd-site-plan" label={label} describeId="bd-site-plan-desc" />
+      {/* While the outline or the picture's scale is being drawn, the buildings step aside so the picture shows. */}
+      <SitePlan site={site} res={editing ? null : pl.res} outlines={editing ? [] : pl.outlines} underlays={editing ? [] : pl.roadShapes} extent={ext} layers={{ rings: false, edges: false }}
+        picture={picture} mode={planEdit ? planEdit.mode : 'view'} draft={planEdit ? planEdit.draft : []} onAddPoint={planEdit ? planEdit.onAddPoint : undefined}
+        onFinish={planEdit ? planEdit.onFinish : undefined} onCancel={planEdit ? planEdit.onCancel : undefined} onUndo={planEdit ? planEdit.onUndo : undefined}
+        svgId="bd-site-plan" label={editing ? 'Site plan with the site picture: drawing' : label} describeId="bd-site-plan-desc" />
       <p id="bd-site-plan-desc" className="note">Arrow keys move between the buildings and their parts; the focused or hovered part shows its size. North up. The site, its setbacks, exclusions and points are the main inputs'; the buildings are the building design's (the inputs on the left).</p>
       <div className="sp-legend" role="group" aria-label="Plan legend">
         {ONSITE_PARTS.filter(([s]) => parts.has(s)).map(([s, l]) => <span key={s}><SourceSwatch src={s} /> {l}</span>)}
@@ -580,7 +586,7 @@ function OnSite({ model, site }) {
 
 // ---- The designer ---------------------------------------------------------------------------------------------
 
-export default function BuildingDesigner({ inputs, nInputs, update, view, run = null, siteAreaHa = null, site = null }) {
+export default function BuildingDesigner({ inputs, nInputs, update, view, run = null, siteAreaHa = null, site = null, picture = null, planEdit = null }) {
   const design = useMemo(() => siteDesignOf(inputs), [inputs]);
   const model = useMemo(() => designerModel(nInputs, design, siteAreaHa), [nInputs, design, siteAreaHa]);
   const title = DESIGN_VIEWS.find(([k]) => k === view)[1];
@@ -595,7 +601,7 @@ export default function BuildingDesigner({ inputs, nInputs, update, view, run = 
               <p>The building design needs {Object.keys(model.errors).length === 1 ? 'one input' : `${Object.keys(model.errors).length} inputs`} corrected:</p>
               <ul>{Object.entries(model.errors).map(([k, m]) => <li key={k}>{(BUILDING_INPUTS.find((p) => p.key === k) || { label: k }).label}: {m}</li>)}</ul>
             </div>
-          ) : view === 'onsite' ? <OnSite model={model} site={site} />
+          ) : view === 'onsite' ? <OnSite model={model} site={site} picture={picture} planEdit={planEdit} />
           : view === 'building' ? (
             <>
               <p className="bd-tiles">
