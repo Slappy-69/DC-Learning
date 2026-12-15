@@ -858,9 +858,8 @@ export async function siteFitTests(test, ctxRuns) {
     return out.join('; ') + '.';
   });
 
-  await test('9j. Route lengths for cost (§5.2, §5.4): the POC sets the grid cable route and the gas main the connection pipe of gas-burning options; layout-independent, the same for every option', () => {
+  await test('9j. Route lengths (§5.2): the POC sets the grid cable route and the gas main the connection pipe of gas-burning options; shown only, not costed (OPEN-QUESTIONS 314, 2026-12-15)', () => {
     const out = [];
-    const sp = TECH.substation.p, gp = TECH.gasConnection.p;
     // (a) Site model. T1: the default POC is the mid-point of the south edge, 10 m (the setback) from the envelope;
     // no gas main. A POC 1,200 m south of the boundary is 1,210 m away; a gas main inside the envelope is 0 m away.
     const m1 = buildSiteModel(runT1.inputs);
@@ -871,30 +870,37 @@ export async function siteFitTests(test, ctxRuns) {
     const hb = 150000 / Math.sqrt(150000 * 1.5) / 2;
     const m2 = buildSiteModel({ ...inp, site: { ...inp.site, poc: at(0, -hb - 1200), gasMain: at(0, 0) } });
     near(m2.routes.pocM, 1210, 0.5, 'POC 1,200 m south of the boundary'); assert.equal(m2.routes.gasMainM, 0, 'gas main inside the envelope');
-    out.push(`site model: default POC ${m1.routes.pocM} m (the setback), POC 1,200 m out → ${m2.routes.pocM.toFixed(1)} m, gas main inside → 0 m, none → not costed`);
-    // (b) T1 economics: every grid-connected option's cable route line = €/km × 0.010 km and its connection charge is the
-    // entered lump sum (default 0, work package 3); islanded options pay neither; no gas pipe.
+    out.push(`site model: default POC ${m1.routes.pocM} m (the setback), POC 1,200 m out → ${m2.routes.pocM.toFixed(1)} m, gas main inside → 0 m, none → none`);
+    // (b) T1 economics: the owner, 2026-12-15 (OPEN-QUESTIONS 314): the money side covers the energy supply only, so
+    // no option carries a cable route or gas pipe line. The grid connection capex is the entered lump sum (default 0,
+    // work package 3) on grid-connected options and 0 on islanded ones. The route length is still worked out and shown.
     const burnsGas = (o) => [o.sizing.prime, o.sizing.bridge].some((p) => p && TECH[p.tech].fuel === 'gas') || !!(o.sizing.backup.tech && TECH[o.sizing.backup.tech].fuel === 'gas');
-    const gridLine = (o) => o.eco.capexLines.filter((l) => /^Grid (connection charge|cable route)/.test(l.item)).reduce((a, l) => a + l.amount, 0);
-    const gasLine = (o) => o.eco.capexLines.filter((l) => l.item === 'Gas connection pipe').reduce((a, l) => a + l.amount, 0);
-    const expGrid = (Number(runT1.inputs.grid.connectionCharge) || 0) + sp.cablePerKm * 0.010;
+    const routeLines = (o) => o.eco.capexLines.filter((l) => /cable route|Gas connection pipe/i.test(l.item));
+    const gridLine = (o) => o.eco.capexLines.filter((l) => /^Grid connection charge/.test(l.item)).reduce((a, l) => a + l.amount, 0);
+    const expGrid = Number(runT1.inputs.grid.connectionCharge) || 0;
     for (const o of runT1.options) {
+      assert.equal(routeLines(o).length, 0, `${o.id}: no cable route or gas pipe line`);
       near(gridLine(o), o.v.C1 === 'islanded' ? 0 : expGrid, 1e-3, `${o.id}: grid connection capex`);
-      near(o.sizing.grid.cableKm, 0.010, 1e-12, `${o.id}: cable route`);
-      assert.equal(gasLine(o), 0, `${o.id}: gas pipe without a gas main`);
-      if (burnsGas(o)) assert.ok(o.sizing.sentences.some((t) => t.startsWith('Gas connection: no gas main location given')), `${o.id}: no "not costed" sentence`);
+      near(o.sizing.grid.cableKm, 0.010, 1e-12, `${o.id}: cable route length`);
+      assert.ok(o.sizing.sentences.some((t) => t.startsWith('Grid cable route: 10 m') && t.includes('Not costed')), `${o.id}: cable route sentence`);
+      if (burnsGas(o)) assert.ok(o.sizing.sentences.some((t) => t.startsWith('Gas connection: no gas main location given')), `${o.id}: no gas main sentence`);
     }
-    out.push(`T1: grid connection charge 0 (default) + cable €${Math.round(expGrid).toLocaleString('en-GB')} on every grid-connected option of ${runT1.options.length}, none on islanded ones (cable €${Math.round(sp.cablePerKm * 0.01).toLocaleString('en-GB')} for 10 m), no gas pipe (no gas main), gas-burning options say so`);
-    // (c) T1 + constraints: the gas main on the north edge is 10 m from the envelope; each gas-burning option pays
-    // 0.010 km × €/km, and no other option pays anything.
+    out.push(`T1: ${runT1.options.length} options, none with a cable route or gas pipe line; grid connection charge ${expGrid} (default) on grid-connected options; cable route 10 m shown as not costed`);
+    // (c) T1 + constraints: the gas main on the north edge is 10 m from the envelope; each gas-burning option shows
+    // the 10 m pipe as not costed, and no option has a pipe line.
     const mc = buildSiteModel(runTC.inputs);
     near(mc.routes.gasMainM, 10, 1e-6, 'gas main on the boundary = the setback');
     let gasOpts = 0;
     for (const o of runTC.options) {
-      if (burnsGas(o)) { gasOpts++; near(gasLine(o), 0.010 * gp.pipePerKm, 1e-6, `${o.id}: gas pipe`); } else assert.equal(gasLine(o), 0, `${o.id}: gas pipe on an option that burns no gas`);
+      assert.equal(routeLines(o).length, 0, `${o.id}: no cable route or gas pipe line`);
+      if (burnsGas(o)) {
+        gasOpts++;
+        near(o.sizing.gasConnection.km, 0.010, 1e-12, `${o.id}: gas pipe length`);
+        assert.ok(o.sizing.sentences.some((t) => t.startsWith('Gas connection: 10 m') && t.includes('Not costed')), `${o.id}: gas pipe sentence`);
+      }
     }
     assert.ok(gasOpts > 0 && gasOpts < runTC.options.length, `${gasOpts} gas-burning options of ${runTC.options.length}`);
-    out.push(`T1 + constraints: ${gasOpts} of ${runTC.options.length} options burn gas and pay €${Math.round(0.01 * gp.pipePerKm).toLocaleString('en-GB')} (10 m × €${(gp.pipePerKm / 1e6).toFixed(2)} m/km), the others nothing`);
+    out.push(`T1 + constraints: ${gasOpts} of ${runTC.options.length} options burn gas and show a 10 m pipe, not costed; no option has a pipe line`);
     return out.join('; ') + '.';
   });
 }

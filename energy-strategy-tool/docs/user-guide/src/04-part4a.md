@@ -352,9 +352,9 @@ For each period where the design load exceeds the firm on-site plant plus the gr
 
 *Grid shortfall at design load, months 23–29: design load 27.1 MW less 0.0 MW firm on site less 20.0 MW grid leaves up to 7.1 MW; dispatched as unmet load under "Show unmet load".*
 
-The cable route is the straight line from the POC to the buildable envelope (on the default plan, the POC is the access point at the middle of the longest edge, so the route is about 10 m) at €1.5 m per km.
+The cable route is the straight line from the POC to the buildable envelope (on the default plan, the POC is the access point at the middle of the longest edge, so the route is about 10 m). Its length is shown but not costed: the costs cover the energy supply only (the owner, 15 December 2026). From 23 October to 15 December 2026 it was costed at €1.5 m per km as its own capex line.
 
-*Grid cable route: 10 m from the POC (default …) to the buildable envelope, straight line, × €1.50 m/km = €15,000 (in the grid connection capex).* (Since 23 October 2026 the cable route is its own capex line, "Grid cable route".)
+*Grid cable route: 10 m from the POC (default …) to the buildable envelope, straight line. Not costed: the costs cover the energy supply only.*
 
 ## Firm prime plant (C4)
 

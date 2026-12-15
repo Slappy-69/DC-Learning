@@ -11,7 +11,6 @@ Each line is booked in the year its plant can first supply power (or, for per-ph
 | Line | Amount | Year booked | Life |
 |---|---|---|---|
 | Grid connection charge (built 23 October 2026) | the lump sum entered (default 0); not on islanded options | first month with grid capacity | 40 |
-| Grid cable route | cable km × €1.5 m; not on islanded options | same | 40 |
 | Substation | full capacity × €/MW for the band (× 1.4 for GIS) | same | 40 |
 | Solar (roof, ground) | MWp × €/kWp × 1,000 | availability | 25, 30 |
 | Wind | MW × €/kW × 1,000 | availability | 25 |
@@ -20,13 +19,14 @@ Each line is booked in the year its plant can first supply power (or, for per-ph
 | Bridging plant (not rented) | MW × €/kW × 1,000 | availability; plant kept as the backup: the bridging units at availability, then each building's units at its date (lines "(bridging)" and "(retained as backup)", built 24 October 2026) | by technology |
 | Existing plant: connection to the campus (built 24 October 2026) | the amount entered; no plant capex (the plant is leased) | when the lease starts | 25; when the plant is handed back at the grid date the capex is still paid but has no life or residual value (judgement) |
 | Existing plant bought (built 31 October 2026) | units used × unit MW × (purchase + refurbishment) €/kW × 1,000 | when it is first available | until it stops (its closure plus 10 years): no replacement, no value left |
-| Grid connection taken over from a closing plant (built 31 October 2026) | MW taken over × €/MW (a quarter of the standard extra-high-voltage rate); in place of part of the new connection, that connection's substation is reduced by the MW taken over and its charge and cable route pro rata (OPEN-QUESTIONS 126) | the month the campus can use it | 40 |
+| Grid connection taken over from a closing plant (built 31 October 2026) | MW taken over × €/MW (a quarter of the standard extra-high-voltage rate); in place of part of the new connection, that connection's substation is reduced by the MW taken over and its charge pro rata (OPEN-QUESTIONS 126) | the month the campus can use it | 40 |
 | Replacement backup after a bought existing plant stops (C22, built 2 November 2026) | HVO gensets for the critical load at the required topology × €/kW, plus their fuel store × €1,200/m³ | the month the plant stops | 25 (gensets), 30 (store) |
-| Gas connection pipe | km × €0.8 m; existing plant outside the campus does not need it | first gas plant on the campus | 40 |
 | Backup gensets | MW × €/kW × 1,000, split by phase | each phase | 25 |
 | Battery for UPS augmentation | as battery, split by phase | each phase | 15 |
 | Bulk fuel storage | m³ × €1,200, split by phase | each phase | 30 |
 | Cooling capex delta vs air | IT kW × €/kW delta, split by phase | each phase | none |
+
+The grid cable route from the POC and the gas connection pipe from the gas main are not costed (the owner, 15 December 2026: the costs cover the energy supply only). Their lengths are still shown in the run summary and on the Site tab.
 
 The connection and substation rates are €100k, €150k and €120k per MW (connection) and €60k, €80k and €70k per MW (substation) for the MV, HV and EHV bands. With C19 "Build all at phase 1", per-phase items are all booked in the first phase's year.
 
@@ -407,7 +407,7 @@ How each driver is applied:
 - **Gas price, carbon price**: entered as inputs at the factor times the current value (the country default or your value).
 - **WACC**: set to 4 % and 12 %.
 - **IT load**: the IT load at full build and every phase are scaled.
-- **Capex, battery capex, grid connection capex** (built 23 October 2026): a factor multiplies the capex lines before contingency. "Capex" scales every line, the cooling capex delta and fuel-cell stack replacements included (known issue 22, fixed 30 October 2026); "battery capex" the battery lines (shortfall, bridge and resilience batteries); "grid connection capex" the grid connection charge and the grid cable route only. It does not scale the substation line, which moves with "capex" (the owner chose this on 26 October 2026; check H6). On a project whose connection charge is left at its default of 0 this driver moves almost nothing: on T1 it scales €15,000 of €77.2 million. Replacements follow the capex they replace.
+- **Capex, battery capex, grid connection capex** (built 23 October 2026): a factor multiplies the capex lines before contingency. "Capex" scales every line, the cooling capex delta and fuel-cell stack replacements included (known issue 22, fixed 30 October 2026); "battery capex" the battery lines (shortfall, bridge and resilience batteries); "grid connection capex" the grid connection charge only (and, until 15 December 2026, the grid cable route, which is no longer costed). It does not scale the substation line, which moves with "capex" (the owner chose this on 26 October 2026; check H6). On a project whose connection charge is left at its default of 0 this driver moves almost nothing: on T1 it scales €15,000 of €77.2 million. Replacements follow the capex they replace.
 - **Capacity factors**: the hourly output of on-site solar and wind is scaled (the PPA's own profile is not).
 - **PUE**: the cooling and mechanical share of the facility load, and the cooling term of the design-day PUE, are scaled. A higher PUE raises the energy bought and the plant sized.
 - **Evaluation period, escalation**: set to the input's own low and high.

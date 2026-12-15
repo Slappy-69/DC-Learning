@@ -174,8 +174,8 @@ function economicsFor(ctx, v, sz, disp, ttp) {
     // A strategy contracted at 0 MW has no connection to pay for (Haiku check H2, L7).
     if (v.C1 !== 'islanded' && contractLimit(inputs, v.C1) > 0) {
       addCapex('Grid connection charge', gridYear, (Number(inputs.grid.connectionCharge) || 0) * newShare, 40);
-      // Cable route from the POC (§5.4): route length from the site model (sizing.js, sz.grid.cableKm).
-      addCapex('Grid cable route (POC to site)', gridYear, (sp[`cablePerKm_${band}`] ?? sp.cablePerKm) * (sz.grid.cableKm || 0) * (newShare > 0 ? 1 : 0), 40);
+      // No cable route cost from the POC to the site (the owner, 2026-12-15, OPEN-QUESTIONS 314: the money side covers
+      // the energy supply only; the layout is not joined to the costs). The route length is still shown (sizing.js).
     }
     addCapex(`Substation (${band.toUpperCase()}, ${v.C17})`, gridYear, fullMW * sp[`subCapexPerMW_${band}`] * (v.C17 === 'GIS' ? sp.gisMultiplier : 1), 40);
   }
@@ -246,13 +246,8 @@ function economicsFor(ctx, v, sz, disp, ttp) {
     else addCapex(`${t.name} (bridging)`, yearOfMonth(sz.bridge.availMonth), sz.bridge.mw * 1000 * t.p.capexPerKW, t.p.life, { removeYear: bridgeRemoveYear });
     if (t.p.stackLife && bridgeRemoveYear === null) assets.push({ item: `${t.name} stack replacement`, year: yearOfMonth(sz.bridge.availMonth), amount: sz.bridge.mw * 1000 * t.p.capexPerKW * t.p.stackFraction * capF, life: t.p.stackLife, stackOnly: true });
   }
-  // Gas connection pipe from the gas main (§5.2), for options that burn gas on site and only when a gas main
-  // location is given (sizing.js): booked when the first gas plant is available (gas gensets only: phase 1).
-  if (sz.gasConnection && sz.gasConnection.km > 0) {
-    const gasMonths = [sz.prime, sz.bridge].filter((p) => p && TECH[p.tech].fuel === 'gas' && !TECH[p.tech].offsite).map((p) => p.availMonth);
-    const gasYear = gasMonths.length ? yearOfMonth(Math.min(...gasMonths)) : (phaseShares.length ? phaseShares[0].year : 0);
-    addCapex('Gas connection pipe', gasYear, sz.gasConnection.km * sz.gasConnection.perKm, 40);
-  }
+  // No gas connection pipe cost from the gas main (the owner, 2026-12-15, OPEN-QUESTIONS 314: energy only, the layout
+  // is not joined to the costs). The pipe length is still shown (sizing.js, sz.gasConnection.km).
   // Backup gensets, BESS-augmented UPS BESS, fuel storage (per phase)
   if (sz.backup.tech) {
     const t = TECH[sz.backup.tech];

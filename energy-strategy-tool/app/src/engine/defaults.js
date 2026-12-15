@@ -1072,9 +1072,9 @@ const SOURCED_NOTES = {
   'tech.bess.capexPerKWh': '€125/kWh + €135/kW gives €158.75/kWh for a 4-hour system (BNEF Europe 2025 turnkey); the split is a judgement.',
   'tech.bess.capexPerKW': 'See tech.bess.capexPerKWh.',
   'tech.gasRecip.unitMW': 'Data centre gas engine orders now use units of about 10 MW (was 4.5 MW).',
-  'tech.substation.cablePerKm_hv': 'Owner 2026-11-07 (OPEN-QUESTIONS 226): ACER 110–150 kV single circuit; double circuit €1.87 m/km is the high end. Small sample (20 cables), flagged.',
-  'tech.substation.cablePerKm_ehv': 'Owner 2026-11-07 (OPEN-QUESTIONS 226): ACER 220 kV single circuit. ACER has no 400 kV underground figure; the band covers 220–400 kV and uses the 220 kV median (Claude\'s reading, OPEN-QUESTIONS 237). Was €1.5 m/km for every band.',
-  'tech.gasConnection.pipePerKm': 'Owner 2026-11-07 (OPEN-QUESTIONS 227): switched from €0.8 m/km (judgement). The ACER figure is for 12–16 inch pipe, larger than a campus spur usually needs, from four samples: flagged.',
+  'tech.substation.cablePerKm_hv': 'Not used in the costs: the cable route from the point of connection to the site is left out, since the costs cover the energy supply only. Kept for reference: ACER 110–150 kV single circuit; double circuit €1.87 m/km is the high end. Small sample (20 cables), flagged.',
+  'tech.substation.cablePerKm_ehv': 'Not used in the costs: the cable route from the point of connection to the site is left out, since the costs cover the energy supply only. Kept for reference: ACER 220 kV single circuit. ACER has no 400 kV underground figure; the band covers 220–400 kV and uses the 220 kV median (Claude\'s reading, OPEN-QUESTIONS 237). Was €1.5 m/km for every band.',
+  'tech.gasConnection.pipePerKm': 'Not used in the costs: the pipe from the gas main to the site is left out, since the costs cover the energy supply only. Kept for reference: switched from €0.8 m/km (judgement). The ACER figure is for 12–16 inch pipe, larger than a campus spur usually needs, from four samples: flagged.',
   'tech.gasRecip.fomPerKW': 'Owner 2026-11-07 (OPEN-QUESTIONS 231): used as published, in 2015 € (not raised for inflation, so probably below today\'s cost); at 4,000 h a year. Was €15.',
   'tech.gasRecip.vomPerMWh': 'As published, 2015 € (OPEN-QUESTIONS 231). Was €8.',
   'tech.gasRecip.eff': 'Annual average 0.45 (nominal 0.47). Was 0.44.',
@@ -1215,8 +1215,8 @@ export function applyEquipment(inputs) {
 }
 // Gas engine minimum stable load (owner 2026-11-07, OPEN-QUESTIONS 230): kept at 30 % as judgement.
 Object.assign(REGISTRY['tech.gasRecip.msl'], { basis: 'judgement', note: 'Owner 2026-11-07 (OPEN-QUESTIONS 230): 30 % kept as judgement, the lower end of the Danish Energy Agency\'s 30–50 % range; its central value 50 % shown for comparison.' });
-Object.assign(REGISTRY['tech.substation.cablePerKm_mv'], { basis: 'judgement', note: 'Owner 2026-11-07 (OPEN-QUESTIONS 226): ACER has no figure below 110 kV, so €1.5 m/km stays as judgement.' });
-Object.assign(REGISTRY['tech.substation.cablePerKm'], { basis: 'judgement', note: 'Used only for the connection from a nearby plant to the campus (work package 19); the grid route from the POC uses the band values since work package 25.' });
+Object.assign(REGISTRY['tech.substation.cablePerKm_mv'], { basis: 'judgement', note: 'Not used in the costs: the cable route from the point of connection to the site is left out, since the costs cover the energy supply only. Kept for reference: ACER has no figure below 110 kV, so €1.5 m/km stays as judgement.' });
+Object.assign(REGISTRY['tech.substation.cablePerKm'], { basis: 'judgement', note: 'Used only for the cable from a nearby plant taken over to the campus. The cable route from the point of connection to the site is not costed.' });
 rec('country.gridCarbon', 'by country', 'gCO2e/kWh, life-cycle, 2025', { dist: 'fixed', ref: '§5.4, §18', src: SRC.carbonEmber, note: 'Ember 2025 for all 31 countries (one basis: life-cycle intensity of generation). The GHG Protocol location-based method often uses direct-combustion factors, which are lower; the basis is a judgement recorded in OPEN-QUESTIONS 66.' });
 rec('country.wholesalePrice', 'by country', '€/MWh, mean day-ahead 2025', { dist: 'fixed', ref: '§5.4, §18', src: SRC.priceEM, note: 'Batch 2 updated France 85 → 62, Finland 55 → 41, Norway 50 → 44, Portugal 75 → 66; Czechia 95 → 96 and Slovenia 105 → 106 after Haiku check H2 (to match the cited 2025 figures; Austria 100 against 100.4 kept). Cyprus, Malta, Switzerland and Iceland keep unresearched values (no published day-ahead figure found).' });
 
