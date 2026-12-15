@@ -413,9 +413,16 @@ The common points, rule and tests are under package 37.
 
 - **Source:** the owner, 2026-12-15, by voice, asked for an honest critique of the Site tab's space planning and said it may need its own package. Claude's critique, as the starting point:
   - **Good:** the buildings are placed whole inside the buildable area, the substation near the grid connection, and what does not fit is flagged, not hidden.
-  - **Weak:** a rough block layout (buildings, roads and plant as boxes on a grid) with no real treatment of access, fire separation, or where the engines and fuel sit; the land figures move a lot with judgement values (the road round each building took the launch study's fenced campus from about 92 to 111 ha); the site picture is only a backdrop that the tool does not read, so the boundary is traced by hand; and the layout is not joined to the costs (a longer cable or road changes no figure).
+  - **Weak:** a rough block layout (buildings, roads and plant as boxes on a grid) with no real treatment of access, fire separation, or where the engines and fuel sit; the land figures move a lot with judgement values (the road round each building took the launch study's fenced campus from about 92 to 111 ha); and the site picture is only a backdrop that the tool does not read, so the boundary is traced by hand.
   - **So:** fit for "does it roughly fit?", not yet a layout to show a customer.
-- **What:** to be agreed with the owner.
+  - **Not in scope:** joining the layout to the costs (the owner, 2026-12-15: the money side covers energy only; OPEN-QUESTIONS 314).
+- **What, as discussed with the owner (2026-12-15, by voice), first step: a proper plant yard.**
+  1. **Footprints** for each kind of plant the run picks: per gas engine or turbine (with its stack and coolers), per MWh and MW of battery (containers), per fuel tank (bunded), and the substation compound by voltage. Each with a source, or labelled judgement.
+  2. **Spacing rules:** between units, between plant and buildings, from the boundary, and above all the fire separation for fuel and batteries. Each with a source, or labelled judgement.
+  3. **Arranged and drawn like something that would be built**, not blocks side by side: engines in rows with their stacks and coolers, bunded tanks, battery containers in lines, a fenced substation compound, roads and fences; each kind in its own zone round the buildings, the substation nearest the grid connection. Sized from the plant of the option shown.
+  - **Claude does the research** on footprints and spacing (the owner: "I'm expecting you to do almost, if not all, of this research and spacing") and brings it with sources for the owner to check before anything is built, since that is where the judgement sits.
+  - **Later steps, not yet agreed:** sourced rules for road widths, fire gaps and setbacks across the campus; tracing the boundary from a map in place of by hand.
+- **What else:** to be agreed with the owner.
 - **Progress:** draft only.
 
 ### Next, chosen by the owner (2026-11-02)
