@@ -94,10 +94,15 @@ console.log(`Browser tests on ${pathToFileURL(FILE).href}\nChromium ${browser.ve
 // app/BUILD-NOTES.md, "Browser checks on the launch study"). The others open the page as a user does.
 // Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button because I want to go
 // through the inputs without it automatically being running already"): once the page has drawn, press Run simulation
-// if no run has started.
+// if no run has started. The click leaves the keyboard focus on that button, so the next Tab would go to the control
+// after it ("Open…"); put the focus starting point back at the top of the page, as on a fresh load, so the checks that
+// count Tab stops from the top (B2, the skip links) start where a user's first Tab starts.
 async function startRunIfIdle(p) {
   await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
-  if (await p.locator('#no-run-yet').count()) await p.locator('#run-now').click();
+  if (await p.locator('#no-run-yet').count()) {
+    await p.locator('#run-now').click();
+    await p.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
+  }
 }
 async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile, hasTouch, deviceScaleFactor: 1 });

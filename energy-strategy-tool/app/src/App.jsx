@@ -275,12 +275,15 @@ export default function App() {
       clearRun(ins, `Study "${r.file.name}" opened (saved ${String(r.file.savedAt || '').slice(0, 10)}).`, !!compute.run);
       setSummaryNote(r.notes && r.notes.summary ? r.notes.summary : null);
       setReportDetails(r.notes && r.notes.report ? r.notes.report : {});
-      setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote });
+      // `before` is the run on screen as the study opens. It is cleared only once this render is done, so for one render
+      // it still shows as finished; when the study holds the same inputs, the check below would take it for the re-run and
+      // say "matches the saved study" with no run at all. Only a run made after opening counts (2026-12-15).
+      setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote, before: compute.run });
       setStudyMsg(`Opened "${r.file.name}" (saved ${String(r.file.savedAt || '').slice(0, 10)}). ${r.warnings.join(' ')} ${betaNote} No run yet: check the inputs, then press Run simulation; the results are then compared with the ones saved in the file.`.replace(/\s+/g, ' '));
     } catch (err) { setStudyMsg(`Could not open ${file.name}: ${err && err.message ? err.message : err}`); }
   };
   useEffect(() => {
-    if (!openedStudy || compute.status !== 'done' || !compute.run || compute.run.inputHash !== openedStudy.hash) return;
+    if (!openedStudy || compute.status !== 'done' || !compute.run || compute.run === openedStudy.before || compute.run.inputHash !== openedStudy.hash) return;
     const c = compareWithSaved(openedStudy.file, compute.run);
     setStudyMsg(`Opened "${openedStudy.file.name}". ${c ? c.message : 'The file holds no saved result to compare with.'}${openedStudy.betaNote ? ` ${openedStudy.betaNote}` : ''}`);
     setOpenedStudy(null);
