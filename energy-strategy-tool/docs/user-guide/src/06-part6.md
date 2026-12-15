@@ -175,6 +175,7 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Work package 41, part 2: two months (supply ready for the full design load; last building at full load) and "on the programme" from every building (known issue 49); a bridging plant with nothing left to bridge named for what it is (50); a note that gas plant hours and carbon are estimates at the base year's prices (52); the step-down card cheaper with and without the residual credit and only above the grid alone (53) | Built (9 Dec 2026, branch `feature/packages-36-42`, not merged) | 22, 23, 29, 37, 38, 42 |
 | Work package 43: the Site tab's building designer (Beta; space planning only: no run, figure or rank reads it) | Built (12 Dec 2026, branch `feature/packages-36-42`, not merged) | 22, 28 |
 | Work package 44: the sizing search beside the menu (the best technology mixes sized again; the sizes that rank higher added and marked "sized by search"; the menu kept as the cross-check; the count limit 2,000, a setting to be tuned) | Built (12 Dec 2026, branch `feature/packages-36-42`, not merged) | 20, 21, 22, 23, 29, 31, 34 |
+| Work package 49: the whole site in 3D on the Site tab (space planning only); fuel cells take 210 m² per MW (was 120) | Built (15 Dec 2026, branch `feature/site-3d-model`, not merged) | 28, 36 |
 
 ## Open points
 

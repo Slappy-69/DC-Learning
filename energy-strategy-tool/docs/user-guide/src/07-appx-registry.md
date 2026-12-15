@@ -432,7 +432,7 @@ Check against: Vendor data.
 - **life**: 20 yr; range 15–25; src.
 - **stackLife**: 7 yr; range 5–10; src.
 - **stackFraction**: 0.25 fraction of capex; range 0.2–0.35; src.
-- **m2PerMW**: 120 m²/MW; range 60–200; src.
+- **m2PerMW**: 210 m²/MW; range 120–230; sourced, not independently checked (Connecticut Siting Council, petition 1533; was 120, range 60–200, before 15 December 2026).
 - **procM**: 6 months; range 4–12; src.
 - **buildM**: 3 months; range 2–6; src.
 

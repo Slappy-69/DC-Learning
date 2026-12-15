@@ -33,8 +33,9 @@ import { searchStage, searchRunFlagText, searchOn } from './search.js';
 // bridge's land counted on its own). One plain string: the packaging reads it from the bundle
 // (packaging/lib/common.mjs, engineVersionFromHtml). The rebuild's run setting does not change the version. 0.5.0 for
 // work package 44 (2026-12-12): the sizing search adds options to the list (settings.sizingMethod; off, the menu alone
-// gives the figures of 0.4.1 for the same inputs).
-export const ENGINE_VERSION = '0.5.0';
+// gives the figures of 0.4.1 for the same inputs). 0.5.1 for the fuel cells' land, 120 to 210 m² per MW (owner,
+// 2026-12-15, OPEN-QUESTIONS 318): only options with fuel cells change.
+export const ENGINE_VERSION = '0.5.1';
 
 // Items between "progress" events for the per-option stages other than dispatch (dispatch reports
 // every option). Count-based, so the log content does not depend on machine speed.

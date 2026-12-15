@@ -453,7 +453,7 @@ Before the layout, the engine estimates the land each block needs:
 | Backup gensets | 100 m² per unit (gas 110); × 0.5 double-deck; 0 in-building |
 | Fuel storage | 0.15 m² per m³ |
 | Battery | 50 m² per MWh |
-| Firm plant | per MW: recips 200, turbines 120, CHP 280, fuel cells 120, HVO-diesel 40, rented 150, hydrogen 300 m² |
+| Firm plant | per MW: recips 200, turbines 120, CHP 280, fuel cells 210 (120 before 15 December 2026), HVO-diesel 40, rented 150, hydrogen 300 m² |
 | Heat rejection on the ground | 60 m² per MW rejected (IT × maximum PUE since 2 November 2026); half with "Split" |
 | Wind | 0.1 ha pad per turbine |
 

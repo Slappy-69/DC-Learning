@@ -38,7 +38,7 @@ const mkFlag = (id, severity, category, message, extra = {}) => ({ id, severity,
 export async function equipmentTests(test, ctxRuns) {
   const START = ctxRuns.START;
 
-  await test('96. Equipment classes (OPEN-QUESTIONS 263, 266, 268): outside the test suite the app uses the classes and figures of the research of November 2026: high-speed gas engines and rented HVO join the bridging and firm choices, combined-cycle turbines only when ticked; medium-speed engines 12 MW units and 36 months, aeroderivative turbines 18 months, fuel cells 6 + 3 months, hire €42/kW-month, each sourced with a link; and a T1 run uses the new classes, every option balanced', () => {
+  await test('96. Equipment classes (OPEN-QUESTIONS 263, 266, 268): outside the test suite the app uses the classes and figures of the research of November 2026: high-speed gas engines and rented HVO join the bridging and firm choices, combined-cycle turbines only when ticked; medium-speed engines 12 MW units and 36 months, aeroderivative turbines 18 months, fuel cells 6 + 3 months and 210 m²/MW (OPEN-QUESTIONS 318), hire €42/kW-month, each sourced with a link; and a T1 run uses the new classes, every option balanced', () => {
     const env = { ...process.env }; delete env.ESTOOL_LEGACY_ENGINE; delete env.ESTOOL_LEGACY_ADDERS; delete env.ESTOOL_LEGACY_EQUIPMENT; env.ESTOOL_SCREEN_ALL_BELOW = '0';
     const durl = new URL('../src/engine/defaults.js', import.meta.url).href, rurl = new URL('../src/engine/run.js', import.meta.url).href, gurl = new URL('../src/engine/generator.js', import.meta.url).href;
     const code = `import { referenceT1, normalizeInputs, buildDefaultInputs, TECH, getRegistry, LABEL_SOURCED } from '${durl}'; import { runModel } from '${rurl}'; import { countCombinations } from '${gurl}';
@@ -47,12 +47,12 @@ export async function equipmentTests(test, ctxRuns) {
       const n = normalizeInputs(i);
       const iCc = referenceT1({ analysisStart: '${START}' }); iCc.techs = { ...iCc.techs, gasTurbinesCc: true };
       const nCc = normalizeInputs(iCc);
-      const paths = ['tech.gasRecip.unitMW', 'tech.gasRecip.procM', 'tech.gasRecipHs.unitMW', 'tech.gasTurbine.procM', 'tech.gasTurbineCc.procM', 'tech.fuelCell.procM', 'tech.rented.rentalPerKWMonth', 'tech.rentedHvo.unitMW', 'tech.bess.capexPerKW', 'tech.backupHvo.capexPerKW'];
+      const paths = ['tech.gasRecip.unitMW', 'tech.gasRecip.procM', 'tech.gasRecipHs.unitMW', 'tech.gasTurbine.procM', 'tech.gasTurbineCc.procM', 'tech.fuelCell.procM', 'tech.fuelCell.m2PerMW', 'tech.rented.rentalPerKWMonth', 'tech.rentedHvo.unitMW', 'tech.bess.capexPerKW', 'tech.backupHvo.capexPerKW'];
       const r = runModel(i);
       let bal = 0; const techs = new Set();
       for (const o of r.options) { for (const y of o.dispatch.years) bal = Math.max(bal, y.maxBalanceError); for (const p of [o.sizing.bridge, o.sizing.prime]) if (p && p.units > 0) techs.add(p.tech); }
       console.log(JSON.stringify({ ticks: d.techs, c2: n.choices.C2.values, c4: n.choices.C4.values, c4cc: nCc.choices.C4.values, equipment: d.equipment,
-        fig: [TECH.gasRecip.p.unitMW, TECH.gasRecip.p.procM, TECH.gasRecip.p.eff, TECH.gasRecipHs.p.unitMW, TECH.gasTurbine.p.procM, TECH.gasTurbineCc.p.unitMW, TECH.fuelCell.p.procM, TECH.fuelCell.p.buildM, TECH.rented.p.rentalPerKWMonth, TECH.rentedHvo.p.unitMW, TECH.bess.p.capexPerKW],
+        fig: [TECH.gasRecip.p.unitMW, TECH.gasRecip.p.procM, TECH.gasRecip.p.eff, TECH.gasRecipHs.p.unitMW, TECH.gasTurbine.p.procM, TECH.gasTurbineCc.p.unitMW, TECH.fuelCell.p.procM, TECH.fuelCell.p.buildM, TECH.fuelCell.p.m2PerMW, TECH.rented.p.rentalPerKWMonth, TECH.rentedHvo.p.unitMW, TECH.bess.p.capexPerKW],
         sourced: paths.map((p) => reg[p] && reg[p].label === LABEL_SOURCED && /^https:/.test(reg[p].url || '')), noxBasis: reg['tech.gasRecip.noxMg'] && reg['tech.gasRecip.noxMg'].basis,
         combos: countCombinations(n).total, options: r.options.length, bal, techs: [...techs].sort(), names: r.options.filter((o) => /High-speed|Rented HVO/.test(o.name)).length }));`;
     const x = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env, maxBuffer: 1 << 26 }).toString());
@@ -61,7 +61,7 @@ export async function equipmentTests(test, ctxRuns) {
     assert.ok(x.c4.includes('gasRecipHs') && !x.c4.includes('gasTurbineCc'), `C4: ${x.c4}`);
     assert.ok(x.c4cc.includes('gasTurbineCc'), `C4 with combined cycle ticked: ${x.c4cc}`);
     assert.deepEqual(x.equipment, {});
-    assert.deepEqual(x.fig, [12, 36, 0.48, 3, 18, 150, 6, 3, 42, 1, 465]);
+    assert.deepEqual(x.fig, [12, 36, 0.48, 3, 18, 150, 6, 3, 210, 42, 1, 465]);
     assert.ok(x.sourced.every(Boolean), `sourced records: ${x.sourced}`);
     assert.equal(x.noxBasis, 'judgement');
     assert.ok(x.bal < 1e-6, `balance ${x.bal}`);
