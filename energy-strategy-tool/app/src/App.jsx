@@ -81,6 +81,11 @@ export default function App() {
   // first run is the engineer's "Run simulation". (Load T1 example, Reset to defaults and opening a study still run.)
   const [runReq, setRunReq] = useState(() => ({ n: 0, inputs: first, key: null }));
   const requestRun = useCallback((ins) => setRunReq((r) => ({ n: r.n + 1, inputs: ins, key: computeKeyOf(ins) })), []);
+  // "Load T1 example", "Reset to defaults" and opening a study put new inputs in place and wait for "Run simulation"
+  // (owner, 2026-12-15): the results of the earlier inputs are cleared, and the results area says what was loaded and
+  // asks for a run (noRunWhy).
+  const [noRunWhy, setNoRunWhy] = useState('');
+  const clearRun = useCallback((ins, why, cleared) => { setRunReq({ n: 0, inputs: ins, key: null }); setNoRunWhy(`${why}${cleared ? ' The results of the earlier inputs were cleared.' : ''}`); }, []);
   const runReqRef = useRef(runReq);
   runReqRef.current = runReq;
   const [view, setView] = useState(() => defaultView()); // registry defaults: no filter, hide dominated off
@@ -266,11 +271,12 @@ export default function App() {
         betaNote = 'The study used the site-fit penalty from the Site tab, which is off, so the penalty was cleared; turn the Site tab on in General settings to use it.';
       }
       setInputs(ins);
-      requestRun(ins); // work package 42: opening a study runs it (OPEN-QUESTIONS 300)
+      // Opening a study no longer runs it (owner, 2026-12-15; it did since work package 42, OPEN-QUESTIONS 300).
+      clearRun(ins, `Study "${r.file.name}" opened (saved ${String(r.file.savedAt || '').slice(0, 10)}).`, !!compute.run);
       setSummaryNote(r.notes && r.notes.summary ? r.notes.summary : null);
       setReportDetails(r.notes && r.notes.report ? r.notes.report : {});
       setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote });
-      setStudyMsg(`Opened "${r.file.name}" (saved ${String(r.file.savedAt || '').slice(0, 10)}). ${r.warnings.join(' ')} ${betaNote} Running it…`.replace(/\s+/g, ' '));
+      setStudyMsg(`Opened "${r.file.name}" (saved ${String(r.file.savedAt || '').slice(0, 10)}). ${r.warnings.join(' ')} ${betaNote} No run yet: check the inputs, then press Run simulation; the results are then compared with the ones saved in the file.`.replace(/\s+/g, ' '));
     } catch (err) { setStudyMsg(`Could not open ${file.name}: ${err && err.message ? err.message : err}`); }
   };
   useEffect(() => {
@@ -484,8 +490,8 @@ export default function App() {
       </header>
       {settingsOpen ? (
         <SettingsPanel inputs={inputs} update={update} siteBeta={siteBeta} setSiteBeta={setSiteBeta} tableMode={tableMode} setTableMode={setTableMode}
-          onLoadT1={() => { const t = referenceT1(); setSettingsOpen(false); setInputs(t); requestRun(t); setSummaryNote(null); setReportDetails({}); }}
-          onReset={() => { const d = buildDefaultInputs(); setSettingsOpen(false); setInputs(d); requestRun(d); setSummaryNote(null); setReportDetails({}); }}
+          onLoadT1={() => { const t = referenceT1(); setSettingsOpen(false); setInputs(t); clearRun(t, 'The T1 example is loaded.', !!compute.run); setSummaryNote(null); setReportDetails({}); }}
+          onReset={() => { const d = buildDefaultInputs(); setSettingsOpen(false); setInputs(d); clearRun(d, 'The inputs are back to their defaults.', !!compute.run); setSummaryNote(null); setReportDetails({}); }}
           onClose={() => setSettingsOpen(false)} />
       ) : null}
 
@@ -601,7 +607,10 @@ export default function App() {
           ) : compute.status === 'running' ? (
             <p className="empty" id="run-in-progress">Running. The options appear here when the run finishes; the last run's results were let go when this one started.</p>
           ) : compute.status === 'idle' ? (
-            <p className="empty" id="no-run-yet">No results yet. Go through the inputs, then press <strong>Run simulation</strong> at the top to screen the options.</p>
+            <div className="empty no-run" id="no-run-yet">
+              <p><strong>No run yet.</strong> {noRunWhy ? `${noRunWhy} ` : ''}Go through the inputs and change any you need, then press <strong>Run simulation</strong> at the top to screen the options.</p>
+              <button type="button" className="btn-primary" id="no-run-run" onClick={runNow}><span aria-hidden="true">▶ </span>Run simulation</button>
+            </div>
           ) : compute.status !== 'error' ? (
             <p className="empty">Options appear here once the required inputs are set: location, site area or boundary, IT load, grid capacity now and at full connection, and the full-connection date. Site fit needs a site boundary or an area.</p>
           ) : null}

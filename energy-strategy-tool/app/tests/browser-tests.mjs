@@ -618,6 +618,10 @@ await check('B37. Study files (work package 15): "Save study" downloads a JSON s
   ok(f.schema === 'dc-energy-study/1' && f.inputs && f.result && f.result.leader && f.result.leader.name, 'study file content');
   const leaderNow = await page.locator('.verdict').innerText();
   await page.locator('#open-study-file').setInputFiles(path);
+  // Since 2026-12-15 opening a study waits for "Run simulation" (the owner), with a prompt in the results area.
+  await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+  ok(/Study "[^"]+" opened/.test(await page.locator('#no-run-yet').innerText()) && /No run yet/.test(await page.locator('.study-msg').innerText()), 'no prompt to run after opening the study');
+  await page.locator('#no-run-run').click();
   await page.waitForFunction(() => { const m = document.querySelector('.study-msg'); return m && /matches the saved study|differs|different result/.test(m.textContent); }, null, { timeout: 180000 });
   const msg = await page.locator('.study-msg').innerText();
   ok(/Re-run matches the saved study/.test(msg), `message: ${msg.slice(0, 200)}`);
@@ -1140,6 +1144,9 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   // Work package 40: "Reset to defaults" is in the Settings panel (it was in the "More actions" menu).
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('button', { name: 'Reset to defaults' }).tap();
+  // Since 2026-12-15 "Reset to defaults" waits for "Run simulation" (the owner).
+  await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+  await page.locator('#run-now').tap();
   await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
   const during = await page.evaluate(() => { const rp = document.querySelector('.run-progress'); const det = document.querySelector('details.run-details'); return { open: !!(det && det.open), inDetails: !!(det && rp && det.contains(rp)), h: rp ? Math.round(rp.getBoundingClientRect().height) : 0 }; });
   ok(during.open && during.inDetails && during.h > 30, `Run details during the run: ${JSON.stringify(during)}`);
@@ -1650,6 +1657,8 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
     await page.waitForTimeout(300);
     ok(!(await page.evaluate(() => document.querySelector('#inputs-panel').classList.contains('open'))), 'a tap beside the drawer did not close it');
     await page.setInputFiles('#open-study-file', { name: study.filename, mimeType: 'application/json', buffer: Buffer.from(study.text) });
+    await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+    await page.locator('#no-run-run').tap();
     await page.waitForFunction(() => /Re-run matches the saved study|differs/.test(document.body.innerText), null, { timeout: 240000, polling: 500 });
     ok(/Re-run matches the saved study/.test(await page.evaluate(() => document.body.innerText)), 'the reopened study does not match its saved result');
     ok(downloads.length === 0, `a browser download started: ${downloads.join(', ')}`);

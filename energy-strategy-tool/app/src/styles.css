@@ -1598,3 +1598,5 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .file-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file-btn.is-disabled { opacity: 0.55; cursor: default; }
 .file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* No run yet (owner, 2026-12-15): the prompt to press Run simulation, with its own button. */
+.no-run p { margin: 0 0 10px; }

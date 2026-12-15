@@ -54,13 +54,15 @@ export async function runRequestTests(test, ctxRuns) {
     // the compute hook leaves idle; the first run is "Run simulation".
     assert.match(app, /useState\(\(\) => \(\{ n: 0, inputs: first, key: null \}\)\)/, 'a run is requested on opening');
     const computeHook = readFileSync(new URL('../src/useCompute.js', import.meta.url), 'utf8');
-    assert.match(computeHook, /if \(!computeKey\) return undefined;/, 'the compute hook does not stay idle before the first request');
+    assert.match(computeHook, /if \(!computeKey\) \{/, 'the compute hook does not stay idle before the first request');
     assert.match(computeHook, /status: 'running', run: null,/, 'the last run\'s results are not let go when a new run starts (known issue 78)');
     const calls = [...app.matchAll(/requestRun\(([^)]*)\)/g)].map((m) => m[1]).sort();
-    assert.deepEqual(calls, ['d', 'inputs', 'ins', 'next', 't'], `requestRun called with ${calls.join(', ')}`);
-    assert.match(app, /onLoadT1=\{\(\) => \{ const t = referenceT1\(\);[^}]*requestRun\(t\)/, '"Load T1 example" does not run');
-    assert.match(app, /onReset=\{\(\) => \{ const d = buildDefaultInputs\(\);[^}]*requestRun\(d\)/, '"Reset to defaults" does not run');
-    assert.match(app, /setInputs\(ins\);\s*requestRun\(ins\);/, 'opening a study does not run it');
+    // Since 2026-12-15 only "Run simulation" (and the weather station's quiet update of up-to-date results) runs.
+    assert.deepEqual(calls, ['inputs', 'next'], `requestRun called with ${calls.join(', ')}`);
+    assert.match(app, /onLoadT1=\{\(\) => \{ const t = referenceT1\(\);[^}]*clearRun\(t, /, '"Load T1 example" does not clear the results and wait for a run');
+    assert.match(app, /onReset=\{\(\) => \{ const d = buildDefaultInputs\(\);[^}]*clearRun\(d, /, '"Reset to defaults" does not clear the results and wait for a run');
+    assert.match(app, /setInputs\(ins\);\s*\/\/[^\n]*\n\s*clearRun\(ins, /, 'opening a study does not clear the results and wait for a run');
+    assert.match(computeHook, /if \(!computeKey\) \{[^}]*setState\(IDLE\)/, 'a cleared request does not take the hook back to idle');
     assert.match(app, /const runNow = \(\) => requestRun\(inputs\);/, '"Run simulation" does not run the inputs as they are');
     assert.match(app, /if \(runReqRef\.current\.key === computeKeyOf\(inputs\)\) requestRun\(next\);/, 'the weather station re-runs after an engineer\'s change');
     assert.match(app, /const update = useCallback\(\(path, val\) => setInputs\(\(cur\) => setIn\(cur, path, val\)\), \[\]\);/, 'the input setter changed');

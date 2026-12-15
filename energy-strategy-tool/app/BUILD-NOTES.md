@@ -2635,3 +2635,12 @@ The owner, 2026-12-15 (by voice): "get rid of all the beta wording. Just tidy, t
 - **The user guide:** "(Beta)" taken off the Site tab, the site layout and chapter 36's title (anchor `#ch36` kept), outside the history tables; chapter 28's note paragraph says notes are printed.
 - **Left as they are:** the code's names (`siteBeta`, `view.siteTabBeta`, `#gs-site-beta`), which no one sees; the site-fit ranking inputs and penalty, still Beta controls by row 305.
 - **Tests:** Node test 15 (the run summary and trade-offs with the tab on carry no "Beta"; the new wording with it off), test 9 (summary: a note written with the Site tab on is printed, not called earlier, and the PDF carries no "Beta"). Node tests 9a to 9j, 15, 30, 43, 44, 102 and 117: 16/16.
+
+## Loading, resetting and opening a study wait for Run (2026-12-15, branch feature/site-picture; not merged)
+
+The owner, 2026-12-15, asked whether "Load T1 example", "Reset to defaults" and opening a study should also wait: "just press run and then just display a message like no run … and then just explain to the users sort of what it needs to do … just sort of prompt him to run a study" (OPEN-QUESTIONS 311, reading 1 answered).
+
+- `App.jsx`: `clearRun(inputs, why, cleared)` sets the run request back to 0 and keeps a line for the prompt (`noRunWhy`); the three actions call it in place of `requestRun`. The results area (`#no-run-yet`) says what was loaded, that the earlier results were cleared when there were any, asks the engineer to go through the inputs and press Run simulation, and has its own button (`#no-run-run`). The study message says "No run yet … the results are then compared with the ones saved in the file". Only "Run simulation" runs (and the quiet weather-station update of results that were up to date).
+- `useCompute.js`: a request of 0 after a run drops any run in flight, terminates the workers and goes back to idle.
+- **Tests:** Node test 102 (only "Run simulation" and the weather update call `requestRun`; the three actions call `clearRun`; the hook goes back to idle). Browser checks B37 (opening a study: the prompt, then its button, then the comparison), the phone check's "Reset to defaults" and the hosted page's study opening press Run after the prompt.
+- **Probe** (cloud computer): on opening, the prompt and no run; "Load T1 example": "No run yet. The T1 example is loaded. …", no run, the pill "No run yet"; the prompt's button ran T1 (39 s), six results tabs, no page errors.

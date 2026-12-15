@@ -59,8 +59,16 @@ export function useCompute(inputs, computeKey, tag = null) {
   const liveRef = useRef(null); // { bySource: Map(source -> events[]), meta }
 
   useEffect(() => {
-    // No request yet (computeKey 0: the app opens without a run, owner 2026-12-15): stay idle.
-    if (!computeKey) return undefined;
+    // No request (computeKey 0): the app opens without a run, and "Load T1 example", "Reset to defaults" and opening a
+    // study clear the results and wait for "Run simulation" (owner, 2026-12-15). Any run in flight is dropped.
+    if (!computeKey) {
+      reqRef.current += 1;
+      workersRef.current.forEach((w) => w.terminate());
+      workersRef.current = [];
+      liveRef.current = null;
+      setState(IDLE);
+      return undefined;
+    }
     const id = ++reqRef.current;
     workersRef.current.forEach((w) => w.terminate());
     workersRef.current = [];
