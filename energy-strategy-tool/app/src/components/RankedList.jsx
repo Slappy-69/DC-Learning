@@ -498,7 +498,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
                 <span className="filters-sep" aria-hidden="true">·</span>
                 {FIT_STATUSES.map((s) => (
                   <button key={s} type="button" className={`chip ${(view.siteFit || []).includes(s) ? 'on' : ''}`} aria-pressed={(view.siteFit || []).includes(s)}
-                    onClick={() => { setPage(0); setView({ ...view, siteFit: toggleIn(view.siteFit || [], s) }); }}>{s} <span className="beta-mini">Beta</span></button>
+                    onClick={() => { setPage(0); setView({ ...view, siteFit: toggleIn(view.siteFit || [], s) }); }}>{s}</button>
                 ))}
                 <LandTakeFilter value={view.landTakeCeilingHa ?? null} onCommit={(v) => { setPage(0); setView({ ...view, landTakeCeilingHa: v }); }} />
               </> : null}

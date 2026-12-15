@@ -63,7 +63,7 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
           <div className="sp-row sp-row-inline">
             <input id="gs-site-beta" type="checkbox" checked={siteBeta} onChange={(e) => setSiteBeta(e.target.checked)} aria-describedby="gs-site-beta-desc" />
             <label htmlFor="gs-site-beta" className="sp-k">Site tab (building design, site layout and site fit; changes no score or rank) {siteBeta === (viewSetting('siteTabBeta') === true) ? <UnverifiedTag path="view.siteTabBeta" compact ring /> : null}</label>
-            <p id="gs-site-beta-desc" className="sp-hint">Site layout, boundary drawing, GeoJSON/KML import and site fit. Hidden by default. When on, it is labelled Beta, and it never affects the ranking or the PDF export.</p>
+            <p id="gs-site-beta-desc" className="sp-hint">Site layout, boundary drawing, GeoJSON/KML import and site fit. Shown by default (out of Beta since 14 December 2026). It never affects the ranking or the PDF export.</p>
           </div>
         </div>
 

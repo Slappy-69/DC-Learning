@@ -182,10 +182,12 @@ export async function summaryTests(test, ctxRuns) {
     assert.ok(!flat.includes('Written for an earlier result'), 'a note for this result flagged as earlier');
     const stale = buildReport(run, { created, summaryNote: { ...note, key: 'older' } });
     assert.ok(pdfPageTexts(stale.bytes).join(' ').replace(/\s+/g, ' ').includes('Written for an earlier result'));
-    // A note written with the Site tab (Beta) on is left out of the PDF (H5, H1), and the note key follows the Site tab.
-    const siteNote = { ...note, text: 'Site fit: does not fit the site, 3 blocks outside the boundary.', siteBeta: true };
+    // Since 2026-12-15 a note written with the Site tab on is printed too (the tab is out of Beta and on by default; before,
+    // such notes were left out, H5, H1), and is not called earlier when its key was made with the Site tab on.
+    const siteNote = { ...note, text: 'Site fit: does not fit the site, 3 blocks outside the boundary.', siteBeta: true, key: summaryKey(run, { siteBeta: true, usedTornado: true }) };
     const pdfSite = pdfPageTexts(buildReport(run, { created, summaryNote: siteNote, sensitivity: tor }).bytes).join(' ').replace(/\s+/g, ' ');
-    assert.ok(!pdfSite.includes('does not fit the site') && pdfSite.includes('written with the Site tab (Beta) on, so it is left out of this report'));
+    assert.ok(pdfSite.includes('does not fit the site') && !/left out of this report/.test(pdfSite) && !/\bBeta\b/.test(pdfSite), 'a note written with the Site tab on is not printed, or Beta wording is left in the PDF');
+    assert.ok(!pdfSite.includes('Written for an earlier result'), 'a note written with the Site tab on for this result is called earlier');
     assert.notEqual(summaryKey(run, { siteBeta: true }), summaryKey(run));
     assert.notEqual(summaryKey(run, { usedBreakevens: true }), summaryKey(run));
     out.push(`edit kept in the study file and printed in the PDF (front page, "edited"; the generated summary in Appendix G; a note for an earlier result says so)`);

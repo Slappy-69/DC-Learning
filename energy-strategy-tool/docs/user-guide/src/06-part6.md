@@ -43,7 +43,7 @@
 - The breakeven table checks a few points on each side of today's value: a swap that reverses between two of them is not seen. It moves one driver at a time and takes about 4–5 s in Node and 7 s in a browser, above the 3 s target.
 - Neither run is split finely enough for the brief's rule that no task on the main thread lasts more than 50 ms. Check H6 measured, in Node on T1, 11 breakeven steps over 50 ms (longest 182 ms) and 3 Monte Carlo steps over 50 ms (longest 100 ms); the browser check measured the longest wait at 115 ms. The page stays usable, but it can stall for about a fifth of a second. Building the context for each new driver value is the slow step; a worker would remove the stall (not scheduled).
 
-**Site (Beta)**
+**Site**
 
 - Flat ground, rectangular blocks, a greedy layout, screening proxies for noise and separations; no terrain, flood levels or levels.
 
@@ -366,7 +366,7 @@ To these, chapter 50 adds: the defaults marked "update suggested" (UK carbon pri
 
 **Seveso III**: the EU directive on major-accident hazards from dangerous substances.
 
-**Site fit**: Fits, Fits with flags or Does not fit, from the site layout (Beta).
+**Site fit**: Fits, Fits with flags or Does not fit, from the site layout.
 
 **SMR**: small modular reactor.
 

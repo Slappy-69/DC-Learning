@@ -64,12 +64,14 @@ export async function betaTests(test, ctxRuns) {
     const o = noFit[0];
     const SITE = /Site fit|Does not fit|Fits with flags|site-note|options do not fit/;
     const offViews = { summary: B.renderSummary(runT2, false), trade: B.renderView(runT2, defaultView(), false), detail: B.renderOptionDetail(o, false) };
-    const leftovers = Object.entries(offViews).filter(([, h]) => SITE.test(h.replace(/Site fit is a Beta feature[^<]*/g, '')));
+    const leftovers = Object.entries(offViews).filter(([, h]) => SITE.test(h.replace(/Site fit is shown with the Site tab[^<]*/g, '')));
     assert.deepEqual(leftovers.map(([k]) => k), [], 'site-fit content shown with the Site tab off');
-    assert.match(offViews.summary, /Site fit is a Beta feature/);
-    assert.match(B.renderSummary(runT2, true), /Site fit \(Beta\)/);
+    assert.match(offViews.summary, /Site fit is shown with the Site tab, which is turned off in Settings/);
+    assert.match(B.renderSummary(runT2, true), /Site fit: /);
+    // No Beta wording left on these views with the Site tab on (tidy-up, 2026-12-15).
+    assert.ok(!/\bBeta\b/.test(B.renderSummary(runT2, true) + B.renderView(runT2, defaultView(), true)), 'Beta wording left on the run summary or the trade-offs');
     assert.match(B.renderOptionDetail(o, true), /Site fit/);
-    assert.match(B.renderView(runT2, defaultView(), true), /Shape: site fit \(Beta\)/);
+    assert.match(B.renderView(runT2, defaultView(), true), /Shape: site fit</);
     out.push(`views with the tab off show no site-fit status, flag or note (run summary, trade-offs, option detail of ${o.id}); with it on they do; leader ${leader.id} either way`);
     return out.join('; ') + '.';
   });

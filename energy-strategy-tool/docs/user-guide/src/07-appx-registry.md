@@ -47,7 +47,7 @@ Abbreviations: **src** = basis "source" (should come from a published source); *
 - **site.receptors**: none (list of { name, point } or { name, points }); judg. None by default; used for distance-based noise flags only.
 - **site.roadsFraction**: 0.15 fraction of net developable area; range 0.1–0.25; judg. Applied to the buildable envelope area: allowance = fraction × envelope, net developable = envelope − allowance (the brief's definition is circular). Held back as a land budget, not a located area.
 - **site.pvRoofM2**: none (m² of roof available for PV, or null); judg. OPEN-QUESTIONS 53 (2026-10-22): blank = today's rule, 50 % of the free roof after roof plant is usable (solarRoof.usableFraction). An entered area replaces the rule; car-park canopies can be included here or in the ground area.
-- **site.pvGroundHa**: 0 ha of ground available for PV; judg. OPEN-QUESTIONS 53 (2026-10-22): 0 = no ground solar. An entered area makes C10 "Roof + ground" available and sizes ground PV at solarGround.haPerMWp; with the Site tab (Beta) on it is placed as one block of that area.
+- **site.pvGroundHa**: 0 ha of ground available for PV; judg. OPEN-QUESTIONS 53 (2026-10-22): 0 = no ground solar. An entered area makes C10 "Roof + ground" available and sizes ground PV at solarGround.haPerMWp; with the Site tab on it is placed as one block of that area.
 - **site.offsiteLandHa**: 0 ha; judg.
 - **site.offsiteDistanceKm**: 2 km private-wire distance; range 0.5–10; judg. Used only when off-site land or off-site plant exists; replace with the real route length.
 - **site.groundConditions**: assumed suitable (free text); judg. Note only; no geotechnical modelling (flat site, §10.1).

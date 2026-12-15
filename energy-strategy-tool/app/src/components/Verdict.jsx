@@ -48,7 +48,7 @@ export function leaderChips(run, L, start, siteBeta = false) {
       if (x.notBuilt) chips.push(['bad', `Building${x.notBuilt.to > x.notBuilt.from ? `s ${x.notBuilt.from} to ${x.notBuilt.to}` : ` ${x.notBuilt.from}`} not built`]);
     }
   }
-  if (siteBeta && L.siteFit) chips.push([L.siteFit.status === 'Fits' ? 'ok' : L.siteFit.status === 'Fits with flags' ? 'warn' : 'bad', `Site fit (Beta): ${L.siteFit.status}`]);
+  if (siteBeta && L.siteFit) chips.push([L.siteFit.status === 'Fits' ? 'ok' : L.siteFit.status === 'Fits with flags' ? 'warn' : 'bad', `Site fit: ${L.siteFit.status}`]);
   return chips;
 }
 

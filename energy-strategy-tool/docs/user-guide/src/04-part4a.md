@@ -488,7 +488,7 @@ For options that burn gas on site, a pipe from the gas main to the site at €0.
 
 Firm prime and bridging plant become **dispatchable plants**, each with a mode for every month: 0 (off: before it is available or before its fuel), 1 (runs when cheaper than the grid, or to cover a grid shortfall) or 2 (must run: an islanded site). Backup gensets are not dispatched.
 
-# 36. Site layout and site fit (Beta) {#ch36}
+# 36. Site layout and site fit {#ch36}
 
 ::: {.callout .built}
 **Built (22 October 2026).** This stage belongs to the Site tab, a Beta feature kept out of the ranking (chapter 28). It still runs in every run and gives each option a site-fit status, which changes no score unless you switch on the site-fit penalty with the tab on. It no longer sizes ground solar: that comes from the ground area for PV (chapter 35).

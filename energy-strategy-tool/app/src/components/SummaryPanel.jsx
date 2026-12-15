@@ -36,7 +36,7 @@ export default function SummaryPanel({ run, sensitivity = null, breakevens = nul
           <p className="note">Written by fixed templates from this run's figures: it describes the result under your weights and settings and does not advise. {s.words} of {s.wordLimit} words.</p>
           {editing ? (
             <div className="sum-edit">
-              <label htmlFor="summary-edit" className="small">Summary text (kept as your note, marked “edited”){siteBeta ? '. With the Site tab (Beta) on, the note is left out of the PDF' : ''}</label>
+              <label htmlFor="summary-edit" className="small">Summary text (kept as your note, marked “edited”)</label>
               <textarea id="summary-edit" rows={14} value={draft} onChange={(e) => setDraft(e.target.value)} />
               <div className="btn-row">
                 <button type="button" className="chip-btn" id="summary-save" onClick={save}>Save note</button>
@@ -48,7 +48,7 @@ export default function SummaryPanel({ run, sensitivity = null, breakevens = nul
               {stale ? <p className="notice" role="status">Written for an earlier result (leader then: {note.leaderName}). The summary generated for the current result is below the note.</p> : null}
               <div className="sum-note" aria-label="Your edited summary">
                 {note.text.split(/\n+/).map((t, i) => <p key={i}>{t}</p>)}
-                <p className="small sum-meta">Edited {String(note.editedAt || '').slice(0, 10)}.{note.siteBeta ? ' Written with the Site tab (Beta) on, so it is left out of the PDF.' : ''}</p>
+                <p className="small sum-meta">Edited {String(note.editedAt || '').slice(0, 10)}.</p>
               </div>
               <div className="btn-row">
                 <button type="button" className="chip-btn" id="summary-edit-btn" onClick={startEdit}>Edit note</button>

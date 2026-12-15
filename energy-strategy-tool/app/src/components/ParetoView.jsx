@@ -184,7 +184,7 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
             </div> : null}
             {siteBeta ? (
               <div className="lg-group">
-                <span className="lg-title">Shape: site fit (Beta)</span>
+                <span className="lg-title">Shape: site fit</span>
                 <span><span aria-hidden="true">{SHAPE_LABEL.circle}</span> Fits</span>
                 <span><span aria-hidden="true">{SHAPE_LABEL.triangle}</span> Fits with flags</span>
                 <span><span aria-hidden="true">{SHAPE_LABEL.square}</span> Does not fit</span>
@@ -205,7 +205,7 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
               {model.topScoreId ? <span><span className="lg-ring lg-ring-top" aria-hidden="true" /> Highest weighted score</span> : null}
             </div>
           </div>
-          <p className="note">{siteBeta ? 'Shape shows site-fit status (Site tab, Beta); it changes no score and no rank, and options that do not fit stay in the chart. ' : ''}{encoding === 'resilience' ? 'Time-to-power and capex are in the tooltip and the table. ' : 'Resilience status is in the tooltip and the table. '}Points are P50 values from the full-year hourly model; P10–P90 error crosses arrive with the uncertainty slice.</p>
+          <p className="note">{siteBeta ? 'Shape shows site-fit status (Site tab); it changes no score and no rank, and options that do not fit stay in the chart. ' : ''}{encoding === 'resilience' ? 'Time-to-power and capex are in the tooltip and the table. ' : 'Resilience status is in the tooltip and the table. '}Points are P50 values from the full-year hourly model; P10–P90 error crosses arrive with the uncertainty slice.</p>
         </>
       ) : (
         <>

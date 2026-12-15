@@ -299,7 +299,7 @@ Photovoltaic panels on the data-hall roofs or on the ground. You give two areas 
 - **Roof area for PV.** Leave it empty and the tool uses its rule: 50 % of the roof not used by plant, at 5.5 m² per kWp. Enter an area and the tool uses that instead. An area larger than the free roof is flagged, not reduced.
 - **Ground area for PV.** 0 by default, so there is no ground solar. Enter an area and the tool adds "Roof + ground" options, with ground solar at 1.2 ha per MWp.
 
-Car-park canopies go in either area; there is no separate carport choice any more. Ground solar no longer fills the land left over after the layout, so its size never depends on the Site tab (Beta).
+Car-park canopies go in either area; there is no separate carport choice any more. Ground solar no longer fills the land left over after the layout, so its size never depends on the Site tab.
 
 Solar output follows the hourly solar profile (about 950 kWh per kWp a year in the United Kingdom profile).
 

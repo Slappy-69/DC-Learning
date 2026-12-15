@@ -43,7 +43,7 @@ The tool does not replace design. In particular it does not:
 - design the cooling plant: cooling is represented by a simple model of power use against outdoor temperature;
 - make permitting determinations: permitting flags are screening proxies based on EU thresholds;
 - replace a financial model: there is no tax, debt, inflation or revenue modelling beyond simple export income;
-- produce a site layout for planning: the Site tab (Beta) is a concept-stage proxy.
+- produce a site layout for planning: the Site tab is a concept-stage proxy.
 
 ## Who it is for
 

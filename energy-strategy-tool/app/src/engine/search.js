@@ -31,7 +31,7 @@ import { STAGE } from './runlog.js';
 
 export const SEARCH_SETTING_LABEL = 'a setting to be tuned';
 // The site fit of a size tried without a layout (the site-fit penalty off: site fit cannot change the ranking).
-export const SEARCH_NOT_LAID_OUT = 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off. The Site tab (Beta) lays the option out when it shows it.';
+export const SEARCH_NOT_LAID_OUT = 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off. The Site tab lays the option out when it shows it.';
 
 export function searchCount(inputs) {
   const n = Number(inputs && inputs.settings ? inputs.settings.searchCount : NaN);

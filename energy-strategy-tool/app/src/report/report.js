@@ -377,12 +377,15 @@ export function buildReport(run0, view = {}) {
       doc.list(items, { size: 9.5 });
     }
     const note = view.summaryNote && typeof view.summaryNote.text === 'string' ? view.summaryNote : null;
-    if (note && !note.siteBeta) {
+    // Since 2026-12-15 an edited note is printed whether or not the Site tab was on when it was written (the Site tab
+    // is out of Beta and on by default: leaving such notes out left out nearly every note). Its key is checked with
+    // the Site tab as it was when the note was written.
+    if (note) {
       doc.heading("Engineer's note (edited)", 2);
-      if (sm && note.key !== summaryKey(run, { siteBeta: false, usedTornado: sm.usedTornado, usedBreakevens: sm.usedBreakevens, usedMonteCarlo: sm.usedMonteCarlo })) doc.para(`Written for an earlier result (leader then: ${note.leaderName || 'not recorded'}); the figures in this report are for this run.`, { size: 8.5, color: FLAG });
+      if (sm && note.key !== summaryKey(run, { siteBeta: !!note.siteBeta, usedTornado: sm.usedTornado, usedBreakevens: sm.usedBreakevens, usedMonteCarlo: sm.usedMonteCarlo })) doc.para(`Written for an earlier result (leader then: ${note.leaderName || 'not recorded'}); the figures in this report are for this run.`, { size: 8.5, color: FLAG });
       for (const t of note.text.split(/\n+/)) P(t, { size: 9.5 });
       doc.para(`Edited ${String(note.editedAt || '').slice(0, 10)}.`, { size: 7.5, color: MUTED });
-    } else if (note && note.siteBeta) doc.para('An edited summary note exists, but it was written with the Site tab (Beta) on, so it is left out of this report.', { size: 7.5, color: MUTED });
+    }
   }
   doc.para(GUARDRAIL, { size: 7.5, color: MUTED, gap: 2 });
 
@@ -549,7 +552,7 @@ export function buildReport(run0, view = {}) {
     const sorted = fl.slice().sort((a, b) => rank(a.category) - rank(b.category) || (a.severity === b.severity ? 0 : a.severity === 'major' ? -1 : 1));
     if (sorted.length) doc.list(sorted.map((f) => `**${f.category || 'Other'} (${f.severity}).** ${flagHeadline(f, start)}.`), { size: 9.5 });
     if (sorted.length) doc.caption('Each flag in a line; the full wording, with its thresholds and caveats, is in Appendix F.', { gap: 6 });
-    P('**Land.** The Site tab (Beta) is not part of this report, so whether the plant and buildings fit the site is not checked here; land flags raised without the site plan are in the list above.', { size: 9.5 });
+    P('**Land.** The Site tab is not part of this report, so whether the plant and buildings fit the site is not checked here; land flags raised without the site plan are in the list above.', { size: 9.5 });
     // Realism rebuild (2026-11-11): the plan check, the leader's conditions and standard consents, and the country's rules.
     if (isRealismOption(lead)) {
       if (run.planCheck) {
@@ -657,7 +660,7 @@ export function buildReport(run0, view = {}) {
     `**Concept stage.** ${GUARDRAIL}`,
     `**Defaults.** ${plural(defs.length, 'input')} of this run use the tool's default (Appendix B). The registry holds ${allRecs.length} records: ${unverified} are "${LABEL}" and ${sourced} "${LABEL_SOURCED}". None is presented as verified.`,
     ws ? `**Weather.** ${ws.text}.` : `**Weather.** A synthetic hourly year from the ${country ? country.name : 'country'} profile, not measured weather; the hourly PUE, the design day and solar output follow it.`,
-    '**Site.** The Site tab (Beta) is not part of this report: the layout, land take and site fit of each option are not checked here.',
+    '**Site.** The Site tab is not part of this report: the layout, land take and site fit of each option are not checked here.',
   ];
   if (sm && sm.notBuilt && sm.notBuilt.length) limits.push(`**Not modelled yet.** ${sm.notBuilt.join('; ')}.`);
   if (sm && sm.notRun && sm.notRun.length) limits.push(`**Not run for this report.** ${sm.notRun.join('; ')}.`);
@@ -668,7 +671,7 @@ export function buildReport(run0, view = {}) {
   // ---------------- Appendix A · Inputs ----------------
   H1(REPORT_SECTIONS[9], true);
   const applies = rows.filter((r) => r.path === 'weather' || inputApplies(r.path, I));
-  doc.para(`The ${applies.length} inputs that apply to this run, with their values and whether you entered them or the tool used its default (and the default's basis). Inputs that do not apply (for example the AI load settings with a daily load shape) and the program's own settings are left out; the study file (Save study) keeps every input. Site geometry belongs to the Site tab (Beta) and is not listed.`, { size: 8.5 });
+  doc.para(`The ${applies.length} inputs that apply to this run, with their values and whether you entered them or the tool used its default (and the default's basis). Inputs that do not apply (for example the AI load settings with a daily load shape) and the program's own settings are left out; the study file (Save study) keeps every input. Site geometry belongs to the Site tab and is not listed.`, { size: 8.5 });
   for (const [, title] of SECTIONS) {
     const rs = applies.filter((r) => r.section === title);
     if (!rs.length) continue;
@@ -772,7 +775,7 @@ export function buildReport(run0, view = {}) {
 
   // ---------------- Appendix F · Flags ----------------
   H1(REPORT_SECTIONS[14], true);
-  doc.para(`Every flag on the leader, and the major and minor flags of the other four top strategies, in the full wording of the tool. ${rankingRuleText(run)} Site-fit flags (Site tab, Beta) are not listed.`, { size: 8.5 });
+  doc.para(`Every flag on the leader, and the major and minor flags of the other four top strategies, in the full wording of the tool. ${rankingRuleText(run)} Site-fit flags (Site tab) are not listed.`, { size: 8.5 });
   for (const c of tc5.cards) {
     const fl = c.o.flags.filter((f) => !isSiteFlag(f) && (c.o === lead || f.severity !== 'info'));
     doc.heading(`#${c.o.rank} ${c.o.name}`, 3);

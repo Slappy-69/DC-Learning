@@ -29,7 +29,7 @@ export default function ParetoTable({ model, page = 0, pageSize = 50, onOpen, op
           <th scope="col" className="num">{model.yAxis.label} ({curUnit(model.yAxis.unit)})</th>
           <th scope="col" className="num">Time-to-power (months late)</th>
           <th scope="col" className="num">Capex</th>
-          {model.showSiteFit !== false ? <th scope="col">Site fit (Beta)</th> : null}
+          {model.showSiteFit !== false ? <th scope="col">Site fit</th> : null}
           <th scope="col">Resilience</th>
           <th scope="col">Dominance (4 axes and resilience)</th>
           <th scope="col">On 2-axis frontier</th>
