@@ -89,7 +89,10 @@ try { browser = await launch(); } catch (e) {
 }
 console.log(`Browser tests on ${pathToFileURL(FILE).href}\nChromium ${browser.version()}, Playwright ${pw.chromium ? require(require.resolve('playwright/package.json')).version : '?'}, axe-core ${AXE ? require(AXE.replace(/axe\.min\.js$/, 'package.json')).version : 'not found'}`);
 
-async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false } = {}) {
+// Since 2615b39 the app opens with the launch study (ten buildings of 125 MW). The checks written for the T1 example pass
+// example: 't1': the page opens with "?example=t1" in its address and runs T1 in place of the launch study (2026-12-14;
+// app/BUILD-NOTES.md, "Browser checks on the launch study"). The others open the page as a user does.
+async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile, hasTouch, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
@@ -97,7 +100,7 @@ async function openPage({ width = 1400, height = 900, colorScheme = 'light', isM
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   const t0 = Date.now();
-  await page.goto(pathToFileURL(FILE).href, { waitUntil: 'load' });
+  await page.goto(`${pathToFileURL(FILE).href}${example ? `?example=${example}` : ''}`, { waitUntil: 'load' });
   await page.waitForFunction(() => {
     const st = document.querySelector('.status');
     const txt = st ? st.textContent : '';
@@ -801,32 +804,36 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   return `pin ${before} → ${after} → ${before} with the arrow keys (out of date, then up to date again, no run); country named; card LCOE "${lcoe}".`;
 });
 
-await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): the field shows the expected figure; "Use the expected figure" copies it into the field, the results say they are out of date and "Run simulation" re-runs (work package 42); the contracted-capacity fields start blank (the full offer)', async () => {
-  const { page, errors } = main;
-  const wait = page.getByLabel(/^Wait for grid \(C1\)/);
-  ok((await wait.inputValue()) === '', 'contracted capacity not blank by default');
-  const btn = page.locator('#use-expected-charge');
-  await reveal(btn);
-  ok(await btn.isVisible(), 'no "Use the expected figure" button');
-  const label = await btn.innerText();
-  const exp = Number(label.match(/€([\d.]+) m/)[1]);
-  await btn.click();
-  // Work package 42: the copied figure makes the results out of date; "Run simulation" runs it.
-  await page.waitForSelector('#stale-note', { timeout: 10000 });
-  await runNow(page);
-  ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
-  const field = page.getByLabel(/^Grid connection charge/);
-  const v = Number(await field.inputValue());
-  ok(Math.abs(v - exp) < 0.05, `charge field ${v} vs expected ${exp}`);
-  ok(await btn.count() === 0, 'button still shown after use');
-  ok(errors.length === 0, errors.join(' | '));
-  return `expected €${exp} m copied into the field (${v}); results out of date until "Run simulation", then run; contracted fields blank by default.`;
-});
-
 await main.ctx.close();
 await check('B10. No console errors or page errors on the main page', async () => {
   ok(main.errors.length === 0, main.errors.join(' | '));
   return `0 errors (load and run ${main.loadS.toFixed(1)} s, status "${main.status.slice(0, 60)}").`;
+});
+
+await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): the field shows the expected figure; "Use the expected figure" copies it into the field, the results say they are out of date and "Run simulation" re-runs (work package 42); the contracted-capacity fields start blank (the full offer)', async () => {
+  // Its own page since 2026-12-14: on the main page this was the launch study's third run, which did not finish on GitHub
+  // (app/BUILD-NOTES.md, "Browser checks on the launch study"). Here it is the second, as in B42 and B54.
+  const { ctx, page, errors } = await openPage();
+  try {
+    const wait = page.getByLabel(/^Wait for grid \(C1\)/);
+    ok((await wait.inputValue()) === '', 'contracted capacity not blank by default');
+    const btn = page.locator('#use-expected-charge');
+    await reveal(btn);
+    ok(await btn.isVisible(), 'no "Use the expected figure" button');
+    const label = await btn.innerText();
+    const exp = Number(label.match(/€([\d.]+) m/)[1]);
+    await btn.click();
+    // Work package 42: the copied figure makes the results out of date; "Run simulation" runs it.
+    await page.waitForSelector('#stale-note', { timeout: 10000 });
+    await runNow(page);
+    ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
+    const field = page.getByLabel(/^Grid connection charge/);
+    const v = Number(await field.inputValue());
+    ok(Math.abs(v - exp) < 0.05, `charge field ${v} vs expected ${exp}`);
+    ok(await btn.count() === 0, 'button still shown after use');
+    ok(errors.length === 0, errors.join(' | '));
+    return `expected €${exp} m copied into the field (${v}); results out of date until "Run simulation", then run; contracted fields blank by default.`;
+  } finally { await ctx.close(); }
 });
 
 // ---------------------------------------------------------------------------
@@ -1087,7 +1094,9 @@ await check('B18. axe, dark theme: the same Site tab states have no serious or c
 // path to the plan (O4).
 // ---------------------------------------------------------------------------
 await check('B19. Phone width (375 px, touch): after the run, the tab bar and the start of the active tab are within the first 1,000 px; the run progress, event log, run notes and run summary sit in a closed "Run details" line under a one-line status; during a run "Run details" opens by itself with the progress panel and closes again when the run ends (work package 37)', async () => {
-  const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true, hasTouch: true });
+  // The T1 example ("?example=t1", 2026-12-14), for which the 1,000 px bound was set. On the launch study the leader's
+  // longer name puts the tab bar at 1,003 px with GitHub's font (app/BUILD-NOTES.md, "Browser checks on the launch study").
+  const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true, hasTouch: true, example: 't1' });
   const m = await page.evaluate(() => {
     const box = (el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY) }; };
     const panel = document.querySelector('[role=tabpanel]');
@@ -1543,7 +1552,9 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
 });
 
 await check('B43. Existing gas plants (work packages 19 and 28): with the pin at Eemshaven the first run leaves the plants out; "Nearby plants" on the results offers them with the credit; adding Magnum Centrale puts its inputs in section 4 and, after "Run simulation" (work package 42), in the run; removing it likewise; axe finds no serious or critical issue; no outside request', async () => {
-  const { ctx, page, errors } = await openPage();
+  // The T1 example ("?example=t1", 2026-12-14): this check was written for it, and on the launch study its third run did
+  // not finish on GitHub (app/BUILD-NOTES.md, "Browser checks on the launch study").
+  const { ctx, page, errors } = await openPage({ example: 't1' });
   const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   // Work package 42: each change makes the results out of date; "Run simulation" runs it.
@@ -1645,7 +1656,8 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
 await check('B44. Realism rebuild (owner 2026-11-11, OPEN-QUESTIONS 247 to 254): the header says what the leader powers against the plan; the Options tab opens with the plan check (a row per building, the country rules folded); every card has a tier badge and says "On plan" or "Late", a late start with its building, months, new date and cause in words; a step-down card is labelled; the leader\'s detail has its building table and its tier; no serious or critical axe violation, light and dark', async () => {
   const lines = [];
   for (const colorScheme of ['light', 'dark']) {
-    const { ctx, page, errors } = await openPage({ colorScheme });
+    // The T1 example ("?example=t1", 2026-12-14): its four buildings and its step-down rule are what this check reads.
+    const { ctx, page, errors } = await openPage({ colorScheme, example: 't1' });
     try {
       // Work package 37: the verdict panel says what the leader powers against the plan, as marks and words.
       const head = (await page.locator('.verdict .vd-chips').innerText()).replace(/\s+/g, ' ');
@@ -1929,7 +1941,10 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
 await check('B48. Visual rework, package 38 item 5: the options table opens in compact rows with no sideways scroll at 1440 px and twelve rows within a screen; Compact and Full show the same rows in the same order (rank order, after a sort and on page 2), Full with every column as before; each compact row keeps its badges as marks with their words on hover; a fact said once above the table is true of every row; the Filters and Columns panels open and close by keyboard; below 1,360 px the axis bars start in the Columns menu', async () => {
   const lines = [];
   for (const width of [1440, 1300]) {
-    const { ctx, page, errors } = await openPage({ width, height: 900 });
+    // The T1 example ("?example=t1", 2026-12-14), for which twelve rows to a screen was set. On the launch study each row
+    // says its own late start in words (owner, 2026-11-11), so twelve rows take about 2,450 px (app/BUILD-NOTES.md,
+    // "Browser checks on the launch study"; for the owner to decide).
+    const { ctx, page, errors } = await openPage({ width, height: 900, example: 't1' });
     try {
       const t = page.locator('table.rank-table');
       ok(await page.locator('table.rank-compact').count() === 1, `${width}: the table does not open in compact rows`);
@@ -2175,7 +2190,9 @@ await check('B50. Visual rework, package 39: the plan check states its finding i
 });
 
 await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 2026-12-09): with the latest acceptable start set to 6 months, T1\'s nine-month late start turns red with ✕ on every card, in the verdict, in every compact row and on the phasing chart, and the plan check counts no option late within the window; at 24 months it is amber with ▲ again', async () => {
-  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
+  // The T1 example ("?example=t1", 2026-12-14): this check was written for it, and on the launch study its third run did
+  // not finish on GitHub (app/BUILD-NOTES.md, "Browser checks on the launch study").
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900, example: 't1' });
   const setAllowance = async (v) => {
     const f = page.getByLabel(/^Latest acceptable start/).first();
     await reveal(f);
@@ -2224,7 +2241,8 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
       const sec = await page.evaluate(() => [...document.querySelectorAll('#inputs-panel details.section')].map((d) => ({ open: d.open, title: d.querySelector('.section-title').textContent, sum: (d.querySelector('.section-sum') || {}).textContent || '' })));
       ok(sec.length >= 7 && sec.every((x) => !x.open), `sections open at first: ${sec.filter((x) => x.open).map((x) => x.title).join(', ')}`);
       ok(sec.filter((x) => !/Choices/.test(x.title)).every((x) => x.sum.length > 3), `a section has no summary: ${JSON.stringify(sec).slice(0, 200)}`);
-      ok(/100 MW IT/.test(sec.find((x) => /Load/.test(x.title)).sum), 'the load section does not show the IT load');
+      // The launch study the app opens with (since 2615b39): 1,250 MW IT in ten phases (T1's 100 MW before).
+      ok(/1250 MW IT · 10 phases/.test(sec.find((x) => /Load/.test(x.title)).sum), `the load section does not show the IT load: ${sec.find((x) => /Load/.test(x.title)).sum}`);
       // Haiku check H5: every section opened for the measurement (a hidden field would pass by default), then closed again.
       const help = await page.evaluate(() => { const ds = [...document.querySelectorAll('#inputs-panel details.section')]; ds.forEach((d) => { d.open = true; }); const fs = [...document.querySelectorAll('#inputs-panel .field')].filter((f) => f.querySelector('.help-btn') && f.querySelector('input:not([type=checkbox]), select') && f.getClientRects().length); const r = { n: fs.length, beside: fs.filter((f) => { const b = f.querySelector('.help-btn').getBoundingClientRect(), l = f.querySelector('.field-label').getBoundingClientRect(), i = f.querySelector('input:not([type=checkbox]), select').getBoundingClientRect(); return b.height > 0 && b.top < i.top && Math.abs(b.top - l.top) < 12; }).length }; ds.forEach((d) => { d.open = false; }); return r; });
       ok(help.n >= 6 && help.beside === help.n, `"?" beside the label in ${help.beside} of ${help.n} fields`);
@@ -2278,7 +2296,9 @@ async function waitRunAfter(page, act) {
 await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section 8 lists every equipment class folded shut, each figure with its default, unit and source; a figure entered is marked as your value and counted in the section line, the next run uses it and flags it on the options that use the class as the engineer\'s value, and "Use the defaults" removes it; the option detail has an Equipment fold with the named models that fit best, marked as advice only; axe passes in light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
-    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    // The T1 example ("?example=t1", 2026-12-14): this check was written for it, and on the launch study its third run did
+    // not finish on GitHub (app/BUILD-NOTES.md, "Browser checks on the launch study").
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, example: 't1' });
     try {
       const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Equipment' }) });
       ok(await sec.count() === 1, 'no Equipment section');

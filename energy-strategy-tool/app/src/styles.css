@@ -1074,7 +1074,10 @@ details.map-card[open] > summary::before { content: "▾"; }
   .vd-score-v { font-size: 18px; }
   .vd-name { grid-column: 1 / -1; grid-row: 2; font-size: 17px; margin-top: 2px; }
   .vd-variant { grid-column: 1 / -1; grid-row: 3; }
-  .vd-chips { margin: 8px 0; }
+  /* The status chips set tighter (2026-12-14): with the Site tab on by default the verdict has a sixth chip, which put
+     T1's first content at 1,021 px with GitHub's font (987 px with this). */
+  .vd-chips { margin: 6px 0; gap: 2px 6px; }
+  .vd-chips .badge { line-height: 1.25; padding: 1px 7px; }
   .vd-figs { gap: 6px 12px; margin-bottom: 6px; }
   .vd-fig { border: 0; border-radius: 0; padding: 0; }
   .vd-fig dd { font-size: 17px; }
@@ -1198,7 +1201,9 @@ details.rl-how > summary { cursor: pointer; font-size: 12px; color: var(--accent
 .rl-allrows-h .mk { margin-right: 4px; }
 .rl-allrows-why { color: var(--ink-2); font-size: 12px; }
 .rank-compact { font-size: var(--fs-table); }
-.rank-compact th, .rank-compact td { padding: 5px 5px; vertical-align: middle; }
+/* 4 px at the sides (5 before 2026-12-14): with the Site tab on by default the compact rows have a Site fit column; T1's
+   twelve rows take 873 px with GitHub's font (891 px with 5 px; bound 900; browser check B48). */
+.rank-compact th, .rank-compact td { padding: 5px 4px; vertical-align: middle; }
 .rank-compact thead th { white-space: normal; vertical-align: bottom; font-size: 12px; line-height: 1.25; }
 .rank-compact .sort-btn { text-align: inherit; }
 .rank-compact td.num { white-space: nowrap; }

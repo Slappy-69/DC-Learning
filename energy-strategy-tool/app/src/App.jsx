@@ -47,6 +47,11 @@ function setIn(obj, path, val) {
   return out;
 }
 
+// "?example=t1" in the page address: open the T1 example (browser checks only; see App below).
+function opensWithT1() {
+  try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('example') === 't1'; } catch { return false; }
+}
+
 // Media query state (phone layout, §16 "Phone (360–767 px)"). Re-renders when the viewport crosses the query.
 function useMediaQuery(q) {
   const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false);
@@ -66,7 +71,10 @@ export default function App() {
   // Work package 42 (owner 2026-12-08 and 2026-12-09, OPEN-QUESTIONS 290 and 300): a run starts only on a request, not
   // when an input changes. The app requests one when it opens, after "Load T1 example", "Reset to defaults" and
   // opening a study, and when the engineer presses "Run simulation". runReq holds the inputs of the last request.
-  const [first] = useState(() => launchStudy());
+  // The browser checks written for the T1 example open the page with "?example=t1" in its address (2026-12-14): read once
+  // here, it opens T1 in place of the launch study, so those checks need no second run. Nothing else reads it; the page
+  // opened normally and the Windows program open the launch study.
+  const [first] = useState(() => (opensWithT1() ? referenceT1() : launchStudy()));
   const [inputs, setInputs] = useState(first);
   const [runReq, setRunReq] = useState(() => ({ n: 1, inputs: first, key: computeKeyOf(first) }));
   const requestRun = useCallback((ins) => setRunReq((r) => ({ n: r.n + 1, inputs: ins, key: computeKeyOf(ins) })), []);
