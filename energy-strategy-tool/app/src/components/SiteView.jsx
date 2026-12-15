@@ -4,6 +4,7 @@ import SiteFitPanel, { FitBadge } from './site/SiteFitPanel.jsx';
 import SiteEditor, { TypedCoords } from './site/SiteEditor.jsx';
 import BlocksTable from './site/BlocksTable.jsx';
 import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
+import Site3DPanel from './site/Site3DPanel.jsx';
 import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
 import { cleanSitePicture, scaleByTwoPoints, widenExtent } from '../engine/sitepicture.js';
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
@@ -17,8 +18,9 @@ import { listedOptions } from '../engine/detail.js';
 // Work package 43 (OPEN-QUESTIONS 291 to 297): five views; a sixth, "Buildings on the site" (the designed campus on
 // the real site plan; owner, 2026-12-14; OPEN-QUESTIONS 307), sits after "Campus layout". "Campus layout" (the first, as before) and the building
 // designer's four (the building in 3D and plan, the area schedule, the plant and checks, the comparison with today's
-// tool), for space planning only: the designer changes no result and needs no run.
-const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS];
+// tool), for space planning only: the designer changes no result and needs no run. A seventh, "Site in 3D" (owner,
+// 2026-12-15; OPEN-QUESTIONS 317): the designed campus and the power plant of the option shown, after "Buildings on the site".
+const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS.filter(([k]) => k === 'onsite'), ['site3d', 'Site in 3D'], ...DESIGN_VIEWS.filter(([k]) => k !== 'onsite')];
 
 function ViewNav({ view, setView }) {
   return (
@@ -245,6 +247,16 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
   const planMode = edit ? (edit.shape === 'point' ? 'place' : 'draw') : 'view';
   const planEdit = { mode: planMode, draft, onAddPoint, onFinish, onCancel: () => endEdit('Drawing cancelled.'), onUndo: () => setDraft((d) => d.slice(0, -1)), editing: !!edit };
 
+  if (view === 'site3d') {
+    return (
+      <section className="site" aria-labelledby="site-h">
+        <div className="site-head"><h2 id="site-h">Site in 3D</h2></div>
+        <ViewNav view={view} setView={setView} />
+        <p className="small bd-intro">The buildings of the building design and the power plant of one option, on the site. Space planning only: it changes no cost, score, rank or PDF page.</p>
+        <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} />
+      </section>
+    );
+  }
   if (view !== 'campus') {
     return (
       <section className="site" aria-labelledby="site-h">

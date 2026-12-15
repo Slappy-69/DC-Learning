@@ -108,6 +108,7 @@ import { equipmentTests } from './equipment-tests.mjs';
 import { runRequestTests } from './run-request-tests.mjs';
 import { buildingTests } from './building-tests.mjs';
 import { sitePictureTests } from './sitepicture-tests.mjs';
+import { site3dTests } from './site3d-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
@@ -1360,6 +1361,8 @@ await runRequestTests(test, siteRuns);
 // 104 to 109. The building block ported from the owner's artifact; not wired into the run (tests/building-tests.mjs).
 await buildingTests(test);
 await sitePictureTests(test);
+// 118 and 119. The whole site in 3D (site3d-tests.mjs).
+await site3dTests(test, siteRuns);
 // 111. The program version 1.0 (version-tests.mjs).
 await versionTests(test);
 // 112 to 115. The sizing search (work package 44) (search-tests.mjs).

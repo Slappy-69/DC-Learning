@@ -67,7 +67,8 @@ export const BUILDING_INPUTS = Object.freeze([
   { group: 'Building', key: 'storeys', label: 'Storeys', unit: '', step: 1, min: 1, max: 8, integer: true },
   { group: 'Building', key: 'f2f', label: 'Floor-to-floor height', unit: 'm', step: 0.5, min: 4, max: 15 },
   { group: 'Building', key: 'roofAllow', label: 'Roof plant and screens above the parapet', unit: 'm', step: 0.5, min: 0, max: 15 },
-  { group: 'Building', key: 'depth', label: 'Building depth (the length follows)', unit: 'm', step: 1, min: 20, max: 150 },
+  { group: 'Building', key: 'depth', label: 'Depth for each row of halls (the length follows)', unit: 'm', step: 1, min: 20, max: 150 },
+  { group: 'Building', key: 'hallsWide', label: 'Data halls across the building', options: opt([['2', 'Two, either side of a central gallery'], ['1', 'One']]) },
   { group: 'Building', key: 'shSup', label: 'Offices, entrance, welfare, loading', unit: '% of floor', step: 0.5, min: 0, max: 40 },
   { group: 'Building', key: 'shEl', label: 'Electrical share of the rest of the grey space', unit: '%', step: 1, min: 0, max: 100 },
   { group: 'Standby power', key: 'facFactor', label: 'Peak facility load ÷ IT load (peak PUE)', unit: '', step: 0.01, min: 1, max: 2.5 },
@@ -120,11 +121,13 @@ export const BUILDING_INPUTS = Object.freeze([
 ].map((p) => Object.freeze(p)));
 
 // The two presets, as the artifact defines them, plus the owner's road round each building (2026-12-14, OPEN-QUESTIONS
-// 308: bldgRoad 7.5 m and bldgClear 3 m, which the artifact does not have; with both at 0 the figures are the artifact's).
+// 308: bldgRoad 7.5 m and bldgClear 3 m) and the owner's two halls across each building (2026-12-15, OPEN-QUESTIONS 323:
+// hallsWide), which the artifact does not have; with the road and strip at 0 and one hall across, the figures are the
+// artifact's.
 export const BUILDING_PRESETS = Object.freeze({
   cloud: Object.freeze({
     name: 'Cloud, air-cooled',
-    itMW: 30, hallMW: 4, density: 3.0, grossUp: 2.2, storeys: 2, f2f: 8.5, roofAllow: 5, depth: 65, shSup: 9, shEl: 55,
+    itMW: 30, hallMW: 4, density: 3.0, grossUp: 2.2, storeys: 2, f2f: 8.5, roofAllow: 5, depth: 65, hallsWide: '2', shSup: 9, shEl: 55,
     facFactor: 1.5, genMWe: 2.8, redundancy: 'P10', yardMode: 'auto', stackLevels: 1, pitch: 5, yardD: 21, trafo: 'yard', stackAbove: 4, stackMin: 18,
     autonomy: 48, bellyH: 48, fuelRate: 265, fuelArea: 1.0, tankerBay: 300, genL: 14, genH: 4.2, gantryH: 6,
     hrLoc: 'roof', coolRatio: 1.3, hrMW: 1.6, hrL: 14.4, hrW: 2.9, hrH: 2.6, hrSide: 2.5, hrEnd: 1.5, hrSpare: 0, roofUse: 70,
@@ -133,7 +136,7 @@ export const BUILDING_PRESETS = Object.freeze({
   }),
   ai: Object.freeze({
     name: 'AI, liquid-cooled',
-    itMW: 60, hallMW: 10, density: 10, grossUp: 3.5, storeys: 2, f2f: 8.5, roofAllow: 5, depth: 65, shSup: 9, shEl: 60,
+    itMW: 60, hallMW: 10, density: 10, grossUp: 3.5, storeys: 2, f2f: 8.5, roofAllow: 5, depth: 65, hallsWide: '2', shSup: 9, shEl: 60,
     facFactor: 1.3, genMWe: 2.8, redundancy: 'P10', yardMode: 'auto', stackLevels: 1, pitch: 5, yardD: 21, trafo: 'yard', stackAbove: 4, stackMin: 18,
     autonomy: 48, bellyH: 48, fuelRate: 265, fuelArea: 1.0, tankerBay: 300, genL: 14, genH: 4.2, gantryH: 6,
     hrLoc: 'roof', coolRatio: 1.3, hrMW: 1.0, hrL: 12.2, hrW: 2.45, hrH: 2.9, hrSide: 2.5, hrEnd: 1.5, hrSpare: 0, roofUse: 70,
@@ -153,6 +156,7 @@ const SOURCES = {
   f2f: ['S', '8.5 m (7 to 10): RICS 8 to 9 m clear; Herbata 18 m over two storeys; Premier Park 30 m over three with roof plant.', LINK.rics],
   roofAllow: ['S', '5 m (3 to 6): Segro Iver 5.5 m, East Havering 5 m, Wexham Road 3 m.'],
   depth: ['S', '65 m (55 to 90): Aungierstown hall block 292.2 × 65.2 m; Herbata about 67 m. It replaces the plan ratio; the length follows from the floor area.', LINK.aung],
+  hallsWide: ['J', 'Two data halls side by side across the building, with the mechanical gallery between them and an electrical gallery on each long face (the owner\'s rule, 15 December 2026, OPEN-QUESTIONS 323). Each row of halls takes the depth above, so the building is twice as deep and half as long. A building with only one hall on each floor keeps one across. Not in the artifact.'],
   shSup: ['S', '9 % of floor as a 15 to 17 m strip at one short end: Herbata 9.2 % (90 × 15 m).', LINK.herb],
   shEl: ['J', 'No source splits electrical and mechanical space in cloud buildings.'],
   facFactor: ['J', 'Peak PUE for sizing generators: 1.5, as the tool uses. Installed standby in published schemes is 1.2 to 2.0 MWe per MW IT.'],
@@ -372,11 +376,13 @@ const SPARES = { P10: (n) => Math.ceil(n / 10), N1: () => 1, N2: () => 2, DR: (n
 // north across the depth (y); the first generator yard is on the north face, the second on the south face.
 export function computeBlock(P) {
   // Building: white space from the density, gross floor from the gross-up, footprint per storey; the depth is fixed
-  // and the length follows.
-  const D = P.depth, ws = P.itMW * 1000 / P.density, gia = ws * P.grossUp, fp = gia / P.storeys, Lb = fp / D;
+  // and the length follows. Two halls across (hallsWide, the owner's rule, OPEN-QUESTIONS 323): two rows of halls, each
+  // with the depth entered, so twice as deep and half as long; a building with one hall on each floor keeps one across.
+  const perFloor = P.itMW / P.storeys, wide = Number(P.hallsWide) === 2 && Math.round(perFloor / P.hallMW) > 1 ? 2 : 1;
+  const D = P.depth * wide, ws = P.itMW * 1000 / P.density, gia = ws * P.grossUp, fp = gia / P.storeys, Lb = fp / D;
   const fWS = 1 / P.grossUp, fSu = P.shSup / 100, grey = Math.max(0, 1 - fWS - fSu), fEl = grey * P.shEl / 100, fMe = grey - fEl;
   const s = fSu * Lb, Lh = Lb - s, h = fWS * fp / Lh, e = fEl * fp / Lh, m = fMe * fp / Lh;
-  const perFloor = P.itMW / P.storeys, k = Math.max(1, Math.round(perFloor / P.hallMW)), hallMWa = perFloor / k, halls = k * P.storeys, Hb = P.storeys * P.f2f;
+  const perRow = Math.max(1, Math.round(perFloor / P.hallMW / wide)), k = perRow * wide, hallMWa = perFloor / k, halls = k * P.storeys, Hb = P.storeys * P.f2f;
 
   // Standby generators: peak facility load over the set rating, plus spares.
   const runMW = P.itMW * P.facFactor, Nreq = Math.ceil(runMW / P.genMWe - 1e-9);
@@ -399,11 +405,15 @@ export function computeBlock(P) {
 
   // Cross-section, south to north. One yard: mechanical, halls, electrical, yard to the north.
   // Two yards: electrical (south), mechanical, halls, electrical (north).
+  // Two halls across: electrical (south), halls, mechanical in the middle, halls, electrical (north), with one or two yards.
   let y = -D / 2;
-  const band = {};
-  if (two) { band.elB = [y, y + e / 2]; y += e / 2; band.mech = [y, y + m]; y += m; band.hall = [y, y + h]; y += h; band.elA = [y, D / 2]; }
+  const band = {}, list = [];
+  const take = (kind, w) => { if (w > 0) list.push({ kind, y0: y, y1: y + w }); y += w; return [y - w, y]; };
+  if (wide === 2) { band.elB = take('electrical', e / 2); take('halls', h / 2); band.mech = take('mechanical', m); take('halls', h / 2); band.elA = take('electrical', D / 2 - y); band.hall = [0, h]; }
+  else if (two) { band.elB = [y, y + e / 2]; y += e / 2; band.mech = [y, y + m]; y += m; band.hall = [y, y + h]; y += h; band.elA = [y, D / 2]; }
   else { band.mech = [y, y + m]; y += m; band.hall = [y, y + h]; y += h; band.elA = [y, D / 2]; }
   const width = (b) => (b ? b[1] - b[0] : 0);
+  if (wide === 1) for (const [kind, b] of [['electrical', band.elB], ['mechanical', band.mech], ['halls', band.hall], ['electrical', band.elA]]) if (width(b) > 0) list.push({ kind, y0: b[0], y1: b[1] });
 
   const stackH = Math.max(P.stackMin, Hb + P.stackAbove);
 
@@ -445,8 +455,9 @@ export function computeBlock(P) {
       shares: { whiteSpace: fWS, electrical: fEl, mechanical: fMe, support: fSu },
       supportStripM: s,
       crossSection: { mechanicalM: width(band.mech), hallsM: width(band.hall), electricalNorthM: width(band.elA), electricalSouthM: width(band.elB) },
+      bands: list, // the cross-section from south to north, in metres from the middle of the building
     },
-    halls: { perFloor: k, count: halls, hallMW: hallMWa, whiteSpaceEachM2: ws / halls },
+    halls: { perFloor: k, across: wide, perRow, count: halls, hallMW: hallMWa, whiteSpaceEachM2: ws / halls },
     generators: {
       peakMW: runMW, needed: Nreq, spare: red, sets: Ng, levels: Lv, setMWe: P.genMWe,
       installedMWe: Ng * P.genMWe, mwePerMWIT: Ng * P.genMWe / P.itMW,
@@ -541,6 +552,7 @@ export function buildingChecks(P, block, campus, preset) {
   const hrg = air ? [3, 9] : [7, 60], hallWord = air ? 'cloud' : 'AI';
   if (n.halls.hallMW >= hrg[0] - 1e-9 && n.halls.hallMW <= hrg[1] + 1e-9) add('ok', n.halls.count + ' halls of ' + f1(n.halls.hallMW) + ' MW, inside the ' + hrg[0] + ' to ' + hrg[1] + ' MW range for ' + hallWord + ' halls.');
   else add('caution', n.halls.count + ' halls of ' + f1(n.halls.hallMW) + ' MW, outside the ' + hrg[0] + ' to ' + hrg[1] + ' MW range for ' + hallWord + ' halls.');
+  if (n.halls.across === 2) add('note', 'Two data halls across, ' + n.halls.perRow + ' along: the building is ' + f0(n.building.depthM) + ' m deep and ' + f0(n.building.lengthM) + ' m long. The published halls behind the depth are 55 to 90 m deep.');
   const rows = Math.max(g.north.rows, g.south.rows), faceUse = g.north.usedM / n.building.lengthM * 100;
   if (rows > 1) add('caution', 'The sets need ' + rows + ' rows in a yard. Stack them (generator levels) or use both faces.');
   else add(g.twoYards ? 'note' : 'ok', (g.twoYards ? 'Two yards: ' : 'One yard: ') + g.sets + ' sets use ' + f0(faceUse) + ' % of the ' + f0(n.building.lengthM) + ' m face' + (g.twoYards ? ' on each side.' : '.') + (g.ancillaryInYard ? ' Sprinklers and the tanker stand fit in the spare length.' : ' Sprinklers and the tanker stand go to the west end.'));
@@ -578,7 +590,7 @@ export function blockSchedule(P, block) {
   const parts = [row('footprint', 'Building footprint, ' + f0(b.lengthM) + ' × ' + f0(b.depthM) + ' m', b.footprintM2, tot)];
   const rd = n.block.road;
   if (rd && rd.ringM2 > 0) parts.push(row('road', 'Road round the building, ' + f1(rd.widthM) + ' m wide, ' + f1(rd.clearM) + ' m clear of each face', rd.ringM2, tot));
-  parts.push(row('yards', 'Generator yard' + (g.twoYards ? 's, both long faces' : ', one long face') + ', ' + f0(P.yardD) + ' m deep', g.yardAreaM2, tot));
+  parts.push(row('yards', 'Generator yard' + (b.lengthM < b.depthM ? (g.twoYards ? 's, north and south faces' : ', north face') : g.twoYards ? 's, both long faces' : ', one long face') + ', ' + f0(P.yardD) + ' m deep', g.yardAreaM2, tot));
   if (n.heatRejection.groundAreaM2 > 0) parts.push(row('heatRejection', 'Heat rejection on the ground', n.heatRejection.groundAreaM2, tot));
   if (n.parking.areaM2 > 0) parts.push(row('parking', 'Parking, ' + n.parking.spaces + ' spaces', n.parking.areaM2, tot));
   if (g.ancillaryOutsideM2 > 0) parts.push(row('ancillaries', 'Sprinklers and tanker stand outside the yard', g.ancillaryOutsideM2, tot));
@@ -586,7 +598,7 @@ export function blockSchedule(P, block) {
   if (n.block.cornersM2 > 1) parts.push(row('corners', 'Corners beside the yards', n.block.cornersM2, tot));
   const gia = b.grossFloorM2;
   const inside = [
-    row('whiteSpace', 'White space, ' + n.halls.count + ' halls', b.whiteSpaceM2, gia),
+    row('whiteSpace', 'White space, ' + n.halls.count + ' halls' + (n.halls.across === 2 ? ', two across' : ''), b.whiteSpaceM2, gia),
     row('electrical', 'Electrical gallery: UPS, batteries, LV boards', gia * b.shares.electrical, gia),
     row('mechanical', 'Mechanical gallery: ' + (P.density < 6 ? 'fan walls or CRAH units' : 'CDUs and pumps'), gia * b.shares.mechanical, gia),
     row('support', 'Offices, entrance, welfare, loading', gia * b.shares.support, gia),

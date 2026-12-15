@@ -430,7 +430,7 @@ The common points, rule and tests are under package 37.
   - **Not blocks** (the owner: "I don't just want blobs together"; "It needs to look like something that actually would get built"): every part is drawn with its real arrangement, not as plain rectangles side by side.
   - **Later steps, not yet agreed:** sourced rules for road widths, fire gaps and setbacks across the campus; tracing the boundary from a map in place of by hand.
 - **What else:** to be agreed with the owner.
-- **Progress:** draft only.
+- **Progress:** draft only. The research is done (2026-12-15; `docs/research/site-layout-plant-2026-12-follow-up.md`), and item 3, plant drawn as it would be built, is built in package 49. Open questions: OPEN-QUESTIONS 319 to 322.
 
 ### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on its own branch, `feature/no-route-costs`; not merged)
 
@@ -451,6 +451,18 @@ The common points, rule and tests are under package 37.
   5. Old branches tidied on GitHub (the owner deletes; a session cannot).
 - **Also open, small:** at phone width the launch study's first content starts at 1,009 px (browser check B19 measures T1 only).
 - **Progress:** not started.
+
+### 49. The whole site in 3D, with the research behind it (added 2026-12-15; built on its own branch, `feature/site-3d-model`; not merged)
+
+- **Source:** the owner, 2026-12-15: "Do further deep research picking up on what perplexity left / And build a 3d model of our site default"; then "Run until the task is complete". OPEN-QUESTIONS 317, 318 and 323. It builds the part of draft package 46 about drawing the plant as it would be built; the rest of 46 (few settings, buildings placed one by one, rules the owner agrees) stays a draft.
+- **What:**
+  1. **"Site in 3D"**, a seventh view on the Site tab: the designed campus and the plant of one option, with roads, fences, ponds and trees; buttons for each part of the site; a month slider; layers; names on pointing; a table of what is drawn against what the option holds; where each arrangement comes from.
+  2. **The research:** `docs/research/site-layout-plant-2026-12*` (Perplexity's 30 topics, checked by Claude) and its follow-up, with real drawings opened and measured (53 values, each with its page and link).
+  3. **Fuel cells take 210 m² per MW** (was 120), sourced.
+  4. **Two data halls across each building** (OPEN-QUESTIONS 323), an input of the building design; no solar in the 3D view; every cooler the design needs on the roof.
+- **Effect on results:** none from the 3D view. Options with fuel cells need more land; fuel cells are off unless ticked.
+- **Acceptance tests:** Node tests 118 (the opening study: everything the option holds is drawn, by month, with nothing overlapping or outside the site; a small site flags what has no room; no engine file reads it), 119 (every mix of plant in the T1 and T3 runs), 120 (two halls across: the same floor, halls, sets and coolers) and 96 (the fuel cell figure and its source); browser checks B55 and B59.
+- **Progress:** built. Waits for GitHub's checks and the owner's yes. It starts from `feature/site-picture`, so it merges after that branch. Open questions it raises: 319 to 322.
 
 ### Next, chosen by the owner (2026-11-02)
 

@@ -2466,19 +2466,19 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
 });
 
 // Work package 43 (OPEN-QUESTIONS 291 to 297): the Site tab's building designer, for space planning only.
-await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on "Campus layout" as before, with five more views ("Buildings on the site" since 2026-12-14); "Building" shows the launch study\'s ten buildings of 125 MW from the main inputs (T1\'s four of 25 MW before 2026-12-14), a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
+await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on "Campus layout" as before, with six more views ("Buildings on the site" since 2026-12-14, "Site in 3D" since 2026-12-15); "Building" shows the launch study\'s ten buildings of 125 MW from the main inputs (T1\'s four of 25 MW before 2026-12-14), a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
     try {
       await openSite(page);
       const views = await page.locator('.site-views button').allInnerTexts();
-      ok(views.join('|') === 'Campus layout|Buildings on the site|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
+      ok(views.join('|') === 'Campus layout|Buildings on the site|Site in 3D|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
       ok(await page.locator('.site-views button[data-view="campus"]').getAttribute('aria-pressed') === 'true', 'the Site tab does not open on Campus layout');
       await page.locator('.site-views button[data-view="building"]').click();
       await page.waitForSelector('#bd-3d');
       const tiles = (await page.locator('.bd-tiles').innerText()).replace(/\s+/g, ' ');
-      ok(/10 buildings of 125\.0 MW IT/.test(tiles) && /2 storeys/.test(tiles), `tiles: ${tiles}`);
+      ok(/10 buildings of 125\.0 MW IT/.test(tiles) && /353 × 130 m, 2 storeys/.test(tiles) && /32 halls of 3\.9 MW, two across/.test(tiles), `tiles: ${tiles}`);
       const lab0 = await page.locator('#bd-3d').getAttribute('aria-label');
       await page.getByRole('button', { name: 'Turn right' }).click();
       const lab1 = await page.locator('#bd-3d').getAttribute('aria-label');
@@ -2673,6 +2673,45 @@ await check('B58. The site picture (owner, 2026-12-14; OPEN-QUESTIONS 310): on "
     ok(errors.length === 0, errors.join(' | '));
     return `${state0.slice(0, 60)}…; width 2,600 m; two points → 1,300 m wide; outline of 5 points; ${(await page.locator('.bd-onsite').count()) ? '' : ''}ten buildings inside; results out of date; campus layout shows the picture; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`;
   } finally { await ctx.close(); }
+});
+
+await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTIONS 317): the opening study\'s leader drawn on the site in WebGL; the buttons, the month slider and the keyboard work; the layers switch; another option redraws it; no run, no out-of-date notice; its words in a table; a phone fits it; no serious axe violation, light and dark', async () => {
+  const out = [];
+  for (const [colorScheme, width, height] of [['light', 1440, 900], ['dark', 390, 844]]) {
+    const { ctx, page, errors } = await openPage({ width, height, colorScheme, siteBeta: true });
+    try {
+      await openSite(page);
+      await page.locator('.site-views button[data-view="site3d"]').click();
+      await page.waitForSelector('#site3d canvas', { timeout: 30000 });
+      const lab = () => page.locator('#site3d').getAttribute('aria-label');
+      ok(/^3D picture of the whole site in month \d+: 10 of 10 buildings/.test(await lab()), `label: ${await lab()}`);
+      // The picture itself: not one flat colour (read back from a screenshot of the canvas).
+      const shades = async () => { const b = await page.locator('#site3d').screenshot(); return page.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = 120; c.height = 80; const g = c.getContext('2d'); g.drawImage(i, 0, 0, 120, 80); const d = g.getImageData(0, 0, 120, 80).data, s = new Set(); for (let k = 0; k < d.length; k += 4) s.add(`${d[k] >> 4},${d[k + 1] >> 4},${d[k + 2] >> 4}`); return s.size; }, `data:image/png;base64,${b.toString('base64')}`); };
+      await page.waitForTimeout(800);
+      const n0 = await shades(); ok(n0 > 25, `the picture has ${n0} shades`);
+      for (const k of ['building', 'sub', 'all']) { await page.locator(`[data-view3d="${k}"]`).click(); await page.waitForTimeout(900); ok(await page.locator(`[data-view3d="${k}"]`).getAttribute('aria-pressed') === 'true', `view ${k} not shown as pressed`); }
+      await page.locator('.s3-months button').first().click();
+      const early = await lab(); ok(/: [1-9] of 10 buildings/.test(early), `first month: ${early}`);
+      await page.locator('.s3-months button').last().click();
+      await page.locator('#site3d').focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('+');
+      ok(await page.locator('[data-view3d="all"]').getAttribute('aria-pressed') === 'false', 'the keyboard did not move the picture');
+      await page.keyboard.press('Home');
+      const rows = await page.locator('#s3-table tbody tr').count(); ok(rows >= 5 && /10 × 125 MW IT/.test(await page.locator('#s3-table').innerText()) && !/solar/i.test(await page.locator('#s3-table').innerText()), `${rows} rows`);
+      const ax = await runAxe(page, `Site tab, site in 3D (${colorScheme})`);
+      await page.locator('.s3-layers label', { hasText: 'Labels' }).locator('input').uncheck();
+      await page.waitForFunction(() => [...document.querySelectorAll('.s3-lab')].every((l) => l.style.display === 'none'), null, { timeout: 10000 });
+      const t0 = await page.locator('#s3-table').innerText();
+      const other = await page.locator('#site3d-option option').evaluateAll((os) => (os.find((o) => /battery|turbine|Fuel cell/i.test(o.textContent)) || os[Math.min(os.length - 1, 40)]).value);
+      await page.locator('#site3d-option').selectOption(other);
+      await page.waitForFunction((t) => document.querySelector('#s3-table') && document.querySelector('#s3-table').innerText !== t, t0, { timeout: 30000 });
+      ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the picture made the results out of date or started a run');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); ok(wide <= 0, `the page is ${wide} px too wide`);
+      const bad = [ax].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
+      ok(bad.length === 0, bad.join(' | ')); ok(errors.length === 0, errors.join(' | '));
+      out.push(`${colorScheme}, ${width} px: ${n0} shades; ${rows} rows; ${early.slice(0, 70)}…; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
+    } finally { await ctx.close(); }
+  }
+  return out.join('\n      ');
 });
 
 await browser.close();

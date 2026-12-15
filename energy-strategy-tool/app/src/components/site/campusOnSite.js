@@ -167,6 +167,8 @@ export function placeCampusOnSite(site, model) {
     mirrored: { x: !!pick.fx, y: !!pick.fy },
     subPocM: pick.subPocM, pocIsDefault: !!site.points.poc.isDefault,
     cellM: cell,
+    // The campus frame and its place, for the 3D site (siteScene.js): a campus point [x, y] to the layout frame.
+    frame: cp, toUV: T, turned: !!pick.rot,
     pieces,
     buildings: pieces.filter((p) => p.kind === 'building'),
     flagged: pieces.filter((p) => placed[pieces.indexOf(p)].broken.length > 0),

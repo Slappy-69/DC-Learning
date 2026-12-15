@@ -4,6 +4,7 @@ import { BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND } from '../../engine/b
 import { designerModel, siteDesignOf, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
 import SitePlan, { SourceSwatch, planExtent } from './SitePlan.jsx';
 import { placeCampusOnSite } from './campusOnSite.js';
+import { roofGrid } from './siteScene.js';
 import { widenExtent } from '../../engine/sitepicture.js';
 
 // The Site tab's building designer (work package 43; OPEN-QUESTIONS 291 to 297; docs/planning/SITE-TAB-DESIGN-NOTE.md):
@@ -127,22 +128,6 @@ function DesignerInputs({ model, design, update }) {
 }
 
 // ---- Geometry of the drawings ----------------------------------------------------------------------------------
-
-// The roof units' grid, as computeBlock chooses it (the orientation that holds more units).
-function roofGrid(P, b) {
-  const Lb = b.building.lengthM, D = b.building.depthM, u = P.roofUse / 100;
-  const Lr = Lb * Math.sqrt(u), Wr = D * Math.sqrt(u);
-  const oA = { nx: Math.floor(Lr / (P.hrW + P.hrSide)), ny: Math.floor(Wr / (P.hrL + P.hrEnd)), w: P.hrW, d: P.hrL, px: P.hrW + P.hrSide, py: P.hrL + P.hrEnd };
-  const oB = { nx: Math.floor(Lr / (P.hrL + P.hrEnd)), ny: Math.floor(Wr / (P.hrW + P.hrSide)), w: P.hrL, d: P.hrW, px: P.hrL + P.hrEnd, py: P.hrW + P.hrSide };
-  const o = oB.nx * oB.ny > oA.nx * oA.ny ? oB : oA;
-  const out = [];
-  const x0 = -(o.nx * o.px) / 2, y0 = -(o.ny * o.py) / 2;
-  for (let i = 0; i < b.heatRejection.onRoof; i++) {
-    const cx = i % o.nx, cy = Math.floor(i / o.nx);
-    out.push({ x0: x0 + cx * o.px + (o.px - o.w) / 2, y0: y0 + cy * o.py + (o.py - o.d) / 2, w: o.w, d: o.d });
-  }
-  return out;
-}
 
 // Every part of one block as boxes and flat areas, in metres: x east, y north, z up (the building centred on 0).
 function blockParts(P, b) {
@@ -368,28 +353,28 @@ function BuildingPlan({ model }) {
   const parts = useMemo(() => blockParts(P, b), [P, b]);
   const e = parts.ext, W = e.x1 - e.x0, H = e.y1 - e.y0, pad = 0.06 * Math.max(W, H);
   const fs = Math.max(4, W / 70);
-  const Lb = b.building.lengthM, D = b.building.depthM, cs = b.building.crossSection;
-  const label = `Plan of one block, north up: ${f0(b.block.lengthM)} by ${f0(b.block.widthM)} m (${f0(b.block.areaM2)} m²); the building ${f0(Lb)} by ${f0(D)} m with ${b.halls.count} halls; ${b.generators.twoYards ? 'generator yards on both long faces' : 'the generator yard on the north face'}.`;
+  const Lb = b.building.lengthM, D = b.building.depthM;
+  const label = `Plan of one block, north up: ${f0(b.block.lengthM)} by ${f0(b.block.widthM)} m (${f0(b.block.areaM2)} m²); the building ${f0(Lb)} by ${f0(D)} m with ${b.halls.count} halls${b.halls.across === 2 ? ', two across the building' : ''}; ${b.generators.twoYards ? 'generator yards on both long faces' : 'the generator yard on the north face'}.`;
   const R = (r) => ({ x: r.x0, y: -r.y1, width: r.x1 - r.x0, height: r.y1 - r.y0 });
   // The cross-section bands, south to north (computeBlock's order).
-  const bands = [];
-  let yb = -D / 2;
-  const addBand = (w, kind) => { if (w > 0) { bands.push({ y0: yb, y1: yb + w, kind }); yb += w; } };
-  if (b.generators.twoYards) { addBand(cs.electricalSouthM, 'Electrical'); addBand(cs.mechanicalM, 'Mechanical'); addBand(cs.hallsM, 'Halls'); addBand(cs.electricalNorthM, 'Electrical'); }
-  else { addBand(cs.mechanicalM, 'Mechanical'); addBand(cs.hallsM, 'Halls'); addBand(cs.electricalNorthM, 'Electrical'); }
-  const sx = -Lb / 2 + b.building.supportStripM;
+  const NAMES = { electrical: 'Electrical', mechanical: 'Mechanical', halls: 'Halls' };
+  const bands = b.building.bands.map((x) => ({ ...x, kind: NAMES[x.kind] }));
+  const sx = -Lb / 2 + b.building.supportStripM, hl = (Lb / 2 - sx) / b.halls.perRow;
+  // The walls between the halls of each row.
+  const walls = bands.filter((x) => x.kind === 'Halls').flatMap((x) => Array.from({ length: b.halls.perRow - 1 }, (_, i) => ({ x: sx + (i + 1) * hl, y0: x.y0, y1: x.y1 })));
   return (
     <figure className="bd-plan">
       <svg id="bd-plan" className="bd-svg" viewBox={`${e.x0 - pad} ${-e.y1 - pad} ${W + 2 * pad} ${H + 2 * pad + fs * 3}`} role="img" aria-label={label}>
         {parts.flats.map((f, i) => <rect key={`f${i}`} {...R(f)} fill={FILL[f.kind]} fillOpacity={f.kind === 'ground' ? 0.5 : 0.9} stroke="var(--ink-3)" strokeWidth={0.3} strokeDasharray={f.kind === 'ground' ? '2 1.5' : undefined} />)}
         <rect {...R({ x0: -Lb / 2, x1: Lb / 2, y0: -D / 2, y1: D / 2 })} fill="var(--surface)" stroke="var(--ink)" strokeWidth={0.6} />
         {bands.map((x, i) => <rect key={`b${i}`} {...R({ x0: sx, x1: Lb / 2, y0: x.y0, y1: x.y1 })} fill={x.kind === 'Halls' ? 'var(--src-building)' : 'var(--surface-2)'} fillOpacity={0.7} stroke="var(--ink-3)" strokeWidth={0.25} />)}
+        {walls.map((w, i) => <line key={`w${i}`} x1={w.x} x2={w.x} y1={-w.y0} y2={-w.y1} stroke="var(--ink-2)" strokeWidth={0.4} />)}
         <rect {...R({ x0: -Lb / 2, x1: sx, y0: -D / 2, y1: D / 2 })} fill="var(--surface-2)" stroke="var(--ink-3)" strokeWidth={0.25} />
         {parts.boxes.filter((x) => x.kind === 'set' || x.kind === 'cooling' || x.kind === 'flue').map((x, i) => (
           <rect key={`x${i}`} {...R(x)} fill={x.z0 >= b.building.heightM - 1e-6 && x.kind === 'cooling' ? 'none' : FILL[x.kind]} stroke={FILL[x.kind]} strokeWidth={0.3} />
         ))}
         {bands.map((x, i) => <text key={`t${i}`} x={sx + 3} y={-(x.y0 + x.y1) / 2 + fs / 3} fontSize={fs} fill="var(--ink)">{x.kind}</text>)}
-        <text x={-Lb / 2 + 1} y={D / 2 + fs * 1.2} fontSize={fs} fill="var(--ink-2)">{f0(Lb)} × {f0(D)} m building · block {f0(b.block.lengthM)} × {f0(b.block.widthM)} m</text>
+        <text x={e.x0} y={-e.y0 + fs * 1.4} fontSize={fs} fill="var(--ink-2)">{f0(Lb)} × {f0(D)} m building · block {f0(b.block.lengthM)} × {f0(b.block.widthM)} m</text>
         <ScaleBar x={e.x0} y={-e.y0 + pad + fs * 2} span={W} />
         <g aria-hidden="true" transform={`translate(${e.x1 - fs}, ${-e.y1 + fs})`}>
           <path d={`M0,${-fs} L${fs / 2},${fs / 2} L0,0 L${-fs / 2},${fs / 2} Z`} fill="var(--ink)" />
@@ -607,7 +592,7 @@ export default function BuildingDesigner({ inputs, nInputs, update, view, run = 
               <p className="bd-tiles">
                 <span><strong>{model.campus.buildings}</strong> building{model.campus.buildings === 1 ? '' : 's'} of {f1(model.campus.mwEach)} MW IT</span>
                 <span><strong>{f0(model.block.building.lengthM)} × {f0(model.block.building.depthM)} m</strong>, {model.block.building.storeys} storeys, {f1(model.block.building.topOfRoofPlantM)} m high</span>
-                <span><strong>{model.block.halls.count}</strong> halls of {f1(model.block.halls.hallMW)} MW</span>
+                <span><strong>{model.block.halls.count}</strong> halls of {f1(model.block.halls.hallMW)} MW{model.block.halls.across === 2 ? ', two across' : ''}</span>
                 <span><strong>{f2(model.needHa)} ha</strong> needed, site {f2(model.main.siteHa)} ha</span>
               </p>
               <div className="bd-drawings">

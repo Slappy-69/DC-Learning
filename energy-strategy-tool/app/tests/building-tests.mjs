@@ -61,10 +61,11 @@ function shown(r) {
   };
 }
 const checksOf = (r) => r.checks.map((c) => `${c.level}: ${c.text}`);
-// The artifact has no road round each building: the owner's rule of 2026-12-14 (OPEN-QUESTIONS 308; inputs bldgRoad
-// and bldgClear) is turned off to compare with the artifact's own figures, and the count line those two values raise
-// is left out, so the artifact's words and figures stand as before.
-const NO_ROAD = Object.freeze({ bldgRoad: 0, bldgClear: 0 });
+// The artifact has no road round each building (the owner's rule of 2026-12-14, OPEN-QUESTIONS 308; inputs bldgRoad and
+// bldgClear) and one row of halls (the owner's two halls across of 2026-12-15, OPEN-QUESTIONS 323; input hallsWide):
+// all three are turned off to compare with the artifact's own figures, and the count line those values raise is left
+// out, so the artifact's words and figures stand as before.
+const NO_ROAD = Object.freeze({ bldgRoad: 0, bldgClear: 0, hallsWide: '1' });
 function artBlock(values = {}, preset = 'cloud') {
   const r = buildingBlock({ ...NO_ROAD, ...values }, preset);
   if (!r.checks) return r;
@@ -305,8 +306,8 @@ export async function buildingTests(test) {
 
   await test('108. Building block (artifact port): every default keeps the artifact\'s label, reason and link; none is verified; changed inputs are marked as the engineer\'s; inputs and the substation table', () => {
     const keys = BUILDING_INPUTS.map((p) => p.key);
-    assert.equal(keys.length, 57);
-    assert.equal(new Set(keys).size, 57);
+    assert.equal(keys.length, 58);
+    assert.equal(new Set(keys).size, 58);
     for (const name of ['cloud', 'ai']) {
       const P = BUILDING_PRESETS[name];
       assert.deepEqual(Object.keys(P).filter((k) => k !== 'name').sort(), [...keys].sort(), `${name}: one value per input`);
@@ -330,8 +331,8 @@ export async function buildingTests(test) {
       }
       return c;
     };
-    assert.deepEqual(count('cloud'), { S: 19, C: 4, J: 18, I: 12, U: 4 });
-    assert.deepEqual(count('ai'), { S: 18, C: 4, I: 15, J: 16, U: 4 });
+    assert.deepEqual(count('cloud'), { S: 19, C: 4, J: 19, I: 12, U: 4 });
+    assert.deepEqual(count('ai'), { S: 18, C: 4, I: 15, J: 17, U: 4 });
     // The artifact's words for a few, and the AI overrides.
     assert.deepEqual(buildingSource('density', 'cloud'), { key: 'density', kind: 'S', label: 'Sourced', reason: '3.0 kW/m² (2.25 to 4.0): RICS 2024 gives 2.5 to 4.0 kW/m² of net hall; VIRTUS 2.25 to 2.5; CyrusOne LON6 3.0.', url: 'https://ww3.rics.org/uk/en/journals/construction-journal/data-centre-demand-retrofit.html', verified: false, note: BUILDING_NOT_VERIFIED });
     assert.equal(buildingSource('density', 'ai').kind, 'C');
@@ -370,7 +371,7 @@ export async function buildingTests(test) {
     assert.deepEqual(substationArea('AIS', '132', 720), { ha: 8.0, text: '2 stations of 3 to 4 transformers', stations: 2 });
     assert.deepEqual(substationArea('GIS', '400', 1000), { ha: 3.0, text: '220 to 400 kV', stations: 1 });
     assert.deepEqual(substationArea('AIS', 400, 1000), { ha: 8.0, text: '220 to 400 kV', stations: 1 });
-    return '57 inputs (55 from the artifact and the owner\'s two road inputs); cloud 19 sourced, 4 calculated, 12 inference, 18 judgement, 4 your input; AI 18, 4, 15, 16, 4; none verified';
+    return '58 inputs (55 from the artifact, the owner\'s two road inputs and the halls across); cloud 19 sourced, 4 calculated, 12 inference, 19 judgement, 4 your input; AI 18, 4, 15, 17, 4; none verified';
   });
 
   // Work package 43 (2026-12-10): the Site tab's building designer reads the module, for space planning only
@@ -383,9 +384,10 @@ export async function buildingTests(test) {
       return new RegExp(`from\\s+['"][^'"]*\\/${mod}(\\.jsx?)?['"]`).test(t) || new RegExp(`import\\(\\s*['"][^'"]*\\/${mod}(\\.jsx?)?['"]`).test(t);
     };
     const importers = files.filter((f) => !/engine[\\/]building\.js$/.test(f)).filter((f) => reads(f, 'building')).map((f) => f.replace(/\\/g, '/')).sort();
-    assert.deepEqual(importers, ['components/site/BuildingDesigner.jsx', 'components/site/designerModel.js'], 'only the building designer imports engine/building.js');
+    // "Site in 3D" (owner, 2026-12-15; OPEN-QUESTIONS 317) is a second screen of the Site tab that shows the design.
+    assert.deepEqual(importers, ['components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/designerModel.js'], 'only the Site tab\'s building views import engine/building.js');
     const designerReaders = files.filter((f) => reads(f, 'designerModel') || reads(f, 'BuildingDesigner')).map((f) => f.replace(/\\/g, '/')).sort();
-    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx'], 'only the Site tab shows the designer');
+    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx'], 'only the Site tab shows the designer');
     const own = readFileSync(new URL('engine/building.js', srcDir), 'utf8');
     assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'building.js imports nothing');
     for (const bad of [/\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /\bimport\s*\(/, /\brequire\s*\(/, /navigator\./, /document\./, /window\./]) {
@@ -461,6 +463,28 @@ export async function buildingTests(test) {
     assert.ok(buildDefaultInputs().siteDesign.type === 'cloud');
     return `T1: ${cloud.campus.buildings} buildings of ${cloud.campus.mwEach} MW, ${(cloud.campus.siteM2 / 1e4).toFixed(2)} ha (buildingBlock on the same preset: ${(art.campus.siteM2 / 1e4).toFixed(2)}; the artifact's 12.58 without the road); 3 × 40 MW; uneven phases noted; 5 ha site flagged with all 4 drawn; labels ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(', ')}; no run needed and the hash unchanged; kept in a study`;
   });
+  await test('120. Two data halls across each building (owner, 2026-12-15; OPEN-QUESTIONS 323): the same floor, halls, sets and coolers in a building twice as deep and half as long; the mechanical gallery between the rows and an electrical gallery on each long face; a building with one hall on each floor keeps one across', () => {
+    const out = [];
+    for (const type of ['cloud', 'ai']) for (const itMW of [125, 60]) {
+      const base = { ...buildingPreset(type), itMW, campusMW: itMW * 10 }, one = computeBlock({ ...base, hallsWide: '1' }), two = computeBlock(base), B = two.building;
+      assert.deepEqual([one.halls.across, two.halls.across], [1, 2], type + ' ' + itMW);
+      assert.ok(Math.abs(B.depthM - 2 * one.building.depthM) < 1e-9 && Math.abs(B.lengthM - one.building.lengthM / 2) < 1e-9, 'twice as deep, half as long');
+      for (const k of ['whiteSpaceM2', 'grossFloorM2', 'footprintM2']) assert.ok(Math.abs(B[k] - one.building[k]) < 1e-6, k);
+      assert.deepEqual([two.generators.sets, two.heatRejection.units], [one.generators.sets, one.heatRejection.units]);
+      assert.equal(two.heatRejection.onRoof, two.heatRejection.units, 'every cooler on the roof');
+      assert.ok(two.halls.perFloor === 2 * two.halls.perRow && two.halls.count === two.halls.perFloor * base.storeys && Math.abs(two.halls.count * two.halls.hallMW - itMW) < 1e-9);
+      // The bands from south to north fill the depth, the same on both sides of the middle.
+      assert.deepEqual(B.bands.map((x) => x.kind), ['electrical', 'halls', 'mechanical', 'halls', 'electrical']);
+      B.bands.forEach((x, i) => { const y = B.bands[4 - i]; assert.ok(Math.abs(x.y0 + y.y1) < 1e-9 && (i === 0 ? Math.abs(x.y0 + B.depthM / 2) < 1e-9 : Math.abs(x.y0 - B.bands[i - 1].y1) < 1e-9)); });
+      const halls = B.bands.filter((x) => x.kind === 'halls').reduce((s, x) => s + x.y1 - x.y0, 0); assert.ok(Math.abs(halls * (B.lengthM - B.supportStripM) * base.storeys - B.whiteSpaceM2) < 1e-6, 'the halls hold the white space');
+      out.push(`${type} ${itMW} MW: ${f0(one.building.lengthM)} × ${f0(one.building.depthM)} m becomes ${f0(B.lengthM)} × ${f0(B.depthM)} m, ${two.halls.perRow} halls along`);
+    }
+    const small = computeBlock({ ...buildingPreset('cloud'), itMW: 8 }); assert.deepEqual([small.halls.across, small.halls.perFloor, small.building.depthM], [1, 1, 65]);
+    assert.ok(buildingBlock({ itMW: 60 }).checks.some((c) => c.level === 'note' && /^Two data halls across, 4 along: the building is 130 m deep and 169 m long/.test(c.text)));
+    assert.deepEqual(prepareBuildingInputs({ hallsWide: '3' }).errors, { hallsWide: 'Choose one of: 2, 1.' });
+    return out.join('; ') + '; 8 MW: one hall on each floor, one across';
+  });
+
   await test('116. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): the designer\'s campus is placed whole inside the buildable area when it fits, with the substation nearest the grid POC; each block shows its building, generator yards, heat rejection and parking parts with the schedule\'s areas; a site too small draws every building and reports the part outside; nothing in the run reads it', () => {
     // T1 on 20 ha: with the owner's road round each building its campus needs about 16.2 ha, more than T1's own 15.
     const t0 = referenceT1('2027-01');
@@ -527,7 +551,7 @@ export async function buildingTests(test) {
     assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'campusOnSite.js imports nothing');
     const readers = readdirSync(srcDir, { recursive: true }).map(String).filter((f) => /\.(m?js|jsx)$/.test(f))
       .filter((f) => /from\s+['"][^'"]*\/campusOnSite(\.js)?['"]/.test(readFileSync(new URL(f.replace(/\\/g, '/'), srcDir), 'utf8'))).map((f) => f.replace(/\\/g, '/'));
-    assert.deepEqual(readers, ['components/site/BuildingDesigner.jsx'], 'only the building designer reads it');
+    assert.deepEqual(readers.sort(), ['components/site/BuildingDesigner.jsx', 'components/site/siteScene.js'], 'only the building designer and the 3D site read it');
     return `T1 on 20 ha: fence ${f0(pl.lengthM)} × ${f0(pl.widthM)} m fits, ${pl.alongLongSide ? 'along' : 'across'} the long side, substation ${f0(pl.subPocM)} m from the POC; POC east/west moves the substation (${f0(east.x)} / ${f0(west.x)} m); 6 ha: ${f2(pt.outsideHa)} ha outside, ${pt.flagged.length} parts flagged, 4 buildings drawn`;
   });
 }

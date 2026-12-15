@@ -1600,3 +1600,44 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* No run yet (owner, 2026-12-15): the prompt to press Run simulation, with its own button. */
 .no-run p { margin: 0 0 10px; }
+
+/* The whole site in 3D (owner, 2026-12-15; components/site/Site3D.jsx). Space planning only. */
+.s3 { margin: 0 0 10px; }
+.s3-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.s3-frame { position: relative; min-height: 280px; max-height: max(280px, 88vw); }
+.s3-gl { position: absolute; inset: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: grab; touch-action: pan-y; background: linear-gradient(#b9d0df, #e6edf0 62%); user-select: none; }
+.s3-gl:active { cursor: grabbing; }
+.s3-gl:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.s3-gl canvas { display: block; }
+.s3-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.s3-lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 16px; font-weight: 600; padding: 1px 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.92); color: #1f272d; border: 1px solid rgba(31, 39, 45, 0.28); }
+.s3-building { background: rgba(31, 39, 45, 0.86); color: #fff; }
+.s3-point { background: #2f6f9f; color: #fff; border-color: #2f6f9f; }
+.s3-flag { background: #a4261d; color: #fff; border-color: #a4261d; }
+.s3-north { position: absolute; left: 10px; bottom: 8px; width: 34px; text-align: center; pointer-events: none; color: #1f272d; font-size: 11px; font-weight: 700; }
+.s3-north svg { display: block; }
+.s3-tip { position: absolute; z-index: 3; max-width: 240px; pointer-events: none; display: grid; gap: 2px; padding: 7px 9px; border-radius: var(--radius); background: rgba(24, 30, 35, 0.94); color: #fff; font-size: 12px; line-height: 1.35; }
+.s3-tip strong { font-size: 13px; }
+.s3-zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 4px; }
+.s3-zoom button { width: 34px; height: 34px; border: 1px solid #5c676f; border-radius: var(--radius); background: #fff; color: #1f272d; font-size: 18px; line-height: 1; cursor: pointer; }
+.s3-time { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 10px 0 6px; }
+.s3-time label { font-weight: 600; }
+.s3-time input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 28px; }
+.s3-months { display: flex; flex-wrap: wrap; gap: 4px; }
+.s3-layers { border: 0; padding: 0; margin: 8px 0 4px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.s3-layers legend { font-weight: 600; padding: 0; margin: 0 0 2px; }
+.s3-layers label { min-height: 26px; display: inline-flex; align-items: center; gap: 4px; }
+.s3-none { border: 1px solid var(--warn); background: var(--warn-bg); border-radius: var(--radius); padding: 8px 10px; }
+.s3-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 5px; max-width: 80ch; }
+.s3-flagged { color: var(--bad); }
+.s3-panel, .s3, .s3-notes { min-width: 0; max-width: 100%; }
+.s3-panel .site-pick select { max-width: 100%; }
+@media (max-width: 640px) { /* the table of what is drawn, one item under another */
+  #s3-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #s3-table, #s3-table tbody, #s3-table caption { display: block; }
+  #s3-table tr { display: grid; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  #s3-table th[scope="row"] { font-weight: 600; border: 0; }
+  #s3-table td { border: 0; overflow-wrap: anywhere; }
+  #s3-table td::before { color: var(--ink-3); }
+  #s3-table td:nth-of-type(1)::before { content: 'Drawn: '; } #s3-table td:nth-of-type(2)::before { content: 'Option: '; } #s3-table td:nth-of-type(3)::before { content: 'Arranged as: '; }
+}
