@@ -397,6 +397,27 @@ The common points, rule and tests are under package 37.
 - **Acceptance tests:** Node tests 112 (the sizes travel in the choice vector; menu keys, ids and names unchanged; the sizing reads every size), 113 (T1 with a count limit of 150: the menu whole and unchanged; each size found ranks above its mix's best menu size on the menu's scales, sits on the grid and re-evaluates to the same figures; the count limit holds; the flag, the summary and the log), 114 (the worker pool and the app's path give the same list as the one-thread run) and 115 (the settings, the records, the screens and the PDF; with every option laid out, the sizes added are laid out); browser check B56 (the tag with what changed on hover, the option detail's paragraph, the run note, the two run settings, "Menu sizes only" and a run giving the menu alone; axe light and dark). The comparison run of T1 through both methods: `verification/sizing-search-44/COMPARISON-T1.md`.
 - **Progress:** built 2026-12-12 (Claude's readings: OPEN-QUESTIONS 304). No Haiku check or review (the owner: no other agents). Not merged.
 
+### 45. The look of the app: tabs along the top, calmer results, a supply diagram (added 2026-12-15; DRAFT, not agreed; not to be built until the owner agrees it)
+
+- **Source:** the owner, by voice, 2026-12-15 (OPEN-QUESTIONS 313): "I'm really not quite happy with the way that app is looking at the moment". He said this package will grow as he adds more; it is a write-up only until he agrees it.
+- **What, so far:**
+  1. **Tabs along the top**, like an office program's ribbon (for example Site, Load, Grid, … Results). Each tab fills the whole screen below it, in place of today's narrow inputs column on the left and the results on the right, so the inputs get as much room as the results.
+  2. **Calmer results.** Less at once. The results open with the **top three** options side by side (the owner: if the customer does not like the first, there is something else there), each with a plain line on what it is, its cost per MWh and why it ranks where it does. Everything else sits one click deeper.
+  3. **A supply diagram, not tied to the Site tab:** a simple single-line style drawing with boxes for the grid, the engines (with their number and size), the batteries and the campus, and arrows between them, shown for each stage over the years (for example engines bridging until the grid arrives, then retired or kept on standby), so the story is told by the drawing rather than by sentences. The owner: the wording of the results is hard to follow today, with the engines bought for bridging and then retired as the example.
+- **Questions for the owner before the build** (one at a time): the tabs' names and order, and where the results' sub-views go; what the top three show and in what order; what stays one click deeper; the diagram's stages (by year, by phase or by event) and whether it goes in the PDF; whether the phone layout keeps its own form.
+- **Later, a separate item:** the same story drawn on the site plan (plant shaded, arrows for what feeds what over time), once the Site tab works well (package 46); the owner does not want to build on the Site tab before then.
+- **Acceptance tests:** to be written when the scope is agreed.
+- **Progress:** draft only.
+
+### 46. The Site tab's space planning, made sound (added 2026-12-15; DRAFT, not agreed; to be discussed)
+
+- **Source:** the owner, 2026-12-15, by voice, asked for an honest critique of the Site tab's space planning and said it may need its own package. Claude's critique, as the starting point:
+  - **Good:** the buildings are placed whole inside the buildable area, the substation near the grid connection, and what does not fit is flagged, not hidden.
+  - **Weak:** a rough block layout (buildings, roads and plant as boxes on a grid) with no real treatment of access, fire separation, or where the engines and fuel sit; the land figures move a lot with judgement values (the road round each building took the launch study's fenced campus from about 92 to 111 ha); the site picture is only a backdrop that the tool does not read, so the boundary is traced by hand; and the layout is not joined to the costs (a longer cable or road changes no figure).
+  - **So:** fit for "does it roughly fit?", not yet a layout to show a customer.
+- **What:** to be agreed with the owner.
+- **Progress:** draft only.
+
 ### Next, chosen by the owner (2026-11-02)
 
 From Claude's list of 20 next steps the owner chose: the report review (package 22, above); a search around the leaders ("local search", a cheap trial first); research of each country's rules for taking over a closing plant's grid connection; the user guide pictures (re-export the T1 worked examples, a new inputs screenshot and a new picture of the PDF contents, after the report and the search). Modelling ideas put on the list (owner, 2026-11-02, from "make them more relatable to actual data centre development"): **energy centre as a service** (bridging or prime power from a third party on a per-MWh or per-MW-month contract, against owning the plant) and **earning from the standby fleet** (Capacity Market and frequency response from standby gensets and a grid-interactive UPS, within the permits' run-hour limits). Not chosen then: lost rent and delay penalties, an interim or flexible grid offer. Paused: the Haiku check, the OpenStreetMap substations, known issue 35, the defaults research. On hold: rebuilding the Windows program and the phone page.
