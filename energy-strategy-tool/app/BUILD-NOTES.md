@@ -2645,7 +2645,7 @@ The owner, 2026-12-15, asked whether "Load T1 example", "Reset to defaults" and 
 - **Tests:** Node test 102 (only "Run simulation" and the weather update call `requestRun`; the three actions call `clearRun`; the hook goes back to idle). Browser checks B37 (opening a study: the prompt, then its button, then the comparison), the phone check's "Reset to defaults" and the hosted page's study opening press Run after the prompt.
 - **Probe** (cloud computer): on opening, the prompt and no run; "Load T1 example": "No run yet. The T1 example is loaded. …", no run, the pill "No run yet"; the prompt's button ran T1 (39 s), six results tabs, no page errors.
 
-## The grid cable route and the gas connection pipe no longer costed (2026-12-15, branch feature/site-picture; not merged)
+## Work package 47: the grid cable route and the gas connection pipe no longer costed (2026-12-15, branch feature/no-route-costs; not merged)
 
 The owner, 2026-12-15, by voice (OPEN-QUESTIONS 314): the money side covers the energy supply only, as headline figures; the site layout is not joined to the costs. He first kept the two route costs ("let them stay in"), then: "On the cabling and piping costs, um, just actually remove them again." The second answer stands.
 
@@ -2654,4 +2654,4 @@ The owner, 2026-12-15, by voice (OPEN-QUESTIONS 314): the money side covers the 
 - Run summary and the Site tab's table: "Route lengths, shown only and not costed"; "none" in place of "not costed" when there is no route.
 - Records `tech.substation.cablePerKm_mv/_hv/_ehv` and `tech.gasConnection.pipePerKm` stay, marked "Not used in the costs" in their notes. `tech.substation.cablePerKm` is still used for the cable from a nearby plant taken over (work package 19), which is part of that option's supply. `data/help-t1.js`: the 110–150 kV cable entry set to no effect (it moved the example's cost by €0.01 m).
 - Effect on T1: the cable route was 10 m, so about €7,000 to €15,000 less capex per grid-connected option; no gas main by default, so no pipe was costed. On studies with a far POC or a gas main entered, grid and gas options get cheaper by the route cost.
-- Tests: Node test 9j rewritten (no route lines on any option; the lengths and the "not costed" sentences checked). User guide: `src/02-part2.md` (two lines), `src/03-part3a.md` (the takeover), `src/04-part4a.md` (the cable route), `src/04-part4b.md` (the capex table and the grid capex driver) and `src/07-appx-registry.md`.
+- Tests: Node test 9j rewritten (no route lines on any option; the lengths and the "not costed" sentences checked). Full Node suite 153/153 on 2026-12-15. User guide: `src/02-part2.md` (two lines), `src/03-part3a.md` (the takeover), `src/04-part4a.md` (the cable route), `src/04-part4b.md` (the capex table and the grid capex driver) and `src/07-appx-registry.md`.

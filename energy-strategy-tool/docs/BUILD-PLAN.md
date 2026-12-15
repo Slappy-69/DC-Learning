@@ -432,6 +432,26 @@ The common points, rule and tests are under package 37.
 - **What else:** to be agreed with the owner.
 - **Progress:** draft only.
 
+### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on its own branch, `feature/no-route-costs`; not merged)
+
+- **Source:** the owner, 2026-12-15, by voice (OPEN-QUESTIONS 314): the money side covers the energy supply only. He first kept these two costs ("let them stay in"), then: "just actually remove them again"; then: "leave it on a work package".
+- **What:** take the capex lines "Grid cable route (POC to site)" and "Gas connection pipe" out of the ledger. The route lengths are still worked out from the site model and shown, marked "not costed", in the run summary, the Site tab's table and the sizing sentences. The cost-per-km records stay as reference, marked "not used in the costs". The cable from a nearby plant taken over (work package 19) is part of that option's supply and stays.
+- **Effect:** grid and gas options get cheaper by their route cost: on T1 about €7,000 to €15,000 per grid-connected option (10 m route); more where the POC is far or a gas main is entered.
+- **Acceptance tests:** Node test 9j (no route lines on any option; the lengths and the "not costed" sentences checked); the full Node suite; GitHub's checks on the branch.
+- **Progress:** built on `feature/no-route-costs` (from `feature/site-picture`), with the user guide, `app/BUILD-NOTES.md` and the records. Full Node suite 153/153 (2026-12-15). Not in `feature/site-picture`. Waits for its checks and the owner's go-ahead; it can be merged after `feature/site-picture`.
+
+### 48. Releasing the December work (added 2026-12-15; not started)
+
+- **Source:** the owner, 2026-12-15: "make sure everything that needs to be done is on a work package".
+- **What, in order, each with the owner's yes where marked:**
+  1. GitHub's checks pass on `feature/site-picture`; the owner says yes; merge it into `main` (it holds the road rule, "Buildings on the site", the site picture, no run on opening, the Beta tidy-up, Load/Reset/study waiting for Run, and the fixes for the ten browser checks that fail on `main`).
+  2. Work package 47 (owner's yes), merged after it.
+  3. A Sonnet review of the work of 14 and 15 December (owner's yes first: he asked for no other agents until he says), with its fixes.
+  4. The Windows program rebuilt from `main` and its download link recorded.
+  5. Old branches tidied on GitHub (the owner deletes; a session cannot).
+- **Also open, small:** at phone width the launch study's first content starts at 1,009 px (browser check B19 measures T1 only).
+- **Progress:** not started.
+
 ### Next, chosen by the owner (2026-11-02)
 
 From Claude's list of 20 next steps the owner chose: the report review (package 22, above); a search around the leaders ("local search", a cheap trial first); research of each country's rules for taking over a closing plant's grid connection; the user guide pictures (re-export the T1 worked examples, a new inputs screenshot and a new picture of the PDF contents, after the report and the search). Modelling ideas put on the list (owner, 2026-11-02, from "make them more relatable to actual data centre development"): **energy centre as a service** (bridging or prime power from a third party on a per-MWh or per-MW-month contract, against owning the plant) and **earning from the standby fleet** (Capacity Market and frequency response from standby gensets and a grid-interactive UPS, within the permits' run-hour limits). Not chosen then: lost rent and delay penalties, an interim or flexible grid offer. Paused: the Haiku check, the OpenStreetMap substations, known issue 35, the defaults research. On hold: rebuilding the Windows program and the phone page.
