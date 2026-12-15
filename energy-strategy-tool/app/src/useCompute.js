@@ -59,6 +59,8 @@ export function useCompute(inputs, computeKey, tag = null) {
   const liveRef = useRef(null); // { bySource: Map(source -> events[]), meta }
 
   useEffect(() => {
+    // No request yet (computeKey 0: the app opens without a run, owner 2026-12-15): stay idle.
+    if (!computeKey) return undefined;
     const id = ++reqRef.current;
     workersRef.current.forEach((w) => w.terminate());
     workersRef.current = [];
@@ -91,7 +93,11 @@ export function useCompute(inputs, computeKey, tag = null) {
       tracker = createProgressTracker({ sources, mainSource: 'main' });
       live.bySource = new Map();
     };
-    setState((s) => ({ ...s, status: 'running', error: null, notice: null, progress: tracker.snapshot(), runMeta }));
+    // The last run's results are let go the moment a new run starts (the owner, 2026-12-15: "let's just do forget the
+    // results after you start a new simulation"; known issue 78): otherwise the page held the old run and the new one
+    // together, and a third run of the launch study in one page could run out of memory. The screen shows the run's
+    // progress, as when the app opens, until the new results arrive.
+    setState((s) => ({ ...s, status: 'running', run: null, error: null, notice: null, progress: tracker.snapshot(), runMeta }));
 
     // Main-thread fallback: same pipeline, run in time slices.
     const runOnMainThread = (mode, notice = null) => {

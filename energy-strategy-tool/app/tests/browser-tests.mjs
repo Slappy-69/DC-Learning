@@ -92,6 +92,13 @@ console.log(`Browser tests on ${pathToFileURL(FILE).href}\nChromium ${browser.ve
 // Since 2615b39 the app opens with the launch study (ten buildings of 125 MW). The checks written for the T1 example pass
 // example: 't1': the page opens with "?example=t1" in its address and runs T1 in place of the launch study (2026-12-14;
 // app/BUILD-NOTES.md, "Browser checks on the launch study"). The others open the page as a user does.
+// Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button because I want to go
+// through the inputs without it automatically being running already"): once the page has drawn, press Run simulation
+// if no run has started.
+async function startRunIfIdle(p) {
+  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
+  if (await p.locator('#no-run-yet').count()) await p.locator('#run-now').click();
+}
 async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile, hasTouch, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -101,6 +108,7 @@ async function openPage({ width = 1400, height = 900, colorScheme = 'light', isM
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   const t0 = Date.now();
   await page.goto(`${pathToFileURL(FILE).href}${example ? `?example=${example}` : ''}`, { waitUntil: 'load' });
+  await startRunIfIdle(page);
   await page.waitForFunction(() => {
     const st = document.querySelector('.status');
     const txt = st ? st.textContent : '';
@@ -1411,6 +1419,7 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
   page.on('request', (r) => requests.push(r.url()));
   try {
     await page.goto(pathToFileURL(hostFile).href, { waitUntil: 'load' });
+    await startRunIfIdle(page);
     await page.waitForFunction(() => { const st = document.querySelector('.status'); const t = st ? st.textContent : ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 180000, polling: 250 });
     const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
     ok(!/Run failed/.test(status), `run failed: ${status}`);
@@ -1602,6 +1611,7 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
   const sideways = () => page.evaluate(() => ({ sw: document.scrollingElement.scrollWidth, w: innerWidth }));
   try {
     await page.goto(pathToFileURL(hostFile).href, { waitUntil: 'load' });
+    await startRunIfIdle(page);
     await ran();
     ok(!/Run failed/.test(await page.locator('.status').innerText()), 'run failed');
     await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress', 'details.run-summary']) { const d = document.querySelector(q); if (d) d.open = true; } });

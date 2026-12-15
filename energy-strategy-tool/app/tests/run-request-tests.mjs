@@ -50,7 +50,12 @@ export async function runRequestTests(test, ctxRuns) {
     // The page: the compute hook follows the run request, not the inputs, and only these places ask for a run.
     const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
     assert.match(app, /useCompute\(runReq\.inputs, runReq\.n, runReq\.key\)/, 'the compute hook is not driven by the run request');
-    assert.match(app, /useState\(\(\) => \(\{ n: 1, inputs: first, key: computeKeyOf\(first\) \}\)\)/, 'no run requested on opening');
+    // Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button"): request 0, which
+    // the compute hook leaves idle; the first run is "Run simulation".
+    assert.match(app, /useState\(\(\) => \(\{ n: 0, inputs: first, key: null \}\)\)/, 'a run is requested on opening');
+    const computeHook = readFileSync(new URL('../src/useCompute.js', import.meta.url), 'utf8');
+    assert.match(computeHook, /if \(!computeKey\) return undefined;/, 'the compute hook does not stay idle before the first request');
+    assert.match(computeHook, /status: 'running', run: null,/, 'the last run\'s results are not let go when a new run starts (known issue 78)');
     const calls = [...app.matchAll(/requestRun\(([^)]*)\)/g)].map((m) => m[1]).sort();
     assert.deepEqual(calls, ['d', 'inputs', 'ins', 'next', 't'], `requestRun called with ${calls.join(', ')}`);
     assert.match(app, /onLoadT1=\{\(\) => \{ const t = referenceT1\(\);[^}]*requestRun\(t\)/, '"Load T1 example" does not run');

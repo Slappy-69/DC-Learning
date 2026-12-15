@@ -151,8 +151,16 @@ await check('D4. The program starts and its window loads the bundled app from ap
   return `${page.url()}; title "${await page.title()}"`;
 });
 
+// Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button because I want to go
+// through the inputs without it automatically being running already"): once the page has drawn, press Run simulation
+// if no run has started.
+async function startRunIfIdle(p) {
+  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
+  if (await p.locator('#no-run-yet').count()) await p.locator('#run-now').click();
+}
 await check('D5. A model run completes inside the desktop window, with no page errors', async () => {
   ok(page, 'no window');
+  await startRunIfIdle(page);
   await page.waitForFunction(() => {
     const st = document.querySelector('.status');
     const t = st ? st.textContent : '';

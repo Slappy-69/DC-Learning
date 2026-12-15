@@ -59,7 +59,15 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 const takeErrors = () => { const e = errors; errors = []; return e; };
 
+// Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button because I want to go
+// through the inputs without it automatically being running already"): once the page has drawn, press Run simulation
+// if no run has started.
+async function startRunIfIdle(p) {
+  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
+  if (await p.locator('#no-run-yet').count()) await p.locator('#run-now').click();
+}
 async function waitForRun(p = page) {
+  await startRunIfIdle(p);
   await p.waitForFunction(() => {
     const st = document.querySelector('.status');
     const t = st ? st.textContent : '';

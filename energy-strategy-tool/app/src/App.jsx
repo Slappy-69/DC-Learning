@@ -76,7 +76,10 @@ export default function App() {
   // opened normally and the Windows program open the launch study.
   const [first] = useState(() => (opensWithT1() ? referenceT1() : launchStudy()));
   const [inputs, setInputs] = useState(first);
-  const [runReq, setRunReq] = useState(() => ({ n: 1, inputs: first, key: computeKeyOf(first) }));
+  // The owner, 2026-12-15: no run when the app opens ("I want to be able to press a button because I want to go through
+  // the inputs without it automatically being running already"). runReq starts at n 0, which useCompute leaves idle; the
+  // first run is the engineer's "Run simulation". (Load T1 example, Reset to defaults and opening a study still run.)
+  const [runReq, setRunReq] = useState(() => ({ n: 0, inputs: first, key: null }));
   const requestRun = useCallback((ins) => setRunReq((r) => ({ n: r.n + 1, inputs: ins, key: computeKeyOf(ins) })), []);
   const runReqRef = useRef(runReq);
   runReqRef.current = runReq;
@@ -302,13 +305,14 @@ export default function App() {
     const prev = prevLeader.current;
     // A weight change on the same run is described live (BRIEF §11; walkthrough 2026-10-21; work package 6).
     const wNow = effectiveWeights(inputs.weights).w;
-    const sameRun = prev && prev.run === compute.run;
+    const sameRun = prev && prev.ranAt === compute.ranAt;
     const wDesc = sameRun && prev.w ? describeWeightChange(prev.w, wNow, prev, leader, run.options) : null;
     const msg = wDesc ? wDesc
       : prev && prev.id !== leader.id ? `Options updated. New leader: ${leader.name}.`
         : prev && prev.name !== leader.name ? `Options updated. Leader unchanged (same choices, re-sized): ${leader.name}.`
           : 'Options updated. Leader unchanged.';
-    prevLeader.current = { id: leader.id, name: leader.name, score: leader.score, run: compute.run, w: wNow };
+    // The run is known by when it started, not held: holding it here kept a whole run alive into the next (known issue 78).
+    prevLeader.current = { id: leader.id, name: leader.name, score: leader.score, ranAt: compute.ranAt, w: wNow };
     setAnnounce(msg);
   }, [leader, inputs.weights]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -416,7 +420,7 @@ export default function App() {
   const stagesDone = prog ? prog.stages.filter((x) => x.status === 'done').length : 0;
   const detailsLine = (
     <>
-      {running ? <>Running{prog && prog.current ? ` · ${prog.current.label} ${Math.round(prog.current.pct * 100)} %` : ''}</> : compute.status === 'error' ? <span className="rd-bad"><span aria-hidden="true">✕ </span>Run failed</span> : 'Complete'}
+      {running ? <>Running{prog && prog.current ? ` · ${prog.current.label} ${Math.round(prog.current.pct * 100)} %` : ''}</> : compute.status === 'error' ? <span className="rd-bad"><span aria-hidden="true">✕ </span>Run failed</span> : compute.status === 'idle' ? 'No run yet' : 'Complete'}
       {prog ? ` · ${stagesDone} of ${prog.stages.length} stages` : ''}
       {run ? ` · ${run.generation.screened.toLocaleString('en-GB')} of ${run.generation.totalCombinations.toLocaleString('en-GB')} screened${compute.status === 'done' ? ` in ${sig(compute.ms / 1000, 2)} s` : ''}` : ''}
       {nWarn ? <> · <span className="rd-warn"><span aria-hidden="true">▲ </span>{nWarn} warning{nWarn === 1 ? '' : 's'}</span></> : ''}
@@ -442,7 +446,8 @@ export default function App() {
     : compute.status === 'error' ? <span className="run-pill pill-bad"><span aria-hidden="true">✕</span><span className="pill-text">Run failed</span></span>
       : compute.status === 'done' && run && outOfDate ? <span className="run-pill pill-stale"><span aria-hidden="true">▲</span><span className="pill-text"><span className="pill-long">Results out of date</span><span className="pill-short">Out of date</span> · inputs changed</span></span>
       : compute.status === 'done' && run ? <span className="run-pill pill-ok"><span aria-hidden="true">✓</span><span className="pill-text"><span className="pill-long">Results up to date</span><span className="pill-short">Up to date</span> · {run.options.length.toLocaleString('en-GB')} options · run {sig(compute.ms / 1000, 2)} s</span></span>
-        : <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text">Waiting for the required inputs</span></span>;
+        : compute.status === 'idle' ? <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text"><span className="pill-long">No run yet: press Run simulation</span><span className="pill-short">No run yet</span></span></span>
+          : <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text">Waiting for the required inputs</span></span>;
   const openSummary = () => { setTab('options'); setSummaryShown(true); setTimeout(() => { const h = document.getElementById('summary-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.setAttribute('tabindex', '-1'); h.focus(); } }, 0); };
   const openLeaderDetail = () => { if (!leader) return; setTab('options'); setOpenRequest({ id: leader.id, n: Date.now() }); };
   const openSensitivity = () => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); };
@@ -593,6 +598,10 @@ export default function App() {
                         : <SensitivityView run={run} optionId={sensOptionId} setOptionId={setSensOptionId} onResult={() => setExtras((x) => x + 1)} />}
               </div>
             </>
+          ) : compute.status === 'running' ? (
+            <p className="empty" id="run-in-progress">Running. The options appear here when the run finishes; the last run's results were let go when this one started.</p>
+          ) : compute.status === 'idle' ? (
+            <p className="empty" id="no-run-yet">No results yet. Go through the inputs, then press <strong>Run simulation</strong> at the top to screen the options.</p>
           ) : compute.status !== 'error' ? (
             <p className="empty">Options appear here once the required inputs are set: location, site area or boundary, IT load, grid capacity now and at full connection, and the full-connection date. Site fit needs a site boundary or an area.</p>
           ) : null}
