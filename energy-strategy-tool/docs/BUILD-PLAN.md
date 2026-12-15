@@ -432,7 +432,7 @@ The common points, rule and tests are under package 37.
 - **What else:** to be agreed with the owner.
 - **Progress:** draft only.
 
-### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on its own branch, `feature/no-route-costs`; not merged)
+### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on `feature/no-route-costs`; merged into `main` 2026-12-15)
 
 - **Source:** the owner, 2026-12-15, by voice (OPEN-QUESTIONS 314): the money side covers the energy supply only. He first kept these two costs ("let them stay in"), then: "just actually remove them again"; then: "leave it on a work package".
 - **What:** take the capex lines "Grid cable route (POC to site)" and "Gas connection pipe" out of the ledger. The route lengths are still worked out from the site model and shown, marked "not costed", in the run summary, the Site tab's table and the sizing sentences. The cost-per-km records stay as reference, marked "not used in the costs". The cable from a nearby plant taken over (work package 19) is part of that option's supply and stays.
@@ -440,7 +440,7 @@ The common points, rule and tests are under package 37.
 - **Acceptance tests:** Node test 9j (no route lines on any option; the lengths and the "not costed" sentences checked); the full Node suite; GitHub's checks on the branch.
 - **Progress:** built on `feature/no-route-costs` (from `feature/site-picture`), with the user guide, `app/BUILD-NOTES.md` and the records. Full Node suite 153/153 (2026-12-15). Not in `feature/site-picture`. Waits for its checks and the owner's go-ahead; it can be merged after `feature/site-picture`.
 
-### 48. Releasing the December work (added 2026-12-15; not started)
+### 48. Releasing the December work (added 2026-12-15; steps 1 and 2 done)
 
 - **Source:** the owner, 2026-12-15: "make sure everything that needs to be done is on a work package".
 - **What, in order, each with the owner's yes where marked:**
@@ -450,7 +450,7 @@ The common points, rule and tests are under package 37.
   4. The Windows program rebuilt from `main` and its download link recorded.
   5. Old branches tidied on GitHub (the owner deletes; a session cannot).
 - **Also open, small:** at phone width the launch study's first content starts at 1,009 px (browser check B19 measures T1 only).
-- **Progress:** not started.
+- **Progress:** steps 1 and 2 done on 2026-12-15 (23:08 local): the owner, "Merge all into main". `main` moved forward to `feature/no-route-costs`, which holds all of `feature/site-picture` plus package 47. Checks before the merge: `feature/no-route-costs` at cfc0870 passed all of GitHub's checks (run 49558531665, 58/58 browser checks); `feature/site-picture` at 95432a1 passed 57/58 twice (run 49558457957: B40's timer bound, 379 ms against 250 ms; its re-run: B9's repaint bound, median 399 ms against 300 ms), timing checks only, on the same code that passed in full on the other branch. Steps 3 to 5 not started. **Also open, small:** the timing bounds of B9 and B40 are tight for GitHub's shared runner with the launch study (10,920 options); one failed on each of two runs of the same code.
 
 ### Next, chosen by the owner (2026-11-02)
 
