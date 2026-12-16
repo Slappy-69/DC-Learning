@@ -253,7 +253,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
         <div className="site-head"><h2 id="site-h">Site in 3D</h2></div>
         <ViewNav view={view} setView={setView} />
         <p className="small bd-intro">The buildings of the building design and the power plant of one option, on the site. Space planning only: it changes no cost, score, rank or PDF page.</p>
-        <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} />
+        <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} fit={f} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} />
       </section>
     );
   }

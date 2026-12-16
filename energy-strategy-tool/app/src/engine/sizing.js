@@ -816,28 +816,27 @@ function sizeOn(ctx, v, hint = null) {
   for (const p of shortfalls) {
     sentences.push(`Grid shortfall at design load, months ${p.from}–${p.to}: design load ${r1(p.maxDemand)} MW less ${r1(p.firm)} MW firm on site less ${r1(v.C1 === 'islanded' ? 0 : p.gridMW)} MW grid leaves up to ${r1(p.maxShort)} MW; dispatched as unmet load under "${inputs.settings.gridHandling === 'unmet' ? 'Show unmet load' : 'Show exceedance'}".`);
   }
-  // Grid cable route (§5.2 the POC "drives … cable-route length for cost"; §5.4 "plus cable route cost per km from
-  // the POC"): straight line from the POC to the buildable envelope (site model), the same for every option.
+  // Grid cable route: straight line from the POC to the buildable envelope (site model), the same for every option.
+  // Shown only; not costed since 2026-12-15 (the owner, OPEN-QUESTIONS 314: energy only).
   const routes = ctx.site && ctx.site.routes ? ctx.site.routes : null;
   const poc = ctx.site ? ctx.site.points.poc : null;
   const cableKm = fullMW > 0 && routes && routes.pocM != null ? routes.pocM / 1000 : 0;
   if (fullMW > 0) {
     sentences.push(routes && routes.pocM != null
-      ? `Grid cable route: ${Math.round(routes.pocM).toLocaleString('en-GB')} m from the POC${poc && poc.isDefault ? ' (default: the access point, standing in for the road side; replace with the real POC)' : ''} to the buildable envelope, straight line, × €${(TECH.substation.p.cablePerKm / 1e6).toFixed(2)} m/km = €${Math.round(cableKm * TECH.substation.p.cablePerKm).toLocaleString('en-GB')} (in the grid connection capex).`
-      : 'Grid cable route: no buildable area to reach, so no cable route is costed.');
+      ? `Grid cable route: ${Math.round(routes.pocM).toLocaleString('en-GB')} m from the POC${poc && poc.isDefault ? ' (default: the access point, standing in for the road side; replace with the real POC)' : ''} to the buildable envelope, straight line. Not costed: the costs cover the energy supply only.`
+      : 'Grid cable route: no buildable area to reach.');
   }
-  // Gas connection (§5.2 the gas main "drives … connection cost"): options that burn gas on site pay a connection
-  // pipe from the gas main to the buildable envelope (straight line). With no gas main location (the default:
-  // "gas off-site, location unknown") no pipe is costed, and the sentence says so.
+  // Gas connection: the pipe length from the gas main to the buildable envelope (straight line), shown for options that
+  // burn gas on site. Not costed since 2026-12-15 (the owner, OPEN-QUESTIONS 314: energy only).
   // Existing plant stands outside the campus with its own gas supply (work package 12).
   const burnsGas = [prime, bridge].some((p) => p && TECH[p.tech].fuel === 'gas' && !TECH[p.tech].offsite) || !!(backup.tech && TECH[backup.tech].fuel === 'gas');
   let gasConnection = null;
   if (burnsGas) {
     const gm = routes ? routes.gasMainM : null;
-    if (gm == null) sentences.push('Gas connection: no gas main location given (default: gas off-site, location unknown), so no connection pipe is costed.');
+    if (gm == null) sentences.push('Gas connection: no gas main location given (default: gas off-site, location unknown).');
     else {
-      gasConnection = { km: gm / 1000, perKm: TECH.gasConnection.p.pipePerKm };
-      sentences.push(`Gas connection: ${Math.round(gm).toLocaleString('en-GB')} m from the gas main to the buildable envelope, straight line, × €${(gasConnection.perKm / 1e6).toFixed(2)} m/km = €${Math.round(gasConnection.km * gasConnection.perKm).toLocaleString('en-GB')}.`);
+      gasConnection = { km: gm / 1000 };
+      sentences.push(`Gas connection: ${Math.round(gm).toLocaleString('en-GB')} m from the gas main to the buildable envelope, straight line. Not costed: the costs cover the energy supply only.`);
     }
   }
 

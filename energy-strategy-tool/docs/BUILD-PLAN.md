@@ -432,15 +432,15 @@ The common points, rule and tests are under package 37.
 - **What else:** to be agreed with the owner.
 - **Progress:** draft only. The research is done (2026-12-15; `docs/research/site-layout-plant-2026-12-follow-up.md`), and item 3, plant drawn as it would be built, is built in package 49. Open questions: OPEN-QUESTIONS 319 to 322.
 
-### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on its own branch, `feature/no-route-costs`; not merged)
+### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on `feature/no-route-costs`; merged into `main` 2026-12-15)
 
 - **Source:** the owner, 2026-12-15, by voice (OPEN-QUESTIONS 314): the money side covers the energy supply only. He first kept these two costs ("let them stay in"), then: "just actually remove them again"; then: "leave it on a work package".
 - **What:** take the capex lines "Grid cable route (POC to site)" and "Gas connection pipe" out of the ledger. The route lengths are still worked out from the site model and shown, marked "not costed", in the run summary, the Site tab's table and the sizing sentences. The cost-per-km records stay as reference, marked "not used in the costs". The cable from a nearby plant taken over (work package 19) is part of that option's supply and stays.
 - **Effect:** grid and gas options get cheaper by their route cost: on T1 about €7,000 to €15,000 per grid-connected option (10 m route); more where the POC is far or a gas main is entered.
 - **Acceptance tests:** Node test 9j (no route lines on any option; the lengths and the "not costed" sentences checked); the full Node suite; GitHub's checks on the branch.
-- **Progress:** built on `feature/no-route-costs` (from `feature/site-picture`), with the user guide, `app/BUILD-NOTES.md` and the records. Not in `feature/site-picture`. Waits for its checks and the owner's go-ahead; it can be merged after `feature/site-picture`.
+- **Progress:** built on `feature/no-route-costs` (from `feature/site-picture`), with the user guide, `app/BUILD-NOTES.md` and the records. Full Node suite 153/153 (2026-12-15). Not in `feature/site-picture`. Waits for its checks and the owner's go-ahead; it can be merged after `feature/site-picture`.
 
-### 48. Releasing the December work (added 2026-12-15; not started)
+### 48. Releasing the December work (added 2026-12-15; steps 1 and 2 done)
 
 - **Source:** the owner, 2026-12-15: "make sure everything that needs to be done is on a work package".
 - **What, in order, each with the owner's yes where marked:**
@@ -450,19 +450,20 @@ The common points, rule and tests are under package 37.
   4. The Windows program rebuilt from `main` and its download link recorded.
   5. Old branches tidied on GitHub (the owner deletes; a session cannot).
 - **Also open, small:** at phone width the launch study's first content starts at 1,009 px (browser check B19 measures T1 only).
-- **Progress:** not started.
+- **Progress:** steps 1 and 2 done on 2026-12-15 (23:08 local): the owner, "Merge all into main". `main` moved forward to `feature/no-route-costs`, which holds all of `feature/site-picture` plus package 47. Checks before the merge: `feature/no-route-costs` at cfc0870 passed all of GitHub's checks (run 49558531665, 58/58 browser checks); `feature/site-picture` at 95432a1 passed 57/58 twice (run 49558457957: B40's timer bound, 379 ms against 250 ms; its re-run: B9's repaint bound, median 399 ms against 300 ms), timing checks only, on the same code that passed in full on the other branch. Steps 3 to 5 not started. **Also open, small:** the timing bounds of B9 and B40 are tight for GitHub's shared runner with the launch study (10,920 options); one failed on each of two runs of the same code.
 
 ### 49. The whole site in 3D, with the research behind it (added 2026-12-15; built on its own branch, `feature/site-3d-model`; not merged)
 
-- **Source:** the owner, 2026-12-15: "Do further deep research picking up on what perplexity left / And build a 3d model of our site default"; then "Run until the task is complete". OPEN-QUESTIONS 317, 318 and 323. It builds the part of draft package 46 about drawing the plant as it would be built; the rest of 46 (few settings, buildings placed one by one, rules the owner agrees) stays a draft.
+- **Source:** the owner, 2026-12-15: "Do further deep research picking up on what perplexity left / And build a 3d model of our site default"; then "Run until the task is complete". OPEN-QUESTIONS 317, 318, 323 and 324. It builds the part of draft package 46 about drawing the plant as it would be built; the rest of 46 (few settings, buildings placed one by one, rules the owner agrees) stays a draft.
 - **What:**
   1. **"Site in 3D"**, a seventh view on the Site tab: the designed campus and the plant of one option, with roads, fences, ponds and trees; buttons for each part of the site; a month slider; layers; names on pointing; a table of what is drawn against what the option holds; where each arrangement comes from.
   2. **The research:** `docs/research/site-layout-plant-2026-12*` (Perplexity's 30 topics, checked by Claude) and its follow-up, with real drawings opened and measured (53 values, each with its page and link).
   3. **Fuel cells take 210 m² per MW** (was 120), sourced.
   4. **Two data halls across each building** (OPEN-QUESTIONS 323), an input of the building design; no solar in the 3D view; every cooler the design needs on the roof.
+  5. **The gas engines beside the halls they serve** (OPEN-QUESTIONS 324; the owner: "Spread the engines to be centred per data hall that they are serving"), a group centred on each hall, with a switch back to yards.
 - **Effect on results:** none from the 3D view. Options with fuel cells need more land; fuel cells are off unless ticked.
-- **Acceptance tests:** Node tests 118 (the opening study: everything the option holds is drawn, by month, with nothing overlapping or outside the site; a small site flags what has no room; no engine file reads it), 119 (every mix of plant in the T1 and T3 runs), 120 (two halls across: the same floor, halls, sets and coolers) and 96 (the fuel cell figure and its source); browser checks B55 and B59.
-- **Progress:** built. Waits for GitHub's checks and the owner's yes. It starts from `feature/site-picture`, so it merges after that branch. Open questions it raises: 319 to 322.
+- **Acceptance tests:** Node tests 118 (the opening study: everything the option holds is drawn, by month, with nothing overlapping or outside the site; each group of engines centred on its hall; a small site flags what has no room; no engine file reads it), 119 (every mix of plant in the T1 and T3 runs), 120 (two halls across: the same floor, halls, sets and coolers) and 96 (the fuel cell figure and its source); browser checks B55 and B59.
+- **Progress:** built. Waits for GitHub's checks and the owner's yes. `main` (with the December work and package 47) was brought into it on 2026-12-16, so it can merge straight into `main`. Open questions it raises: 319 to 322. From 2026-12-16 it is developed further in its own conversation, with the private page "Advanced site planning" (`STATUS.md` has the link; `app/tools/site-page/` builds it); draft package 46 holds what the owner has said about where it should go.
 
 ### Next, chosen by the owner (2026-11-02)
 

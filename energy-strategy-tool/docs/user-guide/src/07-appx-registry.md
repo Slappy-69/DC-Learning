@@ -194,7 +194,7 @@ Abbreviations: **src** = basis "source" (should come from a published source); *
 - **economics.carbonEscalation**: 0.02 real per yr; range 0–0.05; src; check against EU ETS / UK ETS forward curves.
 - **economics.capexFactor**: 1 × every capex line; range 0.7–1.5; judg. Tornado driver "capex"; range the AACE Class 5 band (−30 % / +50 %).
 - **economics.bessCapexFactor**: 1 × battery capex; range 0.7–1.3; judg. Tornado driver "battery capex". No source.
-- **economics.gridCapexFactor**: 1 × grid connection capex; range 0.5–2; judg. Tornado driver "grid connection capex". Scales the grid connection charge and the grid cable route only, not the substation, which moves with the capex driver (owner, 2026-10-26). No source.
+- **economics.gridCapexFactor**: 1 × grid connection capex; range 0.5–2; judg. Tornado driver "grid connection capex". Scales the grid connection charge only (the grid cable route is not costed since 2026-12-15), not the substation, which moves with the capex driver (owner, 2026-10-26). No source.
 - **economics.elecEscalation**: 0 real per yr; range -0.02–0.02; src; check against ENTSO-E / forward curves.
 - **economics.gasEscalation**: 0 real per yr; range -0.02–0.02; src; check against TTF/NBP forward curves.
 - **economics.salvageFraction**: 0.5 of remaining book value when removed; range 0.2–0.7; judg.
@@ -575,7 +575,7 @@ Check against: TSO/DSO design standards and connection charging statements.
 - **subCapexPerMW_hv**: 80,000 €/MW (110–150 kV); range 50,000–120,000; src.
 - **subCapexPerMW_ehv**: 70,000 €/MW (220–400 kV); range 45,000–110,000; src.
 - **gisMultiplier**: 1.4 × AIS cost; range 1.2–1.7; src.
-- **cablePerKm**: 1,500,000 €/km of cable route from the POC (route length from the site model, §5.2); range 800,000–3,000,000; src.
+- **cablePerKm**: 1,500,000 €/km of cable; range 800,000–3,000,000; src. Used only for the cable from a nearby plant taken over; the cable route from the POC is not costed since 2026-12-15, so the band values are not used in the costs.
 - **m2Per20MVA_mv**: 500 m² per 20 MVA; range 300–800; src.
 - **haAIS_hv**: 1.2 ha; range 0.8–2; src.
 - **haGIS_hv**: 0.4 ha; range 0.25–0.6; src.
@@ -588,7 +588,7 @@ Check against: TSO/DSO design standards and connection charging statements.
 
 Check against: Gas network connection charging statements; pipeline cost benchmarks.
 
-- **pipePerKm**: 800,000 €/km of connection pipe from the gas main; range 400,000–2,000,000; src.
+- **pipePerKm**: 800,000 €/km of connection pipe from the gas main; range 400,000–2,000,000; src. Not used in the costs since 2026-12-15 (the costs cover the energy supply only).
 
 ### Heat rejection
 

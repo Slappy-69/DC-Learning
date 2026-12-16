@@ -441,3 +441,5 @@ Land for fuel cells (2026-12-15, OPEN-QUESTIONS 318): the owner, "Yes" to 210 mย
 The whole site in 3D (2026-12-15, OPEN-QUESTIONS 317): the owner, "build a 3d model of our site default". A seventh view on the Site tab, "Site in 3D"; space planning only. ยง10.7 is not changed until the owner has seen it.
 
 Two data halls across each building (2026-12-15, OPEN-QUESTIONS 323): the owner, "Make the buildings 2 data hall wide and remove the pv solar bits keep the required coolers". A new input of the building design, two across by default; the 3D view no longer draws the roof solar. Space planning only: no result changes.
+
+Engines beside the data halls they serve (2026-12-15, built 2026-12-16, OPEN-QUESTIONS 324): the owner, "Spread the engines to be centred per data hall that they are serving". In "Site in 3D" the gas engines stand in a group centred on each hall, with a switch back to yards. Space planning only: no result changes.

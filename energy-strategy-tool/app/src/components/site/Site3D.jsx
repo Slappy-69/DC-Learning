@@ -236,7 +236,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
 
 // What is drawn against the option, what to know about it, and where each arrangement comes from.
 export function Site3DNotes({ scene }) {
-  const arrs = [...new Set(scene.compounds.map((c) => c.arr).concat(scene.items.filter((i) => i.arr).map((i) => i.arr)))].filter((k) => ARRANGEMENTS[k]);
+  const arrs = [...new Set((scene.enginesBeside ? ['engineStrip'] : []).concat(scene.compounds.map((c) => c.arr).concat(scene.items.filter((i) => i.arr).map((i) => i.arr))))].filter((k) => ARRANGEMENTS[k]);
   return (
     <div className="s3-notes">
       <ul className="s3-list">{scene.notes.map((n, i) => <li key={i} className={n.level === 'flag' ? 's3-flagged' : ''}><span aria-hidden="true">{n.level === 'flag' ? '▲ ' : '· '}</span>{n.text}</li>)}</ul>

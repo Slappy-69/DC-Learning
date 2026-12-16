@@ -94,6 +94,7 @@ export async function site3dTests(test, { runT1, runT3 }) {
     assert.ok(c.parts.filter((p) => p.m === 'rented').every((p) => p.from === 34 && p.to === 36), 'the rented plant stands from month 34 to 36');
     // Beside the halls they serve (owner, 2026-12-15; OPEN-QUESTIONS 324): 41 or 42 engines at each building, in twos and
     // threes, each group centred on its hall; the rented engines on the same strips at the buildings already running.
+    assert.equal(ARRANGEMENTS.engineStrip.basis, 'judgement', 'the strip is not from a drawing'); assert.ok(c.rows.some((r) => r.arr === 'engineYard' && /the strip of 28 m is a judgement/.test(r.basis)));
     const near = besideHalls(c, model); assert.ok(c.enginesBeside && c.enginesChoice && c.enclosed);
     assert.ok(near.off < 0.05, `a group is ${near.off.toFixed(2)} m off the middle of its hall`); assert.ok(near.each.every((q) => q === 41 || q === 42), `engines at each building: ${near.each}`); assert.deepEqual(near.groups, [2, 3]);
     assert.ok(c.compounds.filter((q) => q.key === 'prime' || q.key === 'bridge').every((q) => q.beside)); assert.deepEqual([...new Set(c.compounds.filter((q) => q.key === 'bridge').map((q) => q.beside))].sort(), c.buildings.filter((q) => LEADER.sizing.energise.starts[q.building - 1] <= 34).map((q) => q.building).sort(), 'the rented engines stand at the buildings running in month 34');

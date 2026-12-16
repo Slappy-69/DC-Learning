@@ -8,8 +8,9 @@ import { rebuildOption } from '../../engine/detail.js';
 // The Site tab's "Site in 3D" view (owner, 2026-12-15; OPEN-QUESTIONS 317): the designed campus and one option's power
 // plant on the site. Space planning only (OPEN-QUESTIONS 296): it changes no cost, score, rank, site fit or PDF page.
 // nCur: the inputs as they are now (site, buildings); nRun: the inputs of the run the option comes from.
-export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: picked, optionList, setOptionId, stale, computing }) {
-  const option = useMemo(() => (picked && picked.light ? rebuildOption(run, picked) : picked), [picked, run]); // an option kept without its detail
+export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: picked, fit, optionList, setOptionId, stale, computing }) {
+  // An option kept without its detail is rebuilt; one the run did not lay out takes the site fit of the Site tab's own layout.
+  const option = useMemo(() => { const o = picked && picked.light ? rebuildOption(run, picked) : picked; return o && fit && o.siteFit !== fit ? { ...o, siteFit: fit } : o; }, [picked, run, fit]);
   const design = useMemo(() => siteDesignOf(inputs), [inputs]);
   const areaHa = site.areas && site.areas.grossM2 > 0 ? site.areas.grossM2 / 1e4 : null;
   const model = useMemo(() => designerModel(nCur, design, areaHa), [nCur, design, areaHa]);

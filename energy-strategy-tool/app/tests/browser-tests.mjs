@@ -2701,6 +2701,7 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
       await page.locator('.s3-layers label', { hasText: 'Labels' }).locator('input').uncheck();
       await page.waitForFunction(() => [...document.querySelectorAll('.s3-lab')].every((l) => l.style.display === 'none'), null, { timeout: 10000 });
       // The engines stand beside the halls they serve; the switch puts them together in yards and back (OPEN-QUESTIONS 324).
+      ok(/The run's site fit reads: Does not fit/.test(await page.locator('.s3-panel').innerText()), 'the run\'s own site fit is not said');
       const said = () => page.locator('#s3-table').innerText(), b0 = await said(); ok(/413 units beside th/.test(b0) && await page.locator('#site3d-engines').inputValue() === 'halls', `engines: ${b0.slice(0, 400)}`);
       await page.locator('#site3d-engines').selectOption('yards'); await page.waitForFunction(() => !/units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
       await page.locator('#site3d-engines').selectOption('halls'); await page.waitForFunction(() => /413 units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });

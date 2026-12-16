@@ -65,7 +65,8 @@ At Hindlow, Buxton, smaller units of 15.3 × 3.4 m stand 6.0 m apart on average,
 The opening study is ten buildings of 125 MW on 170 ha in the UK. Its best option has a 750 MW grid connection, 413 gas engines of 3 MW, 830 standby sets, and 74 rented engines for two months.
 
 - Arranged as in the real drawings, **all the plant fits on the 170 ha**. The run's site fit says "Does not fit" because it puts half the coolers on the ground. The building design finds room for all of them on the roofs.
-- The 413 engines take about 15 ha in 21 yards. The run allows 24.8 ha.
+- The 413 engines stand beside the data halls they serve (the owner's choice, 2026-12-15): 2 or 3 centred on each hall, on strips 28 m deep that take 19.7 ha in all. Together in yards they would take about 15 ha in 21 yards. The run allows 24.8 ha.
+- With the strips the fenced campus is 125 ha. With yards it is 100 ha, and the yards stand outside it. None of the drawings opened shows engines at every hall; the strip is Claude's arrangement of containers measured at Grange Castle.
 - The fuel tanks take about 1.3 ha. The run allows 0.4 ha, which leaves out bunds, the tanker road and the fence.
 - Each building has two data halls side by side (the owner's choice, 2026-12-15) and is 353 × 130 m. Before that it was 705 × 65 m, more than twice as long as any real hall found.
 - **The buildings are still larger than real ones found.** Those are 180 to 290 m long. The deepest is 116 m, at Offenbach in Germany (188 × 116 m, three storeys, read by Perplexity on a summary site and not opened by Claude).

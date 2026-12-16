@@ -1,0 +1,12 @@
+.own { max-width: 1320px; margin: 0 auto; padding: 22px max(16px, 2.4vw) 40px; font-size: 15px; }
+.own h1 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.08; margin: 0 0 8px; letter-spacing: -0.01em; }
+.own h2 { font-size: 20px; margin: 26px 0 6px; }
+.own-lead { max-width: 72ch; margin: 0 0 14px; font-size: 16px; color: var(--ink-2); }
+.own-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 22px; margin: 0 0 14px; padding: 10px 0; border-block: 1px solid var(--line); }
+.own-facts div { display: flex; flex-direction: column; } .own-facts dt { font-weight: 700; font-size: 18px; } .own-facts dd { margin: 0; color: var(--ink-3); font-size: 13px; }
+.own .small { font-size: 13px; } .own .chip-btn { min-height: 36px; font-size: 14px; }
+.own .s3-notes { overflow-x: auto; }
+@media (max-width: 600px) { .own .bd-table { font-size: 13px; } .own .bd-table thead { display: none; } .own .bd-table tr { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line); } .own .bd-table th[scope="row"] { font-weight: 600; border: 0; } .own .bd-table td { border: 0; } .own .bd-table td:nth-of-type(1)::before { content: 'Drawn: '; } .own .bd-table td:nth-of-type(2)::before { content: 'Option: '; } .own .bd-table td:nth-of-type(3)::before { content: 'Arranged as: '; } .own .bd-table td::before { color: var(--ink-3); } }
+
+.own-pick { margin: 0 0 8px; font-size: 14px; }
+.own-pick select { font: inherit; min-height: 34px; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 8px; }

@@ -95,7 +95,7 @@ export default function BlocksTable({ site, res, option, id = 'site-table', acti
           <tr><th scope="row">{pts.poc.name}</th><td>{m1(pts.poc.xy[0])} m E, {m1(pts.poc.xy[1])} m N ({ll6(pts.poc.ll)})</td></tr>
           {pts.access.map((a, i) => <tr key={`a${i}`}><th scope="row">{a.name}</th><td>{m1(a.xy[0])} m E, {m1(a.xy[1])} m N ({ll6(a.ll)})</td></tr>)}
           {pts.gasMain ? <tr><th scope="row">Gas main</th><td>{m1(pts.gasMain.xy[0])} m E, {m1(pts.gasMain.xy[1])} m N ({ll6(pts.gasMain.ll)})</td></tr> : null}
-          {site.routes ? <tr><th scope="row">Route lengths for cost</th><td>Grid cable {site.routes.pocM == null ? 'not costed (no buildable area)' : `${n0(site.routes.pocM)} m from the POC`}; gas pipe {site.routes.gasMainM == null ? 'not costed (no gas main location)' : `${n0(site.routes.gasMainM)} m from the gas main`} (straight line to the buildable envelope; the same for every option)</td></tr> : null}
+          {site.routes ? <tr><th scope="row">Route lengths (not costed)</th><td>Grid cable {site.routes.pocM == null ? 'none (no buildable area)' : `${n0(site.routes.pocM)} m from the POC`}; gas pipe {site.routes.gasMainM == null ? 'none (no gas main location)' : `${n0(site.routes.gasMainM)} m from the gas main`} (straight line to the buildable envelope; the same for every option)</td></tr> : null}
           {pts.receptors.map((r) => <tr key={r.id}><th scope="row">{r.name}</th><td>{r.kind === 'point' ? `${m1(r.xy[0])} m E, ${m1(r.xy[1])} m N (${ll6(r.ll)})` : `area of ${(r.areaM2 / 10000).toFixed(2)} ha`}</td></tr>)}
         </tbody>
       </table>
