@@ -384,8 +384,9 @@ export async function buildingTests(test) {
       return new RegExp(`from\\s+['"][^'"]*\\/${mod}(\\.jsx?)?['"]`).test(t) || new RegExp(`import\\(\\s*['"][^'"]*\\/${mod}(\\.jsx?)?['"]`).test(t);
     };
     const importers = files.filter((f) => !/engine[\\/]building\.js$/.test(f)).filter((f) => reads(f, 'building')).map((f) => f.replace(/\\/g, '/')).sort();
-    // "Site in 3D" (owner, 2026-12-15; OPEN-QUESTIONS 317) is a second screen of the Site tab that shows the design.
-    assert.deepEqual(importers, ['components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/designerModel.js'], 'only the Site tab\'s building views import engine/building.js');
+    // "Site in 3D" (owner, 2026-12-15; OPEN-QUESTIONS 317) is a second screen of the Site tab that shows the design; its
+    // scene arranges the buildings again when engines stand beside the halls (OPEN-QUESTIONS 324).
+    assert.deepEqual(importers, ['components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/designerModel.js', 'components/site/siteScene.js'], 'only the Site tab\'s building views import engine/building.js');
     const designerReaders = files.filter((f) => reads(f, 'designerModel') || reads(f, 'BuildingDesigner')).map((f) => f.replace(/\\/g, '/')).sort();
     assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx'], 'only the Site tab shows the designer');
     const own = readFileSync(new URL('engine/building.js', srcDir), 'utf8');

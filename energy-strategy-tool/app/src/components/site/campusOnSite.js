@@ -89,7 +89,9 @@ function mapRect(T, r) {
 
 // Places the campus. Returns null when the model is not usable; otherwise the placement, the per-piece checks and a
 // layout result in the shape the site plan draws (res.layout.placed, res.bs.ground).
-export function placeCampusOnSite(site, model) {
+// corner (the 3D view with engines beside the halls, OPEN-QUESTIONS 324): of the places where it fits, the one nearest a
+// corner of the buildable area comes first, so that the land left over stays in one piece.
+export function placeCampusOnSite(site, model, { corner = false } = {}) {
   if (!site || !site.grid || !model || !model.ok) return null;
   const cp = campusPieces(model);
   const g = site.grid, cell = g.cell, nx = g.nx, ny = g.ny;
@@ -100,7 +102,11 @@ export function placeCampusOnSite(site, model) {
   const subRect = cp.pieces.find((p) => p.kind === 'substation').rect;
   const subC = [(subRect.x0 + subRect.x1) / 2, (subRect.y0 + subRect.y1) / 2];
   const toRect = (r, q) => Math.hypot(Math.max(r.x0 - q[0], 0, q[0] - r.x1), Math.max(r.y0 - q[1], 0, q[1] - r.y1));
-  const better = (c, b) => c.subPocM < b.subPocM - 0.5 || (Math.abs(c.subPocM - b.subPocM) <= 0.5 && c.centreM < b.centreM - 1e-9);
+  const edge = { i0: nx, i1: 0, j0: ny, j1: 0 };
+  if (corner) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (g.env[i + j * nx]) { edge.i0 = Math.min(edge.i0, i); edge.i1 = Math.max(edge.i1, i + 1); edge.j0 = Math.min(edge.j0, j); edge.j1 = Math.max(edge.j1, j + 1); }
+  const offCorner = (c) => (corner ? Math.min(c.i - edge.i0, edge.i1 - c.i - c.cw) + Math.min(c.j - edge.j0, edge.j1 - c.j - c.ch) : 0);
+  const better = (c, b) => (offCorner(c) !== offCorner(b) ? offCorner(c) < offCorner(b) : nearer(c, b));
+  const nearer = (c, b) => c.subPocM < b.subPocM - 0.5 || (Math.abs(c.subPocM - b.subPocM) <= 0.5 && c.centreM < b.centreM - 1e-9);
   let best = null; // fits whole: the substation nearest the POC
   let most = null; // fits nowhere: the most buildable land, then the substation nearest the POC
   for (const rot of [0, 1]) {

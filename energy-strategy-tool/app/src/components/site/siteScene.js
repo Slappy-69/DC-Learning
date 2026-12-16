@@ -13,6 +13,7 @@
 // Pure functions: no page, no three.js. Everything is in the site's layout frame (u, v in metres, z up).
 
 import { TECH, SPATIAL } from '../../engine/defaults.js';
+import { computeCampus } from '../../engine/building.js';
 import { placeCampusOnSite } from './campusOnSite.js';
 
 // ---- Where each arrangement comes from ---------------------------------------------------------------------------
@@ -145,12 +146,12 @@ const placedFrame = (r, turn, w) => (turn
 
 // ---- The building ----------------------------------------------------------------------------------------------------
 
-// Where the standby sets stand: a group opposite each hall of the row when they fit in the yard's rows, otherwise the
-// designer's own close rows.
-function setPositions(n, block, P, close = false) {
+// Where the standby sets stand: a group centred on each hall of the row when they fit in the yard's rows, otherwise
+// close rows. Also used by the designer's own drawings.
+export function setPositions(n, block, P, close = false) {
   const g = block.generators, Lb = block.building.lengthM, s = block.building.supportStripM, k = block.halls.perRow, Lv = g.levels;
   const sides = g.twoYards ? [[1, Math.ceil(n / 2)], [-1, n - Math.ceil(n / 2)]] : [[1, n]];
-  const out = [];
+  const out = [], gap = P.pitch - Math.min(P.pitch * 0.7, 3.5); // the space between two sets
   for (const [side, count] of sides) {
     if (!count) continue;
     const rows = Math.max(1, side > 0 ? g.north.rows : g.south.rows), hall = (Lb - s) / k;
@@ -159,8 +160,8 @@ function setPositions(n, block, P, close = false) {
     if (!close && across * P.pitch <= hall - 1) {
       for (let h = 0, done = 0; h < k; h++) {
         const here = Math.round(((h + 1) * stacks) / k) - done; done += here;
-        const wide = Math.ceil(here / rows), x0 = -Lb / 2 + s + h * hall + (hall - wide * P.pitch) / 2;
-        for (let i = 0; i < here; i++) for (let lv = 0; lv < Lv && left > 0; lv++, left--) out.push({ side, x: x0 + (i % wide) * P.pitch, row: Math.floor(i / wide), lv, top: lv === Lv - 1 || left === 1 });
+        const wide = Math.ceil(here / rows), x0 = -Lb / 2 + s + h * hall + (hall - wide * P.pitch + gap) / 2;
+        for (let i = 0; i < here; i++) for (let lv = 0; lv < Lv && left > 0; lv++, left--) out.push({ side, x: x0 + ((i % wide) + (wide - Math.min(wide, here - Math.floor(i / wide) * wide)) / 2) * P.pitch, row: Math.floor(i / wide), lv, top: lv === Lv - 1 || left === 1 });
       }
     } else {
       const each = Math.min(g.positionsPerRow, Math.ceil(stacks / rows));
@@ -174,7 +175,7 @@ function tanker(pen, x, y) { // a 16.5 m articulated tanker, along x
   pen.box(x, x + 2.4, y, y + 2.5, 0.5, 3.4, 'cladDark'); pen.box(x, x + 16, y + 0.3, y + 2.2, 0.6, 1.1, 'tank'); pen.tube('x', x + 3.2, x + 16, y + 1.25, 2.3, 2.3, 'steel');
 }
 
-function drawBuilding(pen, no, model, sets, setMW, months) {
+function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
   const P = model.P, b = model.block, Lb = b.building.lengthM, D = b.building.depthM, Hb = b.building.heightM;
   const s = b.building.supportStripM, k = b.halls.perRow, two = b.halls.across === 2, hl = (Lb - s) / k, fl = P.f2f, ring = b.block.road.ringM, ex = b.block.extent;
   const tag = `Building ${no}`, when = months.from != null ? `starts in month ${months.from}` : null;
@@ -286,7 +287,7 @@ function drawBuilding(pen, no, model, sets, setMW, months) {
       for (let i = 0; i < hr.onGround; i++) { const x = -W + ring + 3 + Math.floor(i / perCol) * (P.hrW + P.hrSide), y = S + 1 + (i % perCol) * (P.hrL + P.hrEnd); pen.box(x, x + P.hrW, y, y + P.hrL, 0.4, P.hrH, 'cooler'); for (let f = 0; f < 6; f++) pen.cyl(x + P.hrW / 2, y + ((f + 0.5) * P.hrL) / 6, Math.min(2.1, P.hrW * 0.72), P.hrH, P.hrH + 0.25, 'fan'); }
     });
   }
-  return { setsDrawn: pos.length, over: rowsDrawn > Math.max(g.north.rows, g.south.rows), tanks: !!spot };
+  return { setsDrawn: pos.length, over: rowsDrawn > Math.max(g.north.rows, g.south.rows), tanks: !!spot, engines: plan ? drawEngines(pen, tag, b, plan, no - 1) : [] };
 }
 
 // ---- Plant compounds: each gives its size (w along x, h along y) and draws itself in its own frame -------------------
@@ -294,36 +295,130 @@ function drawBuilding(pen, no, model, sets, setMW, months) {
 function trafo(pen, x, y, w = 2.6, d = 2.6, h = 2.6) { pen.box(x, x + w, y, y + d, 0.1, h, 'trafo'); pen.box(x + w, x + w + 0.5, y + 0.3, y + d - 0.3, 0.4, h - 0.3, 'steel'); }
 
 // Containerised engines either side of an aisle (Microsoft, Grange Castle; Hindlow for the rented units).
+// One engine in its container, along the local x axis: ox its outer end (the stack's), d the way inwards (1 or -1), y its
+// near side. Gas engines: Microsoft, Grange Castle; rented ones: Hindlow.
+const ENGINE = Object.freeze({ L: 20.6, W: 4.5, pitch: 7.1, eh: 6.9, ehL: 19.4, aux: 21, tail: 8, aisle: 10.4 });
+const RENTED = Object.freeze({ L: 15.3, W: 3.4, pitch: 6, eh: 3.4, ehL: 12, aux: 12, tail: 4, aisle: 10 });
+function engineUnit(pen, ox, y, d, odd, { rented, stackM, heightM }) {
+  const u = rented ? RENTED : ENGINE, bodyH = rented ? 3.0 : Math.min(4.6, heightM - 1.8), cool = rented ? 3.5 : 7;
+  const at = (a, c) => [Math.min(ox + d * a, ox + d * c), Math.max(ox + d * a, ox + d * c)]; // from the outer end inwards
+  { const [a, c] = at(rented ? cool : 0, u.L - cool); pen.box(a, c, y, y + u.W, 0.3, bodyH, rented ? 'rented' : odd ? 'engine' : 'engine2'); }
+  for (const [s0, s1] of rented ? [[0, cool], [u.L - cool, u.L]] : [[u.L - cool, u.L]]) {
+    const [a, c] = at(s0 + 0.15, s1 - 0.15); pen.box(a, c, y + 0.1, y + u.W - 0.1, rented ? 0.4 : 1.6, rented ? 2.9 : 3.6, 'cooler');
+    const nf = rented ? 2 : 3; for (let f = 0; f < nf; f++) for (let k = 0; k < (rented ? 1 : 2); k++) pen.cyl(a + ((f + 0.5) * (c - a)) / nf, rented ? y + u.W / 2 : y + u.W * (k ? 0.74 : 0.26), rented ? 1.5 : 1.8, rented ? 2.9 : 3.6, rented ? 3.1 : 3.85, 'fan');
+  }
+  if (rented) { const sy = odd ? y - 0.75 : y + u.W + 0.75, [a, c] = at(6.2, 11); pen.tube('x', a, c, sy, 1.2, 1.2, 'silencer'); pen.cyl(d > 0 ? c - 0.5 : a + 0.5, sy, 0.6, 1.2, stackM, 'flue'); } else {
+    const [a, c] = at(2.2, 8.4); pen.tube('x', a, c, y + u.W / 2, 1.7, bodyH + 1.1, 'silencer'); const [p, q] = at(9, 12.2); pen.box(p, q, y + 0.7, y + u.W - 0.7, bodyH, heightM - 0.6, 'louvre');
+    pen.cyl(at(1.2, 1.2)[0], y + u.W / 2, 0.85, bodyH, stackM, 'flue');
+  }
+}
+
 export function engineYard(units, { rented = false, stackM = 12, heightM = 7 } = {}) {
-  const u = rented ? { L: 15.3, W: 3.4, pitch: 6, eh: 3.4, ehL: 12, aux: 12, tail: 4, aisle: 10 } : { L: 20.6, W: 4.5, pitch: 7.1, eh: 6.9, ehL: 19.4, aux: 21, tail: 8, aisle: 10.4 };
+  const u = rented ? RENTED : ENGINE;
   const rows = Math.ceil(units / 2), xA = 1.2 + u.eh + 2 + 2.6 + 1.6, xB = xA + u.L + u.aisle, w = xB + u.L + 1.4 + 2.6 + 1.2, h = u.aux + rows * u.pitch + u.tail;
-  const body = rented ? 'rented' : 'engine', bodyH = rented ? 3.0 : Math.min(4.6, heightM - 1.8);
   const draw = (pen) => {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.flat(xA + u.L, xB, 0, h - 1, 'asphalt', 0.14); pen.flat(1, w - 1, u.aux - 6.5, u.aux - 1.5, 'asphalt', 0.14);
     pen.fence(0, w, 0, h, 2.4, [xA + u.L + 1.5, xB - 1.5]);
     for (let i = 0; i < units; i++) {
-      const left = i % 2 === 0, r = Math.floor(i / 2), x = left ? xA : xB, y = u.aux + r * u.pitch + (u.pitch - u.W) / 2, d = left ? 1 : -1;
-      const ox = left ? x : x + u.L, at = (a, c) => [Math.min(ox + d * a, ox + d * c), Math.max(ox + d * a, ox + d * c)]; // from the outer end inwards
-      const cool = rented ? 3.5 : 7;
-      { const [a, c] = at(rented ? cool : 0, u.L - cool); pen.box(a, c, y, y + u.W, 0.3, bodyH, r % 2 ? body : (rented ? 'rented' : 'engine2')); }
-      for (const [s0, s1] of rented ? [[0, cool], [u.L - cool, u.L]] : [[u.L - cool, u.L]]) {
-        const [a, c] = at(s0 + 0.15, s1 - 0.15); pen.box(a, c, y + 0.1, y + u.W - 0.1, rented ? 0.4 : 1.6, rented ? 2.9 : 3.6, 'cooler');
-        const nf = rented ? 2 : 3; for (let f = 0; f < nf; f++) for (let k = 0; k < (rented ? 1 : 2); k++) pen.cyl(a + ((f + 0.5) * (c - a)) / nf, rented ? y + u.W / 2 : y + u.W * (k ? 0.74 : 0.26), rented ? 1.5 : 1.8, rented ? 2.9 : 3.6, rented ? 3.1 : 3.85, 'fan');
-      }
-      if (rented) { const sy = r % 2 ? y - 0.75 : y + u.W + 0.75, [a, c] = at(6.2, 11); pen.tube('x', a, c, sy, 1.2, 1.2, 'silencer'); pen.cyl(left ? c - 0.5 : a + 0.5, sy, 0.6, 1.2, stackM, 'flue'); } else {
-        const [a, c] = at(2.2, 8.4); pen.tube('x', a, c, y + u.W / 2, 1.7, bodyH + 1.1, 'silencer'); const [p, q] = at(9, 12.2); pen.box(p, q, y + 0.7, y + u.W - 0.7, bodyH, heightM - 0.6, 'louvre');
-        const st = at(1.2, 1.2)[0]; pen.cyl(st, y + u.W / 2, 0.85, bodyH, stackM, 'flue');
-      }
+      const left = i % 2 === 0, r = Math.floor(i / 2), y = u.aux + r * u.pitch + (u.pitch - u.W) / 2;
+      engineUnit(pen, left ? xA : xB + u.L, y, left ? 1 : -1, r % 2, { rented, stackM, heightM });
       if (r % 2 === 0) trafo(pen, left ? xA - 1.4 - 2.6 : xB + u.L + 1.2, y + u.pitch / 2 + 0.6);
     }
     const nE = Math.max(1, Math.min(Math.ceil(units / 6), Math.floor((h - u.aux) / (u.ehL + 2)) || 1));
     for (let i = 0; i < nE; i++) { const y = u.aux + i * (u.ehL + 2.3); if (y + u.ehL <= h - 0.5 || i === 0) pen.box(1.2, 1.2 + u.eh, y, Math.min(y + u.ehL, h - 1), 0.6, rented ? 3.4 : 4.4, 'clad2'); }
     if (!rented) { pen.box(xA + 6, xA + 13.6, 2, 13, 0, 4.2, 'clad2'); pen.box(xB + 8, xB + 20, 3, 10.6, 0, 4.2, 'hall'); for (let i = 0; i < 4; i++) pen.cyl(3.4 + (i % 2) * 3.2, 4 + Math.floor(i / 2) * 3.2, 2.6, 0, 4, 'fuelTank'); pen.tube('y', u.aux - 2, h - 4, xA + u.L - 0.6, 0.5, 5.2, 'gasPipe'); pen.tube('y', u.aux - 2, h - 4, xB + 0.6, 0.5, 5.2, 'gasPipe'); } else pen.box(xB + 1, xB + 13, 2, 5, 0.3, 3, 'clad2');
   };
-  return { w, h, draw, topM: stackM, arr: rented ? 'rentedYard' : 'engineYard' };
+  return { w, h, draw, topM: stackM, arr: rented ? 'rentedYard' : 'engineYard', rented, stackM, heightM };
 }
 
-// Medium-speed engines in a hall, stacks in fours, radiators on the other side (Thurrock).
+// ---- Engines beside the halls they serve (owner, 2026-12-15; OPEN-QUESTIONS 324) --------------------------------------
+// A strip along each long side of the building, outside its standby yard and reached from that yard's service road: the
+// container, its transformer at the outer end and 1.3 m clear. The units are the measured ones (ENGINE, RENTED).
+const STRIP_M = 28;
+const evenly = (total, n) => Array.from({ length: n }, (_, i) => Math.round(((i + 1) * total) / n) - Math.round((i * total) / n));
+
+// Which engine stands at which building: shared evenly between the buildings, each group opposite a hall. Month by month
+// the engines go first to the buildings that started last, so a building and its engines come together where they can.
+// Rented engines that leave before the first of them arrives stand on the same strips, at the buildings already running.
+// Returns null (no such engines), { why } (they do not fit opposite the halls) or the plan for each building.
+function enginesByHall(all, model, starts, setsOf) {
+  const own = all.filter((c) => c.shape.arr === 'engineYard'), rent = all.filter((c) => c.shape.arr === 'rentedYard');
+  if (!own.length) return null;
+  const P = model.P, b = model.block, g = b.generators, n = model.campus.buildings, per = b.halls.perRow, hall = (b.building.lengthM - b.building.supportStripM) / per;
+  const sides = g.twoYards || b.halls.across === 2 ? [1, -1] : [1], bays = per * sides.length, most = (u) => Math.floor((hall - 1.5 + u.pitch - u.W) / u.pitch);
+  const on = (i, m) => !starts || starts[i] == null || starts[i] <= m, started = (i) => (starts && starts[i] != null ? starts[i] : 0), units = (cs) => cs.reduce((s, c) => s + c.units, 0);
+  const fill = (cs, quota) => {
+    const out = quota.map(() => []);
+    for (const c of [...cs].sort((x, y) => x.from - y.from)) {
+      let left = c.units;
+      for (const i of quota.map((_, k) => k).sort((x, y) => on(y, c.from) - on(x, c.from) || (on(x, c.from) ? started(y) - started(x) : started(x) - started(y)) || x - y)) { const k = Math.min(left, quota[i] - out[i].length); for (let j = 0; j < k; j++) out[i].push(c); left -= k; }
+    }
+    return out;
+  };
+  const share = evenly(units(own), n);
+  if (Math.ceil(Math.max(...share) / bays) > most(ENGINE)) return { why: `${f0(Math.max(...share))} engines at each building are more than fit opposite its halls` };
+  const by = fill(own, share), first = own.reduce((m, c) => Math.min(m, c.from), Infinity);
+  let hired = null;
+  if (rent.length && rent.every((c) => c.to != null && c.to <= first)) {
+    const from = rent.reduce((m, c) => Math.min(m, c.from), Infinity), running = Array.from({ length: n }, (_, i) => i).filter((i) => on(i, from)), at = running.length ? running : Array.from({ length: n }, (_, i) => i), q = evenly(units(rent), at.length);
+    if (Math.ceil(Math.max(...q) / bays) <= most(RENTED)) hired = fill(rent, Array.from({ length: n }, (_, i) => (at.includes(i) ? q[at.indexOf(i)] : 0)));
+  }
+  // The strip starts outside the yard as drawn: deeper than the design's when the option has more sets.
+  const rows = Math.max(0, ...Array.from({ length: n }, (_, i) => setPositions(setsOf(i), b, P).reduce((m, q) => Math.max(m, q.row + 1), 0)));
+  const yard = (side) => { const y = side > 0 ? g.north : g.south; return y.sets ? Math.max(y.depthM, rows * P.yardD) : 0; };
+  return { sides, yardM: { 1: yard(1), '-1': yard(-1) }, own: by, rented: hired, moved: new Set([...own, ...(hired ? rent : [])]) };
+}
+
+// The same campus with each block wider by its engine strips: every arrangement of the buildings that the buildable area
+// could hold, the one needing the least land first.
+function withStrips(model, plan, site) {
+  const b = model.block, B = b.block, add = (side) => (plan.sides.includes(side) ? STRIP_M : 0) + plan.yardM[side] - (side > 0 ? b.generators.north : b.generators.south).depthM;
+  const n = add(1), s = add(-1), widthM = B.widthM + n + s;
+  const block = { ...b, block: { ...B, widthM, areaM2: B.lengthM * widthM, cornersM2: B.cornersM2 + B.lengthM * (n + s), extent: { ...B.extent, y0: B.extent.y0 - s, y1: B.extent.y1 + n } } };
+  const g = site.grid; let i0 = g.nx, i1 = -1, j0 = g.ny, j1 = -1;
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (g.env[i + j * g.nx]) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+  const U = (i1 - i0 + 1) * g.cell, V = (j1 - j0 + 1) * g.cell, out = [], count = model.campus.buildings;
+  for (let columns = 1; columns <= count; columns++) for (const side of ['east', 'north']) {
+    const campus = computeCampus(model.P, block, count, { columns, side }), L = campus.fenceLengthM, H = campus.fenceWidthM;
+    if ((L <= U && H <= V) || (H <= U && L <= V)) out.push({ ...model, block, campus });
+  }
+  return out.sort((x, y) => x.campus.score - y.campus.score);
+}
+
+// One building's engines, in the building's own frame. Returns what stands on each strip.
+function drawEngines(pen, tag, b, plan, i) {
+  const Lb = b.building.lengthM, D = b.building.depthM, s = b.building.supportStripM, per = b.halls.perRow, hall = (Lb - s) / per, W = -Lb / 2, out = [];
+  const own = plan.own[i], hired = plan.rented ? plan.rented[i] : [], first = own.reduce((m, c) => Math.min(m, c.from), Infinity), items = new Map();
+  const itemOf = (c) => { const k = `${c.key}|${c.from}|${c.to}`; if (!items.has(k)) { const n = [...own, ...hired].filter((q) => q.key === c.key && q.from === c.from && q.to === c.to).length; items.set(k, pen.thing({ name: `${tag}: ${c.shape.rented ? 'rented engines' : 'engines'} beside the halls`, kind: 'plant', from: c.from, to: c.to, lines: [c.title, `${plural(n, 'unit')} of ${f1(c.unitMW)} MW: ${f0(n * c.unitMW)} MW`, 'Each group is centred on the halls it serves', `Month ${c.from}${c.to != null ? ` to month ${c.to}, then removed` : ' onwards'}`], arr: c.shape.arr })); } return items.get(k); };
+  for (const side of plan.sides) {
+    const y0 = side * (D / 2 + b.block.road.ringM + plan.yardM[side]), host = pen.fr, fr = { swap: !host.swap, pt: ([a, x]) => host.pt([x, y0 + side * a]) }, tally = new Map();
+    const group = (cs, u) => evenly(cs.length, per * plan.sides.length).reduce((done, here, q) => {
+      if (plan.sides[q % plan.sides.length] === side && here) {
+        const mid = W + s + (Math.floor(q / plan.sides.length) + 0.5) * hall;
+        for (let j = 0; j < here; j++) {
+          const c = cs[done + j], x = mid + (j - (here - 1) / 2) * u.pitch - u.W / 2, ox = 1.5 + u.L;
+          pen.with({ fr, layer: 'plant', item: itemOf(c), from: c.from, to: c.to }, () => { engineUnit(pen, ox, x, -1, j % 2, c.shape); if (j % 2 === 0) trafo(pen, ox + 1.2, j + 1 < here ? x + (u.pitch + u.W) / 2 - 1.3 : x + u.W / 2 - 1.3); });
+          const k = `${c.key}|${c.to}`, e = tally.get(k) || { key: c.key, units: 0, unitMW: c.unitMW, from: c.from, to: c.to, arr: c.shape.arr }; e.units++; e.from = Math.min(e.from, c.from); tally.set(k, e);
+        }
+      }
+      return done + here;
+    }, 0);
+    if (own.length) {
+      pen.with({ fr, layer: 'plant', to: first }, () => pen.flat(0.4, STRIP_M - 0.4, W, -W, 'pad', 0.11));
+      pen.with({ fr, layer: 'plant', from: first }, () => {
+        pen.flat(0.4, STRIP_M - 0.4, W, -W, 'gravel', 0.12);
+        pen.tube('y', W + s, -W - 2, 0.8, 0.5, 5.2, 'gasPipe'); for (let h = 0; h <= per; h++) pen.cyl(0.8, Math.min(-W - 2.5, W + s + h * hall + 0.4), 0.3, 0, 5, 'steel');
+        if (s >= 24) { pen.box(3, 3 + ENGINE.eh, W + 3, W + 3 + ENGINE.ehL, 0.6, 4.4, 'clad2'); pen.box(13, 20.6, W + 3, W + 15, 0, 4.2, 'hall'); for (let j = 0; j < 4; j++) pen.cyl(15 + (j % 2) * 3.2, W + 18 + Math.floor(j / 2) * 3.2, 2.6, 0, 4, 'fuelTank'); } else if (s >= 9) pen.box(2, 2 + ENGINE.ehL, W + 1, W + 1 + ENGINE.eh, 0.6, 4.4, 'clad2');
+      });
+    }
+    group(own, ENGINE); group(hired, RENTED);
+    const p = host.pt([W, y0]), q = host.pt([-W, y0 + side * STRIP_M]), rect = { x0: Math.min(p[0], q[0]), y0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), y1: Math.max(p[1], q[1]) };
+    for (const e of tally.values()) out.push({ ...e, mw: e.units * e.unitMW, rect, side });
+  }
+  if (own.length) pen.with({ layer: 'plant', from: first }, () => pen.label(plural(own.length, 'engine'), W + s + hall * Math.ceil(per / 4), D / 2 + b.block.road.ringM + plan.yardM[1] + STRIP_M / 2, 18, 'plant'));
+  return out;
+}
+
 export function engineHall(units, { stackM = 25 } = {}) {
   const pitch = 7, hallW = 24.5, ann = 4.3, L = units * pitch + 2 * ann, ex = 16.2, rad = 13.8, w = L + 10, h = 5 + rad + 4 + hallW + ex + 5;
   const draw = (pen) => {
@@ -553,8 +648,33 @@ function roomFinder(site, taken, buildings) {
 // ---- The whole scene ---------------------------------------------------------------------------------------------------
 
 // site: buildSiteModel(inputs); model: designerModel(...); option: one option of the run, or null; nInputs: normalised.
-export function siteScene({ site, model, option = null, nInputs }) {
-  const pl = placeCampusOnSite(site, model);
+// engines: 'halls' (gas engines in containers stand beside the halls they serve when the site takes it) or 'yards'.
+export function siteScene({ site, model, option = null, nInputs, engines = 'halls' }) {
+  if (engines !== 'halls') return drawSite({ site, model, option, nInputs, plan: null });
+  const all = optionCompounds(option, nInputs), sz = (option && option.sizing) || null, plan = enginesByHall(all, model, sz && sz.energise && sz.energise.starts ? sz.energise.starts : null, setsAt(model, sz));
+  if (!plan) return drawSite({ site, model, option, nInputs, plan: null });
+  if (plan.why) return drawSite({ site, model, option, nInputs, plan: null, why: plan.why });
+  // The first arrangement of the buildings that leaves room for everything else; at most four are drawn.
+  const off = (q) => q.compounds.filter((k) => k.off).length; let best = null, tries = 0;
+  for (const wide of withStrips(model, plan, site)) {
+    const where = placeCampusOnSite(site, wide, { corner: true }); if (!where || !where.fits) continue;
+    const c = drawSite({ site, model: wide, option, nInputs, plan }); if (!off(c)) return c;
+    if (!best || off(c) < off(best)) best = c;
+    if (++tries >= 4) break;
+  }
+  // Otherwise the yards, unless they leave more without room.
+  const y = drawSite({ site, model, option, nInputs, plan: null, why: best ? 'beside the halls they would leave no room on the site for the rest of the plant' : 'the site has no room for the wider plots' });
+  return best && (!y.enclosed || off(best) < off(y)) ? best : y;
+}
+
+// How many standby sets stand at each building: the option's, or the building design's own with no option.
+function setsAt(model, sz) {
+  const n = model.campus.buildings, bk = sz && sz.backup, byPhase = bk && bk.unitsByPhase && bk.unitsByPhase.length === n ? bk.unitsByPhase : null;
+  return (i) => (byPhase ? byPhase[i] : bk && bk.tech ? Math.round(((i + 1) * bk.units) / n) - Math.round((i * bk.units) / n) : bk ? 0 : model.block.generators.sets);
+}
+
+function drawSite({ site, model, option, nInputs, plan, why = null }) {
+  const pl = placeCampusOnSite(site, model, { corner: !!plan });
   if (!pl) return { ok: false };
   const pen = new Pen(), notes = [], rows = [], P = model.P, cf = { pt: pl.toUV, swap: pl.turned }, cp = pl.frame, sz = (option && option.sizing) || null;
   const starts = sz && sz.energise && sz.energise.starts ? sz.energise.starts : null;
@@ -568,12 +688,11 @@ export function siteScene({ site, model, option = null, nInputs }) {
   });
 
   // The buildings.
-  const n = model.campus.buildings, bk = sz && sz.backup, byPhase = bk && bk.unitsByPhase && bk.unitsByPhase.length === n ? bk.unitsByPhase : null;
-  const setsOf = (i) => (byPhase ? byPhase[i] : bk && bk.tech ? Math.round(((i + 1) * bk.units) / n) - Math.round((i * bk.units) / n) : bk ? 0 : model.block.generators.sets);
+  const n = model.campus.buildings, bk = sz && sz.backup, setsOf = setsAt(model, sz), beside = [];
   let setsDrawn = 0, setsWant = 0, over = 0, dry = 0;
   cp.pieces.filter((p) => p.kind === 'building').forEach((p, i) => {
     const fr = shifted(cf, (p.rect.x0 + p.rect.x1) / 2, (p.rect.y0 + p.rect.y1) / 2);
-    pen.with({ fr }, () => { const r = drawBuilding(pen, p.building, model, setsOf(i), bk && bk.unitMW ? bk.unitMW : P.genMWe, { from: starts ? starts[i] ?? null : null }); setsDrawn += r.setsDrawn; over += r.over ? 1 : 0; dry += r.tanks ? 0 : 1; setsWant += setsOf(i); });
+    pen.with({ fr }, () => { const r = drawBuilding(pen, p.building, model, setsOf(i), bk && bk.unitMW ? bk.unitMW : P.genMWe, { from: starts ? starts[i] ?? null : null }, plan); for (const e of r.engines) beside.push({ ...e, building: p.building }); setsDrawn += r.setsDrawn; over += r.over ? 1 : 0; dry += r.tanks ? 0 : 1; setsWant += setsOf(i); });
   });
 
   // The campus substations, in the strip the building design gives them.
@@ -595,9 +714,9 @@ export function siteScene({ site, model, option = null, nInputs }) {
   }
 
   // The power plant, on the land the campus leaves.
-  const bUV = pl.pieces.filter((p) => p.kind === 'building').map((p) => p.uv), spine = 10;
+  const bUV = pl.pieces.filter((p) => p.kind === 'building').map((p) => ({ ...p.uv, building: p.building })), spine = 10;
   const room = roomFinder(site, [{ x0: fenceUV.x0 - spine, y0: fenceUV.y0 - spine, x1: fenceUV.x1 + spine, y1: fenceUV.y1 + spine }], bUV);
-  const list = optionCompounds(option, nInputs), placed = [], none = [];
+  const all = optionCompounds(option, nInputs), list = plan ? all.filter((c) => !(c.shape.arr === 'engineYard' || (plan.rented && c.shape.arr === 'rentedYard'))) : all, placed = [], none = [];
   const centre = (r) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], l1 = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   const toCampus = (r) => Math.max(fenceUV.x0 - r.x1, 0, r.x0 - fenceUV.x1) + Math.max(fenceUV.y0 - r.y1, 0, r.y0 - fenceUV.y1);
   const spot = (key) => { const c = placed.find((p) => p.key === key); return c ? centre(c.rect) : null; };
@@ -679,7 +798,7 @@ export function siteScene({ site, model, option = null, nInputs }) {
   rows.push({ what: 'Buildings', drawn: `${n} × ${f1(model.campus.mwEach)} MW IT`, option: `${f0(model.main.campusMW)} MW IT`, basis: 'The building design', ok: true });
   if (sz) {
     if (bk && bk.tech) rows.push({ what: TECH[bk.tech].name, drawn: plural(setsDrawn, 'set'), option: `${plural(setsWant, 'set')} of ${f1(bk.unitMW)} MW`, basis: `The building design's yard, ${f1(P.pitch)} m apart`, ok: setsDrawn === setsWant });
-    for (const [key, plant, what] of [['prime', sz.prime, 'Top-up plant'], ['bridge', sz.bridge, 'Bridging plant']]) if (plant && plant.units > 0 && list.some((c) => c.key === key)) { const ha = area(key) / 1e4; rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(drawnBy(key), 'unit')} in ${plural(list.filter((c) => c.key === key && !c.off).length, 'yard')}, ${f1(ha)} ha`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW; the run allows ${f1(sumBy(key, (c) => c.runM2 || 0) / 1e4)} ha`, basis: ARRANGEMENTS[list.find((c) => c.key === key).shape.arr].title, arr: list.find((c) => c.key === key).shape.arr, ok: drawnBy(key) === plant.units }); }
+    for (const [key, plant, what] of [['prime', sz.prime, 'Top-up plant'], ['bridge', sz.bridge, 'Bridging plant']]) if (plant && plant.units > 0 && beside.some((c) => c.key === key)) { const at = beside.filter((c) => c.key === key), got = at.reduce((s, c) => s + c.units, 0), where = new Set(at.map((c) => c.building)); rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(got, 'unit')} beside the halls of ${plural(where.size, 'building')}`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW`, basis: `${ARRANGEMENTS[at[0].arr].title}, in a strip ${STRIP_M} m deep`, arr: at[0].arr, ok: got === plant.units }); } else if (plant && plant.units > 0 && list.some((c) => c.key === key)) { const ha = area(key) / 1e4; rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(drawnBy(key), 'unit')} in ${plural(list.filter((c) => c.key === key && !c.off).length, 'yard')}, ${f1(ha)} ha`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW; the run allows ${f1(sumBy(key, (c) => c.runM2 || 0) / 1e4)} ha`, basis: ARRANGEMENTS[list.find((c) => c.key === key).shape.arr].title, arr: list.find((c) => c.key === key).shape.arr, ok: drawnBy(key) === plant.units }); }
     const b = list.filter((c) => c.key === 'bess'); if (b.length) rows.push({ what: 'Battery storage', drawn: `${plural(drawnBy('bess'), 'container')}, ${f1(area('bess') / 1e4)} ha`, option: `${f0(((sz.storage && sz.storage.mwh) || 0) + ((sz.backup && sz.backup.bessMWh) || 0))} MWh`, basis: ARRANGEMENTS.bessYard.title, arr: 'bessYard', ok: !b.some((c) => c.off) });
     const gsub = list.find((c) => c.key === 'gridSub'); if (gsub) rows.push({ what: gsub.title, drawn: gsub.off ? 'no room on the site' : `${f0(gsub.shape.w)} × ${f0(gsub.shape.h)} m`, option: `${f0(nInputs.grid.fullMW)} MW`, basis: ARRANGEMENTS[gsub.shape.arr].title, arr: gsub.shape.arr, ok: !gsub.off });
     const fu = list.find((c) => c.key === 'fuel'); if (fu) rows.push({ what: fu.title, drawn: fu.off ? 'no room on the site' : `${plural(fu.shape.tanks, 'tank')} in ${plural(fu.shape.bunds, 'bund')}, ${f1((fu.shape.w * fu.shape.h) / 1e4)} ha`, option: `${f0(sz.backup.fuelM3)} m³; the run allows ${f1(fu.runM2 / 1e4)} ha`, basis: ARRANGEMENTS.tankFarm.title, arr: 'tankFarm', ok: !fu.off });
@@ -688,6 +807,11 @@ export function siteScene({ site, model, option = null, nInputs }) {
 
   if (!pl.fits) notes.push({ level: 'flag', text: `The fenced campus does not fit inside the buildable area: about ${f1(pl.outsideHa)} ha of it lies outside. Every building is still drawn.` });
   if (none.length) notes.push({ level: 'flag', text: `No room on the site for ${none.length === 1 ? none[0].title.toLowerCase() : `${none.length} compounds (${[...new Set(none.map((c) => c.title.toLowerCase()))].join(', ')})`}: drawn beside it, with a red edge.` });
+  if (beside.length) {
+    const own = beside.filter((c) => c.arr === 'engineYard'), each = [...new Set(plan.own.map((q) => q.length))].sort((a, b) => a - b), bays = model.block.halls.perRow * plan.sides.length, per = [...new Set(plan.own.flatMap((q) => evenly(q.length, bays)))].sort((a, b) => a - b), range = (a) => (a.length > 1 ? `${a[0]} ${a.length === 2 && a[1] === a[0] + 1 ? 'or' : 'to'} ${a[a.length - 1]}` : `${a[0]}`), roofM = model.block.building.heightM, stackM = Math.min(...all.filter((c) => c.shape.arr === 'engineYard').map((c) => c.shape.stackM));
+    notes.push({ level: 'note', text: `The ${f0(own.reduce((s, c) => s + c.units, 0))} engines stand beside the halls they serve, shared evenly: ${range(each)} at each building, in groups of ${range(per)} centred on the halls.${plan.rented ? ' The rented engines stand on the same strips first, at the buildings already running.' : ''} The run treats them as one plant. Engines this close to the halls need their own noise, exhaust and gas-safety checks, which this view does not make.${stackM < roofM ? ` Their stacks are drawn ${f0(stackM)} m high, below the ${f0(roofM)} m roof with its coolers, so taller stacks may be needed.` : ''}` });
+  }
+  if (why) notes.push({ level: 'note', text: `The engines are drawn in yards, not beside the halls they serve: ${why}.` });
   if (dry) notes.push({ level: 'note', text: 'The yards and the parking have no clear space for the sprinkler tanks, pump house and tanker stand, so they are not drawn.' });
   if (over) notes.push({ level: 'flag', text: `The option has more standby sets than the building design's yards hold at ${over === n ? 'every building' : plural(over, 'building')}. The sets are all drawn, in a deeper yard that runs into the gap between the buildings.` });
   if (sz && option.v && (option.v.C9 === 'split' || option.v.C9 === 'ground') && model.block.heatRejection.onGround === 0) notes.push({ level: 'note', text: `The run puts ${option.v.C9 === 'split' ? 'half' : 'all'} of this option's coolers on the ground (${f1((sz.area && sz.area.parts ? sz.area.parts.heatRejection : 0) / 1e4)} ha). The building design finds room for all of them on the roofs (${f0(model.block.heatRejection.onRoof)} of ${f0(model.block.heatRejection.roofCapacity)} places each), so they are drawn there.${option.siteFit && option.siteFit.status === 'Does not fit' && (option.siteFit.reasons || []).length ? ` The run's site fit reads: ${option.siteFit.reasons[0]}.` : ''}` });
@@ -697,7 +821,7 @@ export function siteScene({ site, model, option = null, nInputs }) {
   if (list.some((c) => c.sharesWith)) notes.push({ level: 'note', text: 'The rented plant stands on land that engine yards take later, so it needs no land of its own. Move the month slider to see it.' });
   if (site.points.poc.isDefault || !site.points.gasMain) notes.push({ level: 'note', text: `${site.points.poc.isDefault ? 'The grid connection is at its default place' : ''}${site.points.poc.isDefault && !site.points.gasMain ? ', and ' : ''}${!site.points.gasMain ? `${site.points.poc.isDefault ? 'no' : 'No'} gas main has been placed, so the gas reception sits by the substation` : ''}. Place them on the "Campus layout" view.` });
 
-  const months = [...new Set([...(starts || []), ...list.flatMap((c) => [c.from, c.to])].filter((m) => m != null && Number.isFinite(m)))].sort((a, b) => a - b);
+  const months = [...new Set([...(starts || []), ...all.flatMap((c) => [c.from, c.to])].filter((m) => m != null && Number.isFinite(m)))].sort((a, b) => a - b);
   const yards = placed.filter((c) => c.key === 'prime'), hull = (rs) => rs.reduce((m, r) => ({ x0: Math.min(m.x0, r.x0), y0: Math.min(m.y0, r.y0), x1: Math.max(m.x1, r.x1), y1: Math.max(m.y1, r.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
   const views = [{ key: 'all', label: 'Whole site', rect: none.length ? hull([ext, ...none.map((c) => c.rect)]) : ext, el: 33, az: -28 }, { key: 'above', label: 'From above', rect: none.length ? hull([ext, ...none.map((c) => c.rect)]) : ext, el: 89, az: 0 }];
   // One building: its office end and the first halls, seen from the generator yard's side.
@@ -707,11 +831,18 @@ export function siteScene({ site, model, option = null, nInputs }) {
     views.push({ key: 'building', label: 'One building', rect: { x0: Math.min(p[0], q[0]), y0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), y1: Math.max(p[1], q[1]) }, el: 24, az: (Math.atan2(o[0] - from[0], o[1] - from[1]) * 180) / Math.PI });
   }
   if (yards.length) views.push({ key: 'plant', label: /^engine/.test(yards[0].shape.arr) ? 'Engine yards' : 'Power plant', rect: hull(yards.slice(0, 4).map((c) => c.rect)), el: 27, az: -35 });
+  // Engines beside the halls: three groups at the first building, seen from outside the strip.
+  const near = beside.length && b0 ? beside.find((c) => c.building === b0.building && c.side > 0) || beside[0] : null;
+  if (near) {
+    const R = b0.rect, s = model.block.building.supportStripM, p = pl.toUV([R.x0 + s * 0.6, R.y1 - 6]), q = pl.toUV([Math.min(R.x1, R.x0 + s + 110), R.y1 + model.block.block.road.ringM + plan.yardM[1] + STRIP_M + 4]), o = pl.toUV([0, 0]), from = pl.toUV([-0.5, 1]);
+    views.push({ key: 'plant', label: 'Engines', rect: { x0: Math.min(p[0], q[0]), y0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), y1: Math.max(p[1], q[1]) }, el: 30, az: (Math.atan2(o[0] - from[0], o[1] - from[1]) * 180) / Math.PI });
+  }
   const gs = placed.find((c) => c.key === 'gridSub'); if (gs) views.push({ key: 'sub', label: 'Grid substation', rect: gs.rect, el: 24, az: -38 });
   const fu = placed.find((c) => c.key === 'fuel'); if (fu) views.push({ key: 'fuel', label: 'Fuel store', rect: fu.rect, el: 26, az: -32 });
   const tmp = placed.find((c) => c.to != null); if (tmp) views.push({ key: 'temp', label: 'Rented plant', rect: tmp.rect, el: 27, az: -35, month: tmp.from });
+  const hired = !tmp && beside.filter((c) => c.arr === 'rentedYard'); if (hired && hired.length) views.push({ key: 'temp', label: 'Rented plant', rect: hull(hired.filter((c) => c.building === hired[0].building).map((c) => c.rect)), el: 40, az: -35, month: hired[0].from });
   return {
-    ok: true, parts: pen.parts, items: pen.items, labels: pen.labels, compounds: [...placed, ...none].map(({ shape, sharesWith, ...c }) => ({ ...c, w: shape.w, h: shape.h, arr: shape.arr, shares: !!sharesWith })), notes, rows, months, views,
+    ok: true, enclosed: pl.fits, plant: all.filter((c) => c.key === 'prime' || c.key === 'bridge').map(({ from, to, mw }) => ({ from, to, mw })), enginesBeside: !!beside.length, enginesChoice: all.some((c) => c.shape.arr === 'engineYard'), parts: pen.parts, items: pen.items, labels: pen.labels, compounds: [...placed, ...none].map(({ shape, sharesWith, ...c }) => ({ ...c, w: shape.w, h: shape.h, arr: shape.arr, shares: !!sharesWith })).concat(beside.map((c) => ({ ...c, group: c.key, kind: 'plant', beside: c.building, w: STRIP_M, h: model.block.building.lengthM, shares: false }))), notes, rows, months, views,
     boundary, extent: ext, fence: fenceUV, buildings: bUV, frameAngle: site.frameAngle || 0, fits: pl.fits && !none.length, optionId: option ? option.id : null, pondM2,
   };
 }

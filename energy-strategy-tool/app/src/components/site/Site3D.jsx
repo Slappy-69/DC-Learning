@@ -199,7 +199,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     if (f) { e.preventDefault(); f(); }
   };
 
-  const buildingsOn = scene.items.filter((i) => i.kind === 'building' && shownAt(i, month)).length, mw = scene.compounds.filter((c) => (c.key === 'prime' || c.key === 'bridge') && shownAt(c, month)).reduce((s, c) => s + (c.mw || 0), 0);
+  const buildingsOn = scene.items.filter((i) => i.kind === 'building' && shownAt(i, month)).length, mw = scene.plant.filter((c) => shownAt(c, month)).reduce((s, c) => s + (c.mw || 0), 0);
   const date = monthDate(month, first), n = scene.buildings.length;
   const label = `3D picture of the whole site in month ${month}: ${buildingsOn} of ${n} buildings${mw ? `, ${Math.round(mw).toLocaleString('en-GB')} MW of plant on site` : ''}. Arrow keys turn it, Shift with the arrow keys moves it, plus and minus zoom, Home shows the whole site. The table below lists what is drawn.`;
   return (

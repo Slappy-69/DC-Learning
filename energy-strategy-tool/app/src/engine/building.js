@@ -490,7 +490,9 @@ export function computeBlock(P) {
 // positions are tried; the one needing the least land wins, with a penalty for long thin sites (ratio over 2.5).
 // nBuildings (the Site tab, OPEN-QUESTIONS 297): the number of buildings from the main inputs' phases, in place of the
 // artifact's split by the block's IT load; the campus IT is still shared equally between them.
-export function computeCampus(P, block, nBuildings = null) {
+// only (the Site tab's 3D view, OPEN-QUESTIONS 324): one arrangement, { columns, side }, in place of the one needing the
+// least land.
+export function computeCampus(P, block, nBuildings = null, only = null) {
   const n = nBuildings > 0 ? Math.round(nBuildings) : Math.max(1, Math.ceil(P.campusMW / P.itMW - 1e-9)), mwEach = P.campusMW / n;
   const unit = Math.abs(mwEach - P.itMW) > 1e-6 ? computeBlock({ ...P, itMW: mwEach }) : (block || computeBlock(P));
   const N = unit, gap = P.blockGap, Lc = N.block.lengthM, Wc = N.block.widthM;
@@ -498,8 +500,10 @@ export function computeCampus(P, block, nBuildings = null) {
   const ring = P.loopRoad + P.fenceZone, sb = P.setback, gateA = P.entrances * P.gatehouse * 1e4, kk = (P.suds + P.corridors) / 100, land = P.landscape / 100;
   let best = null;
   for (let c = 1; c <= n; c++) {
+    if (only && c !== only.columns) continue;
     const r = Math.ceil(n / c), Lg = c * Lc + (c - 1) * gap, Wg = r * Wc + (r - 1) * gap;
     for (const sd of ['east', 'north']) {
+      if (only && sd !== only.side) continue;
       let sw, sh, Lin, Win;
       if (sd === 'east') { sh = Wg; sw = Asub / Wg; Lin = Lg + gap + sw; Win = Wg; } else { sw = Lg; sh = Asub / Lg; Lin = Lg; Win = Wg + gap + sh; }
       const Lf = Lin + 2 * ring, Wf = Win + 2 * ring, F = Lf * Wf + gateA, S = (Lf + 2 * sb) * (Wf + 2 * sb) - Lf * Wf;

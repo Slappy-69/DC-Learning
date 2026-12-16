@@ -44,14 +44,37 @@ function problems(c) {
   on.forEach((a, i) => {
     const r = a.rect;
     if (![[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].every((q) => G.pointInRing(q, c.boundary))) bad.push(`${a.key} outside the site`);
-    if (hit(r, c.fence)) bad.push(`${a.key} on the fenced campus`);
-    for (const b of on.slice(i + 1)) if (hit(r, b.rect) && together(a, b)) bad.push(`${a.key} and ${b.key} on the same land at the same time`);
+    // Engines beside the halls (OPEN-QUESTIONS 324) stand inside the campus fence, on strips clear of every building and yard.
+    if (a.beside) { for (const b of c.buildings) if (hit(r, b)) bad.push(`${a.key} on building ${b.building}`); if (!(r.x0 >= c.fence.x0 - 1e-6 && r.x1 <= c.fence.x1 + 1e-6 && r.y0 >= c.fence.y0 - 1e-6 && r.y1 <= c.fence.y1 + 1e-6)) bad.push(`${a.key} strip outside the campus fence`); }
+    else if (hit(r, c.fence)) bad.push(`${a.key} on the fenced campus`);
+    for (const b of on.slice(i + 1)) if (hit(r, b.rect) && together(a, b) && !(a.beside && a.beside === b.beside && a.side === b.side)) bad.push(`${a.key} and ${b.key} on the same land at the same time`);
   });
   if (c.compounds.some((q) => q.off) !== c.notes.some((n) => n.level === 'flag' && /^No room on the site/.test(n.text))) bad.push('plant beside the site without its flag, or the flag without the plant');
   const words = JSON.stringify([c.rows, c.notes, c.items.map((q) => [q.name, q.lines]), c.labels.map((l) => l.text)]);
   const odd = words.match(/.{0,40}(undefined|NaN|Infinity|null).{0,20}/); if (odd) bad.push(`words: ${odd[0]}`);
   for (const k of new Set(c.compounds.map((q) => q.arr))) if (!ARRANGEMENTS[k] || !['measured', 'stated', 'judgement'].includes(ARRANGEMENTS[k].basis)) bad.push(`arrangement ${k} has no source record`);
   return bad;
+}
+
+// Engines beside the halls, from the parts alone: how far each group's middle is from the middle of its hall, and how many
+// engines stand at each building. The building's length runs along x or y; its support end may be at either end.
+function besideHalls(c, model) {
+  const b = model.block, per = b.halls.perRow, s = b.building.supportStripM, L = b.building.lengthM, hall = (L - s) / per, at = c.buildings.map(() => []);
+  for (const p of c.parts) if (p.m === 'engine' || p.m === 'engine2') {
+    const far = c.buildings.map((r) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1)));
+    at[far.indexOf(Math.min(...far))].push(p);
+  }
+  let off = 0; const groups = new Set();
+  at.forEach((ps, i) => {
+    const r = c.buildings[i], alongX = r.x1 - r.x0 > r.y1 - r.y0, worst = [];
+    for (const turned of [false, true]) {
+      const hallOf = new Map();
+      for (const p of ps) { const u0 = alongX ? p.x - r.x0 : p.y - r.y0, u = turned ? L - u0 : u0, side = alongX ? p.y > (r.y0 + r.y1) / 2 : p.x > (r.x0 + r.x1) / 2, k = `${side}|${Math.floor((u - s) / hall)}`; if (!hallOf.has(k)) hallOf.set(k, []); hallOf.get(k).push(u); }
+      worst.push([Math.max(...[...hallOf].map(([k, us]) => Math.abs(us.reduce((q, v) => q + v, 0) / us.length - (s + (Number(k.split('|')[1]) + 0.5) * hall)))), hallOf]);
+    }
+    const [d, m] = worst.sort((x, y) => x[0] - y[0])[0]; off = Math.max(off, d); for (const us of m.values()) groups.add(us.length); assert.equal(m.size, 2 * per, 'a hall without its engines');
+  });
+  return { off, each: at.map((ps) => ps.length), groups: [...groups].sort() };
 }
 
 export async function site3dTests(test, { runT1, runT3 }) {
@@ -69,6 +92,12 @@ export async function site3dTests(test, { runT1, runT3 }) {
     const at = (m) => c.parts.filter((p) => (p.m === 'engine' || p.m === 'engine2') && p.from <= m && (p.to == null || m < p.to)).length;
     assert.deepEqual([at(59), at(60), at(66), at(72)], [0, 156, 297, 413], 'engines by month');
     assert.ok(c.parts.filter((p) => p.m === 'rented').every((p) => p.from === 34 && p.to === 36), 'the rented plant stands from month 34 to 36');
+    // Beside the halls they serve (owner, 2026-12-15; OPEN-QUESTIONS 324): 41 or 42 engines at each building, in twos and
+    // threes, each group centred on its hall; the rented engines on the same strips at the buildings already running.
+    const near = besideHalls(c, model); assert.ok(c.enginesBeside && c.enginesChoice && c.enclosed);
+    assert.ok(near.off < 0.05, `a group is ${near.off.toFixed(2)} m off the middle of its hall`); assert.ok(near.each.every((q) => q === 41 || q === 42), `engines at each building: ${near.each}`); assert.deepEqual(near.groups, [2, 3]);
+    assert.ok(c.compounds.filter((q) => q.key === 'prime' || q.key === 'bridge').every((q) => q.beside)); assert.deepEqual([...new Set(c.compounds.filter((q) => q.key === 'bridge').map((q) => q.beside))].sort(), c.buildings.filter((q) => LEADER.sizing.energise.starts[q.building - 1] <= 34).map((q) => q.building).sort(), 'the rented engines stand at the buildings running in month 34');
+    const yards = siteScene({ site, model, option: LEADER, nInputs: n, engines: 'yards' }); assert.deepEqual(problems(yards), []); assert.ok(yards.fits && !yards.enginesBeside && yards.enginesChoice && yards.compounds.every((q) => !q.beside)); assert.equal(yards.parts.filter((p) => p.m === 'engine' || p.m === 'engine2').length, 413);
     const fuel = c.compounds.find((q) => q.key === 'fuel'), farm = tankFarm(23400); assert.ok(farm.tanks * farm.tankM3 >= 23400 && fuel, 'the tanks hold the fuel');
     assert.ok(c.rows.every((r) => r.ok), 'everything in the table is drawn'); assert.ok(c.notes.some((q) => /coolers on the ground/.test(q.text)));
     // Two halls across (OPEN-QUESTIONS 323): every cooler the design needs is on the roof, clear of the next one and of the
@@ -80,13 +109,14 @@ export async function site3dTests(test, { runT1, runT3 }) {
     // Microsoft's yard at Grange Castle, as measured: 22 engines in about 70 × 114 m.
     const y = engineYard(22); assert.ok(Math.abs(y.w - 70) < 3 && Math.abs(y.h - 107) < 8, `22 engines in ${y.w.toFixed(1)} × ${y.h.toFixed(1)} m`);
     const alone = siteScene({ site, model, option: null, nInputs: n }); assert.deepEqual(problems(alone), []); assert.equal(alone.compounds.length, 0); assert.equal(alone.parts.filter((p) => p.m === 'genset').length, 10 * model.block.generators.sets);
-    out.push(`opening study: ${c.parts.length.toLocaleString('en-GB')} parts, ${c.compounds.length} compounds, engines 156, 297 and 413 at months 60, 66 and 72; ${units.length} coolers on each roof of ${B.lengthM.toFixed(0)} × ${B.depthM} m`);
+    out.push(`opening study: ${c.parts.length.toLocaleString('en-GB')} parts, ${c.compounds.length} compounds, engines 156, 297 and 413 at months 60, 66 and 72, in groups of ${near.groups.join(' or ')} within ${(near.off * 1000).toFixed(0)} mm of the middle of their halls; ${units.length} coolers on each roof of ${B.lengthM.toFixed(0)} × ${B.depthM} m`);
     // The AI building, and the same plant on a site a little larger than its campus: drawn in full, and flagged.
     const ai = siteScene({ site, model: designerModel(n, AI, 170), option: LEADER, nInputs: n }); assert.deepEqual(problems(ai), []);
     // Yards too short for the option's sets (three storeys make the building shorter): every set drawn, and flagged.
     const tight = siteScene({ site, model: designerModel(n, { type: 'ai', values: { storeys: 3 } }, 170), option: LEADER, nInputs: n }); assert.equal(tight.parts.filter((p) => p.m === 'genset').length, 830); assert.ok(tight.notes.some((q) => q.level === 'flag' && /more standby sets than/.test(q.text)) && !c.notes.some((q) => q.level === 'flag'));
     const small = launchStudy({ today: new Date('2026-12-15') }); small.site.areaHa = 125; const n2 = normalizeInputs(small), s2 = buildSiteModel(n2), c2 = siteScene({ site: s2, model: designerModel(n2, CLOUD, 125), option: LEADER, nInputs: n2 });
     assert.deepEqual(problems(c2), []); assert.ok(!c2.fits && c2.compounds.some((q) => q.off)); assert.equal(c2.parts.filter((p) => p.m === 'engine' || p.m === 'engine2').length, 413, 'nothing hidden');
+    assert.ok(!c2.enginesBeside && c2.notes.some((q) => /drawn in yards, not beside the halls they serve: /.test(q.text)), 'no room for the strips: yards, and the reason');
     // A bridge that stays (the run writes an endless month) is never called temporary.
     const stays = siteScene({ site, model, option: { ...LEADER, v: { ...LEADER.v, C3: 'keep' }, sizing: { ...LEADER.sizing, bridge: { ...LEADER.sizing.bridge, endMonth: Infinity } } }, nInputs: n }); assert.deepEqual(problems(stays), []); assert.ok(stays.compounds.filter((q) => q.key === 'bridge').every((q) => q.to == null));
     out.push(`125 ha: ${c2.compounds.filter((q) => q.off).length} of ${c2.compounds.length} compounds beside the site, flagged`);

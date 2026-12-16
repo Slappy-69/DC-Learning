@@ -4,7 +4,7 @@ import { BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND } from '../../engine/b
 import { designerModel, siteDesignOf, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
 import SitePlan, { SourceSwatch, planExtent } from './SitePlan.jsx';
 import { placeCampusOnSite } from './campusOnSite.js';
-import { roofGrid } from './siteScene.js';
+import { roofGrid, setPositions } from './siteScene.js';
 import { widenExtent } from '../../engine/sitepicture.js';
 
 // The Site tab's building designer (work package 43; OPEN-QUESTIONS 291 to 297; docs/planning/SITE-TAB-DESIGN-NOTE.md):
@@ -147,22 +147,19 @@ function blockParts(P, b) {
   }
   boxes.push({ kind: 'building', x0: -Lb / 2, x1: Lb / 2, y0: -D / 2, y1: D / 2, z0: 0, z1: Hb });
   for (const u of roofGrid(P, b)) boxes.push({ kind: 'cooling', x0: u.x0, x1: u.x0 + u.w, y0: u.y0, y1: u.y0 + u.d, z0: Hb, z1: Hb + P.hrH });
-  const setW = Math.min(P.pitch * 0.7, 3.5), Lv = g.levels;
+  const setW = Math.min(P.pitch * 0.7, 3.5), sets = setPositions(g.sets, b, P);
   const yard = (side, y) => {
     if (!y.sets) return;
     flats.push({ kind: 'yard', x0: -Lb / 2, x1: Lb / 2, y0: side > 0 ? D / 2 + r : -D / 2 - r - y.depthM, y1: side > 0 ? D / 2 + r + y.depthM : -D / 2 - r });
-    let left = y.sets;
-    for (let row = 0; row < y.rows && left > 0; row++) {
-      for (let pos = 0; pos < y.positions && left > 0; pos++) {
-        for (let lv = 0; lv < Lv && left > 0; lv++, left--) {
-          const x0 = -Lb / 2 + 5 + pos * P.pitch, yIn = (side > 0 ? D / 2 + r : -D / 2 - r) + side * (row * P.yardD + 2);
-          const ya = side > 0 ? yIn : yIn - P.genL, yb = ya + Math.min(P.genL, P.yardD - 4);
-          boxes.push({ kind: 'set', x0, x1: x0 + setW, y0: ya, y1: yb, z0: lv * P.gantryH, z1: lv * P.gantryH + P.genH });
-          if (lv === Lv - 1) {
-            const fx = x0 + setW / 2 - 0.4, fy = side > 0 ? ya + 0.5 : yb - 1.3;
-            boxes.push({ kind: 'flue', x0: fx, x1: fx + 0.8, y0: fy, y1: fy + 0.8, z0: lv * P.gantryH + P.genH, z1: g.flueHeightM });
-          }
-        }
+    // A group centred on each hall when they fit, as "Site in 3D" draws them (setPositions).
+    for (const q of sets) {
+      if (q.side !== side) continue;
+      const x0 = q.x, lv = q.lv, yIn = (side > 0 ? D / 2 + r : -D / 2 - r) + side * (q.row * P.yardD + 2);
+      const ya = side > 0 ? yIn : yIn - P.genL, yb = ya + Math.min(P.genL, P.yardD - 4);
+      boxes.push({ kind: 'set', x0, x1: x0 + setW, y0: ya, y1: yb, z0: lv * P.gantryH, z1: lv * P.gantryH + P.genH });
+      if (q.top) {
+        const fx = x0 + setW / 2 - 0.4, fy = side > 0 ? ya + 0.5 : yb - 1.3;
+        boxes.push({ kind: 'flue', x0: fx, x1: fx + 0.8, y0: fy, y1: fy + 0.8, z0: lv * P.gantryH + P.genH, z1: g.flueHeightM });
       }
     }
   };
