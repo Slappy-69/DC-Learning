@@ -98,7 +98,9 @@ console.log(`Browser tests on ${pathToFileURL(FILE).href}\nChromium ${browser.ve
 // after it ("Open…"); put the focus starting point back at the top of the page, as on a fresh load, so the checks that
 // count Tab stops from the top (B2, the skip links) start where a user's first Tab starts.
 async function startRunIfIdle(p) {
-  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
+  // Work package 45: the app opens on the Project tab, so the Results page (and "#no-run-yet" in it) is in the page but
+  // hidden until Results is selected: wait for it to be there, not to be visible.
+  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000, state: 'attached' });
   if (await p.locator('#no-run-yet').count()) {
     await p.locator('#run-now').click();
     await p.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });

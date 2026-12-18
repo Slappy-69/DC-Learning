@@ -9,7 +9,7 @@ import { monthName } from './PhasingChart.jsx';
 // campus. Every figure is the option's own (supplyStages.js); the drawing changes nothing. It is not tied to the Site
 // tab and not in the PDF (Claude's reading, OPEN-QUESTIONS 332).
 
-const BOX_W = 168, BOX_H = 40, GAP = 10, BUS_X = 196, CAMPUS_X = 220, CAMPUS_W = 116, W = 344, TOP = 8;
+const BOX_W = 168, BOX_H = 40, GAP = 10, BUS_X = 196, CAMPUS_X = 220, CAMPUS_W = 116, W = 364, TOP = 8, SB_W = CAMPUS_W + 28;
 
 function SourceBox({ i, y }) {
   const lines = [i.label, i.key === 'grid' ? `${mwText(i.mw)} MW${i.ppa ? ` · ${i.ppa}` : ''}`
@@ -32,10 +32,11 @@ function StagePanel({ st, stages, start, ppa }) {
   const srcH = nSrc * BOX_H + (nSrc - 1) * GAP;
   const campusH = 64;
   const sb = st.standby;
-  const sbH = sb.length ? sb.length * 40 + 4 : 0;
-  const H = TOP + Math.max(srcH, campusH + (sb.length ? 24 + sbH : 0)) + 8;
   const busTop = TOP + BOX_H / 2, busBot = TOP + srcH - BOX_H / 2;
   const cy = TOP + Math.max(0, Math.min(srcH / 2 - campusH / 2, srcH - campusH));
+  // The drawing's height: the sources, or the campus with its standby boxes under it (each 34 high, 40 apart), whichever
+  // reaches lower.
+  const H = Math.max(TOP + srcH, cy + campusH + (sb.length ? 22 + (sb.length - 1) * 40 + 34 : 0)) + 8;
   const midBus = (busTop + busBot) / 2;
   const caption = stageCaption(stages, st.i);
   const when = `${monthName(start, st.from)}${st.to > st.from ? ` to ${monthName(start, st.to)}` : ''}${st.last ? ' and after' : ''}`;
@@ -64,9 +65,9 @@ function StagePanel({ st, stages, start, ppa }) {
           return (
             <g key={s.key} className="sd-standby">
               <line x1={CAMPUS_X + CAMPUS_W / 2} y1={cy + campusH} x2={CAMPUS_X + CAMPUS_W / 2} y2={y} className="sd-wire sd-dash" />
-              <rect x={CAMPUS_X - 4} y={y} width={CAMPUS_W + 8} height={34} rx={4} className="sd-rect sd-sb-rect" />
-              <text x={CAMPUS_X + 4} y={y + 14} className="sd-t3">{s.label.length > 19 ? `${s.label.slice(0, 18)}…` : s.label}</text>
-              <text x={CAMPUS_X + 4} y={y + 28} className="sd-t3">{s.units && s.unitMW ? `${s.units} × ${mwText(s.unitMW)} MW` : `${mwText(s.mw)} MW`} · standby</text>
+              <rect x={CAMPUS_X - 4} y={y} width={SB_W} height={34} rx={4} className="sd-rect sd-sb-rect" />
+              <text x={CAMPUS_X + 4} y={y + 14} className="sd-t3">{s.label.length > 23 ? `${s.label.slice(0, 22)}…` : s.label}</text>
+              <text x={CAMPUS_X + 4} y={y + 28} className="sd-t3">{s.units && s.unitMW ? `${s.units} × ${mwText(s.unitMW)} MW` : `${mwText(s.mw)} MW`}{/standby/i.test(s.label) ? '' : ' · standby'}</text>
             </g>
           );
         })}
