@@ -12,7 +12,7 @@ import { launchStudy, normalizeInputs } from '../src/engine/defaults.js';
 import { buildSiteModel } from '../src/engine/site.js';
 import { geometry as G } from '../src/engine/index.js';
 import { designerModel } from '../src/components/site/designerModel.js';
-import { siteScene, campusForSite, ARRANGEMENTS, LAYERS_3D, MAT, CAR_MAT, engineYard, tankFarm, roofGrid } from '../src/components/site/siteScene.js';
+import { siteScene, campusForSite, optionCompounds, ARRANGEMENTS, LAYERS_3D, MAT, CAR_MAT, engineYard, tankFarm, roofGrid } from '../src/components/site/siteScene.js';
 
 const CLOUD = { type: 'cloud', values: {} }, AI = { type: 'ai', values: {} };
 // The leader of the opening study, cut down to what the picture reads (run of 2026-12-15, option OD832QL).
@@ -196,6 +196,8 @@ export async function site3dTests(test, { runT1, runT3 }) {
     assert.equal(lim.buildings.length, L.buildings); assert.equal(lim.beyond.length, 10 - L.buildings, 'the rest of the study beside the site');
     for (const q of lim.beyond) assert.ok(!G.pointInRing([(q.rect.x0 + q.rect.x1) / 2, (q.rect.y0 + q.rect.y1) / 2], lim.boundary), 'a left-out building drawn on the site');
     assert.equal(lim.notes[0].level, 'flag'); assert.ok(lim.notes[0].text.includes(`${(L.mwIT).toLocaleString('en-GB')} MW of IT, of the 1,250 MW the study asks for`));
+    // A live option writes the removed bridge's end as an endless month; a saved one as null: both leave at the grid connection.
+    for (const endMonth of [Infinity, null]) { const b = optionCompounds({ ...LEADER, sizing: { ...LEADER.sizing, bridge: { ...LEADER.sizing.bridge, endMonth } } }, n0).filter((k) => k.key === 'bridge'); assert.ok(b.length && b.every((k) => k.to === 36), `rented plant with end ${endMonth}: to ${b.map((k) => k.to)}`); }
     // The plant drawn is the option's scaled to the buildings that fit: the standby sets of those buildings, the engines in proportion.
     const z = L.option.sizing; assert.equal(z.backup.units, 83 * L.buildings); assert.equal(z.prime.units, Math.round(413 * L.buildings / 10));
     const units = (key) => lim.compounds.filter((k) => k.key === key).reduce((a, k) => a + (k.units || 0), 0);

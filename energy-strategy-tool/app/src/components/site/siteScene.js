@@ -606,8 +606,12 @@ export function optionCompounds(option, nInputs) {
   const plants = [];
   const keepBridge = v.C1 !== 'bridge' || v.C3 !== 'remove';
   if (sz.prime) plants.push(...plantCompounds(sz.prime, 'prime', sz.prime.steps && sz.prime.steps.length ? sz.prime.steps.map((s) => ({ month: s.month, units: s.units })) : [{ month: sz.prime.availMonth ?? first, units: sz.prime.units }], null));
-  // The month the bridging plant leaves; null when it stays (the run writes that as no end, or as an endless month).
-  const end = sz.bridge && sz.bridge.endMonth != null ? sz.bridge.endMonth : keepBridge ? null : sz.T ?? null, bridgeTo = Number.isFinite(end) ? end : null;
+  // The month the bridging plant leaves; null when it stays. The run writes an endless month (Infinity) for plant with no
+  // closure of its own, also when the option removes the bridge at the grid connection (C3 'remove'); a study file
+  // writes that as null. Removed: it leaves at the grid connection (sz.T), or at its own closure if that comes first.
+  // (Found 2026-12-16: the app drew the rented plant of a live option as staying, the page's saved option as leaving.)
+  const own = sz.bridge && Number.isFinite(sz.bridge.endMonth) ? sz.bridge.endMonth : null;
+  const end = keepBridge ? own : own != null && Number.isFinite(sz.T) ? Math.min(own, sz.T) : own ?? sz.T ?? null, bridgeTo = Number.isFinite(end) ? end : null;
   const bridge = sz.bridge ? plantCompounds(sz.bridge, 'bridge', [{ month: sz.bridge.availMonth ?? first, units: sz.bridge.units }], bridgeTo) : [];
   if ([...plants, ...bridge].some((c) => c.gas)) out.push({ key: 'gas', group: 'gas', layer: 'fuel', kind: 'fuel', from: [...plants, ...bridge].filter((c) => c.gas).reduce((m, c) => Math.min(m, c.from), Infinity), to: null, shape: gasCompound(), title: 'Gas reception', lines: ['Filters, meters and pressure reduction'], anchor: 'gas', short: 'Gas reception' });
   const sto = (sz.storage && sz.storage.mwh) || 0, bk = (sz.backup && sz.backup.bessMWh) || 0;
@@ -960,7 +964,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   const tmp = placed.find((c) => c.to != null); if (tmp) views.push({ key: 'temp', label: 'Rented plant', rect: tmp.rect, el: 27, az: -35, month: tmp.from });
   const hired = !tmp && beside.filter((c) => c.arr === 'rentedYard'); if (hired && hired.length) views.push({ key: 'temp', label: 'Rented plant', rect: hull(hired.filter((c) => c.building === hired[0].building).map((c) => c.rect)), el: 40, az: -35, month: hired[0].from });
   return {
-    ok: true, layout: each ? 'each' : 'campus', placedBuildings: each ? pl.placed : n, substationOnSite: each ? pl.substationPlaced : true, outside, campusSub: sub, plots: each ? pl.buildings.map((b) => ({ building: b.building, rect: b.plot, placed: b.placed })) : null, beyond: extra, enclosed: pl.fits, plant: all.filter((c) => c.key === 'prime' || c.key === 'bridge').map(({ from, to, mw }) => ({ from, to, mw })), enginesBeside: !!beside.length, enginesChoice: all.some((c) => c.shape.arr === 'engineYard'), parts: pen.parts, items: pen.items, labels: pen.labels, compounds: [...placed, ...none].map(({ shape, sharesWith, ...c }) => ({ ...c, w: shape.w, h: shape.h, arr: shape.arr, shares: !!sharesWith })).concat(beside.map((c) => ({ ...c, group: c.key, kind: 'plant', beside: c.building, w: STRIP_M, h: model.block.building.lengthM, shares: false }))), notes, rows, months, views,
+    ok: true, layout: each ? 'each' : 'campus', placedBuildings: each ? pl.placed : n, substationOnSite: each ? pl.substationPlaced : true, outside, campusSub: each ? sub : null, plots: each ? pl.buildings.map((b) => ({ building: b.building, rect: b.plot, placed: b.placed })) : null, beyond: extra, enclosed: pl.fits, plant: all.filter((c) => c.key === 'prime' || c.key === 'bridge').map(({ from, to, mw }) => ({ from, to, mw })), enginesBeside: !!beside.length, enginesChoice: all.some((c) => c.shape.arr === 'engineYard'), parts: pen.parts, items: pen.items, labels: pen.labels, compounds: [...placed, ...none].map(({ shape, sharesWith, ...c }) => ({ ...c, w: shape.w, h: shape.h, arr: shape.arr, shares: !!sharesWith })).concat(beside.map((c) => ({ ...c, group: c.key, kind: 'plant', beside: c.building, w: STRIP_M, h: model.block.building.lengthM, shares: false }))), notes, rows, months, views,
     boundary, extent: ext, fence: fenceUV, buildings: bUV, frameAngle: site.frameAngle || 0, fits: pl.fits && !none.length, optionId: option ? option.id : null, pondM2, pondWantM2: pondWant, pondsDone, ponds: pondRects,
   };
 }

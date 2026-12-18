@@ -11,32 +11,7 @@
 .own-pick { margin: 0 0 8px; font-size: 14px; }
 .own-pick select { font: inherit; min-height: 34px; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 8px; }
 
-/* Drawing the site (OPEN-QUESTIONS 325). The plan keeps its own light colours in both themes, as a printed plan would. */
+/* Drawing the site (OPEN-QUESTIONS 325): the page's own layout; the plan and the limit are styled in the app's styles.css. */
 .own-draw { display: grid; grid-template-columns: minmax(0, 600px) minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 6px; }
 @media (max-width: 820px) { .own-draw { grid-template-columns: minmax(0, 1fr); } }
 .own-draw-side > p:first-child { margin-top: 0; }
-.own-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
-.own .chip-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.own-problem { color: var(--bad); background: var(--bad-bg); padding: 8px 10px; border-radius: var(--radius); }
-.pl-svg { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border: 1px solid var(--line); border-radius: var(--radius); touch-action: manipulation; }
-.pl-drawing { cursor: crosshair; outline: 3px solid var(--accent); outline-offset: -3px; }
-.pl-bg { fill: #f5f4ef; }
-.pl-grid { stroke: #e2dfd6; stroke-width: 2; } .pl-grid5 { stroke: #cfcbbf; stroke-width: 4; }
-.pl-site { fill: #dfe6cd; stroke: #4a4f57; stroke-width: 6; } .pl-old { fill: none; stroke-dasharray: 22 16; }
-.pl-plot { fill: #c3ccad; }
-.pl-off { fill: #f6d5d1; stroke: #9b1c1c; stroke-width: 6; }
-.pl-sub { fill: #6f7d73; }
-.pl-plant { fill: #b5a684; stroke: #6f6450; stroke-width: 2; }
-.pl-bldg { fill: #50677a; stroke: #24313b; stroke-width: 3; }
-.pl-label { font: 700 48px system-ui, sans-serif; fill: #ffffff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #24313b; stroke-width: 8px; }
-.pl-small { font: 40px system-ui, sans-serif; fill: #3d4248; }
-.pl-poc { fill: #1f5f8b; stroke: #ffffff; stroke-width: 5; }
-.pl-line { fill: none; stroke: #1f5f8b; stroke-width: 8; stroke-linejoin: round; }
-.pl-pt { fill: #1f5f8b; stroke: #ffffff; stroke-width: 4; }
-.pl-scale, .pl-north { fill: #3d4248; }
-/* The MW IT limit of the site (OPEN-QUESTIONS 326). */
-.own-limit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 4px 0 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--ok-bg); color: var(--ink); border-left: 5px solid var(--ok); }
-.own-limit-short { background: var(--warn-bg); border-left-color: var(--warn); }
-.own-limit-n { font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -0.01em; }
-.pl-label-off { stroke: #9b1c1c; }
-.pl-pond { fill: #8fb3c7; stroke: #5f8ea8; stroke-width: 4; stroke-linejoin: round; }
