@@ -152,7 +152,20 @@ export function ToggleField({ label, checked, onCommit, path, inputs, hint }) {
 }
 
 // Visual rework, work package 40 (item 13): each section is one closed line that shows its main values (sum).
-export function Section({ title, children, defaultOpen = false, badge, sum = null }) {
+// Work package 45, item 1: with `page`, the section is a page of its own under the ribbon tab of that name (App.jsx),
+// shown when `active`; the other pages stay in the document, hidden (no Tab stop, nothing read out).
+export function Section({ title, children, defaultOpen = false, badge, sum = null, page = null, active = false }) {
+  if (page) {
+    return (
+      <section className="input-page" id={`ip-${page}`} role="tabpanel" aria-labelledby={`rib-${page}`} hidden={!active} data-page={page}>
+        <div className="ip-head">
+          <h2 className="ip-title" id={`ip-${page}-h`}>{title}</h2>
+          {sum ? <span className="section-sum">{sum}</span> : null}{badge ? <span className="section-badge">{badge}</span> : null}
+        </div>
+        <div className="section-body ip-body">{children}</div>
+      </section>
+    );
+  }
   return (
     <details className="section" open={defaultOpen}>
       <summary><span className="section-title">{title}</span>{sum ? <span className="section-sum">{sum}</span> : null}{badge ? <span className="section-badge">{badge}</span> : null}</summary>

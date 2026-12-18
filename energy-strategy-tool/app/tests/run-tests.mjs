@@ -110,6 +110,7 @@ import { buildingTests } from './building-tests.mjs';
 import { sitePictureTests } from './sitepicture-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
+import { lookTests } from './look-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1364,6 +1365,8 @@ await sitePictureTests(test);
 await versionTests(test);
 // 112 to 115. The sizing search (work package 44) (search-tests.mjs).
 await searchTests(test, siteRuns);
+// 130–132. Work package 45: the look of the app (automatic phasing, supply stages, the top three's words, the help text).
+await lookTests(test, siteRuns);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

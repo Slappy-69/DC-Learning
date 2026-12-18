@@ -74,7 +74,7 @@ export default function EquipmentPanel({ inputs, update }) {
   const resetClass = (id) => { const next = { ...eq }; delete next[id]; update('equipment', next); };
   return (
     <div className="equipment" id="equipment-panel">
-      <p className="note">Every figure of each equipment class, with its default and source (hover the label for the source in full). Leave a figure empty for the default. A figure you change is used by the next run and flagged on every option that uses it as your value (OPEN-QUESTIONS 267). The named models that fit each option best are suggested in the option detail, as advice only.</p>
+      <p className="note">Every figure of each equipment class, with its default and source (hover the label for the source in full). Leave a figure empty for the default. A figure you change is used by the next run and flagged on every option that uses it as your value. The named models that fit each option best are suggested in the option detail, as advice only.</p>
       {EQUIPMENT_CLASSES.map((id) => <ClassBlock key={id} id={id} eq={eq} setFigure={setFigure} resetClass={resetClass} />)}
     </div>
   );
