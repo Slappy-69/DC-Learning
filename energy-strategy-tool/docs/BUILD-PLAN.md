@@ -430,7 +430,7 @@ The common points, rule and tests are under package 37.
   - **Not blocks** (the owner: "I don't just want blobs together"; "It needs to look like something that actually would get built"): every part is drawn with its real arrangement, not as plain rectangles side by side.
   - **Later steps, not yet agreed:** sourced rules for road widths, fire gaps and setbacks across the campus; tracing the boundary from a map in place of by hand.
 - **What else:** to be agreed with the owner.
-- **Progress:** draft only. The research is done (2026-12-15; `docs/research/site-layout-plant-2026-12-follow-up.md`), and item 3, plant drawn as it would be built, is built in package 49. Open questions: OPEN-QUESTIONS 319 to 322.
+- **Progress:** draft only. The research is done (2026-12-15; `docs/research/site-layout-plant-2026-12-follow-up.md`), and item 3, plant drawn as it would be built, is built in package 49. Open questions: OPEN-QUESTIONS 319 to 322. Item 6, each building placed on its own on a site outline drawn by hand, with the most IT the site holds, is built on the "Advanced site planning" page and in the Site tab's "Site in 3D" view (`feature/advanced-site-planning`, OPEN-QUESTIONS 325 to 328; built 2026-12-16, lost, rebuilt 2026-12-18). "Buildings on the site" still places one block.
 
 ### 47. The grid cable route and the gas connection pipe no longer costed (added 2026-12-15; built on `feature/no-route-costs`; merged into `main` 2026-12-15)
 

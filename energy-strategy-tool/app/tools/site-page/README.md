@@ -1,6 +1,6 @@
 # The "Advanced site planning" page
 
-A page on its own: the Site tab's "Site in 3D" for the opening study and its leader. It is made from the tool's own code, so it can go out of date but cannot disagree with the tool it was built from. It makes no network request.
+A page on its own: the Site tab's "Site in 3D" for the opening study and its leader. A plan above it lets the engineer draw a site outline by clicking its corners; each building then takes its own place inside it (`placeEachOnSite`, OPEN-QUESTIONS 325), and the page gives the most IT the site holds with all the infrastructure it needs (`campusForSite`, OPEN-QUESTIONS 326 and 327). It is made from the tool's own code, so it can go out of date but cannot disagree with the tool it was built from. It makes no network request.
 
 From `energy-strategy-tool/app/`:
 

@@ -46,7 +46,8 @@ function problems(c) {
     if (![[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].every((q) => G.pointInRing(q, c.boundary))) bad.push(`${a.key} outside the site`);
     // Engines beside the halls (OPEN-QUESTIONS 324) stand inside the campus fence, on strips clear of every building and yard.
     if (a.beside) { for (const b of c.buildings) if (hit(r, b)) bad.push(`${a.key} on building ${b.building}`); if (!(r.x0 >= c.fence.x0 - 1e-6 && r.x1 <= c.fence.x1 + 1e-6 && r.y0 >= c.fence.y0 - 1e-6 && r.y1 <= c.fence.y1 + 1e-6)) bad.push(`${a.key} strip outside the campus fence`); }
-    else if (hit(r, c.fence)) bad.push(`${a.key} on the fenced campus`);
+    // Each building on its own (OPEN-QUESTIONS 325): no compound on a building's plot or on the campus substation.
+    else if (c.layout === 'each' ? [...c.plots.filter((q) => q.placed).map((q) => q.rect), c.campusSub].some((f) => hit(r, f)) : hit(r, c.fence)) bad.push(`${a.key} on the ${c.layout === 'each' ? 'plots' : 'fenced campus'}`);
     for (const b of on.slice(i + 1)) if (hit(r, b.rect) && together(a, b) && !(a.beside && a.beside === b.beside && a.side === b.side)) bad.push(`${a.key} and ${b.key} on the same land at the same time`);
   });
   if (c.compounds.some((q) => q.off) !== c.notes.some((n) => n.level === 'flag' && /^No room on the site/.test(n.text))) bad.push('plant beside the site without its flag, or the flag without the plant');
@@ -58,11 +59,12 @@ function problems(c) {
 
 // Engines beside the halls, from the parts alone: how far each group's middle is from the middle of its hall, and how many
 // engines stand at each building. The building's length runs along x or y; its support end may be at either end.
-function besideHalls(c, model) {
+// owner: which building a part belongs to (each building on its own: the plot it stands on); the nearest building otherwise.
+function besideHalls(c, model, owner = null) {
   const b = model.block, per = b.halls.perRow, s = b.building.supportStripM, L = b.building.lengthM, hall = (L - s) / per, at = c.buildings.map(() => []);
   for (const p of c.parts) if (p.m === 'engine' || p.m === 'engine2') {
     const far = c.buildings.map((r) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1)));
-    at[far.indexOf(Math.min(...far))].push(p);
+    at[owner ? owner(p) : far.indexOf(Math.min(...far))].push(p);
   }
   let off = 0; const groups = new Set();
   at.forEach((ps, i) => {
@@ -142,5 +144,48 @@ export async function site3dTests(test, { runT1, runT3 }) {
       out.push(`${name}: ${kinds.size} mixes, up to ${parts.toLocaleString('en-GB')} parts`);
     }
     return out.join('; ');
+  });
+
+  // 121. Each building placed on its own on an odd-shaped site (owner, 2026-12-16: "a feature where an irregular area is
+  // drawn and the artifact automatically repositions the buildings in the campus to fit"; OPEN-QUESTIONS 325).
+  await test('121. An odd-shaped site drawn: the campus as one block does not fit, but each building placed on its own does: all ten inside the buildable area, 15 m apart, clear of the substation, the engines still centred on their halls, all the plant on the site; on a small site the rest are drawn beside it and flagged', () => {
+    const inputs = launchStudy({ today: new Date('2026-12-15') }), n0 = normalizeInputs(inputs), site0 = buildSiteModel(n0);
+    const drawn = (ring) => { const inp = structuredClone(inputs); inp.site.boundary = { points: ring.map((q) => site0.toLatLon(q)), source: 'drawn' }; const n = normalizeInputs(inp); return { n, site: buildSiteModel(n) }; };
+    // The page's example: seven corners, a notch in the north side, about 176 ha (metres east and north of the opening site's centre).
+    const { n, site } = drawn([[-900, -500], [700, -650], [950, 100], [300, 650], [-100, 200], [-650, 600], [-1000, 50]]);
+    assert.equal(site.boundary.source, 'drawn');
+    const model = designerModel(n, CLOUD, site.areas.grossM2 / 1e4), g = site.grid, gap = model.campus.gapM;
+    const block = siteScene({ site, model, option: LEADER, nInputs: n0, layout: 'campus' });
+    assert.equal(block.enclosed, false, 'the campus as one block should not fit this outline');
+    const c = siteScene({ site, model, option: LEADER, nInputs: n0, layout: 'each' });
+    assert.deepEqual(problems(c), []);
+    assert.equal(c.layout, 'each'); assert.equal(c.placedBuildings, 10); assert.equal(c.enclosed, true); assert.equal(c.fits, true, 'all the plant on the site');
+    assert.equal(c.compounds.filter((q) => q.off).length, 0);
+    const plots = c.plots.map((q) => q.rect), cellsOn = (r) => { let all = 0, on = 0; for (let j = Math.floor((r.y0 - g.v0) / g.cell + 1e-6); j < Math.ceil((r.y1 - g.v0) / g.cell - 1e-6); j++) for (let i = Math.floor((r.x0 - g.u0) / g.cell + 1e-6); i < Math.ceil((r.x1 - g.u0) / g.cell - 1e-6); i++) { all++; if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.env[i + j * g.nx]) on++; } return [on, all]; };
+    const apart = (a, b) => Math.hypot(Math.max(a.x0 - b.x1, 0, b.x0 - a.x1), Math.max(a.y0 - b.y1, 0, b.y0 - a.y1));
+    let least = Infinity;
+    plots.forEach((r, i) => {
+      const [on, all] = cellsOn(r); assert.equal(on, all, `plot ${i + 1}: ${all - on} cells off the buildable area`);
+      assert.ok([[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].every((q) => G.pointInRing(q, c.boundary)), `plot ${i + 1} outside the boundary`);
+      for (const b of [...plots.slice(i + 1), c.campusSub]) least = Math.min(least, apart(r, b));
+      const bd = c.buildings[i]; assert.ok(bd.x0 >= r.x0 - 1e-6 && bd.x1 <= r.x1 + 1e-6 && bd.y0 >= r.y0 - 1e-6 && bd.y1 <= r.y1 + 1e-6, `building ${i + 1} outside its plot`);
+    });
+    assert.ok(least >= gap - 1e-6, `two plots ${least.toFixed(1)} m apart, less than ${gap} m`);
+    const turned = c.buildings.filter((b) => b.y1 - b.y0 > b.x1 - b.x0).length;
+    // The engines: still on their strips, inside their own building's plot, each group centred on its hall.
+    for (const q of c.compounds.filter((k) => k.beside)) assert.ok(plots.some((r) => q.rect.x0 >= r.x0 - 1e-6 && q.rect.x1 <= r.x1 + 1e-6 && q.rect.y0 >= r.y0 - 1e-6 && q.rect.y1 <= r.y1 + 1e-6), 'an engine strip outside its plot');
+    // Each engine part belongs to the building whose plot it stands on (a neighbour's building can be nearer across a gap).
+    const bh = besideHalls(c, model, (p) => plots.findIndex((r) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1)); assert.ok(bh.off < 0.05, `a group ${bh.off.toFixed(2)} m off its hall`); assert.equal(bh.each.reduce((a, b) => a + b, 0), 413);
+    assert.ok(c.notes.some((q) => q.level === 'note' && /placed on its own/.test(q.text)));
+    // A small outline: the buildings that find no room are drawn beside the site, on red ground, and flagged.
+    const small = drawn([[-500, -300], [450, -380], [380, 260], [-200, 420]]), ms = designerModel(small.n, CLOUD, small.site.areas.grossM2 / 1e4);
+    const d = siteScene({ site: small.site, model: ms, option: LEADER, nInputs: n0, engines: 'yards', layout: 'each' });
+    assert.ok(d.placedBuildings >= 1 && d.placedBuildings < 10, `${d.placedBuildings} placed on the small site`);
+    assert.equal(d.buildings.length, 10, 'every building drawn');
+    assert.equal(d.plots.filter((q) => !q.placed).length, 10 - d.placedBuildings);
+    for (const q of d.plots.filter((k) => !k.placed)) assert.ok(!G.pointInRing([(q.rect.x0 + q.rect.x1) / 2, (q.rect.y0 + q.rect.y1) / 2], d.boundary), 'an unplaced plot drawn on the site');
+    assert.ok(d.notes.some((q) => q.level === 'flag' && q.text.startsWith(`${10 - d.placedBuildings} of the 10 buildings find no room on the site`)), 'the flag for the buildings beside the site');
+    assert.ok(d.parts.some((p) => p.m === 'flag' && p.l === 'roads'), 'no red ground under the buildings beside the site');
+    return `odd-shaped site ${(site.areas.grossM2 / 1e4).toFixed(0)} ha: as one block it does not fit; each on its own: 10 of 10 placed (${turned} turned), the closest two plots ${least.toFixed(1)} m apart (gap ${gap} m), ${c.compounds.filter((k) => !k.beside).length} compounds and 413 engines beside the halls on the site, groups off their halls by at most ${bh.off.toFixed(3)} m; small site ${(small.site.areas.grossM2 / 1e4).toFixed(0)} ha: ${d.placedBuildings} of 10 placed, ${10 - d.placedBuildings} beside it, flagged`;
   });
 }
