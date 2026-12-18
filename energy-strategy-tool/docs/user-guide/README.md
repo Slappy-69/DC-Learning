@@ -83,3 +83,8 @@ In the text of chapters 22 (the top five's ladder and dates, the options table's
 ## Work packages 43 and 44: the building designer and the sizing search (2026-12-10 to 12, branch `feature/packages-36-42`, not merged)
 
 Work package 43 is in the text of chapter 28 (the building designer, Beta) and chapter 56 (status). Work package 44 (the sizing search) is in the text of chapters 20 (the two run settings), 21 (the stage and the run flag), 22 (the "sized by search" tag), 23 (the paragraph in the option detail), 29 (the marks in the PDF), 31 (stage 14 and re-scoring), 34 (step 6, with the T1 comparison) and 56 (status). No new screenshots: the pictures of the options table and the option detail show runs made before the search. The registry appendices are not regenerated (eight run settings and judgement records were added: `settings.sizingMethod`, `settings.searchCount` and `search.*`).
+
+## Work package 45: the look of the app (2026-12-18, branch `feature/app-look`, not merged)
+
+In the text of chapters 3 (Steps 2, 4 and 5: the tabs along the top, the First run box on Project, the results opening on the Overview, the verdict on Options), 4 (the top bar without the Inputs button; "The tabs along the top" in place of "The inputs panel"; the help text; the results views with Overview and "Site plan"), 16 (the number of buildings, the first building date, the gap and the tick box to edit the phases by hand), 22 (a new first section: the Overview's top three and the supply diagram) and 56 (status). Screenshots: see `../../app/BUILD-NOTES.md`, "Work package 45"; the older pictures of the inputs column (`s04-inputs-load.png` and the first screen `s01-results-first-screen.png`) show the layout before this package.
+

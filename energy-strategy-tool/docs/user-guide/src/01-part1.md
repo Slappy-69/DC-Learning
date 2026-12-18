@@ -114,11 +114,11 @@ The program opens with the **T1 example** loaded and starts a run straight away.
 
 ## Step 2. Enter your site
 
-Press **Inputs** at the top to open the inputs panel. At minimum, enter:
+The inputs are on the **tabs along the top**, like an office program's ribbon: **Project**, **Site**, **Load**, **Grid**, **Economics**, **Requirements**, **Choices**, **Equipment** and **Run settings**, then **Results** at the end. Each tab fills the whole screen below it. The program opens on **Project**, which holds the site map and a **First run** box with the inputs to enter first and its own **Run simulation** button. At minimum, enter:
 
 - **Location.** Today: latitude and longitude. *Agreed:* click on a map to drop a pin (chapter 14).
 - **Site area** in hectares.
-- **IT load at full build** in MW, and its phasing if you know it. *Agreed:* if you do not know it, the tool estimates it from the site area (chapter 16).
+- **IT load at full build** in MW, and the **number of data centre buildings**. The phasing then fills itself: one phase per building, each with the IT load divided by the number of buildings (chapter 16). If you do not know the IT load, the tool estimates it from the site area.
 - **Grid**: import capacity available now, at full connection, and the full-connection date. *Agreed:* each can be "Not known", in which case a country default is used and flagged (chapter 17).
 
 Every field you leave alone keeps its default. Every default that is not yet verified shows a small hollow amber ring beside its field (a dashed blue ring once it has a source that has not been checked independently); hover over the ring for its source. The key is at the top of the inputs. Required fields filled in with the T1 example values show a grey **required · example value** tag.
@@ -137,13 +137,19 @@ The PDF report, the Compare tab and the Sensitivity tab work on the results on s
 **Built 9 December 2026** (work package 42; owner's decisions of 8 and 9 December 2026, OPEN-QUESTIONS 290 and 300; on the branch `feature/packages-36-42`, not merged). Until then a run started by itself about a third of a second after each change, and the Run button (built 7 December 2026) only started one at once.
 :::
 
-## Step 4. Read the verdict
+## Step 4. Read the top three
 
-The results open with the **verdict** and the **site map** side by side. The verdict names the leading strategy under your weights and its score. It shows its status as marks and words: power adequate, resilience, how much IT it powers against the plan, its buildability tier and any late start. It gives four key figures (LCOE, capex, carbon and first power), says why it leads and what to watch out for, and links to the full summary, the option's detail and the Sensitivity tab. The verdict ranks nothing and hides no option: every figure on it is the leader's own, from the same yearly ledger as the rest of the results.
+**Run simulation** takes you to **Results**. The results open on **Overview**: the **top three** strategies side by side, best first, each with a plain line on how it is supplied, its cost per MWh, its score, its status marks and a line on why it ranks where it does. Under them is the **supply diagram** of the one you pick: how the campus is supplied, stage by stage over the years (chapter 22). Everything else is one click deeper, in the views beside Overview: Options, Trade-offs, Compare, Site plan, Dispatch and Sensitivity.
+
+::: {.callout .built}
+**Built 18 December 2026** (work package 45, the look of the app; owner, 15 December 2026, OPEN-QUESTIONS 313, 315 and 316; Claude's readings in rows 330 to 333; on the branch `feature/app-look`, not merged). Until then the inputs were a narrow column on the left (a drawer below 1,280 px, opened with an **Inputs** button), and the results opened with the verdict and the map. The verdict described next is now at the top of the **Options** view, and the map is on the **Project** tab.
+:::
+
+**The verdict** (on Options). The verdict names the leading strategy under your weights and its score. It shows its status as marks and words: power adequate, resilience, how much IT it powers against the plan, its buildability tier and any late start. It gives four key figures (LCOE, capex, carbon and first power), says why it leads and what to watch out for, and links to the full summary, the option's detail and the Sensitivity tab. The verdict ranks nothing and hides no option: every figure on it is the leader's own, from the same yearly ledger as the rest of the results.
 
 Under them, **Run details** is one closed line: the stages done, the options screened and the run time, the warnings and the run notes. Open it for the run notes, the run's facts (options shown, screened and possible; power adequacy; the model; the settings; the weights; the count of unverified defaults), the run progress with its event log, and the run summary. It opens by itself while a run is in progress and closes again when the run ends.
 
-On a narrow screen the verdict and the map sit one above the other. On a phone-width screen the map folds into one line, and so do "Why it leads" and "Watch out" (the line says how many major flags the leader has).
+On a phone-width screen "Why it leads" and "Watch out" fold into one line each (the line says how many major flags the leader has).
 
 **The full-screen map** ("Full-screen map" under the map) opens zoomed to the site, so roads, towns and the grid near it show at once; "All of Europe" zooms out. Its layers and key stay closed until you select "Layers and key", in the card and in full screen, and the sources are behind "About this map". The site is marked with rings in dark ink (red until 9 December 2026, which read as a problem); the grid voltages keep their usual map colours, as the key says (work package 40, item 14).
 
@@ -155,9 +161,7 @@ On a narrow screen the verdict and the map sit one above the other. On a phone-w
 
 ## Step 5. Look at the best options
 
-*Current version:* the **Options** tab lists all screened options in rank order, with their scores and main figures.
-
-*Agreed:* the first results screen shows the **top five options** as cards, each with its scores, cost, carbon, resilience, capex, main flags, the assumed defaults it relies on, and up to three pros and three cons judged against the other options (chapter 22).
+The **Options** view shows the verdict, the plan check, the **top five strategies** as cards (each with its supply, dates, status marks, cost, capex and carbon, the first pro and the main flags) and then every screened option in rank order (chapter 22).
 
 ## Step 6. Open the leader
 
@@ -187,7 +191,6 @@ Move the **weights** (cost, carbon, time-to-power, deliverability) or pick a pre
 ## The top bar
 
 - **Concept energy optioneering**: the program's title, with the project, the country and the IT load under it.
-- **Inputs** / **Close inputs**: opens and closes the inputs panel (below 1,280 px wide; on a wider screen the inputs are always on the left).
 - The **status pill**: "Results up to date" with the number of options and the run time; "Results out of date" (with ▲) when an input has changed since the run on screen; "Running" with the stage during a run; "Run failed" if a run failed.
 - **Run simulation** ("Run" on a phone): runs the model with the inputs as they are. Changing an input does not start a run (work package 42, built 9 December 2026).
 - **Study: Open…, Save, PDF report**: open a study file, save your inputs to one (built 24 October 2026; chapter 29), and save the PDF report.
@@ -205,32 +208,36 @@ Move the **weights** (cost, carbon, time-to-power, deliverability) or pick a pre
 **Built 24 October 2026** (work package 15, OPEN-QUESTIONS 27). A study is saved as one JSON file and reopened from it: chapter 29 says what it holds and what happens when the tool has changed since it was saved.
 :::
 
-## The inputs panel
+## The tabs along the top
 
-The panel has numbered sections, each covered by a chapter of Part III:
+Under the top bar, one row of tabs: one per input section, then **Results**. Each fills the screen below it, so the inputs get as much room as the results. Each input tab starts with its title and the line of its main values (for T1 on Load: "100 MW IT · 4 buildings, phased by hand · PUE 1.3 (max 1.5)"). The arrow keys move between the tabs, Home and End go to the first and last. On a narrow screen the row scrolls sideways. While the results are out of date, the **Results** tab carries ▲.
 
-| Section | Chapter |
-|---|---|
-| 1 · Project and location | 14 |
-| 2 · Site | 15 |
-| 3 · Load and building | 16 |
-| 4 · Utilities and grid | 17 |
-| 5 · Requirements and priorities | 18 |
-| 6 · Choices (C1–C20) | 20 |
-| Run and dispatch settings | 19 |
+| Tab | Section | Chapter |
+|---|---|---|
+| Project | Project and location, the map and the First run box | 14 |
+| Site | Site | 15 |
+| Load | Load and building, with the number of buildings and the phasing | 16 |
+| Grid | Utilities and grid | 17 |
+| Economics | Economics | 19 |
+| Requirements | Requirements and priorities | 18 |
+| Choices | Choices (C1–C20) | 20 |
+| Equipment | Equipment | 20 |
+| Run settings | Run and dispatch settings | 19 |
+| Results | The results views | 22 to 28 |
 
-*Agreed:* economics gets its own section (evaluation periods, WACC, carbon and gas prices, escalation, grid connection costs, contracted grid capacity, revenue options), and a new section covers load shape, flexibility and batteries (chapters 16 to 19).
+Every input's **"?"** says, in plain words, what the input is and how the calculation uses it, then its default in one line, and its effect in the T1 example where it changes that example's result. The history of each default (when and why it was set) is in the records and in the source shown on the amber ring, not in the "?".
+
+::: {.callout .built}
+**Built 18 December 2026** (work package 45; OPEN-QUESTIONS 313 (1), 315, 331 and 333; on `feature/app-look`, not merged). Before, the inputs were a numbered column of closed sections on the left, and each "?" repeated the default's note, which was often its decision history.
+:::
 
 ## The results area
 
-From top to bottom:
+The **Results** tab, from top to bottom:
 
 1. **Status line**: "Screening options…" with the current stage while running; then "Last run 14 s on 3 workers", for example. Warnings appear here too (for example "Web Workers unavailable: running on the main thread instead").
-2. **Verdict** and **site map**, side by side (one above the other below 900 px wide): the leading strategy at a glance, and the site on the map (Step 4).
-3. **Run details**, one closed line. Inside: the run notes; the run's facts; the **run progress**, with the 13 stages and the event log; and the **run summary**: how the options were generated, the compatibility rules, the values not generated, the dispatch settings and the run-level flags (chapter 21).
-4. **Results tabs**: Options, Trade-offs, Compare, Site (Beta, only when it is turned on), Dispatch and Sensitivity.
-
-*Agreed:* the results open on the top-five cards; Compare (up to three options side by side) is added; the Site tab is hidden unless turned on as a Beta feature in the general settings; the tornado measures LCOE by default.
+2. **Run details**, one closed line. Inside: the run notes; the run's facts; the **run progress**, with the 13 stages and the event log; and the **run summary**: how the options were generated, the compatibility rules, the values not generated, the dispatch settings and the run-level flags (chapter 21).
+3. **Results views**, a second row of tabs that appears once a run has finished: **Overview** (the top three and the supply diagram, chapter 22), **Options** (the verdict, the plan check, the five cards and the options table), Trade-offs, Compare, **Site plan** (called "Site" until 18 December 2026; "Site" is now the site inputs' tab), Dispatch and Sensitivity.
 
 ## Keyboard and accessibility
 
