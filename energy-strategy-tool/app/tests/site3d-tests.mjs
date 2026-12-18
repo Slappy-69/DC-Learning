@@ -12,7 +12,7 @@ import { launchStudy, normalizeInputs } from '../src/engine/defaults.js';
 import { buildSiteModel } from '../src/engine/site.js';
 import { geometry as G } from '../src/engine/index.js';
 import { designerModel } from '../src/components/site/designerModel.js';
-import { siteScene, ARRANGEMENTS, LAYERS_3D, MAT, CAR_MAT, engineYard, tankFarm, roofGrid } from '../src/components/site/siteScene.js';
+import { siteScene, campusForSite, ARRANGEMENTS, LAYERS_3D, MAT, CAR_MAT, engineYard, tankFarm, roofGrid } from '../src/components/site/siteScene.js';
 
 const CLOUD = { type: 'cloud', values: {} }, AI = { type: 'ai', values: {} };
 // The leader of the opening study, cut down to what the picture reads (run of 2026-12-15, option OD832QL).
@@ -148,7 +148,7 @@ export async function site3dTests(test, { runT1, runT3 }) {
 
   // 121. Each building placed on its own on an odd-shaped site (owner, 2026-12-16: "a feature where an irregular area is
   // drawn and the artifact automatically repositions the buildings in the campus to fit"; OPEN-QUESTIONS 325).
-  await test('121. An odd-shaped site drawn: the campus as one block does not fit, but each building placed on its own does: all ten inside the buildable area, 15 m apart, clear of the substation, the engines still centred on their halls, all the plant on the site; on a small site the rest are drawn beside it and flagged', () => {
+  await test('121. An odd-shaped site drawn: the campus as one block does not fit, but each building placed on its own does: all ten inside the buildable area, 15 m apart, clear of the substation, the engines still centred on their halls, all the plant on the site; on a small site the rest are drawn beside it and flagged; the MW IT limit: the largest campus with all its plant and drainage ponds on the site', () => {
     const inputs = launchStudy({ today: new Date('2026-12-15') }), n0 = normalizeInputs(inputs), site0 = buildSiteModel(n0);
     const drawn = (ring) => { const inp = structuredClone(inputs); inp.site.boundary = { points: ring.map((q) => site0.toLatLon(q)), source: 'drawn' }; const n = normalizeInputs(inp); return { n, site: buildSiteModel(n) }; };
     // The page's example: seven corners, a notch in the north side, about 176 ha (metres east and north of the opening site's centre).
@@ -186,6 +186,20 @@ export async function site3dTests(test, { runT1, runT3 }) {
     for (const q of d.plots.filter((k) => !k.placed)) assert.ok(!G.pointInRing([(q.rect.x0 + q.rect.x1) / 2, (q.rect.y0 + q.rect.y1) / 2], d.boundary), 'an unplaced plot drawn on the site');
     assert.ok(d.notes.some((q) => q.level === 'flag' && q.text.startsWith(`${10 - d.placedBuildings} of the 10 buildings find no room on the site`)), 'the flag for the buildings beside the site');
     assert.ok(d.parts.some((p) => p.m === 'flag' && p.l === 'roads'), 'no red ground under the buildings beside the site');
-    return `odd-shaped site ${(site.areas.grossM2 / 1e4).toFixed(0)} ha: as one block it does not fit; each on its own: 10 of 10 placed (${turned} turned), the closest two plots ${least.toFixed(1)} m apart (gap ${gap} m), ${c.compounds.filter((k) => !k.beside).length} compounds and 413 engines beside the halls on the site, groups off their halls by at most ${bh.off.toFixed(3)} m; small site ${(small.site.areas.grossM2 / 1e4).toFixed(0)} ha: ${d.placedBuildings} of 10 placed, ${10 - d.placedBuildings} beside it, flagged`;
+    // The MW IT limit (owner, 2026-12-16; OPEN-QUESTIONS 326): the suggested campus has everything it needs on the site.
+    const done = (q) => q.placedBuildings === q.limit.buildings && q.substationOnSite && !q.compounds.some((k) => k.off) && q.pondsDone && q.pondM2 >= q.pondWantM2 - 2400 && problems(q).length === 0; // ponds count (OPEN-QUESTIONS 327)
+    const big = campusForSite({ site, model, option: LEADER, nInputs: n0 });
+    assert.ok(done(big)); assert.equal(big.limit.complete, true); assert.equal(big.limit.buildings, 10); assert.ok(big.limit.most >= 10 && big.limit.mwIT === big.limit.most * 125);
+    const lim = campusForSite({ site: small.site, model: ms, option: LEADER, nInputs: n0 }), L = lim.limit;
+    assert.ok(L.buildings >= 1 && L.buildings < 10 && !L.complete && L.mwIT === L.buildings * 125, `small site limit ${L.buildings}`);
+    assert.ok(done(lim), 'the suggested campus on the small site is not complete');
+    assert.equal(lim.buildings.length, L.buildings); assert.equal(lim.beyond.length, 10 - L.buildings, 'the rest of the study beside the site');
+    for (const q of lim.beyond) assert.ok(!G.pointInRing([(q.rect.x0 + q.rect.x1) / 2, (q.rect.y0 + q.rect.y1) / 2], lim.boundary), 'a left-out building drawn on the site');
+    assert.equal(lim.notes[0].level, 'flag'); assert.ok(lim.notes[0].text.includes(`${(L.mwIT).toLocaleString('en-GB')} MW of IT, of the 1,250 MW the study asks for`));
+    // The plant drawn is the option's scaled to the buildings that fit: the standby sets of those buildings, the engines in proportion.
+    const z = L.option.sizing; assert.equal(z.backup.units, 83 * L.buildings); assert.equal(z.prime.units, Math.round(413 * L.buildings / 10));
+    const units = (key) => lim.compounds.filter((k) => k.key === key).reduce((a, k) => a + (k.units || 0), 0);
+    assert.equal(units('prime'), z.prime.units, 'every scaled engine drawn');
+    return `odd-shaped site ${(site.areas.grossM2 / 1e4).toFixed(0)} ha: as one block it does not fit; each on its own: 10 of 10 placed (${turned} turned), the closest two plots ${least.toFixed(1)} m apart (gap ${gap} m), ${c.compounds.filter((k) => !k.beside).length} compounds and 413 engines beside the halls on the site, groups off their halls by at most ${bh.off.toFixed(3)} m; small site ${(small.site.areas.grossM2 / 1e4).toFixed(0)} ha: ${d.placedBuildings} of 10 placed, ${10 - d.placedBuildings} beside it, flagged. MW IT limit: odd-shaped site ${big.limit.mwIT.toLocaleString('en-GB')} MW (${big.limit.most} buildings; the study's 10 drawn, complete); small site ${L.mwIT} MW (${L.buildings} buildings complete with ${z.prime.units} engines and ${z.backup.units} standby sets, ${10 - L.buildings} beside it)`;
   });
 }
