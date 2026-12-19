@@ -171,6 +171,7 @@ Each reading below is reversible. Suggest: **confirm all** unless the owner has 
 - **Suggest:** (1) a first date and a gap, default 6 months, as the launch study has. (2) 30. Reason: row 319 shows about 23 buildings of 54 MW is a real campus. (3) Wiped by the automatic phasing, after a warning. Reason: a clean rule is easier to explain.
 - **Hard to reverse:** No, until built.
 - **Update 2026-12-19:** the package 45 rebuild took other readings (row 330): up to 20 buildings, and hand edits kept when the tick is cleared. Answer this entry and entry 36 together.
+- **Answer (owner, 2026-12-19): as built in package 45: up to 20 buildings, hand edits kept when the tick is cleared.**
 
 ---
 
