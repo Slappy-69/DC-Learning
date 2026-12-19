@@ -65,6 +65,7 @@ Written by a records session on `docs/records-2026-12-18`. Records only: nothing
 - **Options:** (a) the owner presses "Re-run all jobs" on run 49807472400 (about 80 minutes). (b) A session pushes one more commit to the branch, which starts a run. (c) Wait until the owner has made his feature changes.
 - **Suggest:** (c) if more changes are coming, otherwise (a). Reason: a run before the changes is wasted.
 - **Hard to reverse:** No. It costs GitHub minutes only.
+- **Update 2026-12-19:** no longer needed. `feature/advanced-site-planning` is built on this branch and passed GitHub's checks in full (run 50465656275), so this code has been checked.
 
 ### 10. The timing bounds of B9 and B40
 - **Question:** Should the two browser checks that fail on timing be loosened? B9 (repaint after a weight change) has a 300 ms bound: GitHub's median was 399 ms, and 410 ms on the owner's computer. B40 (a timer) has a 250 ms bound: GitHub read 285 and 379 ms. Each failed once on the same code that passed on another run.
@@ -161,6 +162,7 @@ Each reading below is reversible. Suggest: **confirm all** unless the owner has 
 - **Options:** (1) Dates: a first date and a gap in months, or another way. (2) Most buildings: 10 (today's table), or about 30. (3) Hand edits: kept after the tick is cleared, or wiped by the automatic phasing.
 - **Suggest:** (1) a first date and a gap, default 6 months, as the launch study has. (2) 30. Reason: row 319 shows about 23 buildings of 54 MW is a real campus. (3) Wiped by the automatic phasing, after a warning. Reason: a clean rule is easier to explain.
 - **Hard to reverse:** No, until built.
+- **Update 2026-12-19:** the package 45 rebuild took other readings (row 330): up to 20 buildings, and hand edits kept when the tick is cleared. Answer this entry and entry 36 together.
 
 ---
 
