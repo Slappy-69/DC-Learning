@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { NumberField, TextField, SelectField, ToggleField, Section, UnverifiedTag, ExampleTag, exampleNote } from './Field.jsx';
+import { HelpButton } from './Help.jsx';
 import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLICY, carbonPathFactor } from '../engine/countryrules.js';
 import { nearbyRenewables } from '../engine/renewables.js';
-import { plantCandidates, TECH_TICKS, techTicked , realismOn } from '../engine/defaults.js';
+import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS } from '../engine/defaults.js';
 import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge, FX } from '../engine/index.js';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
@@ -16,10 +17,14 @@ const YM = '^\\d{4}-(0[1-9]|1[0-2])$';
 function carbonPathHint(p0, country) {
   const v = (y) => Math.round(p0 * carbonPathFactor(y) * 10) / 10;
   const scaled = Math.abs(p0 - 88.3) > 0.05;
-  return `Empty = the published forecast (OPEN-QUESTIONS 232): from today's price, €${p0}/t for ${country}, along the TYNDP 2026 path to €${v(2030)}/t in 2030, €${v(2035)} in 2035 and €${v(2040)} in 2040, flat after${scaled ? ' (the TYNDP values, €97.5, €197.5 and €297.5, are for the EU ETS at €88.3/t; this price keeps their ratios)' : ''}. A number replaces it with a constant real rate.`;
+  return `Empty = the published forecast: from today's price, €${p0}/t for ${country}, along the TYNDP 2026 path to €${v(2030)}/t in 2030, €${v(2035)} in 2035 and €${v(2040)} in 2040, flat after${scaled ? ' (the TYNDP values, €97.5, €197.5 and €297.5, are for the EU ETS at €88.3/t; this price keeps their ratios)' : ''}. A number replaces it with a constant real rate.`;
 }
 
-export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null }) {
+// Work package 45, item 1: each section is a page of its own under a tab of the ribbon (App.jsx), filling the screen
+// below it. `page` is the tab shown; the other pages stay in the document, hidden, so a field keeps its draft and its
+// place. The map and the first-run inputs are on the Project page.
+export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, page = 'project', mapEl = null, coords = '', placeName = '', onRun = null, running = false }) {
+  const pg = (id) => ({ page: id, active: page === id });
   const set = (path) => (val) => update(path, val);
   const norm = useMemo(() => normalizeInputs(inputs), [inputs]);
   const countryAuto = countryFromPin(inputs.project.lat, inputs.project.lon);
@@ -31,7 +36,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
   const sums = {
     project: `${norm.project.name || 'Untitled'} · ${COUNTRIES[countryNow].name} · from ${norm.project.analysisStart}`,
     site: `${Math.round(norm.site.areaHa * 100) / 100} ha`,
-    load: `${norm.load.itMW} MW IT · ${norm.load.phases.length} phase${norm.load.phases.length === 1 ? '' : 's'} · PUE ${norm.load.pueAnnual} (max ${norm.load.pueMax})`,
+    load: `${norm.load.itMW} MW IT · ${norm.load.phases.length} building${norm.load.phases.length === 1 ? '' : 's'}, phased ${phasingMode(inputs.load) === 'hand' ? 'by hand' : 'automatically'} · PUE ${norm.load.pueAnnual} (max ${norm.load.pueMax})`,
     grid: `grid ${norm.grid.nowMW} MW now, ${norm.grid.fullMW} MW from ${norm.grid.fullDate}`,
     economics: `WACC ${Math.round(norm.economics.wacc * 1000) / 10} % · ${norm.economics.periodYears} years`,
     requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start ${norm.requirements.lateAllowanceM} months after plan`,
@@ -40,9 +45,17 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
 
   return (
     <div className="inputs">
-      <p className="unv-key"><span><span className="unv-ring" aria-hidden="true" /> default not yet verified (indicative — unverified; the source shows on hover)</span><span><span className="unv-ring unv-sourced" aria-hidden="true" /> sourced — not independently checked</span></p>
-      <FirstRun inputs={inputs} norm={norm} set={set} update={update} />
-      <Section title="1 · Project and location" sum={sums.project}>
+      <p className="unv-key"><span><span className="unv-ring" aria-hidden="true" /> default not yet verified (indicative — unverified; the source shows on hover)</span><span><span className="unv-ring unv-sourced" aria-hidden="true" /> sourced — not independently checked</span><span>? = what the input is and how the calculation uses it</span></p>
+      <Section title="Project and location" sum={sums.project} {...pg('project')}>
+        <div className="ip-lead wide">
+          <FirstRun inputs={inputs} norm={norm} set={set} update={update} onRun={onRun} running={running} />
+          {mapEl ? (
+            <section className="card map-card" aria-labelledby="map-card-h">
+              <div className="mc-head"><h3 id="map-card-h">Location{placeName ? ` · ${placeName}` : ''}</h3><span className="mc-sub">{coords}</span></div>
+              {mapEl}
+            </section>
+          ) : null}
+        </div>
         <TextField label="Project name" value={inputs.project.name} onCommit={set('project.name')} path="project.name" inputs={inputs} />
         {onReport ? (
           <details className="report-details">
@@ -53,7 +66,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
             <TextField label="Prepared by" value={report.preparedBy || ''} placeholder="Author or team" onCommit={(v) => onReport({ ...report, preparedBy: v })} />
           </details>
         ) : null}
-        <p className="note">The map is on the results, beside the leading strategy: click it to move the pin, or type the coordinates here.</p>
+        <p className="note">Click the map above to move the pin, or type the coordinates here.</p>
         <div className="row2">
           <NumberField label="Latitude" unit="°" value={inputs.project.lat} onCommit={set('project.lat')} required min={-90} max={90} />
           <NumberField label="Longitude" unit="°" value={inputs.project.lon} onCommit={set('project.lon')} required min={-180} max={180} />
@@ -67,7 +80,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <WeatherField inputs={inputs} update={update} />
       </Section>
 
-      <Section title="2 · Site" sum={sums.site}>
+      <Section title="Site" sum={sums.site} {...pg('site')}>
         {norm.site.areaFromBoundary ? (
           <p className="note">Site area {norm.site.areaHa.toFixed(2)} ha, from the {inputs.site.boundary.source || 'drawn'} boundary polygon. Use the Site tab to change or remove it.</p>
         ) : (
@@ -102,9 +115,12 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <p className="note">Boundary polygon, per-edge setbacks, exclusion zones, height zones, grid point of connection, gas main, access and noise receptors are edited on the Site tab (draw on the plan, type coordinates or import GeoJSON/KML). {inputs.site.exclusions.length} exclusion zone{inputs.site.exclusions.length === 1 ? '' : 's'}, {inputs.site.heightZones.length} height zone{inputs.site.heightZones.length === 1 ? '' : 's'}, {inputs.site.receptors.length} receptor{inputs.site.receptors.length === 1 ? '' : 's'}.</p>
       </Section>
 
-      <Section title="3 · Load and building" sum={sums.load}>
-        <NumberField label="IT load at full build" unit="MW" value={inputs.load.itMW} onCommit={(v) => update('load.itMW', v)} path="load.itMW" inputs={inputs} nullable min={1} max={2000}
-          placeholder={`Not known (estimate ${norm.load.itMW} MW)`} hint={norm.assumedInputs && norm.assumedInputs['load.itMW'] ? `Blank = not known: ${norm.assumedInputs['load.itMW']}. Every option is flagged "assumed" while it is blank.` : 'Blank = not known: estimated from the site area and flagged "assumed" on every option.'} />
+      <Section title="Load and building" sum={sums.load} {...pg('load')}>
+        <div className="row2 wide-row">
+          <NumberField label="IT load at full build" unit="MW" value={inputs.load.itMW} onCommit={(v) => update('load.itMW', v)} path="load.itMW" inputs={inputs} nullable min={1} max={2000}
+            placeholder={`Not known (estimate ${norm.load.itMW} MW)`} hint={norm.assumedInputs && norm.assumedInputs['load.itMW'] ? `Blank = not known: ${norm.assumedInputs['load.itMW']}. Every option is flagged "assumed" while it is blank.` : 'Blank = not known: estimated from the site area and flagged "assumed" on every option.'} />
+          <BuildingsField inputs={inputs} norm={norm} update={update} />
+        </div>
         <PhasesEditor inputs={inputs} norm={norm} update={update} />
         <div className="row2">
           <NumberField label="Ramp: share at energisation" unit="%" scale={100} value={inputs.load.rampStart} onCommit={set('load.rampStart')} path="load.rampStart" inputs={inputs} min={0} max={1} />
@@ -165,7 +181,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
             <NumberField label="Battery power" unit="MW" value={inputs.load.flexBatteryMW} onCommit={set('load.flexBatteryMW')} path="load.flexBatteryMW" inputs={inputs} nullable min={0} />
             <NumberField label="Battery energy" unit="MWh" value={inputs.load.flexBatteryMWh} onCommit={set('load.flexBatteryMWh')} path="load.flexBatteryMWh" inputs={inputs} nullable min={0} />
           </div> : null}
-          <p className="note">Flexibility acts in trigger hours and as the last step against a shortfall, within the same limits (OPEN-QUESTIONS 34). IT shed against a shortfall counts as unmet for power adequacy (OPEN-QUESTIONS 61). Values are indicative — unverified.</p>
+          <p className="note">Flexibility acts in trigger hours and as the last step against a shortfall, within the same limits. IT shed against a shortfall counts as unmet for power adequacy. Values are indicative — unverified.</p>
         </fieldset>
         {/* Work package 20 (owner 2026-11-02): the PUE is entered directly, in place of the cooling types. */}
         <div className="row2">
@@ -184,7 +200,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <NumberField label="Load outside the PUE" unit="% of IT" scale={100} value={inputs.load.ancillaryFrac} onCommit={set('load.ancillaryFrac')} path="load.ancillaryFrac" inputs={inputs} min={0} max={0.2} hint="Only loads the PUE does not already cover." />
       </Section>
 
-      <Section title="4 · Utilities and grid" sum={sums.grid}>
+      <Section title="Utilities and grid" sum={sums.grid} {...pg('grid')}>
         <div className="row2">
           <NumberField label="Grid import now" unit="MW" value={inputs.grid.nowMW} onCommit={set('grid.nowMW')} path="grid.nowMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.nowMW})`} />
           <NumberField label="Grid import at full connection" unit="MW" value={inputs.grid.fullMW} onCommit={set('grid.fullMW')} path="grid.fullMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.fullMW})`} />
@@ -199,7 +215,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
             <NumberField label="Wait for grid (C1)" unit="MW" value={inputs.grid.contractWaitMW} onCommit={set('grid.contractWaitMW')} path="grid.contractWaitMW" inputs={inputs} nullable min={0} placeholder="full offer" />
             <NumberField label="Bridge until grid (C1)" unit="MW" value={inputs.grid.contractBridgeMW} onCommit={set('grid.contractBridgeMW')} path="grid.contractBridgeMW" inputs={inputs} nullable min={0} placeholder="full offer" />
           </div>
-          <p className="note">Each option imports no more than its strategy's contracted capacity in any hour, and never more than the offer of that period (OPEN-QUESTIONS 19). Islanded options contract 0 MW and keep the connection as backup only. Grid + export: {inputs.grid.contractExportMW == null ? 'the full offer' : `${inputs.grid.contractExportMW} MW`}.</p>
+          <p className="note">Each option imports no more than its strategy's contracted capacity in any hour, and never more than the offer of that period. Islanded options contract 0 MW and keep the connection as backup only. Grid + export: {inputs.grid.contractExportMW == null ? 'the full offer' : `${inputs.grid.contractExportMW} MW`}.</p>
         </fieldset>
         {(() => {
           const ex = expectedConnectionCharge(normalizeInputs(inputs), 'wait');
@@ -207,7 +223,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           return (
             <>
               <NumberField label="Grid connection charge" unit="€ m" scale={1e-6} value={inputs.grid.connectionCharge} onCommit={set('grid.connectionCharge')} path="grid.connectionCharge" inputs={inputs} min={0}
-                hint={`One lump sum, the same for every grid-connected option; islanded options do not pay it (OPEN-QUESTIONS 20). Expected about €${exM} m: the standard rate of €${Math.round(ex.rate / 1000)}k per MW (${ex.band.toUpperCase()}, indicative — unverified) × ${Math.round(ex.mw)} MW contracted. Left at 0, every grid-connected option is flagged "assumed".`} />
+                hint={`One lump sum, the same for every grid-connected option; islanded options do not pay it. Expected about €${exM} m: the standard rate of €${Math.round(ex.rate / 1000)}k per MW (${ex.band.toUpperCase()}, indicative — unverified) × ${Math.round(ex.mw)} MW contracted. Left at 0, every grid-connected option is flagged "assumed".`} />
               {ex.amount > 0 && Math.abs((Number(inputs.grid.connectionCharge) || 0) - ex.amount) > 1 ? (
                 <button type="button" className="chip-btn" id="use-expected-charge" onClick={() => update('grid.connectionCharge', ex.amount)}>Use the expected figure (€{exM} m)</button>
               ) : null}
@@ -231,7 +247,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <SelectField label="Hydrogen availability" value={inputs.utilities.hydrogenAvailable} onCommit={set('utilities.hydrogenAvailable')} path="utilities.hydrogenAvailable" inputs={inputs}
           options={[['No', 'No'], ['Yes', 'Yes']]} />
         <ToggleField label="Include an offsite PPA" checked={inputs.utilities.ppaInclude} onCommit={(v) => { update('utilities.ppaInclude', v); update('choices.C13', null); update('choices.C14', null); }} path="utilities.ppaInclude" inputs={inputs}
-          hint="Off by default: options use the national grid's standard price and carbon. On: each strategy is generated with this PPA and without one (OPEN-QUESTIONS 49, 62)." />
+          hint="Off by default: options use the national grid's standard price and carbon. On: each strategy is generated with this PPA and without one." />
         {inputs.utilities.ppaInclude ? <div className="row2">
           <SelectField label="PPA type" value={inputs.utilities.ppaType} onCommit={(v) => { update('utilities.ppaType', v); update('choices.C13', null); }} path="utilities.ppaType" inputs={inputs}
             options={[['solar', 'Annual-matched solar'], ['wind', 'Annual-matched wind'], ['hybrid', 'Hybrid'], ['baseload', 'Baseload-shaped'], ['cfe247', '24/7-matched']]} />
@@ -239,7 +255,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
             options={[['25', '25 %'], ['50', '50 %'], ['75', '75 %'], ['80', '80 %'], ['100', '100 %']]} />
         </div> : null}
         <ToggleField label="Existing plant near the site (not in the list)" checked={!!(inputs.existing && inputs.existing.include)} onCommit={(v) => { update('existing.include', v); update('choices.C2', null); update('choices.C4', null); }} path="existing.include" inputs={inputs}
-          hint="A power plant beside the site that is not in the bundled list (work package 12). On: it is offered leased and bought (work package 19), as bridging plant (handed back when the grid arrives, or kept running) and as firm plant, with exactly the units entered and the lease paid from a month before it is first needed. It stands outside the campus: not on the site plan, not in the campus's emissions permit." />
+          hint="A power plant beside the site that is not in the bundled list. On: it is offered leased and bought, as bridging plant (handed back when the grid arrives, or kept running) and as firm plant, with exactly the units entered and the lease paid from a month before it is first needed. It stands outside the campus: not on the site plan, not in the campus's emissions permit." />
         {inputs.existing && inputs.existing.include ? <>
           <div className="row2">
             <TextField label="Plant name" value={inputs.existing.name} onCommit={set('existing.name')} path="existing.name" inputs={inputs} />
@@ -263,7 +279,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
             <NumberField label="Connection to the campus" unit="€" value={inputs.existing.linkCapex} onCommit={set('existing.linkCapex')} path="existing.linkCapex" inputs={inputs} min={0} step={100000} />
           </div>
           <NumberField label="Closure year" unit="year" value={inputs.existing.closeYear} onCommit={(v) => { update('existing.closeYear', v == null ? null : Math.round(v)); update('choices.C21', null); }} path="existing.closeYear" inputs={inputs} nullable step={1} placeholder="Runs for the whole study"
-            hint="Optional (work package 19). With a closure year the plant stops then (bought: 10 years later), and its grid connection is offered to the campus 12 months after it stops." />
+            hint="Optional. With a closure year the plant stops then (bought: 10 years later), and its grid connection is offered to the campus 12 months after it stops." />
           <div className="row2">
             <NumberField label="Purchase price (bought)" unit="€/kW" value={inputs.existing.buyPerKW} onCommit={set('existing.buyPerKW')} path="existing.buyPerKW" inputs={inputs} nullable min={0} placeholder="€150 (default)" />
             <NumberField label="Refurbishment (bought)" unit="€/kW" value={inputs.existing.refurbPerKW} onCommit={set('existing.refurbPerKW')} path="existing.refurbPerKW" inputs={inputs} nullable min={0} placeholder="€100 (default)" />
@@ -284,12 +300,12 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           options={[['No', 'No'], ['Yes', 'Yes']]} hint="Heat reuse is not costed in this slice." />
       </Section>
 
-      <Section title="5 · Economics" sum={sums.economics}>
+      <Section title="Economics" sum={sums.economics} {...pg('economics')}>
         <div className="row2">
           <NumberField label="WACC (real)" unit="%" scale={100} value={inputs.economics.wacc} onCommit={set('economics.wacc')} path="economics.wacc" inputs={inputs} min={0} max={0.3}
             hint="The blended return the investors require, used as the discount rate for every cost and every MWh." />
           <NumberField label="Scoring evaluation period" unit="yr" value={inputs.economics.periodYears} onCommit={(v) => update('economics.periodYears', Math.round(v))} path="economics.periodYears" inputs={inputs} min={5} max={40} step={1}
-            hint="This period sets the cost axis and the ranking (OPEN-QUESTIONS 21)." />
+            hint="This period sets the cost axis and the ranking." />
         </div>
         <TextField label="Further periods shown (years, comma-separated)" value={(inputs.economics.displayPeriods || []).join(', ')} path="economics.displayPeriods" inputs={inputs} nullable
           onCommit={(v) => update('economics.displayPeriods', v == null ? [] : String(v).split(/[ ,;]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 60))}
@@ -300,14 +316,14 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         <div className="row2">
           <NumberField label="Electricity escalation (real)" unit="%/yr" scale={100} value={inputs.economics.elecEscalation} onCommit={set('economics.elecEscalation')} path="economics.elecEscalation" inputs={inputs} min={-0.1} max={0.1} />
           <NumberField label="Gas escalation (real)" unit="%/yr" scale={100} value={typeof inputs.economics.gasEscalation === 'number' ? inputs.economics.gasEscalation : null} onCommit={set('economics.gasEscalation')} path="economics.gasEscalation" inputs={inputs} min={-0.1} max={0.1} nullable placeholder="Published forecast"
-            hint="Empty = the published forecast (OPEN-QUESTIONS 232): World Bank outlook (April 2026) for 2026 and 2027, then the TYNDP 2026 path to 2040, flat after; applied relative to the gas price's own date. A number replaces it with a constant real rate." />
+            hint="Empty = the published forecast: World Bank outlook (April 2026) for 2026 and 2027, then the TYNDP 2026 path to 2040, flat after; applied relative to the gas price's own date. A number replaces it with a constant real rate." />
         </div>
         <NumberField label="Carbon price escalation (real)" unit="%/yr" scale={100} value={typeof inputs.economics.carbonEscalation === 'number' ? inputs.economics.carbonEscalation : null} onCommit={set('economics.carbonEscalation')} path="economics.carbonEscalation" inputs={inputs} min={-0.1} max={0.2} nullable placeholder="Published forecast"
           hint={carbonPathHint(typeof inputs.economics.carbonPrice === 'number' ? inputs.economics.carbonPrice : COUNTRIES[countryNow].carbonPrice, COUNTRIES[countryNow].name)} />
-        <p className="note">Currency: euro ({COUNTRIES[countryNow].name} profile; prices are converted to € in the country data). Revenue options are off by default and are opened in the choices below: export income (C1 = Grid + export), battery grid services (C12r role) and heat reuse (C15). The gas price is in section 4; the grid connection charge is with the grid.</p>
+        <p className="note">Currency: euro ({COUNTRIES[countryNow].name} profile; prices are converted to € in the country data). Revenue options are off by default and are opened in the choices below: export income (C1 = Grid + export), battery grid services (C12r role) and heat reuse (C15). The gas price and the grid connection charge are on the Grid tab.</p>
       </Section>
 
-      <Section title="6 · Requirements and priorities" sum={sums.requirements}>
+      <Section title="Requirements and priorities" sum={sums.requirements} {...pg('requirements')}>
         <div className="row2">
           <NumberField label="Backed critical load" unit="%" scale={100} value={inputs.requirements.backedPct} onCommit={set('requirements.backedPct')} path="requirements.backedPct" inputs={inputs} min={0} max={1} />
           <SelectField label="Backup topology" value={inputs.requirements.topology} onCommit={(v) => { update('requirements.topology', v); update('choices.C6', null); }} path="requirements.topology" inputs={inputs}
@@ -359,16 +375,16 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
         </fieldset>
       </Section>
 
-      <Section title="7 · Choices (C1–C20)" badge={<ProjectedCount norm={norm} />}>
+      <Section title="Choices (C1–C20)" badge={<ProjectedCount norm={norm} />} {...pg('choices')}>
         <TechTicks inputs={inputs} update={update} />
         <ChoicesPanel inputs={inputs} norm={norm} update={update} />
       </Section>
 
-      <Section title="8 · Equipment" sum={equipmentSummary(inputs)}>
+      <Section title="Equipment" sum={equipmentSummary(inputs)} {...pg('equipment')}>
         <EquipmentPanel inputs={inputs} update={update} />
       </Section>
 
-      <Section title="Run and dispatch settings" sum={sums.run}>
+      <Section title="Run and dispatch settings" sum={sums.run} {...pg('run')}>
         <SelectField label="Grid capacity handling" value={inputs.settings.gridHandling} onCommit={set('settings.gridHandling')} path="settings.gridHandling" inputs={inputs}
           options={[['unmet', 'Show unmet load'], ['exceedance', 'Show exceedance']]} />
         <SelectField label="Run-hour limit handling" value={inputs.settings.runHourHandling} onCommit={set('settings.runHourHandling')} path="settings.runHourHandling" inputs={inputs}
@@ -383,12 +399,12 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           hint={'Off by default. On: options whose resilience is "Does not meet" rank after the others; no score changes. Site fit does not count unless the site-fit penalty is on (below).'} />
         <SelectField label="Client-perceived risk of pooled backup" value={inputs.deliverability.pooledBackupRisk} onCommit={set('deliverability.pooledBackupRisk')} path="deliverability.pooledBackupRisk" inputs={inputs}
           options={[['minor', 'Minor (default)'], ['major', 'Major']]}
-          hint={`Options whose backup is pooled across the campus lose ${inputs.deliverability.minorFlagPenalty} deliverability points (minor) or ${inputs.deliverability.majorFlagPenalty} (major). Per-building backup is the rule (OPEN-QUESTIONS 47, 48).`} />
+          hint={`Options whose backup is pooled across the campus lose ${inputs.deliverability.minorFlagPenalty} deliverability points (minor) or ${inputs.deliverability.majorFlagPenalty} (major). Per-building backup is the rule.`} />
         {siteBeta ? <ToggleField label="Include site-fit penalty in deliverability (changes the ranking; off by default)" checked={inputs.deliverability.siteFitPenalty} onCommit={set('deliverability.siteFitPenalty')} path="deliverability.siteFitPenalty" inputs={inputs}
           hint={`Off by default: site fit is a status, not a weight. On: −${inputs.deliverability.siteFitFlagsPenalty} for "Fits with flags", −${inputs.deliverability.siteFitNoFitPenalty} for "Does not fit", and the axis reads "Deliverability (incl. site fit)". It is switched off whenever the Site tab is turned off.`} /> : null}
         <SelectField label="Dispatch model" value={inputs.settings.screeningModel} onCommit={set('settings.screeningModel')} path="settings.screeningModel" inputs={inputs}
           options={[['full', 'Full year, every hour, every option (default)'], ['repDays', 'Screening: representative days, then verify the best']]}
-          hint="Full year by default: power adequacy needs every hour (OPEN-QUESTIONS 23). Screening dispatches each option over about 50 representative days (three clustered days a month, the dearest day and the design day), then re-runs the best options hour by hour for the full year and re-scores; every figure says which model produced it." />
+          hint="Full year by default: power adequacy needs every hour. Screening dispatches each option over about 50 representative days (three clustered days a month, the dearest day and the design day), then re-runs the best options hour by hour for the full year and re-scores; every figure says which model produced it." />
         {inputs.settings.screeningModel === 'repDays' ? <NumberField label="Options verified with the full year" unit="options" value={inputs.settings.verifyTop} onCommit={(v) => update('settings.verifyTop', Math.round(v))} path="settings.verifyTop" inputs={inputs} min={1} max={200} step={1} /> : null}
         <NumberField label="Most dispatch years" unit="years" value={inputs.settings.maxDispatchYears} onCommit={(v) => update('settings.maxDispatchYears', Math.max(1, Math.round(v)))} path="settings.maxDispatchYears" inputs={inputs} min={1} max={30}
           hint="Each option is run hour by hour for every year until nothing changes (full load after the last phase and its ramp), then the last year repeats. This is the upper limit; a run flag says if it cuts an option short." />
@@ -431,35 +447,86 @@ function WeightSlider({ k, label, raw, eff, inputs, onChange }) {
   );
 }
 
+// Work package 45, item 5 (owner, 2026-12-15, OPEN-QUESTIONS 316): the number of data centre buildings, beside the IT
+// load. The phasing fills itself from it (one phase per building, the IT load shared equally) unless "Edit the phases by
+// hand" is ticked; with the box ticked the number follows the table's rows.
+function BuildingsField({ inputs, norm, update }) {
+  const L = inputs.load;
+  const hand = phasingMode(L) === 'hand';
+  if (hand) {
+    return (
+      <div className="field">
+        <div className="field-top"><span className="field-label"><span className="field-name">Data centre buildings</span><span className="field-hint">Set by the phasing table while "Edit the phases by hand" is ticked: one building per phase.</span></span><HelpButtonInline path="load.buildings" label="Data centre buildings" /></div>
+        <p className="bld-count" id="buildings-count">{norm.load.phases.length}</p>
+      </div>
+    );
+  }
+  return (
+    <NumberField label="Data centre buildings" value={L.buildings ?? null} onCommit={(v) => update('load.buildings', v == null ? null : Math.max(1, Math.min(MAX_BUILDINGS, Math.round(v))))} path="load.buildings" inputs={inputs}
+      nullable min={1} max={MAX_BUILDINGS} step={1} placeholder="1"
+      hint={`One phase per building, each ${sigMW(norm.load.itMW / buildingCount(L))} MW IT (the IT load ÷ ${buildingCount(L)}). Up to ${MAX_BUILDINGS}.`} />
+  );
+}
+const sigMW = (x) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString('en-GB') : String(Math.round(x * 10) / 10));
+function HelpButtonInline({ path, label }) { return <HelpButton path={path} label={label} />; }
+
 function PhasesEditor({ inputs, norm, update }) {
-  const atDefault = inputs.load.phases == null;
-  const example = exampleNote(inputs, 'load.phases', atDefault); // the launch study's phase dates (OPEN-QUESTIONS 306)
+  const L = inputs.load;
+  const hand = phasingMode(L) === 'hand';
   const phases = norm.load.phases;
   const setPhases = (p) => update('load.phases', p);
+  // Ticking the box starts the table from the automatic phases (or brings back the table edited before); clearing it
+  // goes back to the automatic phasing and keeps the table, so ticking again brings the hand edits back (Claude's
+  // reading, OPEN-QUESTIONS 330; the owner's idea is row 316).
+  const setHand = (on) => {
+    if (on) {
+      const keep = Array.isArray(L.phases) && L.phases.length ? L.phases : phases.map((p) => ({ itMW: Math.round(Number(p.itMW) * 1000) / 1000, date: p.date }));
+      update('load', { ...L, phases: keep, phasesByHand: true, buildings: L.buildings ?? null });
+    } else {
+      update('load', { ...L, phasesByHand: false, buildings: L.buildings ?? phases.length, firstBuildingDate: L.firstBuildingDate ?? (phases[0] && phases[0].date !== norm.grid.fullDate ? phases[0].date : null) });
+    }
+  };
+  const atDefault = !hand && (L.buildings == null || L.buildings === '') && (L.firstBuildingDate == null || L.firstBuildingDate === '');
+  const example = exampleNote(inputs, 'load.phases', atDefault); // the launch study's phase dates, while they are still its own
   return (
-    <fieldset className="phases" aria-describedby={atDefault || example ? 'phases-basis' : undefined}>
+    <fieldset className="phases wide" aria-describedby={atDefault || example ? 'phases-basis' : undefined}>
       <legend>Phasing {atDefault ? <UnverifiedTag path="load.phases" compact ring descId="phases-basis" /> : example ? <ExampleTag note={example} descId="phases-basis" /> : null}</legend>
-      {atDefault ? <p className="note">Default: 1 phase, 100 % of IT at the grid full-connection date.</p> : null}
-      <table className="mini">
-        <thead><tr><th scope="col">Phase</th><th scope="col">IT MW</th><th scope="col">Date</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+      <ToggleField label="Edit the phases by hand" checked={hand} onCommit={setHand} path="load.phasesByHand" inputs={inputs}
+        hint={hand ? 'Ticked: the table below is used as entered. Clear the tick to go back to one phase per building; your table is kept for when you tick it again.' : 'Not ticked: one phase per building, worked out from the number of buildings, the first building date and the gap.'} />
+      {!hand ? (
+        <div className="row2">
+          <TextField label="First building ready (YYYY-MM)" value={L.firstBuildingDate ?? ''} onCommit={(v) => update('load.firstBuildingDate', v || null)} pattern={YM} path="load.firstBuildingDate" inputs={inputs} nullable
+            placeholder={`${norm.grid.fullDate} (grid full connection)`} />
+          <NumberField label="Months between buildings" unit="months" value={L.buildingGapMonths} onCommit={(v) => update('load.buildingGapMonths', Math.max(0, Math.round(v)))} path="load.buildingGapMonths" inputs={inputs} min={0} max={60} step={1} />
+        </div>
+      ) : null}
+      <table className="mini" id="phases-table">
+        <caption className="sr-only">{hand ? 'Phases, edited by hand' : 'Phases, worked out from the number of buildings'}</caption>
+        <thead><tr><th scope="col">Phase</th><th scope="col">IT MW</th><th scope="col">Date</th>{hand ? <th scope="col"><span className="sr-only">Remove</span></th> : null}</tr></thead>
         <tbody>
           {phases.map((p, i) => (
             <tr key={i}>
               <td>{i + 1}</td>
-              <td><input aria-label={`Phase ${i + 1} IT MW`} type="number" min={0} defaultValue={p.itMW} key={`it${i}-${p.itMW}`}
-                onBlur={(e) => { const x = Number(e.target.value); if (Number.isFinite(x) && x !== p.itMW) setPhases(phases.map((q, j) => (j === i ? { ...q, itMW: x } : q))); }} /></td>
-              <td><input aria-label={`Phase ${i + 1} date`} type="text" defaultValue={p.date} key={`d${i}-${p.date}`} pattern="\d{4}-\d{2}"
-                onBlur={(e) => { const v = e.target.value; if (/^\d{4}-(0[1-9]|1[0-2])$/.test(v) && v !== p.date) setPhases(phases.map((q, j) => (j === i ? { ...q, date: v } : q))); }} /></td>
-              <td>{phases.length > 1 ? <button type="button" className="icon-btn" aria-label={`Remove phase ${i + 1}`} onClick={() => setPhases(phases.filter((_, j) => j !== i))}>×</button> : null}</td>
+              {hand ? <>
+                <td><input aria-label={`Phase ${i + 1} IT MW`} type="number" min={0} defaultValue={p.itMW} key={`it${i}-${p.itMW}`}
+                  onBlur={(e) => { const x = Number(e.target.value); if (Number.isFinite(x) && x !== p.itMW) setPhases(phases.map((q, j) => (j === i ? { ...q, itMW: x } : q))); }} /></td>
+                <td><input aria-label={`Phase ${i + 1} date`} type="text" defaultValue={p.date} key={`d${i}-${p.date}`} pattern="\d{4}-\d{2}"
+                  onBlur={(e) => { const v = e.target.value; if (/^\d{4}-(0[1-9]|1[0-2])$/.test(v) && v !== p.date) setPhases(phases.map((q, j) => (j === i ? { ...q, date: v } : q))); }} /></td>
+                <td>{phases.length > 1 ? <button type="button" className="icon-btn" aria-label={`Remove phase ${i + 1}`} onClick={() => setPhases(phases.filter((_, j) => j !== i))}>×</button> : null}</td>
+              </> : <>
+                <td>{sigMW(Number(p.itMW))}</td>
+                <td>{p.date}</td>
+              </>}
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="btn-row">
-        <button type="button" className="chip-btn" disabled={phases.length >= 10} onClick={() => setPhases([...phases, { itMW: 0, date: phases[phases.length - 1].date }])}>Add phase</button>
-        {!atDefault ? <button type="button" className="chip-btn" onClick={() => setPhases(null)}>Reset to default</button> : null}
-      </div>
-      <p className="note">Sum of phases: {phases.reduce((s, p) => s + Number(p.itMW), 0)} MW (IT load at full build {inputs.load.itMW} MW).</p>
+      {hand ? (
+        <div className="btn-row">
+          <button type="button" className="chip-btn" disabled={phases.length >= MAX_BUILDINGS} onClick={() => setPhases([...phases, { itMW: 0, date: phases[phases.length - 1].date }])}>Add phase</button>
+        </div>
+      ) : null}
+      <p className="note">Sum of phases: {sigMW(phases.reduce((s, p) => s + Number(p.itMW), 0))} MW (IT load at full build {sigMW(norm.load.itMW)} MW).{hand && Math.abs(phases.reduce((s, p) => s + Number(p.itMW), 0) - norm.load.itMW) > 0.01 ? ' The table and the IT load differ: the run uses the table for the phases.' : ''}</p>
     </fieldset>
   );
 }
@@ -552,24 +619,24 @@ function GridChargesGroup({ inputs, set, countryNow }) {
     <fieldset className="subgroup" id="grid-charges">
       <legend>Grid charges per MW <span className="legend-note">(optional)</span></legend>
       <ToggleField label="Add yearly grid charges per MW of contracted capacity" checked={!!g.perMWInclude} onCommit={set('grid.perMWInclude')} path="grid.perMWInclude" inputs={inputs}
-        hint={`Off by default. On: the per-MW part comes out of the per-MWh adder above (at the flat load it was worked out for) and is charged on each option's own contracted grid MW, month by month, so nothing is counted twice (OPEN-QUESTIONS 160–165, 203).`} />
+        hint={`Off by default. On: the per-MW part comes out of the per-MWh adder above (at the flat load it was worked out for) and is charged on each option's own contracted grid MW, month by month, so nothing is counted twice.`} />
       {g.perMWInclude ? <>
         <NumberField label="Grid charge per MW" unit="€/MW/yr" value={num(g.perMWCharge)} onCommit={set('grid.perMWCharge')} path="grid.perMWCharge" inputs={inputs} nullable min={0} step={1000}
           placeholder={d && Number.isFinite(d.perMW) ? `${eur(d.perMW)} (country)` : 'No published value found'}
           hint={d ? `${name}: ${d.perMWHow}. Source: ${d.perMWSource}, ${d.perMWUrl} (published ${d.perMWPublished || 'date not shown'}; accessed ${d.accessed}).` : 'No research for this country.'} />
         {countryNow === 'GB' ? <NumberField label="Grid charge per site" unit="€/yr" value={num(g.lumpSumPerYear)} onCommit={set('grid.lumpSumPerYear')} path="grid.lumpSumPerYear" inputs={inputs} nullable min={0} step={100000}
-          placeholder={`${eur(GB_RESIDUAL.eurPerYear)} (TNUoS residual)`} hint={`A yearly lump sum, the same for every option that uses the grid (OPEN-QUESTIONS 217). ${GB_RESIDUAL.source}, ${GB_RESIDUAL.url}.`} /> : null}
+          placeholder={`${eur(GB_RESIDUAL.eurPerYear)} (TNUoS residual)`} hint={`A yearly lump sum, the same for every option that uses the grid. ${GB_RESIDUAL.source}, ${GB_RESIDUAL.url}.`} /> : null}
       </> : null}
       <ToggleField label="Discount for a large flat load" checked={!!g.flatLoadDiscount} onCommit={set('grid.flatLoadDiscount')} path="grid.flatLoadDiscount" inputs={inputs}
-        hint={countryNow === 'DE' ? "Germany (StromNEV § 19(2)): at 7,000 / 7,500 / 8,000 use hours a year the network part falls to 20 / 15 / 10 % of the published charge, with the regulator's approval. Off by default; flagged as uncertain (OPEN-QUESTIONS 216)." : `Researched for Germany only; for ${name} it is on the further research list, so ticking it changes nothing (OPEN-QUESTIONS 216).`} />
+        hint={countryNow === 'DE' ? "Germany (StromNEV § 19(2)): at 7,000 / 7,500 / 8,000 use hours a year the network part falls to 20 / 15 / 10 % of the published charge, with the regulator's approval. Off by default; flagged as uncertain." : `Researched for Germany only; for ${name} it is on the further research list, so ticking it changes nothing.`} />
       {CONDITIONAL_RATE[countryNow] ? <ToggleField label={`Use ${CONDITIONAL_RATE[countryNow]}`} checked={!!g.dcReducedRate} onCommit={set('grid.dcReducedRate')} path="grid.dcReducedRate" inputs={inputs}
-        hint={`Off by default: the normal rate is used until the conditions are met (OPEN-QUESTIONS 233). ${DC_TAX[countryNow].site}.`} /> : null}
+        hint={`Off by default: the normal rate is used until the conditions are met. ${DC_TAX[countryNow].site}.`} /> : null}
       {DC_TAX[countryNow] && !CONDITIONAL_RATE[countryNow] ? <p className="note">{DC_TAX[countryNow].normal} Local website: {DC_TAX[countryNow].site}.</p> : null}
       {countryNow === 'GB' ? <>
         <ToggleField label="Data Centre Commitment Fee (proposed)" checked={!!g.gbFeeInclude} onCommit={set('grid.gbFeeInclude')} path="grid.gbFeeInclude" inputs={inputs}
-          hint={`Off by default (OPEN-QUESTIONS 199). On: a cash deposit per MW of contracted capacity, paid on day 1 and returned stage by stage as the grid capacity comes; its cost is the money tied up. Connections of ${GB_FEE.thresholdMW} MW or more. ${GB_FEE.source}.`} />
+          hint={`Off by default. On: a cash deposit per MW of contracted capacity, paid on day 1 and returned stage by stage as the grid capacity comes; its cost is the money tied up. Connections of ${GB_FEE.thresholdMW} MW or more. ${GB_FEE.source}.`} />
         {g.gbFeeInclude ? <NumberField label="Commitment fee" unit="€/MW" value={num(g.gbFeePerMW)} onCommit={set('grid.gbFeePerMW')} path="grid.gbFeePerMW" inputs={inputs} nullable min={0} step={10000} placeholder="Enter the fee"
-          hint={`Starts blank (OPEN-QUESTIONS 206). Ofgem's proposed range: £${GB_FEE.rangeGBP[0].toLocaleString('en-GB')} to £${GB_FEE.rangeGBP[1].toLocaleString('en-GB')} per MW (about €${Math.round(GB_FEE.rangeGBP[0] / 0.8377).toLocaleString('en-GB')} to €${Math.round(GB_FEE.rangeGBP[1] / 0.8377).toLocaleString('en-GB')} at 0.8377 £/€).`} /> : null}
+          hint={`Starts blank. Ofgem's proposed range: £${GB_FEE.rangeGBP[0].toLocaleString('en-GB')} to £${GB_FEE.rangeGBP[1].toLocaleString('en-GB')} per MW (about €${Math.round(GB_FEE.rangeGBP[0] / 0.8377).toLocaleString('en-GB')} to €${Math.round(GB_FEE.rangeGBP[1] / 0.8377).toLocaleString('en-GB')} at 0.8377 £/€).`} /> : null}
       </> : null}
       {countryNow === 'IE' ? <IrelandFactors inputs={inputs} set={set} /> : null}
     </fieldset>
@@ -584,7 +651,7 @@ function IrelandFactors({ inputs, set }) {
   return (
     <fieldset className="subgroup" id="ireland-factors">
       <legend>Ireland: de-rating factors <span className="legend-note">(blank = the bundled table)</span></legend>
-      <p className="note">Every Irish run carries a minor flag with the large energy user policy and whether each option's de-rated plant covers its import (OPEN-QUESTIONS 198, 210–213). Table: {t.source}.</p>
+      <p className="note">Every Irish run carries a minor flag with the large energy user policy and whether each option's de-rated plant covers its import. Table: {t.source}.</p>
       <div className="row2">
         <NumberField label="Dispatchable plant" unit="factor" value={Number.isFinite(over.gas) ? over.gas : null} onCommit={put('gas')} path="ireland.derating" inputs={inputs} nullable min={0} max={1} step={0.001} placeholder="by unit size" />
         <NumberField label="Battery" unit="factor" value={Number.isFinite(over.storage) ? over.storage : null} onCommit={put('storage')} path="ireland.derating" inputs={inputs} nullable min={0} max={1} step={0.001} placeholder="by hours" />
@@ -622,35 +689,42 @@ function TechTicks({ inputs, update }) {
           <label key={k} className="tick"><input type="checkbox" checked={techTicked({ techs: cur }, k) !== false} onChange={(e) => update('techs', { ...cur, [k]: e.target.checked })} /> {label}</label>
         ))}
       </div>
-      <p className="note">The offsite PPA (section 4) and nearby plants (the results) have their own ticks. Unticking a technology leaves it out of every choice's default values (OPEN-QUESTIONS 181, 182).</p>
+      <p className="note">The offsite PPA (Grid tab) and nearby plants (the results) have their own ticks. Unticking a technology leaves it out of every choice's default values.</p>
     </fieldset>
   );
 }
 
 // The simple first run (work package 31; owner 2026-11-07, OPEN-QUESTIONS 181, 185–187): the few inputs to enter before
-// the first run; everything else runs on defaults, each flagged as assumed on the options that use it.
-function FirstRun({ inputs, norm, set, update }) {
+// the first run; everything else runs on defaults, each flagged as assumed on the options that use it. Work package 45:
+// at the top of the Project tab, with the number of buildings beside the IT load and a Run button.
+function FirstRun({ inputs, norm, set, update, onRun = null, running = false }) {
   const L = inputs.load, G = inputs.grid;
   const byMW = L.maxDemandBasis === 'mw';
   const it = norm.load.itMW;
   return (
-    <section className="first-run" aria-label="First run">
-      <h2 className="first-run-title">First run: enter these, then run</h2>
-      <p className="note">The location (the map pin in section 1), the IT load, the PUE, the maximum demand, and the grid date and capacity. Everything else starts on defaults, each flagged as assumed; only the technologies ticked in section 7 are searched. Run, then come back to the settings to explore (OPEN-QUESTIONS 181, 185).</p>
-      <p className="note">Location: {Number(inputs.project.lat).toFixed(3)}°, {Number(inputs.project.lon).toFixed(3)}° (<a href="#map-picker">move the pin</a>).</p>
+    <section className="first-run" aria-labelledby="first-run-title">
+      <h3 className="first-run-title" id="first-run-title">First run: enter these, then run</h3>
+      <p className="note">The location (the map pin), the IT load and the number of buildings, the PUE, the maximum demand, and the grid date and capacity. Everything else starts on defaults, each flagged as assumed; only the technologies ticked on the Choices tab are searched. Run, then come back to the other tabs to explore.</p>
+      <p className="note">Location: {Number(inputs.project.lat).toFixed(3)}°, {Number(inputs.project.lon).toFixed(3)}° (move the pin on the map).</p>
       <div className="row2">
         <NumberField label="IT load, full build" unit="MW" value={L.itMW} onCommit={set('load.itMW')} path="load.itMW" inputs={inputs} nullable min={0} placeholder={`${it} (estimated)`} />
-        <NumberField label="PUE, annual" value={L.pueAnnual} onCommit={set('load.pueAnnual')} path="load.pueAnnual" inputs={inputs} min={1} max={3} step={0.01} />
+        {phasingMode(L) === 'hand'
+          ? <div className="field"><span className="field-label"><span className="field-name">Data centre buildings</span><span className="field-hint">{norm.load.phases.length}, from the phasing table (edited by hand, Load tab).</span></span></div>
+          : <NumberField label="Data centre buildings" value={L.buildings ?? null} onCommit={(v) => update('load.buildings', v == null ? null : Math.max(1, Math.min(MAX_BUILDINGS, Math.round(v))))} path="load.buildings" inputs={inputs} nullable min={1} max={MAX_BUILDINGS} step={1} placeholder="1" hint="One phase per building (Load tab)." />}
       </div>
       <div className="row2">
+        <NumberField label="PUE, annual" value={L.pueAnnual} onCommit={set('load.pueAnnual')} path="load.pueAnnual" inputs={inputs} min={1} max={3} step={0.01} />
         <SelectField label="Maximum demand entered as" value={byMW ? 'mw' : 'pue'} options={[['pue', 'Maximum PUE (design day)'], ['mw', 'Maximum facility demand (MW)']]} onCommit={(v) => update('load.maxDemandBasis', v)} path="load.maxDemandBasis" inputs={inputs} />
+      </div>
+      <div className="row2">
         {byMW
           ? <NumberField label="Maximum facility demand" unit="MW" value={L.maxDemandMW ?? null} onCommit={set('load.maxDemandMW')} path="load.maxDemandMW" inputs={inputs} nullable min={0} placeholder="Enter" hint={L.maxDemandMW > 0 && it > 0 ? `Maximum PUE worked out: ${(L.maxDemandMW / it).toFixed(3)}.` : 'The maximum PUE is worked out as this ÷ the IT load.'} />
           : <NumberField label="Maximum PUE, design day" value={L.pueMax} onCommit={set('load.pueMax')} path="load.pueMax" inputs={inputs} min={1} max={3} step={0.01} hint={it > 0 ? `Maximum demand worked out: ${(it * L.pueMax).toFixed(1)} MW.` : undefined} />}
+        <TextField label="Grid date, full connection (YYYY-MM)" value={G.fullDate ?? ''} onCommit={set('grid.fullDate')} pattern={YM} path="grid.fullDate" inputs={inputs} nullable placeholder={`${norm.grid.fullDate} (not known)`} />
       </div>
       <div className="row2">
-        <TextField label="Grid date, full connection (YYYY-MM)" value={G.fullDate ?? ''} onCommit={set('grid.fullDate')} pattern={YM} path="grid.fullDate" inputs={inputs} nullable placeholder={`${norm.grid.fullDate} (not known)`} />
         <NumberField label="Grid capacity, full connection" unit="MW" value={G.fullMW ?? null} onCommit={set('grid.fullMW')} path="grid.fullMW" inputs={inputs} nullable min={0} placeholder={`${norm.grid.fullMW} (not known)`} />
+        {onRun ? <div className="field fr-run"><button type="button" className="btn-primary" id="first-run-run" onClick={onRun} disabled={running}><span aria-hidden="true">▶ </span>{running ? 'Running…' : 'Run simulation'}</button></div> : null}
       </div>
     </section>
   );

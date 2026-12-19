@@ -98,13 +98,17 @@ console.log(`Browser tests on ${pathToFileURL(FILE).href}\nChromium ${browser.ve
 // after it ("Open…"); put the focus starting point back at the top of the page, as on a fresh load, so the checks that
 // count Tab stops from the top (B2, the skip links) start where a user's first Tab starts.
 async function startRunIfIdle(p) {
-  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
+  // Work package 45: the app opens on the Project tab, so the Results page (and "#no-run-yet" in it) is in the page but
+  // hidden until Results is selected: wait for it to be there, not to be visible.
+  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000, state: 'attached' });
   if (await p.locator('#no-run-yet').count()) {
     await p.locator('#run-now').click();
     await p.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
   }
 }
-async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null } = {}) {
+// Work package 45 (2026-12-16): the results open on Overview (the top three). The checks written before it read the
+// Options view, so the page opens there unless a check asks for another view (tab: 'overview', or null to leave it).
+async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null, tab = 'options' } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile, hasTouch, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
@@ -124,9 +128,28 @@ async function openPage({ width = 1400, height = 900, colorScheme = 'light', isM
   // The Site tab is a Beta feature, off by default (walkthrough, 2026-10-21): checks that use it turn it on in the
   // general settings first, as a user would. It is a view setting, so no re-run follows.
   if (siteBeta) await enableSiteBeta(page);
+  if (tab) await showView(page, tab);
   return { ctx, page, errors, loadS: (Date.now() - t0) / 1000, status };
 }
 const tradeoffsTab = (page) => page.getByRole('tab', { name: 'Trade-offs', exact: true });
+// Work package 45: the ribbon (tabs along the top) shows one page at a time: an input section, or Results.
+async function showPage(page, id) {
+  const t = page.locator(`#rib-${id}`);
+  if ((await t.getAttribute('aria-selected')) !== 'true') await t.click();
+  await page.waitForFunction((x) => { const el = document.getElementById(x === 'results' ? 'results' : `ip-${x}`); return el && !el.hidden; }, id, { timeout: 10000 });
+}
+// A results view (Overview, Options, Trade-offs, …): Results shown, then the view's tab clicked (as a user would).
+async function selectView(page, id) {
+  await showPage(page, 'results');
+  await page.locator(`#tab-${id}`).click();
+}
+// The same, with the keyboard focus put back at the top of the page.
+async function showView(page, id) {
+  await showPage(page, 'results');
+  const t = page.locator(`#tab-${id}`);
+  if (await t.count() && (await t.getAttribute('aria-selected')) !== 'true') await t.click();
+  await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
+}
 async function enableSiteBeta(page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('#gs-site-beta').check();
@@ -135,9 +158,11 @@ async function enableSiteBeta(page) {
   // Put the sequential focus starting point back at the top of the page, as on a fresh load.
   await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
 }
-const siteTab = (page) => page.getByRole('tab', { name: 'Site', exact: true });
+// The results view of the site ("Site plan" since work package 45: "Site" is now the site inputs' tab in the ribbon).
+const siteTab = (page) => page.getByRole('tab', { name: 'Site plan', exact: true });
 // Site tab helpers: wait for the thumbnails, open every collapsible section, wait for a re-run after a site edit.
 async function openSite(page) {
+  await showPage(page, 'results');
   await siteTab(page).click();
   await page.waitForSelector('#site-plan');
   await page.waitForFunction(() => !document.querySelector('.mult-wait'), null, { timeout: 60000, polling: 200 });
@@ -163,9 +188,24 @@ async function waitSiteRerun(page, editorText) {
   }, editorText, { timeout: 420000, polling: 250 });
 }
 const pageWidths = (page) => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-// Work package 40 (item 13): the input sections start closed; open the ones around a field before using it, as a user would.
-const reveal = (loc) => loc.first().evaluate((el) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; });
+// Work package 45: each input section is a page of the ribbon; show the page a field is on (and open any fold around
+// it) before using it, as a user would. A field on the results is shown by selecting Results.
+async function reveal(loc) {
+  const where = await loc.first().evaluate((el) => {
+    for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    const pg = el.closest('.input-page');
+    return pg ? pg.dataset.page : el.closest('#results') ? 'results' : null;
+  });
+  if (where) await showPage(loc.page(), where);
+}
 const optionsTab = (page) => page.getByRole('tab', { name: 'Options', exact: true });
+// A weight preset (on the Requirements tab since work package 45), then back to the Options view, as a user would.
+async function clickPreset(page, label) {
+  await reveal(page.locator('.preset-row'));
+  await page.locator('.preset-row button', { hasText: label }).click();
+  await selectView(page, 'options');
+}
+const overviewTab = (page) => page.getByRole('tab', { name: 'Overview', exact: true });
 async function active(page) {
   return page.evaluate(() => {
     const el = document.activeElement;
@@ -429,7 +469,7 @@ await check('B5. SVG path (at or below the threshold): with "Hide dominated opti
 
 await check('B6. Table paging: every option reachable, page size as registered, rank order, the pick on page 1', async () => {
   const { page } = main;
-  await tradeoffsTab(page).click();
+  await selectView(page, 'tradeoffs');
   await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Table', exact: true }).click();
   await page.waitForSelector('table.pareto-table');
   const caption = await page.locator('table.pareto-table caption').innerText();
@@ -466,7 +506,7 @@ await check('B7. axe (WCAG 2.0/2.1/2.2 A and AA rules), light theme: Trade-offs 
   await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Chart', exact: true }).click();
   await page.waitForSelector('#tradeoffs-chart');
   axeLight.push(await runAxe(page, 'Trade-offs, chart'));
-  await optionsTab(page).click();
+  await selectView(page, 'options');
   await page.waitForSelector('table.rank-table');
   axeLight.push(await runAxe(page, 'Options'));
   const review = await verifyNeedsReviewContrast(page);
@@ -517,10 +557,9 @@ await check('B8. Removable filter chips: each filter shows a chip with its own r
 const B9_BOUND_MS = 300;
 await check(`B9. A weight preset moves the pick without a re-run; repaint asserted ≤ ${B9_BOUND_MS} ms (median of 3, regression bound on this sandbox) and reported against the §17 target of 100 ms on the reference machine`, async () => {
   const { page } = main;
-  await tradeoffsTab(page).click();
+  await selectView(page, 'tradeoffs');
   await page.waitForSelector('.pick-line');
   const before = await page.locator('.pick-line strong').first().innerText();
-  const leaderBefore = await page.locator('.verdict').getAttribute('data-leader');
   const timeClick = (label) => page.evaluate(async (lbl) => {
     const btn = [...document.querySelectorAll('.preset-row button')].find((b) => b.textContent.trim() === lbl);
     const pl = document.querySelector('.pick-line strong');
@@ -544,7 +583,11 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   }
   const samples = [first];
   const after = await page.locator('.pick-line strong').first().innerText();
+  // Work package 45: the verdict is on the Options view; read its leader there, then come back to the chart.
+  await selectView(page, 'options');
   const leaderAfter = await page.locator('.verdict').getAttribute('data-leader');
+  await selectView(page, 'tradeoffs');
+  await page.waitForSelector('.pick-line');
   const status = await page.locator('.status').innerText();
   ok(preset && after !== before, 'no weight preset changed the pick');
   ok(leaderAfter === after.replace(/^#\d+ /, '').trim(), `verdict leader "${leaderAfter}" is not the pick "${after}"`);
@@ -558,18 +601,18 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
   ok(med <= B9_BOUND_MS, `median repaint ${med.toFixed(0)} ms is above the ${B9_BOUND_MS} ms regression bound (samples ${samples.map((x) => x.toFixed(0)).join(', ')} ms)`);
-  return `"${preset}": pick "${before.slice(0, 40)}…" → "${after.slice(0, 40)}…"; click to repaint of the pick line ${samples.map((x) => x.toFixed(0)).join(', ')} ms, median ${med.toFixed(0)} ms ≤ ${B9_BOUND_MS} ms (asserted); §17 target ≤ 100 ms on the 4-core reference machine: ${med <= 100 ? 'also met on this sandbox' : `not met on this 2-core sandbox (median ${(med - 100).toFixed(0)} ms over; open performance item)`}; no re-run; header leader = pick before (${leaderBefore.includes(before.replace(/^#\d+ /, '')) ? 'yes' : 'no'}) and after (yes).`;
+  return `"${preset}": pick "${before.slice(0, 40)}…" → "${after.slice(0, 40)}…"; click to repaint of the pick line ${samples.map((x) => x.toFixed(0)).join(', ')} ms, median ${med.toFixed(0)} ms ≤ ${B9_BOUND_MS} ms (asserted); §17 target ≤ 100 ms on the 4-core reference machine: ${med <= 100 ? 'also met on this sandbox' : `not met on this 2-core sandbox (median ${(med - 100).toFixed(0)} ms over; open performance item)`}; no re-run; verdict leader (on Options) = pick after (yes).`;
 });
 await check('B31. Top five cards, Compare and the weight-change description (work packages 6 and 7): five cards of distinct strategies; ticking two cards fills the Compare tab with two columns and the choices on which they differ; a weight preset is described in the status line', async () => {
   const { page } = main;
-  await page.getByRole('tab', { name: /^Options/ }).click();
+  await selectView(page, 'options');
   await page.waitForSelector('.top5-card');
   const n = await page.locator('.top5-card').count();
   ok(n === 5, `${n} top-five cards`);
   const names = await page.locator('.top5-card .tc-name').allInnerTexts();
   await page.locator('.top5-card').nth(0).getByLabel('Compare').check();
   await page.locator('.top5-card').nth(1).getByLabel('Compare').check();
-  await page.getByRole('tab', { name: /^Compare/ }).click();
+  await selectView(page, 'compare');
   await page.waitForSelector('.compare-table');
   const cols = await page.locator('.compare-table').first().locator('thead th').count();
   ok(cols === 3, `compare table has ${cols - 1} option columns`);
@@ -592,7 +635,7 @@ await check('B31. Top five cards, Compare and the weight-change description (wor
   await page.waitForFunction(() => /Weights changed/.test(document.querySelector('.status').textContent), null, { timeout: 5000 });
   const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ');
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
-  await page.getByRole('tab', { name: /^Options/ }).click();
+  await selectView(page, 'options');
   return `${n} cards (${names.map((x) => x.slice(0, 28)).join(' | ')}); compare: 2 columns, ${diffRows} differing choices, differences first: ${differ} rows that differ and ${same} the same in ${groups.length} groups, all rows: ${allRows}; status: "${status.slice(0, 140)}…"`;
 });
 await check('B32. PDF report (work package 10, AC 26): "Save PDF report" downloads one PDF (application/pdf, a valid header and EOF, several pages) named after the project and date; the status line says what it holds; no page errors', async () => {
@@ -624,7 +667,7 @@ await check('B37. Study files (work package 15): "Save study" downloads a JSON s
   const leaderNow = await page.locator('.verdict').innerText();
   await page.locator('#open-study-file').setInputFiles(path);
   // Since 2026-12-15 opening a study waits for "Run simulation" (the owner), with a prompt in the results area.
-  await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+  await page.waitForSelector('#no-run-yet', { timeout: 30000, state: 'attached' });
   ok(/Study "[^"]+" opened/.test(await page.locator('#no-run-yet').innerText()) && /No run yet/.test(await page.locator('.study-msg').innerText()), 'no prompt to run after opening the study');
   await page.locator('#no-run-run').click();
   await page.waitForFunction(() => { const m = document.querySelector('.study-msg'); return m && /matches the saved study|differs|different result/.test(m.textContent); }, null, { timeout: 180000 });
@@ -639,7 +682,7 @@ await check('B37. Study files (work package 15): "Save study" downloads a JSON s
 
 await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Options tab, headed "Summary" with seven parts, at most 250 words and the guardrail sentence last, no "Recommendation"; it follows a weight change within the 300 ms bound; an edit is kept as a note marked "edited", says when it was written for an earlier result, and can be discarded; no serious axe violation while editing or with the note', async () => {
   const { page, errors } = main;
-  await page.getByRole('tab', { name: /^Options/ }).click();
+  await selectView(page, 'options');
   const panel = page.locator('.sum-panel');
   await panel.waitFor();
   ok((await panel.locator('h2').innerText()).trim() === 'Summary', 'heading');
@@ -669,8 +712,7 @@ await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Op
   });
   ok(ms >= 0 && ms <= B9_BOUND_MS, `summary updated in ${ms.toFixed(0)} ms (bound ${B9_BOUND_MS} ms)`);
   ok(/carbon 60 %/.test(await panel.locator('p[data-part=leader]').innerText()), 'the weights in the summary did not follow the preset');
-  await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
-  await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
+  await clickPreset(page, 'Balanced');
   await page.waitForFunction(() => /cost 35 %/.test(document.querySelector('.sum-text p[data-part=leader]').textContent), null, { timeout: 5000 });
   // Edit, save, see "edited"; change the weights: the note says it was written for an earlier result; back: it does not.
   await page.locator('#summary-edit-btn').click();
@@ -682,10 +724,10 @@ await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Op
   await panel.locator('.badge-edited').waitFor();
   ok((await panel.locator('.sum-note').innerText()).includes('Engineer note: the two leaders are close'), 'note text');
   ok(await panel.locator('.notice').count() === 0, 'a stale notice right after saving');
-  await page.locator('.preset-row button', { hasText: 'Lowest carbon' }).click();
+  await clickPreset(page, 'Lowest carbon');
   await panel.locator('.notice', { hasText: 'Written for an earlier result' }).waitFor({ timeout: 5000 });
   const axeNote = await runAxe(page, 'Summary, edited note (earlier result)');
-  await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
+  await clickPreset(page, 'Balanced');
   await page.waitForFunction(() => !document.querySelector('.sum-panel .notice'), null, { timeout: 5000 });
   await page.locator('#summary-discard').click();
   ok(await panel.locator('.badge-edited').count() === 0 && await panel.locator('.sum-text p[data-part]').count() === 7, 'discard did not restore the generated summary');
@@ -697,7 +739,7 @@ await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Op
 
 await check('B39. Breakeven table (work package 17, BRIEF §13.3): "Run breakevens" on the Sensitivity tab gives the leader against five competitors on eight drivers, with progress and the nearest flips; the summary on the Options tab then names breakevens instead of "not run"; no serious axe violation', async () => {
   const { page, errors } = main;
-  await page.getByRole('tab', { name: 'Sensitivity', exact: true }).click();
+  await selectView(page, 'sensitivity');
   const btn = page.locator('.be-run');
   await btn.waitFor();
   const t0 = Date.now();
@@ -718,7 +760,7 @@ await check('B39. Breakeven table (work package 17, BRIEF §13.3): "Run breakeve
   ok(cells.length === 40 && cells.every((c) => (c.none && c.dot && !c.sides) || (c.flip && c.sides >= 1)), `cells ${JSON.stringify(cells).slice(0, 160)}`);
   ok(nFlip === nNote && (nFlip ? new RegExp(`^Breakevens: ${nFlip} changes? would put another option first`).test(h3) : /no change/.test(h3)), `flips: ${nFlip} marked, ${nNote} in the note, title "${h3}"`);
   const ax = await runAxe(page, 'Sensitivity tab with the breakeven table');
-  await page.getByRole('tab', { name: /^Options/ }).click();
+  await selectView(page, 'options');
   const change = await page.locator('.sum-text p[data-part=change]').innerText();
   ok(!/Breakeven values are not built|have not been run/.test(change) && /Breakevens?/i.test(change), `summary part 5: ${change.slice(0, 200)}`);
   const bad = ax.skipped ? [] : serious(ax).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target})`);
@@ -729,7 +771,7 @@ await check('B39. Breakeven table (work package 17, BRIEF §13.3): "Run breakeve
 
 await check('B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty" on the Sensitivity tab with 100 samples fills a table for the 20 leading options in slices (the page stays responsive), then the header gives the leader\'s rank probability and the summary uses it; no serious axe violation', async () => {
   const { page, errors } = main;
-  await page.getByRole('tab', { name: 'Sensitivity', exact: true }).click();
+  await selectView(page, 'sensitivity');
   await page.locator('#mc-samples').selectOption('100');
   const t0 = Date.now();
   await page.locator('.mc-run').click();
@@ -746,10 +788,11 @@ await check('B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty"
   ok(/^Uncertainty: #1 leads in \d+ % of 100 samples; (it is also the robust pick|#\d+ is the robust pick)$/.test(mcH), `title "${mcH}"`);
   ok(await page.locator('.mc-table .mc-tag', { hasText: 'leader' }).count() === 1 && await page.locator('.mc-table .mc-tag', { hasText: 'robust pick' }).count() === 1, 'leader or robust pick not marked once');
   ok(await page.locator('.mc-table .mc-p50').count() === 20, 'a row has no P50 dot');
+  const ax = await runAxe(page, 'Sensitivity tab with the Monte Carlo table');
+  // Work package 45: the verdict is on the Options view.
+  await selectView(page, 'options');
   const hs = await page.locator('.verdict').innerText();
   ok(/Leads in \d+ % of 100 Monte Carlo samples \(top 20\)/.test(hs), `verdict: ${hs.replace(/\s+/g, ' ').slice(0, 160)}`);
-  const ax = await runAxe(page, 'Sensitivity tab with the Monte Carlo table');
-  await page.getByRole('tab', { name: /^Options/ }).click();
   const conf = await page.locator('.sum-text p[data-part=confidence]').innerText();
   ok(/In 100 Monte Carlo samples \(top 20 options\) it leads in \d+ %/.test(conf), `summary part 4: ${conf.slice(0, 200)}`);
   const maxGap = Math.max(...gaps);
@@ -762,10 +805,11 @@ await check('B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty"
 
 await check('B34. Knowledge levels and the economics section (work package 2, AC 16): the IT load and grid fields accept "Not known"; section 5 is Economics with the WACC explanation and the further periods; each top-five card counts its assumed defaults', async () => {
   const { page, errors } = main;
-  await page.getByRole('tab', { name: /^Options/ }).click();
+  await selectView(page, 'options');
   const it = page.getByLabel(/^IT load at full build/);
   ok(/Not known/.test(await it.getAttribute('placeholder')), 'IT load placeholder');
-  ok(await page.getByText('5 · Economics').count() >= 1, 'no Economics section');
+  // Work package 45: the sections are tabs along the top; Economics is a tab of its own.
+  ok((await page.locator('#ip-economics .ip-title').innerText()).trim() === 'Economics' && await page.locator('#rib-economics').count() === 1, 'no Economics section');
   ok(await page.getByLabel(/^Further periods shown/).count() === 1, 'no further-periods field');
   const cards = await page.locator('.top5-assumed').allInnerTexts();
   ok(cards.length === 5 && cards.every((t) => /^Assumed defaults \(\d+\)/.test(t)), `cards: ${JSON.stringify(cards).slice(0, 200)}`);
@@ -775,7 +819,7 @@ await check('B34. Knowledge levels and the economics section (work package 2, AC
 
 await check('B35. Dispatch for any period (work package 8, AC 25): a start day and a length of 3 days give a 72-hour chart and table; "Back to weeks" returns to the week view', async () => {
   const { page, errors } = main;
-  await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
+  await selectView(page, 'dispatch');
   await page.waitForSelector('#dispatch-chart', { timeout: 60000 });
   await page.locator('#dv-day').fill('100');
   await page.locator('#dv-day').press('Enter');
@@ -795,6 +839,8 @@ await check('B35. Dispatch for any period (work package 8, AC 25): a start day a
 
 await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1° and the latitude field follows; the results are out of date while the pin is moved and up to date again when it is back, with no run (work package 42); the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
   const { page, errors } = main;
+  // Work package 45: the map is on the Project page of the ribbon (it was beside the verdict on the results).
+  await showPage(page, 'project');
   const map = page.locator('#map-picker');
   ok(await map.count() === 1 && (await map.getAttribute('role')) === 'application', 'no map');
   ok((await page.locator('#map-picker path').count()) > 30, 'map outlines missing');
@@ -814,7 +860,7 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   ok(!/Screening options/.test(await page.locator('.status').innerText()), 'a pin move started a run');
   ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the notice stayed with the pin back where the run had it');
   ok(Number(await lat.inputValue()) === before, 'pin did not return');
-  await page.getByRole('tab', { name: /^Options/ }).click();
+  await showView(page, 'options');
   const lcoe = await page.locator('.top5 dd').first().innerText();
   ok(/^£[\d.,]+\/MWh$/.test(lcoe), `card LCOE "${lcoe}"`);
   ok(errors.length === 0, errors.join(' | '));
@@ -841,7 +887,7 @@ await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): th
     const exp = Number(label.match(/€([\d.]+) m/)[1]);
     await btn.click();
     // Work package 42: the copied figure makes the results out of date; "Run simulation" runs it.
-    await page.waitForSelector('#stale-note', { timeout: 10000 });
+    await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
     await runNow(page);
     ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
     const field = page.getByLabel(/^Grid connection charge/);
@@ -862,12 +908,12 @@ await check('B11. axe, dark theme (prefers-color-scheme: dark): Trade-offs chart
   const isDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   ok(/21, 23, 26/.test(isDark), `dark theme not applied (body ${isDark})`);
   const out = [];
-  await tradeoffsTab(page).click(); await page.waitForSelector('#tradeoffs-chart');
+  await selectView(page, 'tradeoffs'); await page.waitForSelector('#tradeoffs-chart');
   out.push(await runAxe(page, 'Trade-offs, chart (dark)'));
   await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Table', exact: true }).click();
   await page.waitForSelector('table.pareto-table');
   out.push(await runAxe(page, 'Trade-offs, table (dark)'));
-  await optionsTab(page).click(); await page.waitForSelector('table.rank-table');
+  await selectView(page, 'options'); await page.waitForSelector('table.rank-table');
   out.push(await runAxe(page, 'Options (dark)'));
   const review = await verifyNeedsReviewContrast(page);
   report.axeDark = out;
@@ -882,26 +928,33 @@ await check('B11. axe, dark theme (prefers-color-scheme: dark): Trade-offs chart
 // ---------------------------------------------------------------------------
 // Tablet width: the closed slide-over inputs panel takes no focus.
 // ---------------------------------------------------------------------------
-await check('B12. Tablet width (1000 px): the closed inputs panel takes no Tab stop; opened, its controls are reachable', async () => {
+await check('B12. Tablet width (1000 px), work package 45: on Results the hidden input pages take no Tab stop; the ribbon is one Tab stop whose arrow keys move between the pages (ARIA tabs pattern), each page fills the width and its fields are reached by Tab; no stop is hidden', async () => {
   const { ctx, page, errors } = await openPage({ width: 1000, height: 800 });
-  let inPanel = 0, invisible = 0, presses = 0;
+  let inPanel = 0, invisible = 0, presses = 0, ribStops = 0;
   for (; presses < 40; presses++) {
     await page.keyboard.press('Tab');
     const a = await active(page);
     if (a.inPanel) inPanel++;
     if (!a.visible) invisible++;
+    if (/^rib-/.test(a.id)) ribStops++;
   }
-  ok(inPanel === 0, `${inPanel} of ${presses} Tab stops inside the closed (off-screen) inputs panel`);
+  ok(inPanel === 0, `${inPanel} of ${presses} Tab stops inside the hidden input pages`);
   ok(invisible === 0, `${invisible} Tab stops on invisible elements`);
-  await page.getByRole('button', { name: 'Inputs' }).click();
-  await page.waitForTimeout(350);
+  ok(ribStops === 1, `${ribStops} Tab stops in the ribbon (one expected: the selected tab)`);
+  // Arrow keys from Results: Home goes to Project, ArrowRight to Site; the page shown follows.
+  await page.locator('#rib-results').focus();
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'rib-project' && !document.getElementById('ip-project').hidden && document.getElementById('results').hidden);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'rib-site' && !document.getElementById('ip-site').hidden && document.getElementById('ip-project').hidden);
+  const wide = await page.evaluate(() => { const r = document.getElementById('ip-site').getBoundingClientRect(); return [Math.round(r.width), innerWidth]; });
+  ok(wide[0] >= wide[1] - 60, `the Site page is ${wide[0]} px wide in a ${wide[1]} px window`);
   let reached = false;
-  // The header buttons after "Inputs" come first (work package 37: Run, Open, Save, PDF report, Settings, More actions).
-  for (let i = 0; i < 10 && !reached; i++) { await page.keyboard.press('Tab'); const a = await active(page); reached = a.inPanel && a.visible; }
-  ok(reached, 'opened inputs panel not reachable by Tab');
+  for (let i = 0; i < 6 && !reached; i++) { await page.keyboard.press('Tab'); const a = await active(page); reached = a.inPanel && a.visible; }
+  ok(reached, 'the Site page\'s fields are not reached by Tab');
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));
-  return `closed: 0 of ${presses} Tab stops in the panel, all visible; opened: panel controls reached by Tab.`;
+  return `on Results: 0 of ${presses} Tab stops in the hidden input pages, 1 in the ribbon, all visible; Home and ArrowRight move to Project and Site; the Site page is ${wide[0]} of ${wide[1]} px wide and its fields are reached by Tab.`;
 });
 
 // ---------------------------------------------------------------------------
@@ -909,7 +962,7 @@ await check('B12. Tablet width (1000 px): the closed inputs panel takes no Tab s
 // ---------------------------------------------------------------------------
 await check('B13. Phone width (375 px): Trade-offs chart and table cause no horizontal page scroll', async () => {
   const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true });
-  await tradeoffsTab(page).click(); await page.waitForSelector('#tradeoffs-chart');
+  await selectView(page, 'tradeoffs'); await page.waitForSelector('#tradeoffs-chart');
   const w1 = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Table', exact: true }).click();
   await page.waitForSelector('table.pareto-table');
@@ -1116,7 +1169,7 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true, hasTouch: true, example: 't1' });
   const m = await page.evaluate(() => {
     const box = (el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY) }; };
-    const panel = document.querySelector('[role=tabpanel]');
+    const panel = document.querySelector('#results [role=tabpanel]');
     const first = panel && [...panel.querySelectorAll('h2, h3, p, table, button, select, input')].find((x) => x.getBoundingClientRect().height > 0);
     const det = document.querySelector('details.run-details');
     const inside = (s) => { const el = document.querySelector(s); return !!el && !!det && det.contains(el); };
@@ -1150,7 +1203,7 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('button', { name: 'Reset to defaults' }).tap();
   // Since 2026-12-15 "Reset to defaults" waits for "Run simulation" (the owner).
-  await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+  await page.waitForSelector('#no-run-yet', { timeout: 30000, state: 'attached' });
   await page.locator('#run-now').tap();
   await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
   const during = await page.evaluate(() => { const rp = document.querySelector('.run-progress'); const det = document.querySelector('details.run-details'); return { open: !!(det && det.open), inDetails: !!(det && rp && det.contains(rp)), h: rp ? Math.round(rp.getBoundingClientRect().height) : 0 }; });
@@ -1327,38 +1380,38 @@ await check('B23. Phone width (375 px, touch): the Sensitivity tab runs the torn
   return `tornado (15 re-runs) in ${(ms / 1000).toFixed(1)} s; ${w[0]}/${w[1]} px; readout "${r.live.slice(0, 80)}…"; End → "${r2.live.slice(0, 30)}…"; ${rows} drivers; base re-run matches the ranking.`;
 });
 
-await check('B24. Tab bar with six tabs at 375 px: the tab list scrolls sideways, the page does not; arrow keys wrap through all six tabs (ARIA tabs pattern), Home/End go to the first and last, and the selected tab is scrolled into view inside the list', async () => {
+await check('B24. Results views at 375 px (seven since work package 45 added Overview): the tab list scrolls sideways, the page does not; arrow keys wrap through all seven tabs (ARIA tabs pattern), Home/End go to the first and last, and the selected tab is scrolled into view inside the list', async () => {
   const { page, errors } = phonePort;
-  await optionsTab(page).click();
+  await selectView(page, 'options');
   const m = await page.evaluate(() => { const t = document.querySelector('.tabs'); return { sw: t.scrollWidth, cw: t.clientWidth, n: t.querySelectorAll('[role=tab]').length, labels: [...t.querySelectorAll('[role=tab]')].map((x) => x.textContent) }; });
-  ok(m.n === 6 && m.sw > m.cw, `tab list ${m.n} tabs, scrollWidth ${m.sw} vs clientWidth ${m.cw}`);
+  ok(m.n === 7 && m.sw > m.cw, `tab list ${m.n} tabs, scrollWidth ${m.sw} vs clientWidth ${m.cw}`);
   const w = await pageWidths(page);
   ok(w[0] <= w[1], `page scrollWidth ${w[0]} > ${w[1]}`);
   await page.focus('#tab-options');
   const seq = [];
   const inView = () => page.evaluate(() => { const a = document.activeElement; const t = document.querySelector('.tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { id: a.id, sel: a.getAttribute('aria-selected'), tabindex: a.getAttribute('tabindex'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200);
     const a = await inView();
     seq.push(a.id.replace('tab-', ''));
     ok(a.sel === 'true' && a.tabindex === '0' && a.inside, `after ${i + 1} ArrowRight: ${JSON.stringify(a)}`);
   }
-  ok(seq.join(',') === 'tradeoffs,compare,site,dispatch,sensitivity,options', `ArrowRight order: ${seq.join(',')}`);
+  ok(seq.join(',') === 'tradeoffs,compare,site,dispatch,sensitivity,overview,options', `ArrowRight order: ${seq.join(',')}`);
   await page.keyboard.press('End'); await page.waitForTimeout(200);
   const e = await inView();
   await page.keyboard.press('Home'); await page.waitForTimeout(200);
   const h = await inView();
-  ok(e.id === 'tab-sensitivity' && e.inside && h.id === 'tab-options' && h.inside, `End → ${e.id} (${e.inside}), Home → ${h.id} (${h.inside})`);
+  ok(e.id === 'tab-sensitivity' && e.inside && h.id === 'tab-overview' && h.inside, `End → ${e.id} (${e.inside}), Home → ${h.id} (${h.inside})`);
   await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(200);
   const l = await inView();
   ok(l.id === 'tab-sensitivity', `ArrowLeft from the first tab → ${l.id}`);
   ok(errors.length === 0, errors.join(' | '));
-  return `tab list ${m.sw}/${m.cw} px (scrolls), page ${w[0]}/${w[1]} px; ArrowRight: ${seq.join(' → ')}; End → Sensitivity, Home → Options, ArrowLeft from Options → Sensitivity; the selected tab is inside the visible part of the list every time.`;
+  return `tab list ${m.sw}/${m.cw} px (scrolls), page ${w[0]}/${w[1]} px; ArrowRight: ${seq.join(' → ')}; End → Sensitivity, Home → Overview, ArrowLeft from Overview → Sensitivity; the selected tab is inside the visible part of the list every time.`;
 });
 await phonePort.ctx.close();
 
-await check('B25. Skip links with six tabs at 375 px: "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" are still the first three Tab stops, and "Skip to site plan" selects the Site tab (scrolled into view in the tab list) and focuses the plan', async () => {
+await check('B25. Skip links with seven results views at 375 px: "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" are still the first three Tab stops, and "Skip to site plan" selects the Site tab (scrolled into view in the tab list) and focuses the plan', async () => {
   const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true, hasTouch: true, siteBeta: true });
   const stops = [];
   for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); stops.push(await active(page)); }
@@ -1435,7 +1488,8 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
     await page.waitForFunction(() => { const st = document.querySelector('.status'); const t = st ? st.textContent : ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 180000, polling: 250 });
     const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
     ok(!/Run failed/.test(status), `run failed: ${status}`);
-    ok(await page.locator('[role=tab]').count() === 6, 'results tabs missing (six, with the Site tab shown by default, out of Beta)');
+    // Work package 45: the results views are a tab list of their own under the tabs along the top: seven, with Overview.
+    ok(await page.locator('[role=tablist][aria-label="Results views"] [role=tab]').count() === 7, 'results views missing (seven since work package 45 added Overview; the Site plan view is shown by default)');
     ok(await page.locator('#save-pdf').count() === 0, 'the hosted page offers a PDF download');
     // Work package 37: the run progress sits inside the "Run details" fold, closed after a run.
     await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress']) { const d = document.querySelector(q); if (d) d.open = true; } });
@@ -1496,8 +1550,8 @@ await check('B29. Loading message and startup errors: with scripts off the singl
   const { ctx, page } = await openPage();
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'late test error' })); });
   await page.waitForTimeout(200);
-  const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tab]').length }));
-  ok(!late.box && !late.boot && late.tabs === 6, `after the app runs (six tabs: the Site tab is shown by default, out of Beta): ${JSON.stringify(late)}`);
+  const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tablist][aria-label="Results views"] [role=tab]').length }));
+  ok(!late.box && !late.boot && late.tabs === 7, `after the app runs (seven results views since work package 45 added Overview; the Site plan view is shown by default): ${JSON.stringify(late)}`);
   await ctx.close();
   out.push('running app: a later error event leaves the page as it is (no startup box, loading message gone)');
   return out.join('; ') + '.';
@@ -1506,7 +1560,8 @@ await check('B29. Loading message and startup errors: with scripts off the singl
 // Site tab as a Beta feature (walkthrough, 2026-10-21; BRIEF §12.12, AC 27).
 await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default with no Beta label; the ranking (top 20 rows, scores, leader) is identical with it on or off and nothing re-runs; with it off the verdict, Run details and the options table show no site fit', async () => {
   const { ctx, page, errors } = await openPage();
-  const tabNames = () => page.$$eval('[role=tab]', (ts) => ts.map((t) => t.textContent.trim()));
+  // The results views only (work package 45: the tabs along the top have a "Site" tab for the site inputs).
+  const tabNames = () => page.$$eval('[role=tablist][aria-label="Results views"] [role=tab]', (ts) => ts.map((t) => t.textContent.trim()));
   const rows = () => page.$$eval('.rank-table tbody tr:not(.detail-row)', (trs) => trs.slice(0, 20).map((tr) => [...tr.querySelectorAll('td')].slice(0, 3).map((td) => td.textContent.trim()).join('|')));
   const leader = () => page.locator('.verdict').getAttribute('data-leader');
   const headers = () => page.$$eval('.rank-table thead th', (ths) => ths.map((t) => t.textContent.trim()));
@@ -1518,7 +1573,7 @@ await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default wit
     await page.getByRole('button', { name: 'Close settings' }).click();
   };
   const on1 = await snap();
-  ok(on1.tabs.some((t) => /^Site$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
+  ok(on1.tabs.some((t) => /^Site plan$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
   ok(!on1.tabs.some((t) => /Beta/.test(t)), `the Site tab is labelled Beta: ${on1.tabs.join(', ')}`);
   ok(/Site fit/i.test(on1.strip), 'the verdict or Run details show no site fit with the tab on');
   const status = await page.locator('.status').innerText();
@@ -1533,7 +1588,7 @@ await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default wit
   await toggleSite(true);
   await page.waitForSelector('#tab-site');
   const on2 = await snap();
-  ok(on2.tabs.some((t) => /^Site$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
+  ok(on2.tabs.some((t) => /^Site plan$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
   ok(JSON.stringify(on2.rows) === JSON.stringify(on1.rows) && on2.leader === on1.leader, 'the ranking changed after turning the Site tab back on');
   ok(errors.length === 0, errors.join('; '));
   await ctx.close();
@@ -1546,7 +1601,7 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   // The header and the active tab's figures (2026-11-08: with the starter set the leader's score to one decimal can stay
   // the same; the tab's figures move).
-  const shot = async () => `${await page.locator('.verdict').innerText()} ${await page.locator('[role=tabpanel]').first().innerText()}`.replace(/\s+/g, ' ');
+  const shot = async () => `${await page.locator('.verdict').innerText()} ${await page.locator('#results [role=tabpanel]').first().innerText()}`.replace(/\s+/g, ' ');
   const before = await shot();
   const path = join(tmpdir(), 'b42-test.epw');
   writeFileSync(path, fakeEpw({ offset: 6, lat: 52.0, lon: -0.5 }));
@@ -1558,12 +1613,14 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   const txt = (await page.locator('.weather-field').innerText()).replace(/\s+/g, ' ');
   ok(/Measured: uploaded EPW file "b42-test\.epw".*km from the pin; sized to n = 20: 36 °C dry bulb and 20 °C wet bulb; check at n = 50: 37 °C/.test(txt), txt.slice(0, 300));
   // Work package 42: the upload makes the results out of date and starts no run; "Run simulation" runs it.
-  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
+  await showPage(page, 'results'); // work package 45: the results are on their own tab
   ok(await shot() === before, 'the results changed before the run');
   await runNow(page);
   // The hotter year moves the results shown in the header (the option flags are checked in Node test 48b).
   const after = await shot();
   ok(after !== before, `the results did not change: ${after.slice(0, 200)}`);
+  await showPage(page, 'project');
   await page.getByRole('button', { name: 'Use the synthetic profile' }).click();
   await page.waitForFunction(() => /Synthetic country profile/.test(document.querySelector('.weather-field').textContent), null, { timeout: 10000 });
   ok(!outside.length, `outside requests: ${outside.slice(0, 3).join(', ')}`);
@@ -1579,7 +1636,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   // Work package 42: each change makes the results out of date; "Run simulation" runs it.
-  const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000 }); await runNow(page); };
+  const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' }); await runNow(page); };
   for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await reveal(f); await f.fill(v); await f.press('Tab'); }
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
   await ran();
@@ -1605,7 +1662,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   return `nearby plants: ${box.slice(0, 160)}…; Magnum added and run, removed and run; ${axeLine(ax)}`;
 });
 
-await check('B41. Phone version (owner 2026-10-30): the hosted page inside a host-like document with the host\'s downloads capability, on a 390 × 844 touch screen: runs T1; no sideways page scroll with the run details open; "Save PDF report", "Save study" and the run log save through the host (a declined save says so and saves nothing); the saved study reopens through the file field and matches; fields at 16 px or more; the inputs drawer closes from its own "Done" button (focus back on "Inputs") and from a tap beside it; no browser download, no outside request, no console error', async () => {
+await check('B41. Phone version (owner 2026-10-30): the hosted page inside a host-like document with the host\'s downloads capability, on a 390 × 844 touch screen: runs T1; no sideways page scroll with the run details open; "Save PDF report", "Save study" and the run log save through the host (a declined save says so and saves nothing); the saved study reopens through the file field and matches; fields at 16 px or more; the ribbon (work package 45, in place of the inputs drawer) scrolls sideways inside itself, a tap on a tab shows its page and Results comes back; no browser download, no outside request, no console error', async () => {
   const content = readFileBytes(HOSTED_FILE, 'utf8');
   // The host's document as the publish skeleton writes it, with a stand-in for window.claude that records each save;
   // window.__decline makes the next save rejected as the viewer declining it.
@@ -1646,23 +1703,20 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
     ok(/^Save run log/.test(label), `run-log label "${label}"`);
     await page.locator('.rp-log-head').getByRole('button', { name: 'JSON' }).first().tap();
     await page.waitForFunction(() => window.__saves.filter((s) => /\.json$/.test(s.filename)).length === 2, null, { timeout: 15000 });
-    await page.getByRole('button', { name: 'Inputs' }).first().tap();
-    await page.waitForTimeout(300);
+    // Work package 45: the ribbon in place of the inputs drawer. Load shows its page; its fields are 16 px or more.
+    await page.locator('#rib-load').tap();
+    await page.waitForFunction(() => !document.getElementById('ip-load').hidden && document.getElementById('results').hidden);
     const fonts = await page.evaluate(() => [...document.querySelectorAll('#inputs-panel input[type=number], #inputs-panel input[type=text], #inputs-panel select')].map((e) => parseFloat(getComputedStyle(e).fontSize)));
     ok(fonts.length > 20 && Math.min(...fonts) >= 16, `fields below 16 px (smallest ${Math.min(...fonts)} px): a phone zooms into them`);
-    const done = await page.evaluate(() => { const b = document.querySelector('#inputs-done'); const q = b.getBoundingClientRect(); const t = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return q.width > 0 && (t === b || b.contains(t)); });
-    ok(done, '"Done" is not reachable in the open drawer');
-    await page.locator('#inputs-done').tap();
-    await page.waitForTimeout(300);
-    const c1 = await page.evaluate(() => ({ open: document.querySelector('#inputs-panel').classList.contains('open'), focus: !!(document.activeElement && document.activeElement.classList.contains('panel-toggle')) }));
-    ok(!c1.open && c1.focus, `"Done" left the drawer ${c1.open ? 'open' : 'closed'} with focus ${c1.focus ? 'on' : 'off'} "Inputs"`);
-    await page.getByRole('button', { name: 'Inputs' }).first().tap();
-    await page.waitForTimeout(300);
-    await page.touchscreen.tap(385, 600);
-    await page.waitForTimeout(300);
-    ok(!(await page.evaluate(() => document.querySelector('#inputs-panel').classList.contains('open'))), 'a tap beside the drawer did not close it');
+    const w2 = await sideways();
+    ok(w2.sw <= w2.w, `the Load page scrolls sideways (${w2.sw} px in ${w2.w} px)`);
+    const rib = await page.evaluate(() => { const b = document.querySelector('.ribbon-tabs'); return { sw: b.scrollWidth, w: b.clientWidth }; });
+    ok(rib.sw > rib.w, `the ribbon does not scroll inside itself at 390 px (${rib.sw} in ${rib.w})`);
+    await page.locator('#rib-results').scrollIntoViewIfNeeded();
+    await page.locator('#rib-results').tap();
+    await page.waitForFunction(() => !document.getElementById('results').hidden && document.getElementById('ip-load').hidden);
     await page.setInputFiles('#open-study-file', { name: study.filename, mimeType: 'application/json', buffer: Buffer.from(study.text) });
-    await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+    await page.waitForSelector('#no-run-yet', { timeout: 30000, state: 'attached' });
     await page.locator('#no-run-run').tap();
     await page.waitForFunction(() => /Re-run matches the saved study|differs/.test(document.body.innerText), null, { timeout: 240000, polling: 500 });
     ok(/Re-run matches the saved study/.test(await page.evaluate(() => document.body.innerText)), 'the reopened study does not match its saved result');
@@ -1670,7 +1724,7 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
     const outside = requests.filter((u) => !/^(file:|blob:|data:)/.test(u));
     ok(outside.length === 0, `requests outside the page: ${outside.slice(0, 3).join(', ')}`);
     ok(errors.length === 0, errors.join(' | '));
-    return `390 px touch: no sideways scroll with the run details open; PDF (${Math.round(pdf.size / 1024)} kB), study and run log saved through the host, a declined save kept nothing; fields ≥ 16 px (${fonts.length}); drawer closed by "Done" and by a tap beside it; study reopened and matched`;
+    return `390 px touch: no sideways scroll with the run details open; PDF (${Math.round(pdf.size / 1024)} kB), study and run log saved through the host, a declined save kept nothing; fields ≥ 16 px (${fonts.length}); the ribbon scrolls inside itself (${rib.sw} in ${rib.w} px), Load and Results by tap; study reopened and matched`;
   } finally {
     await ctx.close();
     try { unlinkSync(hostFile); } catch { /* ignore */ }
@@ -1686,7 +1740,7 @@ await check('B44. Realism rebuild (owner 2026-11-11, OPEN-QUESTIONS 247 to 254):
       // Work package 37: the verdict panel says what the leader powers against the plan, as marks and words.
       const head = (await page.locator('.verdict .vd-chips').innerText()).replace(/\s+/g, ' ');
       ok(/[\d,]+ MW IT · \d+ of \d+ buildings?/.test(head) && /Tier [ABC] ·/.test(head) && /(✓|▲|✕)/.test(head), `verdict: ${head}`);
-      await optionsTab(page).click();
+      await selectView(page, 'options');
       await page.waitForSelector('.plan-check');
       const pc = (await page.locator('.plan-check').innerText()).replace(/\s+/g, ' ');
       ok(/Plan check/.test(pc) && /Latest acceptable start: 24 months/.test(pc), `plan check: ${pc.slice(0, 160)}`);
@@ -1738,6 +1792,7 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ colorScheme });
     try {
+      await showPage(page, 'project'); // work package 45: the map is on the Project tab
       const map = page.locator('#map-picker');
       await map.scrollIntoViewIfNeeded();
       const vb0 = await map.getAttribute('viewBox');
@@ -1826,16 +1881,21 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
 
 
 // Visual rework, package 37 (docs/BUILD-PLAN.md; OPEN-QUESTIONS 270 to 275): results first, status marks, the phasing chart.
-await check('B46. Visual rework, package 37: at 1440 × 900 the verdict, the map and the tabs are on the first screen and the header strip is gone; "Run details" is one closed line that Tab reaches and Enter opens, and it opens by itself while a run is in progress; "Late" is amber with ▲ inside the latest acceptable start and red with ✕ beyond it; an unverified default is a ring with its source on hover; the phasing chart opens on the build period, its tightest month and spare are the timeline table\'s, "Whole study" switches the period, "Table" opens the table and the arrow keys read the months', async () => {
-  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 });
+await check('B46. Visual rework, package 37 (first screen changed by work package 45): at 1440 × 900 the results views and the top three are on the first screen, the three side by side, and the header strip is gone; "Run details" is one closed line that Tab reaches and Enter opens, and it opens by itself while a run is in progress; "Late" is amber with ▲ inside the latest acceptable start and red with ✕ beyond it; an unverified default is a ring with its source on hover; the phasing chart opens on the build period, its tightest month and spare are the timeline table\'s, "Whole study" switches the period, "Table" opens the table and the arrow keys read the months', async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900, tab: 'overview' });
   try {
+    // Work package 45: the results open on Overview, the top three side by side; the verdict is one click deeper
+    // (Options) and the map is on the Project page.
     const fs = await page.evaluate(() => {
-      const b = (q) => { const el = document.querySelector(q); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), right: Math.round(r.right) }; };
-      return { verdict: b('.verdict'), map: b('.map-card'), tabs: b('.tabs'), details: b('details.run-details'), strip: !!document.querySelector('.header-strip') };
+      const b = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), right: Math.round(r.right) }; };
+      const cards = [...document.querySelectorAll('.ov-card')].map(b);
+      return { cards, tabs: b(document.querySelector('.tabs')), details: b(document.querySelector('details.run-details')), strip: !!document.querySelector('.header-strip'), verdict: !!document.querySelector('.verdict') };
     });
-    ok(fs.verdict && fs.map && fs.tabs && fs.verdict.bottom <= 900 && fs.map.bottom <= 900 && fs.tabs.bottom <= 900, `first screen: ${JSON.stringify(fs)}`);
-    ok(Math.abs(fs.verdict.top - fs.map.top) < 4 && fs.map.left >= fs.verdict.right, 'the verdict and the map are not side by side');
+    ok(fs.cards.length === 3 && fs.tabs && fs.tabs.bottom <= 900 && fs.cards.every((c) => c.bottom <= 900), `first screen: ${JSON.stringify(fs)}`);
+    ok(fs.cards.every((c) => Math.abs(c.top - fs.cards[0].top) < 4) && fs.cards[1].left >= fs.cards[0].right && fs.cards[2].left >= fs.cards[1].right, 'the top three are not side by side');
     ok(!fs.strip, 'the eight-box header strip is still drawn');
+    ok(!fs.verdict, 'the verdict is on the first view (it belongs on Options)');
+    fs.verdict = fs.cards[0]; fs.map = fs.cards[2];
     const det = page.locator('details.run-details');
     ok(!(await det.evaluate((d) => d.open)), 'Run details open after the first run');
     // From the top of the page: the first Tab stop is "Skip to results"; Enter on it, then Tab, passes the verdict and the
@@ -1861,6 +1921,7 @@ await check('B46. Visual rework, package 37: at 1440 × 900 the verdict, the map
     await page.waitForTimeout(200);
     const after = await det.evaluate((d) => d.open);
     ok(during && !after, `Run details during the run: ${during}; after it: ${after}`);
+    await showView(page, 'options');
     const badges = await page.$$eval('.late-block .badge-late', (bs) => bs.map((b) => ({ text: b.textContent, beyond: b.classList.contains('badge-late-beyond'), bg: getComputedStyle(b).backgroundColor })));
     const warnBg = await page.evaluate(() => { const d = document.createElement('span'); d.className = 'badge badge-warn'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
     const badBg = await page.evaluate(() => { const d = document.createElement('span'); d.className = 'badge badge-bad'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
@@ -1872,7 +1933,7 @@ await check('B46. Visual rework, package 37: at 1440 × 900 the verdict, the map
     }
     const ring = await page.locator('#inputs-panel .unv-ring[title]').first().getAttribute('title');
     ok(/indicative — unverified|sourced — not independently checked/.test(ring || ''), `ring title: ${ring}`);
-    await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
+    await selectView(page, 'dispatch');
     await page.waitForSelector('#dispatch-timeline', { timeout: 60000 });
     const label0 = await page.locator('#dispatch-timeline').getAttribute('aria-label');
     ok(/Build period/.test(await page.locator('.ph-tools .seg button[aria-pressed=true]').innerText()) && /the build period/.test(label0), `period: ${label0.slice(0, 120)}`);
@@ -1894,7 +1955,7 @@ await check('B46. Visual rework, package 37: at 1440 × 900 the verdict, the map
     const label1 = await page.locator('#dispatch-timeline').getAttribute('aria-label');
     ok(/the whole study, \d+ months/.test(label1), `whole study: ${label1.slice(0, 120)}`);
     ok(errors.length === 0, errors.join(' | '));
-    return `first screen: verdict ${fs.verdict.top}–${fs.verdict.bottom} px beside the map (${fs.map.left}–${fs.map.right} px), tabs end at ${fs.tabs.bottom} px; Run details reached in ${stops} Tab presses after "Skip to results", Enter opens and closes it, open during the Run button's run and closed after; ${badges.length} late badges, each amber ▲ inside 24 months or red ✕ beyond; ring "${(ring || '').slice(0, 50)}…"; phasing chart: build period, tightest month ${marked[0].month} with ${marked[0].spare} MW spare in the callout and the table; readout "${r1.live.slice(0, 60)}…"; whole study switch.\n      ${axeLine(axe)}`;
+    return `first screen: the top three ${fs.cards.map((c) => `${c.left}–${c.right}`).join(', ')} px across, ${fs.cards[0].top}–${Math.max(...fs.cards.map((c) => c.bottom))} px down, the views' tabs end at ${fs.tabs.bottom} px; Run details reached in ${stops} Tab presses after "Skip to results", Enter opens and closes it, open during the Run button's run and closed after; ${badges.length} late badges, each amber ▲ inside 24 months or red ✕ beyond; ring "${(ring || '').slice(0, 50)}…"; phasing chart: build period, tightest month ${marked[0].month} with ${marked[0].spare} MW spare in the callout and the table; readout "${r1.live.slice(0, 60)}…"; whole study switch.\n      ${axeLine(axe)}`;
   } finally { await ctx.close(); }
 });
 
@@ -1926,7 +1987,7 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
     // Work package 38: the detail is a panel that holds focus; Escape closes it and gives focus back to "Detail".
     await page.keyboard.press('Escape');
     ok(await page.evaluate(() => !document.querySelector('.od-panel') && document.activeElement.classList.contains('tc-detail')), 'Escape did not close the detail panel and give focus back to "Detail"');
-    await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
+    await selectView(page, 'dispatch');
     await page.waitForSelector('#dispatch-chart', { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('.dv-wait'), null, { timeout: 120000 });
     const tlLast = await page.locator('#dv-tl-table tbody tr').last().evaluate((tr) => {
@@ -2142,7 +2203,7 @@ await check('B50. Visual rework, package 39: the plan check states its finding i
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
     try {
-      await optionsTab(page).click();
+      await selectView(page, 'options');
       await page.waitForSelector('.plan-check .pc-tl svg');
       const pc = await page.evaluate(() => {
         const sec = document.querySelector('.plan-check');
@@ -2170,7 +2231,7 @@ await check('B50. Visual rework, package 39: the plan check states its finding i
       // Trade-off chart: the leaders are the top-five cards, in order.
       const cards = (await page.locator('.top5-card .tc-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
       const cardIds = await page.$$eval('.top5-card[data-option]', (els) => els.map((e) => e.dataset.option));
-      await tradeoffsTab(page).click();
+      await selectView(page, 'tradeoffs');
       await page.waitForSelector('.pc-leaders-list li');
       const lead = await page.evaluate(() => ({
         keys: [...document.querySelectorAll('.pc-leaders-list li')].map((li) => li.querySelector('.link-btn').textContent.trim()),
@@ -2187,9 +2248,9 @@ await check('B50. Visual rework, package 39: the plan check states its finding i
       ok(/^#[0-9a-f]{6}$/i.test(dom), `dominated colour ${dom}`);
       const axTrade = await runAxe(page, `Trade-offs chart with the leaders' key (${colorScheme})`);
       // Compare: three cards; "best" marks the lowest LCOE without changing the columns' order.
-      await optionsTab(page).click();
+      await selectView(page, 'options');
       for (let k = 0; k < 3; k++) await page.locator('.top5-card').nth(k).getByLabel('Compare').check();
-      await page.getByRole('tab', { name: /^Compare/ }).click();
+      await selectView(page, 'compare');
       await page.waitForSelector('.cmp-diff');
       const cmp = await page.evaluate(() => {
         const heads = [...document.querySelectorAll('.cmp-diff thead th .row-btn')].map((b) => b.textContent);
@@ -2231,14 +2292,14 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
     split: Object.fromEntries([...document.querySelectorAll('.plan-check .pc-split-key li[data-part]')].map((li) => [li.dataset.part, Number(li.querySelector('strong').textContent.replace(/,/g, ''))])),
   }));
   try {
-    await optionsTab(page).click();
+    await selectView(page, 'options');
     await setAllowance(6);
     const r6 = await read();
     ok(r6.cards.length >= 1 && r6.cards.every((c) => c.beyond && c.mk === '✕'), `cards at 6 months: ${JSON.stringify(r6.cards)}`);
     ok(r6.verdict.length === 1 && /badge-bad/.test(r6.verdict[0]), `verdict at 6 months: ${r6.verdict.join(' | ')}`);
     ok(r6.rows.length >= 1 && r6.rows.every(([bad, mk]) => bad && mk === '✕'), `rows at 6 months: ${r6.rows.length} late marks, ${r6.rows.filter(([bad]) => !bad).length} not red`);
     ok(r6.split.lateWithin === 0 && r6.split.lateBeyond > 0, `plan check split at 6 months: ${JSON.stringify(r6.split)}`);
-    await page.getByRole('tab', { name: 'Dispatch', exact: true }).click();
+    await selectView(page, 'dispatch');
     await page.waitForSelector('#dispatch-timeline');
     // Each late building's arrow against its own months late (work package 36 changed T1's leader: one building beyond
     // the six months, red, and one within them, amber).
@@ -2248,7 +2309,7 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
     }));
     ok(arrows6.length >= 1 && arrows6.some(([c]) => /ph-late-bad/.test(c)) && arrows6.every(([c, m]) => m != null && /ph-late-bad/.test(c) === m > 6),
       `phasing arrows at 6 months: ${arrows6.map(([c, m]) => `${c} (${m} months)`).join(' | ')}`);
-    await optionsTab(page).click();
+    await selectView(page, 'options');
     await setAllowance(24);
     const r24 = await read();
     ok(r24.cards.every((c) => !c.beyond && c.mk === '▲') && r24.rows.every(([bad, mk]) => !bad && mk === '▲'), `back at 24 months: cards ${JSON.stringify(r24.cards)}, ${r24.rows.filter(([bad]) => bad).length} red rows`);
@@ -2257,19 +2318,32 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
   } finally { await ctx.close(); }
 });
 
-await check('B52. Visual rework, package 40 (item 13): every input section opens as one closed line showing its main values; each field\'s "?" sits beside its label; the Settings panel gathers the currency shown, Compact / Full, "Sample above cap", the rows per page, the Site tab (Beta), "Load T1 example" and "Reset to defaults", holds the keyboard focus while open (the page behind is inert) and gives it back to the Settings button on Escape and on "Close settings"; the currency chosen there changes the results; axe passes with the panel open in light and dark', async () => {
+await check('B52. Visual rework, package 40 (item 13), with work package 45: every input section is a page of the ribbon, headed by its title and a line of its main values; each field\'s "?" sits beside its label and says what the input is and how the calculation uses it; the Settings panel gathers the currency shown, Compact / Full, "Sample above cap", the rows per page, the Site tab (Beta), "Load T1 example" and "Reset to defaults", holds the keyboard focus while open (the page behind is inert) and gives it back to the Settings button on Escape and on "Close settings"; the currency chosen there changes the results; axe passes with the panel open in light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
     try {
-      const sec = await page.evaluate(() => [...document.querySelectorAll('#inputs-panel details.section')].map((d) => ({ open: d.open, title: d.querySelector('.section-title').textContent, sum: (d.querySelector('.section-sum') || {}).textContent || '' })));
-      ok(sec.length >= 7 && sec.every((x) => !x.open), `sections open at first: ${sec.filter((x) => x.open).map((x) => x.title).join(', ')}`);
-      ok(sec.filter((x) => !/Choices/.test(x.title)).every((x) => x.sum.length > 3), `a section has no summary: ${JSON.stringify(sec).slice(0, 200)}`);
-      // The launch study the app opens with (since 2615b39): 1,250 MW IT in ten phases (T1's 100 MW before).
-      ok(/1250 MW IT · 10 phases/.test(sec.find((x) => /Load/.test(x.title)).sum), `the load section does not show the IT load: ${sec.find((x) => /Load/.test(x.title)).sum}`);
-      // Haiku check H5: every section opened for the measurement (a hidden field would pass by default), then closed again.
-      const help = await page.evaluate(() => { const ds = [...document.querySelectorAll('#inputs-panel details.section')]; ds.forEach((d) => { d.open = true; }); const fs = [...document.querySelectorAll('#inputs-panel .field')].filter((f) => f.querySelector('.help-btn') && f.querySelector('input:not([type=checkbox]), select') && f.getClientRects().length); const r = { n: fs.length, beside: fs.filter((f) => { const b = f.querySelector('.help-btn').getBoundingClientRect(), l = f.querySelector('.field-label').getBoundingClientRect(), i = f.querySelector('input:not([type=checkbox]), select').getBoundingClientRect(); return b.height > 0 && b.top < i.top && Math.abs(b.top - l.top) < 12; }).length }; ds.forEach((d) => { d.open = false; }); return r; });
-      ok(help.n >= 6 && help.beside === help.n, `"?" beside the label in ${help.beside} of ${help.n} fields`);
+      const sec = await page.evaluate(() => [...document.querySelectorAll('#inputs-panel .input-page')].map((d) => ({ id: d.dataset.page, hidden: d.hidden, title: d.querySelector('.ip-title').textContent, sum: (d.querySelector('.ip-head .section-sum') || {}).textContent || '', tab: (document.getElementById(`rib-${d.dataset.page}`) || {}).textContent || '' })));
+      ok(sec.length === 9 && sec.every((x) => x.hidden && x.tab), `input pages: ${JSON.stringify(sec).slice(0, 300)}`);
+      ok(sec.filter((x) => !/Choices/.test(x.title)).every((x) => x.sum.length > 3), `a page has no summary: ${JSON.stringify(sec).slice(0, 200)}`);
+      // The launch study the app opens with (since 2615b39): 1,250 MW IT in ten buildings, phased automatically (package 45).
+      ok(/1250 MW IT · 10 buildings, phased automatically/.test(sec.find((x) => /Load/.test(x.title)).sum), `the load page does not show the IT load and buildings: ${sec.find((x) => /Load/.test(x.title)).sum}`);
+      // Haiku check H5: every page shown for the measurement (a hidden field would pass by default).
+      const help = { n: 0, beside: 0 };
+      for (const x of sec) {
+        await showPage(page, x.id);
+        const r = await page.evaluate((id) => { const fs = [...document.querySelectorAll(`#ip-${id} .field`)].filter((f) => f.querySelector('.help-btn') && f.querySelector('input:not([type=checkbox]), select') && f.getClientRects().length); return { n: fs.length, beside: fs.filter((f) => { const b = f.querySelector('.help-btn').getBoundingClientRect(), l = f.querySelector('.field-label').getBoundingClientRect(), i = f.querySelector('input:not([type=checkbox]), select').getBoundingClientRect(); return b.height > 0 && b.top < i.top && Math.abs(b.top - l.top) < 12; }).length }; }, x.id);
+        help.n += r.n; help.beside += r.beside;
+      }
+      ok(help.n >= 60 && help.beside === help.n, `"?" beside the label in ${help.beside} of ${help.n} fields`);
+      // Work package 45, item 4: the "?" of the WACC says what it is and how it is used, with no decision history.
+      await showPage(page, 'economics');
+      const waccHelp = page.locator('#ip-economics .help-btn[aria-label="What is \\"WACC (real)\\"?"]');
+      await waccHelp.click();
+      const ht = (await page.locator('#ip-economics .help-panel').first().innerText()).replace(/\s+/g, ' ');
+      ok(/discount rate/.test(ht) && /How it is used:/.test(ht) && /Default: 0\.07/.test(ht) && !/OPEN-QUESTIONS|walkthrough/i.test(ht), `WACC help: "${ht}"`);
+      await waccHelp.click();
+      await showView(page, 'options');
       const btn = page.getByRole('button', { name: 'Settings', exact: true });
       await btn.click();
       const panel = page.locator('.od-panel-right #general-settings');
@@ -2304,7 +2378,7 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
         await page.waitForFunction(() => /£[\d.,]+\/MWh/.test(document.querySelector('.verdict').textContent), null, { timeout: 30000 });
       }
       ok(errors.length === 0, errors.join(' | '));
-      out.push(`${colorScheme}: ${sec.length} sections closed with their values ("${sec[2].sum}"); "?" beside the label in ${help.n} fields; the panel holds focus (24 Tab and Shift+Tab presses), the page behind inert, Escape${colorScheme === 'light' ? ' and "Close settings"' : ''} give focus back${colorScheme === 'light' ? '; euro set in the panel shows € in the verdict, back to £' : ''}; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
+      out.push(`${colorScheme}: ${sec.length} input pages with their values ("${sec[2].sum}"); WACC "?": "${ht.slice(0, 80)}…"; "?" beside the label in ${help.n} fields; the panel holds focus (24 Tab and Shift+Tab presses), the page behind inert, Escape${colorScheme === 'light' ? ' and "Close settings"' : ''} give focus back${colorScheme === 'light' ? '; euro set in the panel shows € in the verdict, back to £' : ''}; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
     } finally { await ctx.close(); }
   }
   return out.join('\n      ');
@@ -2314,7 +2388,8 @@ await check('B52. Visual rework, package 40 (item 13): every input section opens
 // package 42 the change makes the results out of date and "Run simulation" runs it.
 async function waitRunAfter(page, act) {
   await act();
-  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  // The notice is on the Results tab, hidden while an input tab is shown (work package 45).
+  await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
   await runNow(page);
 }
 await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section 8 lists every equipment class folded shut, each figure with its default, unit and source; a figure entered is marked as your value and counted in the section line, the next run uses it and flags it on the options that use the class as the engineer\'s value, and "Use the defaults" removes it; the option detail has an Equipment fold with the named models that fit best, marked as advice only; axe passes in light and dark', async () => {
@@ -2324,10 +2399,11 @@ await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section
     // not finish on GitHub (app/BUILD-NOTES.md, "Browser checks on the launch study").
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, example: 't1' });
     try {
-      const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Equipment' }) });
-      ok(await sec.count() === 1, 'no Equipment section');
-      ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not say the classes are at their defaults');
-      await sec.locator('summary').first().click();
+      // Work package 45: the Equipment section is the Equipment tab's page.
+      const sec = page.locator('#ip-equipment');
+      ok(await sec.count() === 1, 'no Equipment page');
+      ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'the page\'s line does not say the classes are at their defaults');
+      await showPage(page, 'equipment');
       const classes = await sec.locator('details.eq-class').count();
       const openAtFirst = await sec.locator('details.eq-class[open]').count();
       ok(classes === 15 && openAtFirst === 0, `${classes} classes, ${openAtFirst} open at first`);
@@ -2353,12 +2429,15 @@ await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section
         flagged = m[0].slice(0, 110);
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('.od-panel'));
-        // "Use the defaults" removes it again.
+        // "Use the defaults" removes it again ("Run simulation" showed Results: back to the Equipment tab first).
+        await showPage(page, 'equipment');
         await waitRunAfter(page, async () => { await blk.getByRole('button', { name: /^Use the defaults for/ }).click(); });
         ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'not back to the defaults');
       }
+      await showPage(page, 'equipment');
       const ax1 = await runAxe(page, `Equipment section open (${colorScheme})`);
-      // The leader's Equipment fold.
+      // The leader's Equipment fold (the verdict is on the Options view).
+      await selectView(page, 'options');
       const vd = page.locator('.verdict').getByRole('button', { name: /^Option detail/ });
       await vd.scrollIntoViewIfNeeded();
       await vd.click();
@@ -2384,7 +2463,7 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
     try {
-      await optionsTab(page).click();
+      await selectView(page, 'options');
       const snap = () => page.evaluate(() => ({
         verdict: document.querySelector('.verdict').innerText,
         rows: [...document.querySelectorAll('table.rank-table tbody tr[data-row-id]')].slice(0, 10).map((r) => r.innerText),
@@ -2398,13 +2477,15 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
       const was = await it.inputValue();
       const t0 = Date.now();
       await it.fill(String(Number(was) + 2)); await it.press('Tab');
-      await page.waitForSelector('#stale-note', { timeout: 2000 });
+      await page.waitForSelector('#stale-note', { timeout: 2000, state: 'attached' });
       const noticeMs = Date.now() - t0;
       let started = false;
       for (let k = 0; k < 6; k++) { await page.waitForTimeout(250); if (/Screening options/.test(await page.locator('.status').innerText())) started = true; }
       ok(!started, 'a changed input started a run');
       const pill = await page.locator('.run-pill').innerText();
       ok(await page.locator('.run-pill.pill-stale').count() === 1 && /▲/.test(pill) && /out of date/i.test(pill), `pill "${pill}"`);
+      // Work package 45: WACC is on the Economics tab; the notice and the results are on Results.
+      await showPage(page, 'results');
       const note = (await page.locator('#stale-note').innerText()).replace(/\s+/g, ' ');
       ok(/Results out of date: inputs changed since the last run/.test(note) && /Press Run simulation/.test(note), `notice "${note}"`);
       const same = await snap();
@@ -2431,7 +2512,7 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
         repeat[name] = true;
       }
       const axRepeat = await runAxe(page, `Sensitivity tab with the notice (${colorScheme})`);
-      await optionsTab(page).click();
+      await selectView(page, 'options');
       const bad = [ax, axRepeat].flatMap((a) => (a.skipped ? [] : serious(a).map((v) => `${a.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target})`)));
       ok(bad.length === 0, bad.join(' | '));
       let pdfLine = '', runLine = '';
@@ -2443,12 +2524,14 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
         ok(/Its first page says the results are out of date/.test(await page.locator('.status').innerText()), 'the status line does not say the PDF is of out-of-date results');
         pdfLine = '; the PDF says so on page 1 and in its footers';
         // Changed back: the notice goes, with no run.
+        await reveal(it);
         await it.fill(was); await it.press('Tab');
         await page.waitForFunction(() => !document.querySelector('#stale-note') && !!document.querySelector('.run-pill.pill-ok'), null, { timeout: 2000 });
         ok(!/Screening options/.test(await page.locator('.status').innerText()), 'changing the input back started a run');
         // Changed again, then the notice's "Run simulation": one run with the inputs as they are; the notice goes when it ends.
         await it.fill(String(Number(was) + 2)); await it.press('Tab');
-        await page.waitForSelector('#stale-note', { timeout: 2000 });
+        await page.waitForSelector('#stale-note', { timeout: 2000, state: 'attached' });
+        await showPage(page, 'results');
         await page.locator('#stale-run').click();
         await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
         ok(await page.locator('#stale-note').count() === 0 && await page.locator('#run-now').isDisabled(), 'during the run of the inputs as they are: notice shown or Run open');
@@ -2526,7 +2609,7 @@ await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
     try {
-      await optionsTab(page).click();
+      await selectView(page, 'options');
       const row = page.locator('table.rank-table tbody tr[data-row-id]', { has: page.locator('.rl-tag-search') }).first();
       await row.waitFor({ timeout: 30000 });
       const title = await row.locator('.rl-tag-search').getAttribute('title');
@@ -2546,9 +2629,10 @@ await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 
         const notes = () => page.evaluate(() => [...document.querySelectorAll('ul.run-flags li')].map((li) => li.textContent.replace(/\s+/g, ' ')).find((t) => /Sizing search/.test(t)) || '');
         const n1 = await notes();
         ok(/Sizing search: [\d,]+ sizes tried for the best [\d,]+ of [\d,]+ technology mixes/.test(n1) && /a setting to be tuned/.test(n1), `run note: ${n1.slice(0, 200)}`);
-        const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Run and dispatch settings' }) });
-        ok(/sizing search, 2,000 sizes/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not name the search');
-        await sec.locator('summary').first().click();
+        // Work package 45: the run settings are the Run settings tab's page.
+        const sec = page.locator('#ip-run');
+        ok(/sizing search, 2,000 sizes/.test(await sec.locator('.section-sum').innerText()), 'the page\'s line does not name the search');
+        await showPage(page, 'run');
         const sel = page.getByLabel(/^How options are sized/);
         ok(await sel.inputValue() === 'search', 'the search is not the default');
         const cnt = await page.getByLabel(/^Search count limit \(a setting to be tuned\)/).inputValue();
@@ -2598,9 +2682,12 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const ax = await runAxe(page, `Site tab, buildings on the site (${colorScheme})`);
       // A site too small: every building drawn, a flag, not a limit.
       await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-      const area = page.getByRole('spinbutton', { name: /^Site area/ }).first();
+      // Work package 45: the site area is on the Site tab of the inputs; the plan stays on Results, Site plan.
+      await showPage(page, 'site');
+      const area = page.locator('#ip-site').getByRole('spinbutton', { name: /^Site area/ }).first();
       await area.fill('60');
       await area.press('Enter');
+      await showPage(page, 'results');
       await page.waitForFunction(() => /does not fit inside the site's buildable area/.test((document.querySelector('#bd-onsite-fit') || {}).textContent || ''), null, { timeout: 20000 });
       const flags = await page.locator('.bd-onsite-flags li').count();
       const drawn = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());

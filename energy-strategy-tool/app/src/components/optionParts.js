@@ -49,11 +49,16 @@ const inPlace = (p, m) => !!p && m >= (p.availMonth ?? 0) && m >= (p.fuelMonth ?
 // Read from the option's own record; nothing is re-run. A grid connection taken over (work package 19) is added from
 // the option's takeover flag.
 export function fullBuildSupply(o, run) {
+  return supplyAt(o, run, timelineOf(run).n - 1);
+}
+
+// The same, in any month m of the timeline (work package 45, item 3: the supply diagram reads it stage by stage).
+export function supplyAt(o, run, m) {
   const s = o && o.sizing;
   if (!s) return null;
   const v = o.v || {};
   const { n, gridCap } = timelineOf(run);
-  const m = n - 1;
+  void n;
   const supply = [], later = [], standby = [];
   const islanded = v.C1 === 'islanded';
   if (!islanded) {

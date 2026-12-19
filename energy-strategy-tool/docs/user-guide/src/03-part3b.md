@@ -1,4 +1,23 @@
-# 22. Results: the summary, the top five and the options table {#ch22}
+# 22. Results: the Overview, the summary, the top five and the options table {#ch22}
+
+## The Overview: the top three and the supply diagram
+
+::: {.callout .built}
+**Built 18 December 2026** (work package 45, items 2 and 3; owner, 15 December 2026, OPEN-QUESTIONS 313; Claude's readings in row 332; on `feature/app-look`, not merged). The results open on **Overview**, calmer than before, with less at once. The verdict, the plan check, the five cards and the options table below are one click deeper, on **Options**.
+:::
+
+**The top three.** Three cards side by side, best first: the three best-ranked **strategies**, each shown by its best-ranked option, so they are three different ways to supply the campus, not three sizes of one ("if the customer does not like the first, there is something else there"). A "step down" card, which powers less IT, comes after them. Each card has:
+
+- the strategy in bold and its variant under it, with its rank;
+- a plain line on how it is supplied: its supply from first power ("From" the month, then each supply with its MW, or its number of units × their size) and, where it changes, its supply at the end of the timeline, with any plant kept as standby;
+- its **cost per MWh** (the LCOE) and its score;
+- its status marks: adequacy, buildability tier, on plan or late;
+- **Why here**: for the first, how far it leads the next card and on which axis most (in its own units, for example so many g/kWh less carbon); for the others, how far behind the first, on which axis, and where it does better;
+- **Show its supply**, **Detail ▸** (its full detail, on Options) and a Compare tick.
+
+**The supply diagram.** Under the cards, for the card picked (the first at the start), a simple single-line drawing of how the campus is supplied, **stage by stage** from first power to the end of the timeline. A new stage starts wherever the set of supplies changes: the grid arriving or stepping up, bridging plant arriving, being returned, retired or kept as standby, solar, wind or a battery coming in. Each stage has boxes for the grid, each kind of plant (with the number of units and their size, for example "24 × 2.5 MW = 60 MW"), the batteries, solar and wind, joined to the **campus** box (the buildings in use and their MW IT), and the standby plant under the campus, with a caption that says what changed (that the grid goes up to its new MW, that bridging plant is returned, retired or kept as standby, or that a supply is added). A battery outlined in dashes is not counted as firm supply. Every figure is the option's own, read by the rules the cards use; the drawing ranks, hides and resizes nothing. It is not in the PDF, and it is not tied to the Site plan view.
+
+![The supply diagram of T1's first choice (18 December 2026): in stage 1, from first power in November 2029, the grid (120 MW, with the hybrid PPA) and the solar feed the campus, two of its four buildings in use; in stage 2, from March 2030, eleven 3 MW high-speed gas engines are added as top-up and all four buildings are in use. The HVO standby gensets (68 × 2.5 MW) sit under the campus, dashed.](img/s36-supply-diagram.png)
 
 ## The summary
 

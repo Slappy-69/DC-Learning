@@ -78,12 +78,16 @@ The net developable area is the land budget for every block of plant and the dat
 
 # 16. Inputs: load and building {#ch16}
 
-![Current version: section 3, Load and building, with the T1 phasing.](img/s04-inputs-load.png)
+![The Load tab (18 December 2026) with the T1 example changed to 1,500 MW in 7 buildings: the number of buildings beside the IT load, "Edit the phases by hand" not ticked, the first building date and the gap, and the seven phases worked out from them, 214 MW each.](img/s34-load-buildings.png)
 
 | Field | Default | What it does |
 |---|---|---|
 | IT load at full build | Not known: estimated from the area (T1: 100 MW entered) | Installed IT of the whole campus |
-| Phasing table | one phase at the grid full-connection date | IT MW and energisation date of each phase |
+| Data centre buildings | blank = one building | One phase per building, each with the IT load divided by the number of buildings (up to 20) |
+| First building ready | blank = the grid full-connection date | The date of the first building's phase |
+| Months between buildings | 6 months | The gap from one building's phase to the next |
+| Edit the phases by hand | not ticked | Ticked: the phasing table is typed by hand and used as entered |
+| Phasing table | worked out from the three fields above; one phase at the grid full-connection date when they are blank | IT MW and energisation date of each phase |
 | Ramp: share at energisation | 25 % (was 50 % until 22 October 2026) | Share of a phase's IT drawn when it opens |
 | Ramp duration | 12 months | Time to reach 100 % |
 | Average IT utilisation | 80 % | Average draw as a share of installed IT (energy only) |
@@ -96,7 +100,15 @@ The net developable area is the land budget for every block of plant and the dat
 | Storeys | 2 | Storeys of data hall |
 | Load outside the PUE | 0 % of IT (was 2 % "non-IT ancillary load" until 2 November 2026) | Only loads the PUE does not already cover (OPEN-QUESTIONS 140, to confirm) |
 
-**The phasing table.** Add a row per phase with its IT MW and date (year and month). "Reset to default" returns to the one-phase default. The sum of the phases is shown against the IT load at full build; if they differ, the phasing table is what the engine uses month by month, while sizing uses the IT load at full build.
+**The number of buildings and the automatic phasing.** Beside the IT load, enter the number of data centre buildings. The phasing fills itself: one phase per building, each with an equal share of the IT load (1,500 MW in 7 buildings is 214.3 MW each), the first at "First building ready" and each next one "Months between buildings" later. The table under the fields shows the phases worked out. The launch study is ten buildings of 125 MW, the first 18 months after the start, then one every six months.
+
+**Editing the phases by hand.** Tick **Edit the phases by hand** to type the table yourself: a row per phase with its IT MW and date (year and month), up to 20 rows. Ticking it starts the table from the automatic phases. While it is ticked, the number of buildings is the number of rows. Clear the tick to go back to the automatic phasing; your table is kept, and comes back if you tick the box again. A study saved before 18 December 2026 with its own phasing table (T1, for example) opens with the box ticked and its table as it was. The sum of the phases is shown against the IT load at full build; if they differ, the phasing table is what the engine uses month by month, while sizing uses the IT load at full build.
+
+The run reads only the phasing table, as before: the same phases give the same results whether they were worked out from the number of buildings or typed by hand.
+
+::: {.callout .built}
+**Built 18 December 2026** (work package 45, item 5; owner, 15 December 2026, OPEN-QUESTIONS 316; Claude's readings in row 330; on `feature/app-look`, not merged). Until then the phasing table was always typed by hand, up to 10 rows.
+:::
 
 **Building massing.** The tool works out the data hall building from the IT load:
 

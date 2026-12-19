@@ -5,7 +5,7 @@
 // runLayout, runExport. They receive the RunResult returned by runModel().
 
 import { buildContext } from './context.js';
-import { normalizeInputs } from './defaults.js';
+import { normalizeInputs, phasingMode } from './defaults.js';
 import { generateOptions, optionName, RULES, RULE_D } from './generator.js';
 import { sizeOption } from './sizing.js';
 import { dispatchConfig, dispatchKey, dispatchAll, dispatchYearsNeeded, MERIT_ORDER, representativeHours } from './dispatch.js';
@@ -58,8 +58,10 @@ export function* runModelSteps(rawInputs, opts = {}) {
   const inputHash = hashInputs(inputs);
   const rawChoices = (rawInputs && rawInputs.choices) || {};
   const choicesAtDefault = Object.keys(inputs.choices).filter((id) => !rawChoices[id]).length;
-  const rawPhases = rawInputs && rawInputs.load && rawInputs.load.phases;
-  if (!Array.isArray(rawPhases) || rawPhases.length === 0) log.warning(STAGE.input, 'phases-derived', `No phasing table: one phase of ${inputs.load.itMW} MW IT at the grid full-connection date ${inputs.grid.fullDate} is assumed`);
+  // Work package 45: a phasing table, or a number of buildings or first-building date for the automatic phasing.
+  const rawLoad = (rawInputs && rawInputs.load) || {};
+  const phasingGiven = phasingMode(rawLoad) === 'hand' || (rawLoad.buildings != null && rawLoad.buildings !== '') || (rawLoad.firstBuildingDate != null && rawLoad.firstBuildingDate !== '');
+  if (!phasingGiven) log.warning(STAGE.input, 'phases-derived', `No phasing table: one phase of ${inputs.load.itMW} MW IT at the grid full-connection date ${inputs.grid.fullDate} is assumed`);
   const required = { 'project.lat': inputs.project.lat, 'project.lon': inputs.project.lon, 'site.areaHa': inputs.site.areaHa, 'load.itMW': inputs.load.itMW, 'grid.nowMW': inputs.grid.nowMW, 'grid.fullMW': inputs.grid.fullMW, 'grid.fullDate': inputs.grid.fullDate };
   const missing = Object.entries(required).filter(([, x]) => x === null || x === undefined || x === '' || (typeof x === 'number' && !Number.isFinite(x))).map(([k]) => k);
   if (missing.length) log.warning(STAGE.input, 'required-missing', `Required inputs missing: ${missing.join(', ')}`, { fields: missing });
