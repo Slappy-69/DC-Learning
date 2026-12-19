@@ -100,7 +100,11 @@ export async function review48Tests(test, ctxRuns) {
     assert.equal(key({ ...L, siteImage: { ...pic, opacity: 0.4 } }), k0, 'the picture changed the key');
     assert.equal(key({ ...L, weights: { ...L.weights, cost: 0.9 } }), k0, 'a weight changed the key');
     assert.notEqual(key({ ...L, site: { ...L.site, areaHa: 171 } }), k0, 'the site area did not change the key');
-    assert.notEqual(key({ ...L, load: { ...L.load, phases: L.load.phases.slice(0, 9) } }), k0, 'a phase did not change the key');
+    // Since work package 45 the launch study's phases come from its number of buildings (automatic phasing): nine
+    // buildings make nine phases; a table edited by hand with one phase fewer does the same.
+    assert.notEqual(key({ ...L, load: { ...L.load, buildings: 9 } }), k0, 'a phase did not change the key (nine buildings)');
+    const hand = normalizeInputs(L).load.phases.slice(0, 9).map((q) => ({ itMW: q.itMW, date: q.date }));
+    assert.notEqual(key({ ...L, load: { ...L.load, phasesByHand: true, phases: hand } }), k0, 'a phase did not change the key (a table by hand)');
     return `${refused.length} two-point scales refused, the fair one kept; the designer key holds with the picture`;
   });
 

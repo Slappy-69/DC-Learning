@@ -2,6 +2,31 @@
 
 Found on 2026-10-21 while writing the user guide, by checking the guide against the code on `main` (commit 441635e) and a full run of the T1 example; items 10–13 were found later. **Items 1–34 are resolved; item 35 (found 2026-11-02) is open; 36 and 37 are resolved; 38 (found 2026-11-08) is open; 39 and 40 are fixed with the realism rebuild (merged 2026-11-12); 41 to 44 (limits of the realism rebuild) are open; 45 to 48 (found 2026-11-13 by the visual review, OPEN-QUESTIONS 271) are open; 49 to 77 (found 2026-11-14 by the numbers audit and the realism review, OPEN-QUESTIONS 276; reports in `verification/numbers-audit-2026-11-14/` and `verification/realism-review-2026-11-14/`) are open; of 45 to 77, 45 to 48, 51, 54 to 59, 73 and 76 are fixed (work package 41, part 1, 2026-11-22; merged into `main` 2026-11-23), and 49, 50, 52 and 53 are fixed on `feature/packages-36-42` (work package 41, part 2, 2026-12-09, with the owner's decisions of OPEN-QUESTIONS 285 to 288; not merged); 78 (found 2026-12-14 by GitHub's browser checks) is fixed for one worker (2026-12-15 and 2026-12-18; the three-worker case not re-measured); 79 (found 2026-12-18 by the Sonnet review) is open.** Items 22–34 were found between 2026-10-30 and 2026-11-02 and are described in their rows. (21, found on 2026-10-24 while building the summary, fixed the same day) (12 for existing plant) (19 was found in the Pego study, revision 3.1) (1–3, 8–11 and 14–18 in work package 11 on `feature/engine-fixes`, 2026-10-24, with Claude's recommendations accepted in advance by the owner; OPEN-QUESTIONS 68–76); (7 and 6 by the answers to OPEN-QUESTIONS 20 and 26) (2026-10-23, with the owner's approval). Each changes numbers or wording that the owner has seen, so ask the owner before fixing any of them (OPEN-QUESTIONS 31), one at a time, and record the answer here. Line numbers are for commit 441635e and will drift.
 
+**Still open on 2026-12-18: 21 items** (checked against this file's rows, `STATUS.md` and OPEN-QUESTIONS; `main` at 2ad3f3a). Everything else from 1 to 78 is fixed or resolved: 45 to 48, 51, 54 to 59, 73 and 76 by work package 41 part 1 (in `main` since 2026-11-23); 49, 50, 52 and 53 (the card rule) by part 2 (in `main` since 2026-12-12); 67 by work package 36; 78 by the run change of 2026-12-15 (OPEN-QUESTIONS 311). Known issue 53's other points (consents for a first-of-a-kind SMR, capex spread over a long build) are carried by 277 and 65.
+
+| Needs an owner decision (17) | Why |
+|---|---|
+| 35 | The owner chose the fix on 2026-11-02 (OPEN-QUESTIONS 131, choice B). It is built on `feature/known-issue-35` (8ff24cf), which is not in `main`. Only the yes to merge it is missing. |
+| 38 | The fix proposed in the row is not agreed. |
+| 41 | The date rule is the owner's (OPEN-QUESTIONS 125). |
+| 42 | Ordering plant at risk: OPEN-QUESTIONS 281. |
+| 43, 44 | Limits of the option set (OPEN-QUESTIONS 255). |
+| 60 | How to treat one fuel supply for prime and backup. |
+| 61, 62 | Defaults (gas price and its range; grid-side capex). Part of work package 0. |
+| 63 | A check of the grid adder's source: defaults research, work package 0 (paused). |
+| 64 | A setting for the residual value, and what the PDF says. |
+| 65 | Capex spread over the build. Changes figures. |
+| 66 | The PPA volume when on-site plant supplies part. |
+| 70 | The gas transport adder's path. Small; changes figures. |
+| 74, 75, 77 | OPEN-QUESTIONS 277, 278 and 283. |
+
+| Could be fixed without a decision (4) | What |
+|---|---|
+| 68 | Same rounding, or a note (cosmetic). |
+| 69 | Name the model year of "steady state" opex, or show the range. |
+| 71 | One legend entry for one set of engines. Check first: the rename in part 2 (known issue 50) may have fixed it. |
+| 72 | Explain the tornado's score column, or show the LCOE change. |
+
 The user guide describes each one for engineers: chapter 54 ("Findings while writing this guide"), with details in chapters 16, 22, 37 and 47 (`user-guide/src/`).
 
 | # | Issue | Where in the code | Effect (T1 example) | Possible fix | Decision needed |
