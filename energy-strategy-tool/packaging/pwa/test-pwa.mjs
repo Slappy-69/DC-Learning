@@ -61,9 +61,10 @@ const takeErrors = () => { const e = errors; errors = []; return e; };
 
 // Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button because I want to go
 // through the inputs without it automatically being running already"): once the page has drawn, press Run simulation
-// if no run has started.
+// if no run has started. Since work package 45 the app opens on its Project tab, so "#no-run-yet" (on the Results tab)
+// is in the page but hidden: wait for it to be there, not to be visible.
 async function startRunIfIdle(p) {
-  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000 });
+  await p.waitForSelector('#no-run-yet, .run-pill.pill-run, .run-pill.pill-ok, .run-pill.pill-bad, .run-pill.pill-stale', { timeout: 120000, state: 'attached' });
   if (await p.locator('#no-run-yet').count()) await p.locator('#run-now').click();
 }
 async function waitForRun(p = page) {
