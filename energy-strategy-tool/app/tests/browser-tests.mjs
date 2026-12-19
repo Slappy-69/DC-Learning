@@ -658,7 +658,7 @@ await check('B37. Study files (work package 15): "Save study" downloads a JSON s
   const leaderNow = await page.locator('.verdict').innerText();
   await page.locator('#open-study-file').setInputFiles(path);
   // Since 2026-12-15 opening a study waits for "Run simulation" (the owner), with a prompt in the results area.
-  await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+  await page.waitForSelector('#no-run-yet', { timeout: 30000, state: 'attached' });
   ok(/Study "[^"]+" opened/.test(await page.locator('#no-run-yet').innerText()) && /No run yet/.test(await page.locator('.study-msg').innerText()), 'no prompt to run after opening the study');
   await page.locator('#no-run-run').click();
   await page.waitForFunction(() => { const m = document.querySelector('.study-msg'); return m && /matches the saved study|differs|different result/.test(m.textContent); }, null, { timeout: 180000 });
@@ -877,7 +877,7 @@ await check('B33. Grid connection charge (work package 3, OPEN-QUESTIONS 50): th
     const exp = Number(label.match(/€([\d.]+) m/)[1]);
     await btn.click();
     // Work package 42: the copied figure makes the results out of date; "Run simulation" runs it.
-    await page.waitForSelector('#stale-note', { timeout: 10000 });
+    await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
     await runNow(page);
     ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
     const field = page.getByLabel(/^Grid connection charge/);
@@ -1193,7 +1193,7 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('button', { name: 'Reset to defaults' }).tap();
   // Since 2026-12-15 "Reset to defaults" waits for "Run simulation" (the owner).
-  await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+  await page.waitForSelector('#no-run-yet', { timeout: 30000, state: 'attached' });
   await page.locator('#run-now').tap();
   await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
   const during = await page.evaluate(() => { const rp = document.querySelector('.run-progress'); const det = document.querySelector('details.run-details'); return { open: !!(det && det.open), inDetails: !!(det && rp && det.contains(rp)), h: rp ? Math.round(rp.getBoundingClientRect().height) : 0 }; });
@@ -1601,7 +1601,7 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   const txt = (await page.locator('.weather-field').innerText()).replace(/\s+/g, ' ');
   ok(/Measured: uploaded EPW file "b42-test\.epw".*km from the pin; sized to n = 20: 36 °C dry bulb and 20 °C wet bulb; check at n = 50: 37 °C/.test(txt), txt.slice(0, 300));
   // Work package 42: the upload makes the results out of date and starts no run; "Run simulation" runs it.
-  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
   ok(await shot() === before, 'the results changed before the run');
   await runNow(page);
   // The hotter year moves the results shown in the header (the option flags are checked in Node test 48b).
@@ -1622,7 +1622,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   // Work package 42: each change makes the results out of date; "Run simulation" runs it.
-  const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000 }); await runNow(page); };
+  const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' }); await runNow(page); };
   for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await reveal(f); await f.fill(v); await f.press('Tab'); }
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
   await ran();
@@ -1702,7 +1702,7 @@ await check('B41. Phone version (owner 2026-10-30): the hosted page inside a hos
     await page.locator('#rib-results').tap();
     await page.waitForFunction(() => !document.getElementById('results').hidden && document.getElementById('ip-load').hidden);
     await page.setInputFiles('#open-study-file', { name: study.filename, mimeType: 'application/json', buffer: Buffer.from(study.text) });
-    await page.waitForSelector('#no-run-yet', { timeout: 30000 });
+    await page.waitForSelector('#no-run-yet', { timeout: 30000, state: 'attached' });
     await page.locator('#no-run-run').tap();
     await page.waitForFunction(() => /Re-run matches the saved study|differs/.test(document.body.innerText), null, { timeout: 240000, polling: 500 });
     ok(/Re-run matches the saved study/.test(await page.evaluate(() => document.body.innerText)), 'the reopened study does not match its saved result');
@@ -2373,7 +2373,8 @@ await check('B52. Visual rework, package 40 (item 13), with work package 45: eve
 // package 42 the change makes the results out of date and "Run simulation" runs it.
 async function waitRunAfter(page, act) {
   await act();
-  await page.waitForSelector('#stale-note', { timeout: 10000 });
+  // The notice is on the Results tab, hidden while an input tab is shown (work package 45).
+  await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
   await runNow(page);
 }
 await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section 8 lists every equipment class folded shut, each figure with its default, unit and source; a figure entered is marked as your value and counted in the section line, the next run uses it and flags it on the options that use the class as the engineer\'s value, and "Use the defaults" removes it; the option detail has an Equipment fold with the named models that fit best, marked as advice only; axe passes in light and dark', async () => {
@@ -2383,10 +2384,11 @@ await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section
     // not finish on GitHub (app/BUILD-NOTES.md, "Browser checks on the launch study").
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, example: 't1' });
     try {
-      const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Equipment' }) });
-      ok(await sec.count() === 1, 'no Equipment section');
-      ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not say the classes are at their defaults');
-      await sec.locator('summary').first().click();
+      // Work package 45: the Equipment section is the Equipment tab's page.
+      const sec = page.locator('#ip-equipment');
+      ok(await sec.count() === 1, 'no Equipment page');
+      ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'the page\'s line does not say the classes are at their defaults');
+      await showPage(page, 'equipment');
       const classes = await sec.locator('details.eq-class').count();
       const openAtFirst = await sec.locator('details.eq-class[open]').count();
       ok(classes === 15 && openAtFirst === 0, `${classes} classes, ${openAtFirst} open at first`);
@@ -2412,12 +2414,15 @@ await check('B53. Equipment (work package 36, OPEN-QUESTIONS 261–269): section
         flagged = m[0].slice(0, 110);
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('.od-panel'));
-        // "Use the defaults" removes it again.
+        // "Use the defaults" removes it again ("Run simulation" showed Results: back to the Equipment tab first).
+        await showPage(page, 'equipment');
         await waitRunAfter(page, async () => { await blk.getByRole('button', { name: /^Use the defaults for/ }).click(); });
         ok(/15 classes at their defaults/.test(await sec.locator('.section-sum').innerText()), 'not back to the defaults');
       }
+      await showPage(page, 'equipment');
       const ax1 = await runAxe(page, `Equipment section open (${colorScheme})`);
-      // The leader's Equipment fold.
+      // The leader's Equipment fold (the verdict is on the Options view).
+      await selectView(page, 'options');
       const vd = page.locator('.verdict').getByRole('button', { name: /^Option detail/ });
       await vd.scrollIntoViewIfNeeded();
       await vd.click();
@@ -2457,7 +2462,7 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
       const was = await it.inputValue();
       const t0 = Date.now();
       await it.fill(String(Number(was) + 2)); await it.press('Tab');
-      await page.waitForSelector('#stale-note', { timeout: 2000 });
+      await page.waitForSelector('#stale-note', { timeout: 2000, state: 'attached' });
       const noticeMs = Date.now() - t0;
       let started = false;
       for (let k = 0; k < 6; k++) { await page.waitForTimeout(250); if (/Screening options/.test(await page.locator('.status').innerText())) started = true; }
@@ -2507,7 +2512,7 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
         ok(!/Screening options/.test(await page.locator('.status').innerText()), 'changing the input back started a run');
         // Changed again, then the notice's "Run simulation": one run with the inputs as they are; the notice goes when it ends.
         await it.fill(String(Number(was) + 2)); await it.press('Tab');
-        await page.waitForSelector('#stale-note', { timeout: 2000 });
+        await page.waitForSelector('#stale-note', { timeout: 2000, state: 'attached' });
         await page.locator('#stale-run').click();
         await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
         ok(await page.locator('#stale-note').count() === 0 && await page.locator('#run-now').isDisabled(), 'during the run of the inputs as they are: notice shown or Run open');
@@ -2605,9 +2610,10 @@ await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 
         const notes = () => page.evaluate(() => [...document.querySelectorAll('ul.run-flags li')].map((li) => li.textContent.replace(/\s+/g, ' ')).find((t) => /Sizing search/.test(t)) || '');
         const n1 = await notes();
         ok(/Sizing search: [\d,]+ sizes tried for the best [\d,]+ of [\d,]+ technology mixes/.test(n1) && /a setting to be tuned/.test(n1), `run note: ${n1.slice(0, 200)}`);
-        const sec = page.locator('#inputs-panel details.section', { has: page.locator('.section-title', { hasText: 'Run and dispatch settings' }) });
-        ok(/sizing search, 2,000 sizes/.test(await sec.locator('.section-sum').innerText()), 'the closed line does not name the search');
-        await sec.locator('summary').first().click();
+        // Work package 45: the run settings are the Run settings tab's page.
+        const sec = page.locator('#ip-run');
+        ok(/sizing search, 2,000 sizes/.test(await sec.locator('.section-sum').innerText()), 'the page\'s line does not name the search');
+        await showPage(page, 'run');
         const sel = page.getByLabel(/^How options are sized/);
         ok(await sel.inputValue() === 'search', 'the search is not the default');
         const cnt = await page.getByLabel(/^Search count limit \(a setting to be tuned\)/).inputValue();
