@@ -63,18 +63,18 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
           <div className="sp-row sp-row-inline">
             <input id="gs-site-beta" type="checkbox" checked={siteBeta} onChange={(e) => setSiteBeta(e.target.checked)} aria-describedby="gs-site-beta-desc" />
             <label htmlFor="gs-site-beta" className="sp-k">Site tab (building design, site layout and site fit; changes no score or rank) {siteBeta === (viewSetting('siteTabBeta') === true) ? <UnverifiedTag path="view.siteTabBeta" compact ring /> : null}</label>
-            <p id="gs-site-beta-desc" className="sp-hint">Site layout, boundary drawing, GeoJSON/KML import and site fit. Shown by default (out of Beta since 14 December 2026). It never affects the ranking or the PDF export.</p>
+            <p id="gs-site-beta-desc" className="sp-hint">Site layout, boundary drawing, GeoJSON/KML import and site fit. Shown by default. It never affects the ranking or the PDF export.</p>
           </div>
         </div>
 
         <h3 className="sp-group">Study</h3>
         <div className="sp-card">
           <div className="sp-row sp-row-action">
-            <div><span className="sp-k">Load T1 example</span><p className="sp-hint">Replaces the inputs with the reference example and runs it.</p></div>
+            <div><span className="sp-k">Load T1 example</span><p className="sp-hint">Replaces the inputs with the reference example. The earlier results are cleared; press Run simulation to run it.</p></div>
             <button type="button" className="chip-btn" onClick={onLoadT1}>Load T1 example</button>
           </div>
           <div className="sp-row sp-row-action">
-            <div><span className="sp-k">Reset to defaults</span><p className="sp-hint">Replaces the inputs with the defaults and runs them.</p></div>
+            <div><span className="sp-k">Reset to defaults</span><p className="sp-hint">Replaces the inputs with the defaults. The earlier results are cleared; press Run simulation to run them.</p></div>
             <button type="button" className="chip-btn" onClick={onReset}>Reset to defaults</button>
           </div>
         </div>

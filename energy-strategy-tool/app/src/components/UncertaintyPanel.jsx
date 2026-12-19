@@ -4,6 +4,7 @@ import { normalizeInputs } from '../engine/defaults.js';
 import { UnverifiedTag } from './Field.jsx';
 import { sig, perMWh, monthLabel } from '../format.js';
 import { siteFor } from './SiteView.jsx';
+import { onRunRelease } from '../runCaches.js';
 
 // Uncertainty, Monte Carlo (BRIEF §13.1–13.2; work package 18; OPEN-QUESTIONS 98–104). Run on request; the steps run in
 // slices of about 25 ms so the page stays responsive, and the table fills in every ten samples. The run, its scores and
@@ -11,6 +12,8 @@ import { siteFor } from './SiteView.jsx';
 
 const mcCache = new Map();
 let latest = null;
+// Let go when a new run starts (known issue 78).
+onRunRelease('monte carlo', () => { const n = mcCache.size + (latest ? 1 : 0); mcCache.clear(); latest = null; return n; });
 export const mcKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
 // The finished Monte Carlo for the run on screen, if there is one (header, summary, PDF).
 export function latestMonteCarlo(run) {

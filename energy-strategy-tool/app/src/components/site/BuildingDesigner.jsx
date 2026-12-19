@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BUILDING_INPUTS, BUILDING_PRESETS, BUILDING_KIND } from '../../engine/building.js';
-import { designerModel, siteDesignOf, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
+import { designerModel, siteDesignOf, campusFromMain, DESIGN_TYPES, DESIGN_GROUPS, CHECK_MARK } from './designerModel.js';
 import SitePlan, { SourceSwatch, planExtent } from './SitePlan.jsx';
 import { placeCampusOnSite } from './campusOnSite.js';
 import { roofGrid, setPositions, standbyOf } from './siteScene.js';
@@ -242,7 +242,9 @@ function Building3D({ model }) {
     return () => {
       if (ro) ro.disconnect(); else window.removeEventListener('resize', resize);
       geos.forEach((geo) => geo.dispose()); Object.values(mats).forEach((m) => m.dispose()); edgeMat.dispose();
-      renderer.dispose(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
+      // Let the browser have the WebGL context back at once (Sonnet review N-9, 2026-12-18): each change of a designer
+      // input builds a new renderer, and a browser keeps only about 16 contexts, dropping the oldest with a warning.
+      renderer.dispose(); renderer.forceContextLoss(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
       view.current = null;
     };
   }, [parts]);
@@ -600,8 +602,12 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
 // ---- The designer ---------------------------------------------------------------------------------------------
 
 export default function BuildingDesigner({ inputs, nInputs, update, view, run = null, siteAreaHa = null, site = null, picture = null, planEdit = null, plant = null }) {
-  const design = useMemo(() => siteDesignOf(inputs), [inputs]);
-  const model = useMemo(() => designerModel(nInputs, design, siteAreaHa), [nInputs, design, siteAreaHa]);
+  // Memoised on what the model reads (Sonnet review N-11 (a), 2026-12-18): the designer's own inputs, and the phases
+  // and site area of the main inputs (campusFromMain). Before, any input change rebuilt it, so each tick of the site
+  // picture's fade slider placed the campus on the site again (up to 300 ms on a small site).
+  const design = useMemo(() => siteDesignOf(inputs), [inputs.siteDesign]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mainKey = JSON.stringify(campusFromMain(nInputs, siteAreaHa));
+  const model = useMemo(() => designerModel(nInputs, design, siteAreaHa), [mainKey, design]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = DESIGN_VIEWS.find(([k]) => k === view)[1];
   return (
     <div className="bd" data-view={view}>

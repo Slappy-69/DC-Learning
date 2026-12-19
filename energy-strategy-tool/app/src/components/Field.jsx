@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { HelpButton, useHelp } from './Help.jsx';
-import { getRegistry, registryValue, isAtDefault, LABEL, isSourced } from '../engine/defaults.js';
+import { getRegistry, registryValue, isAtDefault, LABEL, isSourced, launchGapSource } from '../engine/defaults.js';
 
 // The §18 record of a path; input records are created by buildDefaultInputs, so fill the registry on first use.
 function recordOf(path) {
@@ -51,19 +51,30 @@ export function UnverifiedTag({ path, compact, descId, text, ring = false }) {
   );
 }
 
-export function RequiredTag() {
-  return <span className="tag tag-required" title="Required input. The value shown is the T1 reference example, not a default.">required · example value</span>;
+export function RequiredTag({ note = null, descId = null }) {
+  const tip = note || 'Required input. The value shown is the T1 reference example, not a default.';
+  return <span className="tag tag-required" title={tip}>required · example value{note && descId ? <span id={descId} hidden>{note}</span> : null}</span>;
+}
+
+// A value the engineer did not enter that is not a default either: one of the launch study's gap values (Sonnet
+// review N-11 (d), 2026-12-18; OPEN-QUESTIONS 306). The source shows on hover and is the field's description.
+export function ExampleTag({ note, descId = null }) {
+  return <span className="tag tag-required tag-example" title={note}>example value{descId ? <span id={descId} hidden>{note}</span> : null}</span>;
+}
+// The launch study's note for a field, when its value is still the launch study's and not a default.
+export function exampleNote(inputs, path, atDefault) {
+  return !atDefault && inputs && path ? launchGapSource(inputs, path) : null;
 }
 
 // The tag's text is inside the <label>, so "unverified" is part of the control's name; the full basis is
 // its description (descId, hidden text referenced by aria-describedby).
 function basisId(id) { return `${id}-basis`; }
-function Label({ id, label, unit, path, atDefault, required, hint }) {
+function Label({ id, label, unit, path, atDefault, required, hint, example = null }) {
   return (
     <label htmlFor={id} className="field-label">
       <span className="field-name">{label}{unit ? <span className="unit"> ({unit})</span> : null}</span>
       <span className="field-tags">
-        {required ? <RequiredTag /> : null}
+        {required ? <RequiredTag note={example} descId={basisId(id)} /> : example ? <ExampleTag note={example} descId={basisId(id)} /> : null}
         {atDefault ? <UnverifiedTag path={path} compact ring descId={basisId(id)} /> : null}
       </span>
       {hint ? <span className="field-hint">{hint}</span> : null}
@@ -72,9 +83,10 @@ function Label({ id, label, unit, path, atDefault, required, hint }) {
 }
 
 // Numeric input with commit on blur or Enter (BRIEF §4 input commit model).
-export function NumberField({ label, unit, value, onCommit, path, inputs, required, min, max, step = 'any', scale = 1, hint, nullable, placeholder }) {
+export function NumberField({ label, unit, value, onCommit, path, inputs, required, min, max, step = 'any', scale = 1, hint, nullable, placeholder, examplePath = null }) {
   const id = useId();
   const atDefault = path && inputs ? isAtDefault(inputs, path) : false;
+  const example = exampleNote(inputs, path || examplePath, atDefault);
   const shown = value == null ? '' : String(+(value * scale).toPrecision(10));
   const [draft, setDraft] = useState(shown);
   useEffect(() => setDraft(shown), [shown]);
@@ -91,8 +103,8 @@ export function NumberField({ label, unit, value, onCommit, path, inputs, requir
   const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <div className="field-top"><Label id={id} label={label} unit={unit} path={path} atDefault={atDefault} required={required} hint={hint} />{helpBtn}</div>
-      <input id={id} type="number" inputMode="decimal" step={step} value={draft} aria-describedby={atDefault ? basisId(id) : undefined}
+      <div className="field-top"><Label id={id} label={label} unit={unit} path={path} atDefault={atDefault} required={required} hint={hint} example={example} />{helpBtn}</div>
+      <input id={id} type="number" inputMode="decimal" step={step} value={draft} aria-describedby={atDefault || example ? basisId(id) : undefined}
         placeholder={placeholder ?? (nullable ? 'none' : undefined)}
         onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); } }} />
@@ -104,6 +116,7 @@ export function NumberField({ label, unit, value, onCommit, path, inputs, requir
 export function TextField({ label, value, onCommit, path, inputs, required, pattern, hint, placeholder, nullable }) {
   const id = useId();
   const atDefault = path && inputs ? isAtDefault(inputs, path) : false;
+  const example = exampleNote(inputs, path, atDefault);
   const [draft, setDraft] = useState(value ?? '');
   useEffect(() => setDraft(value ?? ''), [value]);
   const commit = () => {
@@ -114,8 +127,8 @@ export function TextField({ label, value, onCommit, path, inputs, required, patt
   const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} required={required} hint={hint} />{helpBtn}</div>
-      <input id={id} type="text" value={draft} placeholder={placeholder} aria-describedby={atDefault ? basisId(id) : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} required={required} hint={hint} example={example} />{helpBtn}</div>
+      <input id={id} type="text" value={draft} placeholder={placeholder} aria-describedby={atDefault || example ? basisId(id) : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       {helpPanel}
     </div>
@@ -125,11 +138,12 @@ export function TextField({ label, value, onCommit, path, inputs, required, patt
 export function SelectField({ label, value, options, onCommit, path, inputs, hint }) {
   const id = useId();
   const atDefault = path && inputs ? isAtDefault(inputs, path) : false;
+  const example = exampleNote(inputs, path, atDefault);
   const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} hint={hint} />{helpBtn}</div>
-      <select id={id} value={value ?? ''} onChange={(e) => onCommit(e.target.value)} aria-describedby={atDefault ? basisId(id) : undefined}>
+      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} hint={hint} example={example} />{helpBtn}</div>
+      <select id={id} value={value ?? ''} onChange={(e) => onCommit(e.target.value)} aria-describedby={atDefault || example ? basisId(id) : undefined}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
       {helpPanel}
@@ -140,11 +154,12 @@ export function SelectField({ label, value, options, onCommit, path, inputs, hin
 export function ToggleField({ label, checked, onCommit, path, inputs, hint }) {
   const id = useId();
   const atDefault = path && inputs ? isAtDefault(inputs, path) : false;
+  const example = exampleNote(inputs, path, atDefault);
   return (
     <div className="field field-toggle">
-      <input id={id} type="checkbox" checked={!!checked} onChange={(e) => onCommit(e.target.checked)} aria-describedby={atDefault ? basisId(id) : undefined} />
+      <input id={id} type="checkbox" checked={!!checked} onChange={(e) => onCommit(e.target.checked)} aria-describedby={atDefault || example ? basisId(id) : undefined} />
       <label htmlFor={id}>{label}</label>
-      {atDefault ? <UnverifiedTag path={path} compact ring descId={basisId(id)} /> : null}
+      {atDefault ? <UnverifiedTag path={path} compact ring descId={basisId(id)} /> : example ? <ExampleTag note={example} descId={basisId(id)} /> : null}
       <HelpButton path={path} label={label} />
       {hint ? <span className="field-hint">{hint}</span> : null}
     </div>
@@ -152,7 +167,20 @@ export function ToggleField({ label, checked, onCommit, path, inputs, hint }) {
 }
 
 // Visual rework, work package 40 (item 13): each section is one closed line that shows its main values (sum).
-export function Section({ title, children, defaultOpen = false, badge, sum = null }) {
+// Work package 45, item 1: with `page`, the section is a page of its own under the ribbon tab of that name (App.jsx),
+// shown when `active`; the other pages stay in the document, hidden (no Tab stop, nothing read out).
+export function Section({ title, children, defaultOpen = false, badge, sum = null, page = null, active = false }) {
+  if (page) {
+    return (
+      <section className="input-page" id={`ip-${page}`} role="tabpanel" aria-labelledby={`rib-${page}`} hidden={!active} data-page={page}>
+        <div className="ip-head">
+          <h2 className="ip-title" id={`ip-${page}-h`}>{title}</h2>
+          {sum ? <span className="section-sum">{sum}</span> : null}{badge ? <span className="section-badge">{badge}</span> : null}
+        </div>
+        <div className="section-body ip-body">{children}</div>
+      </section>
+    );
+  }
   return (
     <details className="section" open={defaultOpen}>
       <summary><span className="section-title">{title}</span>{sum ? <span className="section-sum">{sum}</span> : null}{badge ? <span className="section-badge">{badge}</span> : null}</summary>

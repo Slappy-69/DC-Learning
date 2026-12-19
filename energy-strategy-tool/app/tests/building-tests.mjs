@@ -388,7 +388,9 @@ export async function buildingTests(test) {
     // scene arranges the buildings again when engines stand beside the halls (OPEN-QUESTIONS 324).
     assert.deepEqual(importers, ['components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/designerModel.js', 'components/site/siteScene.js'], 'only the Site tab\'s building views import engine/building.js');
     const designerReaders = files.filter((f) => reads(f, 'designerModel') || reads(f, 'BuildingDesigner')).map((f) => f.replace(/\\/g, '/')).sort();
-    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx'], 'only the Site tab shows the designer');
+    // The leader's site, laid out on the page's own thread after the ranking for the Site tab (OPEN-QUESTIONS 350), reads
+    // the design too; it feeds nothing back (test 146), and the worker that runs the model still does not carry it (below).
+    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/leaderSite.js'], 'only the Site tab shows the designer');
     const own = readFileSync(new URL('engine/building.js', srcDir), 'utf8');
     assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'building.js imports nothing');
     for (const bad of [/\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /\bimport\s*\(/, /\brequire\s*\(/, /navigator\./, /document\./, /window\./]) {

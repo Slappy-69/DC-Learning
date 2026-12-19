@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { cleanSitePicture, newSitePicture, pictureOnPlan, scaleByWidth, movePicture, PICTURE_MAX_PX } from '../../engine/sitepicture.js';
+import { cleanSitePicture, newSitePicture, pictureOnPlan, scaleByWidth, movePicture, PICTURE_MAX_PX, PICTURE_MAX_CHARS, PICTURE_MIN_WIDTH_M, PICTURE_MAX_WIDTH_M } from '../../engine/sitepicture.js';
 import { fmtLL } from './SiteEditor.jsx';
 
 // The site picture's controls (owner, 2026-12-14; OPEN-QUESTIONS 310): upload a satellite picture (a Google Earth
@@ -46,7 +46,16 @@ export default function SitePicturePanel({ inputs, site, update, startEdit, edit
     e.target.value = '';
     if (!file) return;
     setError(''); setBusy(true);
-    try { update('siteImage', newSitePicture(site, await readPictureFile(file))); } catch (err) { setError(err.message || String(err)); }
+    try {
+      const read = await readPictureFile(file);
+      const p = newSitePicture(site, read);
+      // A picture that cannot be placed is said so, and any picture already there is kept (Sonnet review N-11 (b),
+      // 2026-12-18: before, the picture was cleared with no message).
+      if (p) update('siteImage', p);
+      else setError(read.src.length > PICTURE_MAX_CHARS
+        ? 'The picture is too large to keep with the study, even after it was shrunk: choose a smaller one.'
+        : 'The picture could not be placed: the site has no valid boundary or area to centre it on. Check the site area or the site boundary in the inputs, then upload the picture again.');
+    } catch (err) { setError(err.message || String(err)); }
     setBusy(false);
   };
   const set = (p) => update('siteImage', p);
@@ -77,7 +86,7 @@ export default function SitePicturePanel({ inputs, site, update, startEdit, edit
         : <span className="pic-warn"> <span aria-hidden="true">▲ </span>— scale not set yet: the size is a guess. Set it before you draw the outline.</span>}</p>
       <div className="btn-row">
         <button type="button" className="chip-btn" disabled={dis} onClick={scaleTwo}>Set the scale: click two points</button>
-        <NumberInput id={`${idPrefix}-width`} label="or width on the ground" unit="m" value={Math.round(on.wM)} min={10} max={50000} step={1} onCommit={(v) => set(scaleByWidth(pic, v))} />
+        <NumberInput id={`${idPrefix}-width`} label="or width on the ground" unit="m" value={Math.round(on.wM)} min={PICTURE_MIN_WIDTH_M} max={PICTURE_MAX_WIDTH_M} step={1} onCommit={(v) => set(scaleByWidth(pic, v))} />
       </div>
       <div className="btn-row">
         <NumberInput id={`${idPrefix}-rot`} label="North turn" unit="degrees clockwise" value={Math.round(pic.rotDeg * 10) / 10} min={-180} max={180} step={1} onCommit={(v) => set({ ...pic, rotDeg: v })} />

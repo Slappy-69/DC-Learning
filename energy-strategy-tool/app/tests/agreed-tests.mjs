@@ -296,7 +296,9 @@ export async function agreedTests(test, ctxRuns) {
     assert.equal(r.pueMax, 1.4, '140 MW ÷ 100 MW');
     // The "?" text.
     const h = helpFor('economics.wacc');
-    assert.ok(h.what && h.basis && /at 0\.04 the LCOE is €[\d.]+\/MWh/.test(h.example), h.example);
+    assert.ok(h.what && h.how && h.basis && h.effect && /at 0\.04 the LCOE is €[\d.]+\/MWh/.test(h.example), h.example);
+    // Work package 45, item 4: what it is and how the calculation uses it, with no decision history.
+    assert.ok(!/OPEN-QUESTIONS|walkthrough|owner,? 20\d\d/i.test([h.what, h.how, h.dflt].join(' ')), 'no decision history');
     const w = Object.keys(HELP_T1.params).find((p) => HELP_T1.params[p][6]);
     assert.ok(w && /no effect in this example, since that option does not use/.test(helpFor(w).example), 'unused technology');
     assert.ok(/was not worked out/.test(helpFor('project.analysisStart').example), 'no range');

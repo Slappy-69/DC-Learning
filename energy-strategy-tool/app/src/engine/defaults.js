@@ -1628,10 +1628,44 @@ export function buildDefaultInputs(opts = {}) {
     design04DB: null, design04WB: null, readingIntervalH: null, humidityAssumedHours: null, notes: null,
   };
   inputs.load.phases = rec('load.phases', null, 'list of {itMW, date}', { basis: 'judgement', derived: true, ref: '§5.3', note: 'null = 1 phase, 100 % of IT at the grid full-connection date' });
+  // Work package 45, item 5 (owner, 2026-12-15, OPEN-QUESTIONS 316): the number of data centre buildings sets the
+  // phasing by itself, one phase per building, each with the IT load divided by the number of buildings. A tick box
+  // (load.phasesByHand) lets the engineer edit the table instead. See phasingMode and autoPhases below.
+  inputs.load.buildings = rec('load.buildings', null, 'data centre buildings (blank = 1)', { basis: 'judgement', derived: true, ref: '§5.3', note: 'Blank = one building. Each building is one phase with an equal share of the IT load.' });
+  inputs.load.firstBuildingDate = rec('load.firstBuildingDate', null, 'YYYY-MM (blank = the grid full-connection date)', { basis: 'judgement', derived: true, ref: '§5.3', note: 'Blank = the grid full-connection date, as the single default phase.' });
+  inputs.load.buildingGapMonths = rec('load.buildingGapMonths', 6, 'months from one building to the next', { low: 3, high: 12, basis: 'judgement', ref: '§5.3', note: "The launch study's spacing (one building every six months)." });
+  inputs.load.phasesByHand = rec('load.phasesByHand', null, 'true = the phasing table is edited by hand', { basis: 'judgement', derived: true, ref: '§5.3', note: 'Blank = automatic, unless a phasing table from before this input exists.' });
   // Choice states: null = default state (§8 table), which may follow other inputs (C6, C7, C11, C15).
   inputs.choices = {};
   for (const c of CHOICES) inputs.choices[c.id] = null;
   return inputs;
+}
+
+// Work package 45, item 5 (OPEN-QUESTIONS 316): the phasing is automatic unless the engineer ticks "Edit the phases by
+// hand". A study saved before the number of buildings existed, with its own phasing table, keeps that table (by hand).
+export const MAX_BUILDINGS = 20;
+const YM_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+export function phasingMode(load) {
+  const L = load || {};
+  const table = Array.isArray(L.phases) && L.phases.length > 0;
+  if (L.phasesByHand === true) return table ? 'hand' : 'auto';
+  if (L.phasesByHand === false) return 'auto';
+  return table && (L.buildings == null || L.buildings === '') ? 'hand' : 'auto';
+}
+// The number of buildings the automatic phasing uses: the entered number, whole, from 1 to MAX_BUILDINGS (blank = 1).
+export function buildingCount(load) {
+  const n = Math.round(Number(load && load.buildings));
+  return Number.isFinite(n) && n >= 1 ? Math.min(MAX_BUILDINGS, n) : 1;
+}
+// One phase per building: the IT load shared equally, the first building at its date (blank = the grid full-connection
+// date) and each next one the gap later. itMW and the grid date must already be resolved.
+export function autoPhases(load, grid) {
+  const n = buildingCount(load);
+  const first = load && typeof load.firstBuildingDate === 'string' && YM_RE.test(load.firstBuildingDate) ? load.firstBuildingDate : grid.fullDate;
+  const g = Number(load && load.buildingGapMonths);
+  const gap = Number.isFinite(g) && g >= 0 ? Math.round(g) : 6;
+  const it = Number(load.itMW) / n;
+  return Array.from({ length: n }, (_, i) => ({ itMW: it, date: addMonths(first, gap * i) }));
 }
 
 // Resolve derived defaults (phases, choice default states) into a fully specified copy.
@@ -1645,9 +1679,12 @@ export function normalizeInputs(inputs) {
   // The Site tab's building design is space planning only (work package 43, OPEN-QUESTIONS 296): no run reads it, the
   // input hash leaves it out, and a saved study keeps its result record when only the design changed.
   delete out.siteDesign;
-  if (!Array.isArray(out.load.phases) || out.load.phases.length === 0) {
-    out.load.phases = [{ itMW: out.load.itMW, date: out.grid.fullDate }];
-  }
+  // Work package 45, item 5: the automatic phasing (one phase per building) unless the table is edited by hand. With no
+  // number of buildings and no table this is the single phase at the grid full-connection date, as before. The inputs
+  // that make the automatic phasing are then left out of the copy: the run reads the phases, so two studies with the
+  // same phases have the same input hash (and a study saved before this input keeps its hash).
+  if (phasingMode(out.load) === 'auto') out.load.phases = autoPhases(out.load, out.grid);
+  for (const k of ['buildings', 'firstBuildingDate', 'buildingGapMonths', 'phasesByHand']) delete out.load[k];
   // Site area: a valid boundary polygon sets it (§5.2 "R (one of)"); otherwise the entered area is used
   // with the aspect ratio. areaFromBoundary records which one applies (the C11 wind default and the
   // sizing area budget read site.areaHa).
@@ -1695,8 +1732,9 @@ export function resolveUnknowns(out) {
   const L = out.load, G = out.grid;
   const areaHa = boundaryAreaHa(out.site.boundary) ?? Number(out.site.areaHa);
   const blank = (x) => x == null || x === '' || (typeof x === 'number' && !Number.isFinite(x));
+  const byHand = phasingMode(L) === 'hand';
   if (blank(L.itMW)) {
-    const sumPh = Array.isArray(L.phases) && L.phases.length ? L.phases.reduce((s, p) => s + (Number(p.itMW) || 0), 0) : 0;
+    const sumPh = byHand ? L.phases.reduce((s, p) => s + (Number(p.itMW) || 0), 0) : 0;
     if (sumPh > 0) {
       L.itMW = sumPh;
       A['load.itMW'] = `the sum of the phases entered, ${round1(sumPh)} MW`;
@@ -1719,7 +1757,7 @@ export function resolveUnknowns(out) {
   if (blank(G.fullDate)) { G.fullDate = addMonths(start, G.unknownFullMonths ?? 48); A['grid.fullDate'] = `not known: analysis start + ${G.unknownFullMonths ?? 48} months = ${G.fullDate}`; }
   if (blank(G.fullMW)) { G.fullMW = Math.round(L.itMW * (G.unknownFullPerITMW ?? 1.4) * 10) / 10; A['grid.fullMW'] = `not known: IT load ${round1(L.itMW)} MW × ${G.unknownFullPerITMW ?? 1.4} = ${G.fullMW} MW`; }
   if (blank(G.nowMW)) { G.nowMW = G.unknownNowMW ?? 0; A['grid.nowMW'] = `not known: ${G.nowMW} MW before the full connection`; }
-  if (!Array.isArray(L.phases) || L.phases.length === 0) A['load.phases'] = `one phase, ${round1(L.itMW)} MW at the grid full-connection date ${G.fullDate}`;
+  if (!byHand && blank(L.buildings) && blank(L.firstBuildingDate)) A['load.phases'] = `one phase, ${round1(L.itMW)} MW at the grid full-connection date ${G.fullDate}`;
   out.assumedInputs = A;
   return out;
 }
@@ -1761,15 +1799,21 @@ export function referenceT1(opts = {}) {
 // the T1 example's 20 of 100; grid full 750 MW at month 36 (T1: 120 at month 30); one building per phase, every six months
 // from month 18 (last at month 72); 170 ha of site (about 7.4 MW per hectare, inside the 3.4 to 11.6 the Site tab checks
 // against); gas available and the hybrid PPA at 100 %, as in the T1 example. Everything else keeps its default.
+export const LAUNCH_STUDY_NAME = 'Launch example: 10 × 125 MW, UK';
 export function launchStudy(opts = {}) {
   const inputs = buildDefaultInputs(opts);
   const s = inputs.project.analysisStart;
-  inputs.project.name = 'Launch example: 10 × 125 MW, UK';
+  inputs.project.name = LAUNCH_STUDY_NAME;
   inputs.project.lat = REQUIRED_EXAMPLE['project.lat'];
   inputs.project.lon = REQUIRED_EXAMPLE['project.lon'];
   inputs.site.areaHa = 170;
   inputs.load.itMW = 1250;
-  inputs.load.phases = Array.from({ length: 10 }, (_, i) => ({ itMW: 125, date: addMonths(s, 18 + 6 * i) }));
+  // Work package 45, item 5: the same ten phases, now set by the number of buildings (automatic phasing): ten buildings,
+  // the first 18 months after the start, then one every six months.
+  inputs.load.buildings = 10;
+  inputs.load.firstBuildingDate = addMonths(s, 18);
+  inputs.load.buildingGapMonths = 6;
+  inputs.load.phasesByHand = false;
   inputs.grid.nowMW = 100;
   inputs.grid.fullMW = 750;
   inputs.grid.fullDate = addMonths(s, 36);
@@ -1779,6 +1823,33 @@ export function launchStudy(opts = {}) {
   inputs.utilities.ppaCoverage = 100;
   return inputs;
 }
+
+// The launch study's gap values (OPEN-QUESTIONS 306): the values Claude chose where the owner gave none. They differ
+// from the registry defaults, so without this the inputs showed them as if the engineer had entered them (Sonnet review
+// N-11 (d), 2026-12-18; CLAUDE.md: every value the engineer did not enter is flagged, with its source). While the study
+// is still the launch example (its name unchanged) and a value is still as launchStudy set it, the inputs panel tags
+// it "example value" with this source. Display only: no option, flag, figure or PDF page reads it.
+const LAUNCH_GAPS = {
+  'site.areaHa': '170 ha of site (about 7.4 MW of IT a hectare)',
+  'grid.nowMW': '100 MW of grid now',
+  'grid.fullDate': 'the full grid connection at month 36 of the analysis',
+  'load.phases': 'the phase dates: one building a phase, every six months from month 18 (the ten buildings of 125 MW are the owner\'s)',
+  'utilities.gasAvailable': 'gas available, as in the T1 example',
+  'utilities.ppaInclude': 'an offsite PPA included, as in the T1 example (its type, hybrid, and its coverage, 100 %, are the defaults, with their own rings)',
+};
+// Since work package 45 the launch study's phase dates come from the automatic phasing (the number of buildings, the
+// first building date and the gap), so its "load.phases" tag stays only while those are still the study's own too.
+const LAUNCH_GAP_ALSO = { 'load.phases': ['load.phasesByHand', 'load.buildings', 'load.firstBuildingDate', 'load.buildingGapMonths'] };
+const launchRefs = new Map(); // the launch study by analysis start (its dates count from it)
+export function launchGapSource(inputs, path) {
+  if (!inputs || !inputs.project || inputs.project.name !== LAUNCH_STUDY_NAME || !LAUNCH_GAPS[path]) return null;
+  const s = inputs.project.analysisStart;
+  let ref = launchRefs.get(s);
+  if (!ref) { ref = launchStudy({ analysisStart: s }); launchRefs.set(s, ref); }
+  for (const q of [path, ...(LAUNCH_GAP_ALSO[path] || [])]) if (JSON.stringify(getPath(inputs, q)) !== JSON.stringify(getPath(ref, q))) return null;
+  return `Example value, not entered: ${LAUNCH_GAPS[path]}. Claude chose it to fill a gap in the owner's launch study (OPEN-QUESTIONS 306, for the owner to confirm); replace it with the site's value.`;
+}
+export const LAUNCH_GAP_PATHS = Object.freeze(Object.keys(LAUNCH_GAPS));
 
 export function referenceT3(opts = {}) {
   const inputs = referenceT1(opts);

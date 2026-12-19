@@ -4,9 +4,11 @@ import { realismOn } from './engine/defaults.js';
 import { ENGINE_VERSION } from './engine/run.js';
 import { APP_VERSION_LABEL } from './version.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import InputsPanel, { mapMarkers } from './components/InputsPanel.jsx';
 import MapPicker from './components/MapPicker.jsx';
 import Verdict from './components/Verdict.jsx';
+import Overview from './components/Overview.jsx';
 import RankedList from './components/RankedList.jsx';
 import RunSummary from './components/RunSummary.jsx';
 import RunProgress from './components/RunProgress.jsx';
@@ -21,7 +23,7 @@ import { latestMonteCarlo } from './components/UncertaintyPanel.jsx';
 import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
-import { computeKeyOf, runState } from './runState.js';
+import { computeKeyOf, runState, studyRunNote } from './runState.js';
 import { withDetail } from './engine/detail.js';
 import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
@@ -67,6 +69,9 @@ function useMediaQuery(q) {
   return m;
 }
 
+// The ribbon (work package 45, item 1): one tab per input section, in the order of the old inputs column, then Results.
+const PAGES = [['project', 'Project'], ['site', 'Site'], ['load', 'Load'], ['grid', 'Grid'], ['economics', 'Economics'], ['requirements', 'Requirements'], ['choices', 'Choices'], ['equipment', 'Equipment'], ['run', 'Run settings'], ['results', 'Results']];
+
 export default function App() {
   // Work package 42 (owner 2026-12-08 and 2026-12-09, OPEN-QUESTIONS 290 and 300): a run starts only on a request, not
   // when an input changes. The app requests one when it opens, after "Load T1 example", "Reset to defaults" and
@@ -85,7 +90,8 @@ export default function App() {
   // (owner, 2026-12-15): the results of the earlier inputs are cleared, and the results area says what was loaded and
   // asks for a run (noRunWhy).
   const [noRunWhy, setNoRunWhy] = useState('');
-  const clearRun = useCallback((ins, why, cleared) => { setRunReq({ n: 0, inputs: ins, key: null }); setNoRunWhy(`${why}${cleared ? ' The results of the earlier inputs were cleared.' : ''}`); }, []);
+  // A study opened before stops waiting for its run here (Sonnet review N-1): opening one sets its own message after this.
+  const clearRun = useCallback((ins, why, cleared) => { setRunReq({ n: 0, inputs: ins, key: null }); setNoRunWhy(`${why}${cleared ? ' The results of the earlier inputs were cleared.' : ''}`); setOpenedStudy(null); setStudyMsg(''); }, []);
   const runReqRef = useRef(runReq);
   runReqRef.current = runReq;
   const [view, setView] = useState(() => defaultView()); // registry defaults: no filter, hide dominated off
@@ -95,22 +101,18 @@ export default function App() {
   // panel open, so opening Run details during a run shows the stages at once.
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(true);
-  const [panelOpen, setPanelOpen] = useState(false);
-  // Below 1280 px the inputs panel is a drawer over the page, and on a phone it covers the "Inputs" button that opened
-  // it. It closes from its own "Done" button, a tap beside it, or Escape; focus goes back to the button that opened it.
-  const panelToggle = useRef(null);
-  const closePanel = useCallback(() => { setPanelOpen(false); if (panelToggle.current) panelToggle.current.focus(); }, []);
-  useEffect(() => {
-    if (!panelOpen) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape' && window.matchMedia && window.matchMedia('(max-width: 1279px)').matches) closePanel(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [panelOpen, closePanel]);
+  // Work package 45, item 1 (owner, 2026-12-15, OPEN-QUESTIONS 313): tabs along the top, like an office program's ribbon.
+  // Each fills the whole screen below it: one page per input section, then Results. The app opens on Project (no run
+  // yet); "Run simulation" goes to Results. The inputs drawer of narrower screens is gone: the ribbon scrolls sideways.
+  const [page, setPage] = useState('project');
   const [announce, setAnnounce] = useState('');
   // Compare (work package 7): up to three option ids; the oldest drops out when a fourth is added.
   const [compareIds, setCompareIds] = useState([]);
   const toggleCompare = (id) => setCompareIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-3)));
-  const [tab, setTab] = useState('options'); // results view tabs (§16): Options, Trade-offs, Site
+  // Results views (§16). Work package 45, item 2: the results open on Overview (the top three, side by side, and the
+  // supply diagram); the leading strategy's verdict, the plan check, the five cards and the options table are one
+  // click deeper, on Options.
+  const [tab, setTab] = useState('overview');
   const [siteOptionId, setSiteOptionId] = useState(null); // option shown on the Site tab (null = the leader)
   const [dispatchOptionId, setDispatchOptionId] = useState(null); // option shown on the Dispatch tab (null = the leader)
   const [sensOptionId, setSensOptionId] = useState(null); // option tested on the Sensitivity tab (null = the leader)
@@ -277,19 +279,27 @@ export default function App() {
       clearRun(ins, `Study "${r.file.name}" opened (saved ${String(r.file.savedAt || '').slice(0, 10)}).`, !!compute.run);
       setSummaryNote(r.notes && r.notes.summary ? r.notes.summary : null);
       setReportDetails(r.notes && r.notes.report ? r.notes.report : {});
-      // `before` is the run on screen as the study opens. It is cleared only once this render is done, so for one render
-      // it still shows as finished; when the study holds the same inputs, the check below would take it for the re-run and
-      // say "matches the saved study" with no run at all. Only a run made after opening counts (2026-12-15).
-      setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote, before: compute.run });
+      // `before` is the number of the run on screen (or in progress) as the study opens. That run is cleared only once
+      // this render is done, so for one render it still shows; when the study holds the same inputs, the check below
+      // would take it for the re-run and say "matches the saved study" with no run at all. Only a run made after opening
+      // counts (2026-12-15). The number, not the run: holding the run here kept it in memory until the next run, and
+      // for the session if the inputs were changed before it (Sonnet review N-1, 2026-12-18; known issue 78).
+      setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote, warnings: r.warnings.join(' '), before: compute.runId });
       setStudyMsg(`Opened "${r.file.name}" (saved ${String(r.file.savedAt || '').slice(0, 10)}). ${r.warnings.join(' ')} ${betaNote} No run yet: check the inputs, then press Run simulation; the results are then compared with the ones saved in the file.`.replace(/\s+/g, ' '));
     } catch (err) { setStudyMsg(`Could not open ${file.name}: ${err && err.message ? err.message : err}`); }
   };
+  // The first run after opening a study: of the study's inputs, it is compared with the saved result when it finishes;
+  // of inputs changed since opening, it is not compared, and the message says so at once (Sonnet review N-1).
   useEffect(() => {
-    if (!openedStudy || compute.status !== 'done' || !compute.run || compute.run === openedStudy.before || compute.run.inputHash !== openedStudy.hash) return;
-    const c = compareWithSaved(openedStudy.file, compute.run);
-    setStudyMsg(`Opened "${openedStudy.file.name}". ${c ? c.message : 'The file holds no saved result to compare with.'}${openedStudy.betaNote ? ` ${openedStudy.betaNote}` : ''}`);
-    setOpenedStudy(null);
-  }, [compute.status, compute.run, openedStudy]);
+    const note = studyRunNote(openedStudy, compute);
+    if (!note) return;
+    const o = openedStudy, tail = `${o.betaNote ? ` ${o.betaNote}` : ''}`;
+    if (note.kind === 'changed') setStudyMsg(`Opened "${o.file.name}". The inputs were changed after opening, so this run is not compared with the result saved in the file.${tail}`);
+    else if (note.kind === 'running') setStudyMsg(`Opened "${o.file.name}". ${o.warnings ? `${o.warnings} ` : ''}Running the study's inputs; the results are compared with the ones saved in the file when the run finishes.${tail}`.replace(/\s+/g, ' '));
+    else if (note.kind === 'compare') { const c = compareWithSaved(o.file, compute.run); setStudyMsg(`Opened "${o.file.name}". ${c ? c.message : 'The file holds no saved result to compare with.'}${tail}`); }
+    else setStudyMsg(`Opened "${o.file.name}". The run failed, so nothing was compared with the result saved in the file.${tail}`);
+    if (note.done) setOpenedStudy(null);
+  }, [compute.status, compute.run, compute.runId, openedStudy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setPdfMsg(''); }, [run]);
   const savePdf = () => {
     if (!canSave || !run) return;
@@ -377,10 +387,13 @@ export default function App() {
   const dominated = run ? run.options.filter((o) => o.dominatedBy).length : 0;
   const adequate = run ? run.options.filter((o) => !o.adequacy || o.adequacy.adequate).length : 0;
   const shown = useMemo(() => (run ? applyView(run.options, view).list.length : 0), [run, view]);
-  const skipToChart = (e) => { e.preventDefault(); setTab('tradeoffs'); setFocusChart(true); };
-  const skipToPlan = (e) => { e.preventDefault(); setTab('site'); setFocusPlan(true); };
-  const showSite = (id) => { setSiteOptionId(id); setTab('site'); setTimeout(() => document.getElementById('tab-site')?.focus(), 0); };
-  const showDispatch = (id) => { setDispatchOptionId(id); setTab('dispatch'); setTimeout(() => document.getElementById('tab-dispatch')?.focus(), 0); };
+  // "Skip to results" shows the Results tab at once (flushSync), so the focus is on the results before the next key press,
+  // as the link's own jump did before the tabs along the top (browser check B54).
+  const skipToResults = (e) => { e.preventDefault(); flushSync(() => setPage('results')); document.getElementById('results')?.focus(); };
+  const skipToChart = (e) => { e.preventDefault(); setPage('results'); setTab('tradeoffs'); setFocusChart(true); };
+  const skipToPlan = (e) => { e.preventDefault(); setPage('results'); setTab('site'); setFocusPlan(true); };
+  const showSite = (id) => { setSiteOptionId(id); setPage('results'); setTab('site'); setTimeout(() => document.getElementById('tab-site')?.focus(), 0); };
+  const showDispatch = (id) => { setDispatchOptionId(id); setPage('results'); setTab('dispatch'); setTimeout(() => document.getElementById('tab-dispatch')?.focus(), 0); };
   const fitCounts = useMemo(() => {
     const c = { Fits: 0, 'Fits with flags': 0, 'Does not fit': 0 };
     if (run) for (const o of run.options) if (o.siteFit) c[o.siteFit.status]++;
@@ -390,7 +403,8 @@ export default function App() {
   // scoring settings in run.inputs are the current ones, as the run is re-scored with them.
   const runSet = run ? run.inputs.settings || {} : inputs.settings;
   const penaltyOn = !!((run ? run.inputs : inputs).deliverability || {}).siteFitPenalty;
-  const TABS = [['options', 'Options'], ['tradeoffs', 'Trade-offs'], ['compare', compareIds.length ? `Compare (${compareIds.length})` : 'Compare'], ...(siteBeta ? [['site', 'Site']] : []), ['dispatch', 'Dispatch'], ['sensitivity', 'Sensitivity']];
+  // The results views. "Site plan" (was "Site" before work package 45, now the name of the site inputs' tab in the ribbon).
+  const TABS = [['overview', 'Overview'], ['options', 'Options'], ['tradeoffs', 'Trade-offs'], ['compare', compareIds.length ? `Compare (${compareIds.length})` : 'Compare'], ...(siteBeta ? [['site', 'Site plan']] : []), ['dispatch', 'Dispatch'], ['sensitivity', 'Sensitivity']];
 
   // Run progress, run summary and the run notes, all inside "Run details" (work package 37).
   const progressEl = <RunProgress compute={compute} open={progressOpen} onToggle={setProgressOpen} />;
@@ -422,7 +436,8 @@ export default function App() {
   // The old results stay, figure for figure, until "Run simulation"; the notice goes when the inputs match that run
   // again (OPEN-QUESTIONS 300). A failed run keeps the notice: the results shown are still the earlier run's.
   const { running, runningCurrent, outOfDate } = runState({ status: compute.status, hasRun: !!compute.run, shownKey: compute.tag, requestKey: runReq.key, inputsKey });
-  const runNow = () => requestRun(inputs);
+  // Work package 45: "Run simulation" also goes to Results, where the run's progress and then its results show.
+  const runNow = () => { requestRun(inputs); setPage('results'); };
   const lastRunWhen = compute.run && compute.ranAt ? new Date(compute.ranAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const staleText = running ? 'inputs changed since this run started.' : `inputs changed since the last run${lastRunWhen ? ` (${lastRunWhen})` : ''}.`;
   const nWarn = prog ? prog.warnings : 0;
@@ -459,8 +474,9 @@ export default function App() {
       : compute.status === 'done' && run ? <span className="run-pill pill-ok"><span aria-hidden="true">✓</span><span className="pill-text"><span className="pill-long">Results up to date</span><span className="pill-short">Up to date</span> · {run.options.length.toLocaleString('en-GB')} options · run {sig(compute.ms / 1000, 2)} s</span></span>
         : compute.status === 'idle' ? <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text"><span className="pill-long">No run yet: press Run simulation</span><span className="pill-short">No run yet</span></span></span>
           : <span className="run-pill pill-note"><span aria-hidden="true">i</span><span className="pill-text">Waiting for the required inputs</span></span>;
-  const openSummary = () => { setTab('options'); setSummaryShown(true); setTimeout(() => { const h = document.getElementById('summary-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.setAttribute('tabindex', '-1'); h.focus(); } }, 0); };
-  const openLeaderDetail = () => { if (!leader) return; setTab('options'); setOpenRequest({ id: leader.id, n: Date.now() }); };
+  const openSummary = () => { setPage('results'); setTab('options'); setSummaryShown(true); setTimeout(() => { const h = document.getElementById('summary-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.setAttribute('tabindex', '-1'); h.focus(); } }, 0); };
+  const openLeaderDetail = () => { if (!leader) return; setPage('results'); setTab('options'); setOpenRequest({ id: leader.id, n: Date.now() }); };
+  const openDetail = (id) => { setPage('results'); setTab('options'); setOpenRequest({ id, n: Date.now() }); };
   const openSensitivity = () => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); };
   const projectLine = [inputs.project.name, run ? COUNTRIES[run.country].name : null, inputs.load && inputs.load.itMW ? `${sig(Number(inputs.load.itMW), 3)} MW IT` : null].filter(Boolean).join(' · ');
 
@@ -468,7 +484,7 @@ export default function App() {
     <FlagNotesContext.Provider value={flagNotesCtx}>
     <ResolveContext.Provider value={resolveCtx}>
     <div className="app">
-      <a className="skip" href="#results">Skip to results</a>
+      <a className="skip" href="#results" onClick={skipToResults}>Skip to results</a>
       {run ? <a className="skip" href={`#tradeoffs-chart`} onClick={skipToChart}>Skip to trade-offs chart</a> : null}
       {run && siteBeta ? <a className="skip" href="#site-plan" onClick={skipToPlan}>Skip to site plan</a> : null}
       <header className="topbar">
@@ -477,7 +493,6 @@ export default function App() {
           <span className="sub">{projectLine || 'Data centre campus'}<span className="sub-tail"> · data centre campus energy options</span><span className="app-version" title={`Program version ${APP_VERSION_LABEL} (model engine ${ENGINE_VERSION})`}> · version {APP_VERSION_LABEL}</span></span>
         </div>
         <div className="topbar-actions">
-          <button type="button" ref={panelToggle} className="chip-btn panel-toggle" aria-expanded={panelOpen} aria-controls="inputs-panel" onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? 'Close inputs' : 'Inputs'}</button>
           {pill}
           <span className="tb-break" aria-hidden="true" />
           <button type="button" className="btn-primary" id="run-now" onClick={runNow} disabled={runningCurrent} title="Runs the model with the inputs as they are. Changing an input starts no run: the results say when they are out of date.">
@@ -500,17 +515,36 @@ export default function App() {
           onClose={() => setSettingsOpen(false)} />
       ) : null}
 
-      <div className="layout">
-        {panelOpen ? <div className="panel-backdrop" onClick={closePanel} aria-hidden="true" /> : null}
-        <aside id="inputs-panel" className={`panel ${panelOpen ? 'open' : ''}`} aria-label="Inputs">
-          <div className="panel-head">
-            <span className="panel-head-title">Inputs</span>
-            <button type="button" className="chip-btn" id="inputs-done" onClick={closePanel}>Done</button>
-          </div>
-          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} />
-        </aside>
+      <nav className="ribbon" aria-label="Sections">
+        <div className="ribbon-tabs" role="tablist" aria-label="Inputs and results">
+          {PAGES.map(([id, label]) => (
+            <button key={id} type="button" role="tab" id={`rib-${id}`} aria-selected={page === id} aria-controls={id === 'results' ? 'results' : `ip-${id}`} tabIndex={page === id ? 0 : -1}
+              className={`rib ${page === id ? 'on' : ''}${id === 'results' ? ' rib-results' : ''}`} onClick={() => setPage(id)}
+              onKeyDown={(e) => {
+                // ARIA tabs pattern (automatic activation): arrows wrap, Home and End go to the first and last tab.
+                const i = PAGES.findIndex((t) => t[0] === page);
+                let k = null;
+                if (e.key === 'ArrowRight') k = (i + 1) % PAGES.length;
+                else if (e.key === 'ArrowLeft') k = (i + PAGES.length - 1) % PAGES.length;
+                else if (e.key === 'Home') k = 0;
+                else if (e.key === 'End') k = PAGES.length - 1;
+                if (k == null) return;
+                e.preventDefault();
+                const n = PAGES[k][0];
+                setPage(n); setTimeout(() => document.getElementById(`rib-${n}`)?.focus(), 0);
+              }}>
+              {id === 'results' && run && outOfDate ? <span className="rib-mark" aria-hidden="true">▲ </span> : null}{label}{id === 'results' && run && outOfDate ? <span className="sr-only"> (out of date)</span> : null}
+            </button>
+          ))}
+        </div>
+      </nav>
 
-        <main id="results" className="main" tabIndex={-1}>
+      <div className="layout">
+        <div id="inputs-panel" className="inputs-pages" hidden={page === 'results'}>
+          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} coords={coords} placeName={placeName} onRun={runNow} running={runningCurrent} />
+        </div>
+
+        <main id="results" className="main" tabIndex={-1} role="tabpanel" aria-labelledby="rib-results" hidden={page !== 'results'}>
           {studyMsg ? <p className="study-msg" role="status" aria-live="polite">{studyMsg}</p> : null}
           <div className="status" role="status" aria-live="polite">
             {compute.notice ? <span className="flag-text">{compute.notice} </span> : null}
@@ -534,24 +568,6 @@ export default function App() {
             ) : null}
           </div>
 
-          <div className="first-row">
-            {run && leader ? (
-              <Verdict run={run} leader={leader} start={start} siteBeta={siteBeta} monteCarlo={latestMonteCarlo(run)} settingsNotes={rankingNotes} compact={narrow}
-                onFullSummary={openSummary} onDetail={openLeaderDetail} onSensitivity={openSensitivity} />
-            ) : <div className="card verdict-empty"><p className="note">The leading strategy appears here once the run is done.</p></div>}
-            {narrow ? (
-              <details className="card map-card">
-                <summary>Site map <span className="mc-sub">{coords}{placeName ? ` · ${placeName}` : ''}</span></summary>
-                {mapEl}
-              </details>
-            ) : (
-              <section className="card map-card" aria-labelledby="map-card-h">
-                <div className="mc-head"><h2 id="map-card-h">Site{placeName ? ` · ${placeName}` : ''}</h2><span className="mc-sub">{coords}</span></div>
-                {mapEl}
-              </section>
-            )}
-          </div>
-
           <details className="run-details" open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)}>
             <summary onClick={() => { autoOpen.current = false; }}><span className="section-title">Run details</span>{' '}<span className="rd-line">{detailsLine}</span></summary>
             <div className="rd-body">
@@ -560,7 +576,7 @@ export default function App() {
                 <dl className="run-facts">
                   <div><dt>Options</dt><dd>{shown.toLocaleString('en-GB')} shown / {run.options.length.toLocaleString('en-GB')} screened / {run.generation.totalCombinations.toLocaleString('en-GB')} combinations · {dominated.toLocaleString('en-GB')} dominated</dd></div>
                   <div><dt>Power adequacy</dt><dd><span aria-hidden="true">✓ </span>{adequate.toLocaleString('en-GB')} adequate · <span aria-hidden="true">✕ </span>{(run.options.length - adequate).toLocaleString('en-GB')} not adequate. Adequate options rank first; none is hidden.</dd></div>
-                  {siteBeta ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</dd></div> : null}
+                  {siteBeta ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} The POC and gas-main positions set the route lengths, which are shown and not costed.</dd></div> : null}
                   <div><dt>Model</dt><dd>{run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'} · synthetic profiles · {COUNTRIES[run.country].name}</dd></div>
                   <div><dt>Settings</dt><dd>Sample above cap: {runSet.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{runSet.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{runSet.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
                   <div><dt>Weights</dt><dd>Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</dd></div>
@@ -598,8 +614,15 @@ export default function App() {
                 {outOfDate && (tab === 'compare' || tab === 'sensitivity') ? (
                   <p className="stale-note stale-repeat"><span aria-hidden="true">▲ </span><strong>Results out of date:</strong> {tab === 'compare' ? 'this comparison is of the last run\'s options' : 'the test uses the last run\'s options and inputs'}; inputs changed since{lastRunWhen ? ` (last run ${lastRunWhen})` : ''}. Press Run simulation to update.</p>
                 ) : null}
+                {tab === 'options' && leader ? (
+                  <div className="first-row first-row-one">
+                    <Verdict run={run} leader={leader} start={start} siteBeta={siteBeta} monteCarlo={latestMonteCarlo(run)} settingsNotes={rankingNotes} compact={narrow}
+                      onFullSummary={openSummary} onDetail={openLeaderDetail} onSensitivity={openSensitivity} />
+                  </div>
+                ) : null}
                 {tab === 'options' ? <NearbyPlantsBox inputs={inputs} update={update} /> : null}
-                {tab === 'options' ? <RankedList run={run} view={view} setView={setView} tableMode={tableMode} onTableMode={setTableMode} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
+                {tab === 'overview' ? <Overview run={run} start={start} onDetail={openDetail} onCompare={toggleCompare} compareIds={compareIds} onShowTab={(t) => { setTab(t); setTimeout(() => document.getElementById(`tab-${t}`)?.focus(), 0); }} />
+                  : tab === 'options' ? <RankedList run={run} view={view} setView={setView} tableMode={tableMode} onTableMode={setTableMode} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
                   summary={<SummaryPanel run={run} sensitivity={latestSensitivity(run) ? latestSensitivity(run).result : null} breakevens={latestBreakevens(run)} monteCarlo={latestMonteCarlo(run)} siteBeta={siteBeta} note={summaryNote} onSaveNote={setSummaryNote} onDiscardNote={() => setSummaryNote(null)}
                     onShowSensitivity={() => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); }} open={summaryShown} onToggle={setSummaryShown} />} />
                   : tab === 'tradeoffs' ? <ParetoView run={run} view={view} setView={setView} start={start} focusChart={focusChart} onChartFocused={() => setFocusChart(false)} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} />

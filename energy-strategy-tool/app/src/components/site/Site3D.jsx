@@ -150,7 +150,9 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       if (ro) ro.disconnect(); else window.removeEventListener('resize', resize);
       host.removeEventListener('wheel', wheel); if (v.pending) cancelAnimationFrame(v.pending); if (v.anim) cancelAnimationFrame(v.anim);
       meshes.forEach((m) => m.dispose && m.dispose()); Object.values(geos).forEach((g) => g.dispose()); Object.values(mats).forEach((m) => m.dispose()); extra.forEach((x) => x.dispose());
-      renderer.dispose(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement); V.current = null;
+      // Give the WebGL context back at once, as the building view does (Sonnet review N-9, 2026-12-18): a browser keeps
+      // only about 16 contexts, dropping the oldest with a warning.
+      renderer.dispose(); renderer.forceContextLoss(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement); V.current = null;
     };
   }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
 

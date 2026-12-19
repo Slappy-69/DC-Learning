@@ -35,7 +35,7 @@ export default function PlantsField({ inputs, norm, update }) {
         hint={`Every gas plant of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km of the site enters the analysis: its power leased or bought, as bridging or firm plant, and its grid connection taken over when it closes. Values come from the list and labelled defaults; check them with the plant's owner. ${PLANT_SOURCE.credit}: ${PLANT_SOURCE.url}.`} />
       <p className="note">Changing, leaving out or splitting a plant resets choices C2, C4 and C21 to their defaults, so every plant's values are offered again.</p>
       {P.auto !== false && ticked && list.length === 0 ? (
-        <p className="note">{all.length ? `${all.length} gas plant${all.length === 1 ? '' : 's'} of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km. None is in the analysis: pick one from "Nearby plants" on the results to add it with every use, and its inputs appear here (OPEN-QUESTIONS 156, 179, 193).` : `No gas plant of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km of the pin in the bundled list.`}</p>
+        <p className="note">{all.length ? `${all.length} gas plant${all.length === 1 ? '' : 's'} of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km. None is in the analysis: pick one from "Nearby plants" on the results to add it with every use, and its inputs appear here.` : `No gas plant of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km of the pin in the bundled list.`}</p>
       ) : P.auto !== false ? (
         list.length === 0 ? <p className="note">No gas plant of {PLANT_DEFAULTS.minMW} MW or more within {PLANT_DEFAULTS.radiusKm} km of the pin in the bundled list ({PLANT_SOURCE.count} plants, {PLANT_SOURCE.builtAt}).</p> : <>
           <div className="table-wrap">
@@ -119,7 +119,7 @@ function PlantUses({ p, val, edit }) {
   return (
     <fieldset className="subgroup">
       <legend>Other uses of this plant <span className="legend-note">(blank = not used)</span></legend>
-      <p className="note">B · Supply contract: generated as its own option once its price is entered (OPEN-QUESTIONS 192). C · The plant keeps selling the capacity the campus does not use; the campus keeps the share entered (blank = 0 %). D · Standby and flexibility income. A private wire carries the plant's power outside the grid connection, so no grid charges apply to it.</p>
+      <p className="note">B · Supply contract: generated as its own option once its price is entered. C · The plant keeps selling the capacity the campus does not use; the campus keeps the share entered (blank = 0 %). D · Standby and flexibility income. A private wire carries the plant's power outside the grid connection, so no grid charges apply to it.</p>
       <div className="row2">
         <SelectField label="Contract price set by" value={method} onCommit={(v) => edit(p.id, 'contractMethod', v === 'fixed' ? null : v)} options={[['fixed', 'Fixed price'], ['costPlus', "The plant's cost plus a margin"], ['market', 'Wholesale price ± an adder']]} />
         {method === 'fixed' ? <NumberField label="Contract price" unit="€/MWh" value={val(p.id, 'contractPrice')} placeholder="Not entered" onCommit={(v) => edit(p.id, 'contractPrice', v)} nullable min={0} />
@@ -144,7 +144,7 @@ function PlantUses({ p, val, edit }) {
         <NumberField label="Standby income" unit="€/MW/yr" value={val(p.id, 'standbyPerMWYear')} placeholder="0" onCommit={(v) => edit(p.id, 'standbyPerMWYear', v)} nullable min={0} />
       </div>
       <NumberField label="Income when called" unit="€/MWh" value={val(p.id, 'standbyPerMWh')} placeholder="0" onCommit={(v) => edit(p.id, 'standbyPerMWh', v)} nullable min={0}
-        hint="Recorded; not modelled, since the hours the plant is called are not known (OPEN-QUESTIONS 239)." />
+        hint="Recorded; not modelled, since the hours the plant is called are not known." />
     </fieldset>
   );
 }

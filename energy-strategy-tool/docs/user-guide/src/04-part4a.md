@@ -25,7 +25,7 @@ A run is a fixed sequence of stages. Each per-option stage is a pass over the wh
 11. **Flags** (chapter 42).
 12. **Deliverability** (chapter 43).
 13. **Scoring and ranking** (chapter 44).
-14. **Sizing search** (chapter 34, step 6; since 12 December 2026, work package 44, not merged): the best technology mixes of the ranked menu sized again, the sizes that rank higher added, and the whole list scored again. In a run on worker threads it runs on the main thread after the merge, in short slices.
+14. **Sizing search** (chapter 34, step 6; since 12 December 2026, work package 44): the best technology mixes of the ranked menu sized again, the sizes that rank higher added, and the whole list scored again. In a run on worker threads it runs on the main thread after the merge, in short slices.
 
 ## Background threads
 
@@ -262,7 +262,7 @@ If the total exceeds the cap (2,000) and sampling is on, the engine keeps every 
 
 Combinations not drawn are not sized, simulated, scored or shown. The run summary and header say so, and "Screen all" switches sampling off.
 
-## Step 6. The sizing search (built 12 December 2026, work package 44, not merged)
+## Step 6. The sizing search (built 12 December 2026, work package 44)
 
 The owner chose a sizing search on 8 December 2026 (OPEN-QUESTIONS 2, decisions A to E). As built, it sits beside the menu: steps 1 to 5 still make, screen and rank the menu, and then the search sizes the best technology mixes again.
 

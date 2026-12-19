@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { referenceT1 } from '../src/engine/defaults.js';
-import { computeKeyOf, runState } from '../src/runState.js';
+import { computeKeyOf, runState, computeOnRequest, IDLE_COMPUTE } from '../src/runState.js';
 import { buildReport } from '../src/report/report.js';
 import { pdfPageTexts } from '../src/report/pdf.js';
 
@@ -53,17 +53,31 @@ export async function runRequestTests(test, ctxRuns) {
     // Since 2026-12-15 the app opens without a run (the owner: "I want to be able to press a button"): request 0, which
     // the compute hook leaves idle; the first run is "Run simulation".
     assert.match(app, /useState\(\(\) => \(\{ n: 0, inputs: first, key: null \}\)\)/, 'a run is requested on opening');
+    // The compute hook's behaviour on a request (Sonnet review N-6, 2026-12-18: this read the hook's source text): the
+    // hook sets its state with computeOnRequest, checked here by calling it. Request 0 (opening; "Load T1 example",
+    // "Reset to defaults" and opening a study) is idle with no results, whatever was there; any other request starts a
+    // run with the last run's results let go (known issue 78) and keeps the last finished run's tag and start time for
+    // the out-of-date notice; requests 1, 0, 1 start, clear and start again.
     const computeHook = readFileSync(new URL('../src/useCompute.js', import.meta.url), 'utf8');
-    assert.match(computeHook, /if \(!computeKey\) \{/, 'the compute hook does not stay idle before the first request');
-    assert.match(computeHook, /status: 'running', run: null,/, 'the last run\'s results are not let go when a new run starts (known issue 78)');
+    const shown = { ...IDLE_COMPUTE, status: 'done', run: { options: [1] }, tag: 'A', ranAt: '2026-12-15T09:00:00Z', runId: 3, mode: '1 worker' };
+    assert.deepEqual(computeOnRequest(IDLE_COMPUTE, 0), IDLE_COMPUTE, 'the hook does not stay idle before the first request');
+    assert.deepEqual(computeOnRequest(shown, 0), IDLE_COMPUTE, 'a cleared request leaves results on screen');
+    const started = computeOnRequest(shown, 1, { runId: 4, runMeta: { inputHash: 'h' }, progress: { stages: [] } });
+    assert.ok(started.status === 'running' && started.run === null && started.error === null, 'the last run\'s results are not let go when a new run starts (known issue 78)');
+    assert.ok(started.tag === 'A' && started.ranAt === shown.ranAt && started.runId === 4 && started.runMeta.inputHash === 'h', 'the started run lost the last run\'s tag or its own number');
+    const seq = [1, 0, 1].reduce((acc, k, i) => [...acc, computeOnRequest(acc[acc.length - 1], k, { runId: i + 10 })], [shown]).slice(1).map((x) => x.status);
+    assert.deepEqual(seq, ['running', 'idle', 'running'], 'requests 1, 0, 1');
+    // The wiring, still read from the source (the hook needs a page to run; browser checks B2 and B37 drive it).
+    assert.match(computeHook, /if \(!computeKey\) \{[^}]*setState\(computeOnRequest\(null, 0\)\)/, 'the hook does not go idle on request 0 with computeOnRequest');
+    assert.match(computeHook, /setState\(\(s\) => computeOnRequest\(s, computeKey, \{ runId: id, runMeta, progress: tracker\.snapshot\(\) \}\)\)/, 'the hook does not start a run with computeOnRequest');
     const calls = [...app.matchAll(/requestRun\(([^)]*)\)/g)].map((m) => m[1]).sort();
     // Since 2026-12-15 only "Run simulation" (and the weather station's quiet update of up-to-date results) runs.
     assert.deepEqual(calls, ['inputs', 'next'], `requestRun called with ${calls.join(', ')}`);
     assert.match(app, /onLoadT1=\{\(\) => \{ const t = referenceT1\(\);[^}]*clearRun\(t, /, '"Load T1 example" does not clear the results and wait for a run');
     assert.match(app, /onReset=\{\(\) => \{ const d = buildDefaultInputs\(\);[^}]*clearRun\(d, /, '"Reset to defaults" does not clear the results and wait for a run');
     assert.match(app, /setInputs\(ins\);\s*\/\/[^\n]*\n\s*clearRun\(ins, /, 'opening a study does not clear the results and wait for a run');
-    assert.match(computeHook, /if \(!computeKey\) \{[^}]*setState\(IDLE\)/, 'a cleared request does not take the hook back to idle');
-    assert.match(app, /const runNow = \(\) => requestRun\(inputs\);/, '"Run simulation" does not run the inputs as they are');
+    // Work package 45: "Run simulation" also goes to the Results tab of the ribbon.
+    assert.match(app, /const runNow = \(\) => \{ requestRun\(inputs\); setPage\('results'\); \};/, '"Run simulation" does not run the inputs as they are');
     assert.match(app, /if \(runReqRef\.current\.key === computeKeyOf\(inputs\)\) requestRun\(next\);/, 'the weather station re-runs after an engineer\'s change');
     assert.match(app, /const update = useCallback\(\(path, val\) => setInputs\(\(cur\) => setIn\(cur, path, val\)\), \[\]\);/, 'the input setter changed');
     assert.equal((app.match(/id="run-now"[^>]*onClick=\{runNow\}/g) || []).length, 1, 'the header button does not call runNow');
