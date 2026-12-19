@@ -554,7 +554,6 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   await selectView(page, 'tradeoffs');
   await page.waitForSelector('.pick-line');
   const before = await page.locator('.pick-line strong').first().innerText();
-  const leaderBefore = await page.locator('.verdict').getAttribute('data-leader');
   const timeClick = (label) => page.evaluate(async (lbl) => {
     const btn = [...document.querySelectorAll('.preset-row button')].find((b) => b.textContent.trim() === lbl);
     const pl = document.querySelector('.pick-line strong');
@@ -578,7 +577,11 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   }
   const samples = [first];
   const after = await page.locator('.pick-line strong').first().innerText();
+  // Work package 45: the verdict is on the Options view; read its leader there, then come back to the chart.
+  await selectView(page, 'options');
   const leaderAfter = await page.locator('.verdict').getAttribute('data-leader');
+  await selectView(page, 'tradeoffs');
+  await page.waitForSelector('.pick-line');
   const status = await page.locator('.status').innerText();
   ok(preset && after !== before, 'no weight preset changed the pick');
   ok(leaderAfter === after.replace(/^#\d+ /, '').trim(), `verdict leader "${leaderAfter}" is not the pick "${after}"`);
@@ -780,10 +783,11 @@ await check('B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty"
   ok(/^Uncertainty: #1 leads in \d+ % of 100 samples; (it is also the robust pick|#\d+ is the robust pick)$/.test(mcH), `title "${mcH}"`);
   ok(await page.locator('.mc-table .mc-tag', { hasText: 'leader' }).count() === 1 && await page.locator('.mc-table .mc-tag', { hasText: 'robust pick' }).count() === 1, 'leader or robust pick not marked once');
   ok(await page.locator('.mc-table .mc-p50').count() === 20, 'a row has no P50 dot');
+  const ax = await runAxe(page, 'Sensitivity tab with the Monte Carlo table');
+  // Work package 45: the verdict is on the Options view.
+  await selectView(page, 'options');
   const hs = await page.locator('.verdict').innerText();
   ok(/Leads in \d+ % of 100 Monte Carlo samples \(top 20\)/.test(hs), `verdict: ${hs.replace(/\s+/g, ' ').slice(0, 160)}`);
-  const ax = await runAxe(page, 'Sensitivity tab with the Monte Carlo table');
-  await selectView(page, 'options');
   const conf = await page.locator('.sum-text p[data-part=confidence]').innerText();
   ok(/In 100 Monte Carlo samples \(top 20 options\) it leads in \d+ %/.test(conf), `summary part 4: ${conf.slice(0, 200)}`);
   const maxGap = Math.max(...gaps);
@@ -799,7 +803,8 @@ await check('B34. Knowledge levels and the economics section (work package 2, AC
   await selectView(page, 'options');
   const it = page.getByLabel(/^IT load at full build/);
   ok(/Not known/.test(await it.getAttribute('placeholder')), 'IT load placeholder');
-  ok(await page.getByText('5 · Economics').count() >= 1, 'no Economics section');
+  // Work package 45: the sections are tabs along the top; Economics is a tab of its own.
+  ok((await page.locator('#ip-economics .ip-title').innerText()).trim() === 'Economics' && await page.locator('#rib-economics').count() === 1, 'no Economics section');
   ok(await page.getByLabel(/^Further periods shown/).count() === 1, 'no further-periods field');
   const cards = await page.locator('.top5-assumed').allInnerTexts();
   ok(cards.length === 5 && cards.every((t) => /^Assumed defaults \(\d+\)/.test(t)), `cards: ${JSON.stringify(cards).slice(0, 200)}`);
@@ -1478,7 +1483,8 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
     await page.waitForFunction(() => { const st = document.querySelector('.status'); const t = st ? st.textContent : ''; return /Run failed/.test(t) || (/Last run/.test(t) && !/Screening options/.test(t)); }, null, { timeout: 180000, polling: 250 });
     const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
     ok(!/Run failed/.test(status), `run failed: ${status}`);
-    ok(await page.locator('[role=tab]').count() === 6, 'results tabs missing (six, with the Site tab shown by default, out of Beta)');
+    // Work package 45: the results views are a tab list of their own under the tabs along the top: seven, with Overview.
+    ok(await page.locator('[role=tablist][aria-label="Results views"] [role=tab]').count() === 7, 'results views missing (seven since work package 45 added Overview; the Site plan view is shown by default)');
     ok(await page.locator('#save-pdf').count() === 0, 'the hosted page offers a PDF download');
     // Work package 37: the run progress sits inside the "Run details" fold, closed after a run.
     await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress']) { const d = document.querySelector(q); if (d) d.open = true; } });
@@ -1539,8 +1545,8 @@ await check('B29. Loading message and startup errors: with scripts off the singl
   const { ctx, page } = await openPage();
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'late test error' })); });
   await page.waitForTimeout(200);
-  const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tab]').length }));
-  ok(!late.box && !late.boot && late.tabs === 6, `after the app runs (six tabs: the Site tab is shown by default, out of Beta): ${JSON.stringify(late)}`);
+  const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tablist][aria-label="Results views"] [role=tab]').length }));
+  ok(!late.box && !late.boot && late.tabs === 7, `after the app runs (seven results views since work package 45 added Overview; the Site plan view is shown by default): ${JSON.stringify(late)}`);
   await ctx.close();
   out.push('running app: a later error event leaves the page as it is (no startup box, loading message gone)');
   return out.join('; ') + '.';
@@ -1549,7 +1555,8 @@ await check('B29. Loading message and startup errors: with scripts off the singl
 // Site tab as a Beta feature (walkthrough, 2026-10-21; BRIEF §12.12, AC 27).
 await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default with no Beta label; the ranking (top 20 rows, scores, leader) is identical with it on or off and nothing re-runs; with it off the verdict, Run details and the options table show no site fit', async () => {
   const { ctx, page, errors } = await openPage();
-  const tabNames = () => page.$$eval('[role=tab]', (ts) => ts.map((t) => t.textContent.trim()));
+  // The results views only (work package 45: the tabs along the top have a "Site" tab for the site inputs).
+  const tabNames = () => page.$$eval('[role=tablist][aria-label="Results views"] [role=tab]', (ts) => ts.map((t) => t.textContent.trim()));
   const rows = () => page.$$eval('.rank-table tbody tr:not(.detail-row)', (trs) => trs.slice(0, 20).map((tr) => [...tr.querySelectorAll('td')].slice(0, 3).map((td) => td.textContent.trim()).join('|')));
   const leader = () => page.locator('.verdict').getAttribute('data-leader');
   const headers = () => page.$$eval('.rank-table thead th', (ths) => ths.map((t) => t.textContent.trim()));
@@ -1561,7 +1568,7 @@ await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default wit
     await page.getByRole('button', { name: 'Close settings' }).click();
   };
   const on1 = await snap();
-  ok(on1.tabs.some((t) => /^Site$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
+  ok(on1.tabs.some((t) => /^Site plan$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
   ok(!on1.tabs.some((t) => /Beta/.test(t)), `the Site tab is labelled Beta: ${on1.tabs.join(', ')}`);
   ok(/Site fit/i.test(on1.strip), 'the verdict or Run details show no site fit with the tab on');
   const status = await page.locator('.status').innerText();
@@ -1576,7 +1583,7 @@ await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default wit
   await toggleSite(true);
   await page.waitForSelector('#tab-site');
   const on2 = await snap();
-  ok(on2.tabs.some((t) => /^Site$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
+  ok(on2.tabs.some((t) => /^Site plan$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
   ok(JSON.stringify(on2.rows) === JSON.stringify(on1.rows) && on2.leader === on1.leader, 'the ranking changed after turning the Site tab back on');
   ok(errors.length === 0, errors.join('; '));
   await ctx.close();
@@ -1602,11 +1609,13 @@ await check('B42. Hourly weather (owner 2026-10-30): "Upload EPW file…" in sec
   ok(/Measured: uploaded EPW file "b42-test\.epw".*km from the pin; sized to n = 20: 36 °C dry bulb and 20 °C wet bulb; check at n = 50: 37 °C/.test(txt), txt.slice(0, 300));
   // Work package 42: the upload makes the results out of date and starts no run; "Run simulation" runs it.
   await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
+  await showPage(page, 'results'); // work package 45: the results are on their own tab
   ok(await shot() === before, 'the results changed before the run');
   await runNow(page);
   // The hotter year moves the results shown in the header (the option flags are checked in Node test 48b).
   const after = await shot();
   ok(after !== before, `the results did not change: ${after.slice(0, 200)}`);
+  await showPage(page, 'project');
   await page.getByRole('button', { name: 'Use the synthetic profile' }).click();
   await page.waitForFunction(() => /Synthetic country profile/.test(document.querySelector('.weather-field').textContent), null, { timeout: 10000 });
   ok(!outside.length, `outside requests: ${outside.slice(0, 3).join(', ')}`);
