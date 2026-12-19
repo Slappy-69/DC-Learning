@@ -1759,10 +1759,11 @@ export function referenceT1(opts = {}) {
 // the T1 example's 20 of 100; grid full 750 MW at month 36 (T1: 120 at month 30); one building per phase, every six months
 // from month 18 (last at month 72); 170 ha of site (about 7.4 MW per hectare, inside the 3.4 to 11.6 the Site tab checks
 // against); gas available and the hybrid PPA at 100 %, as in the T1 example. Everything else keeps its default.
+export const LAUNCH_STUDY_NAME = 'Launch example: 10 × 125 MW, UK';
 export function launchStudy(opts = {}) {
   const inputs = buildDefaultInputs(opts);
   const s = inputs.project.analysisStart;
-  inputs.project.name = 'Launch example: 10 × 125 MW, UK';
+  inputs.project.name = LAUNCH_STUDY_NAME;
   inputs.project.lat = REQUIRED_EXAMPLE['project.lat'];
   inputs.project.lon = REQUIRED_EXAMPLE['project.lon'];
   inputs.site.areaHa = 170;
@@ -1777,6 +1778,30 @@ export function launchStudy(opts = {}) {
   inputs.utilities.ppaCoverage = 100;
   return inputs;
 }
+
+// The launch study's gap values (OPEN-QUESTIONS 306): the values Claude chose where the owner gave none. They differ
+// from the registry defaults, so without this the inputs showed them as if the engineer had entered them (Sonnet review
+// N-11 (d), 2026-12-18; CLAUDE.md: every value the engineer did not enter is flagged, with its source). While the study
+// is still the launch example (its name unchanged) and a value is still as launchStudy set it, the inputs panel tags
+// it "example value" with this source. Display only: no option, flag, figure or PDF page reads it.
+const LAUNCH_GAPS = {
+  'site.areaHa': '170 ha of site (about 7.4 MW of IT a hectare)',
+  'grid.nowMW': '100 MW of grid now',
+  'grid.fullDate': 'the full grid connection at month 36 of the analysis',
+  'load.phases': 'the phase dates: one building a phase, every six months from month 18 (the ten buildings of 125 MW are the owner\'s)',
+  'utilities.gasAvailable': 'gas available, as in the T1 example',
+  'utilities.ppaInclude': 'an offsite PPA included, as in the T1 example (its type, hybrid, and its coverage, 100 %, are the defaults, with their own rings)',
+};
+const launchRefs = new Map(); // the launch study by analysis start (its dates count from it)
+export function launchGapSource(inputs, path) {
+  if (!inputs || !inputs.project || inputs.project.name !== LAUNCH_STUDY_NAME || !LAUNCH_GAPS[path]) return null;
+  const s = inputs.project.analysisStart;
+  let ref = launchRefs.get(s);
+  if (!ref) { ref = launchStudy({ analysisStart: s }); launchRefs.set(s, ref); }
+  if (JSON.stringify(getPath(inputs, path)) !== JSON.stringify(getPath(ref, path))) return null;
+  return `Example value, not entered: ${LAUNCH_GAPS[path]}. Claude chose it to fill a gap in the owner's launch study (OPEN-QUESTIONS 306, for the owner to confirm); replace it with the site's value.`;
+}
+export const LAUNCH_GAP_PATHS = Object.freeze(Object.keys(LAUNCH_GAPS));
 
 export function referenceT3(opts = {}) {
   const inputs = referenceT1(opts);

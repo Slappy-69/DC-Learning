@@ -108,7 +108,7 @@ This chapter takes you from opening the program to reading a result. It follows 
 
 ## Step 1. Open the program
 
-The program opens with the **T1 example** loaded and starts a run straight away. While it runs, the **Run progress** panel shows the 13 stages filling up. After 15 to 20 seconds the results appear.
+The program opens with the **launch study** (ten buildings of 125 MW IT in the UK) filled in, and no run: the results area says "No run yet". Press **Run simulation** (Step 3) when the inputs are as you want them. While it runs, the **Run progress** panel shows the 13 stages filling up. The launch study takes about a minute; the **T1 example** (in Settings, **Load T1 example**) takes 15 to 40 seconds.
 
 ![Current version: the run progress panel after a complete run. Each of the 13 stages shows 100 %, with cache counts and warnings; below is the event log, which can be downloaded as JSON or CSV.](img/s08-run-progress.png)
 
@@ -127,14 +127,14 @@ Every field you leave alone keeps its default. Every default that is not yet ver
 
 Change as many inputs as you need, then press **Run simulation** in the top bar. **Changing an input does not start a run.** Until you run again, the results on screen stay exactly as the last run left them, and they say so: the status pill reads "▲ Results out of date" and a notice under the status line says "Results out of date: inputs changed since the last run", with its own **Run simulation** button. If you change an input back to its value at the last run, the notice goes.
 
-Since 15 December 2026 the program opens without a run: the launch study's inputs are filled in and the results area says "No results yet" until you press **Run simulation** (OPEN-QUESTIONS 311). **Load T1 example**, **Reset to defaults** (in Settings) and opening a study file also wait: each puts its inputs in place, clears the earlier results and asks you to press **Run simulation** (there is a button in the message too); after a study's run, the results are compared with the ones saved in the file. Only **Run simulation** starts a run. When a run starts, the last run's results are let go, so the results area shows the run's progress until the new results arrive. If you change an input during a run, "Run simulation" stays available: pressing it stops that run and starts one with the inputs as they are.
+Since 15 December 2026 the program opens without a run: the launch study's inputs are filled in and the results area says "No run yet" until you press **Run simulation** (OPEN-QUESTIONS 311). **Load T1 example**, **Reset to defaults** (in Settings) and opening a study file also wait: each puts its inputs in place, clears the earlier results and asks you to press **Run simulation** (there is a button in the message too); after a study's run, the results are compared with the ones saved in the file. Only **Run simulation** starts a run. When a run starts, the last run's results are let go, so the results area shows the run's progress until the new results arrive. If you change an input during a run, "Run simulation" stays available: pressing it stops that run and starts one with the inputs as they are.
 
 Some changes need no run at all. Changing the **weights**, the cost or carbon metric used for scoring, "rank requirement-compliant options first", your comments on flags or the display currency re-scores or re-draws the options already run, in a fraction of a second.
 
 The PDF report, the Compare tab and the Sensitivity tab work on the results on screen even when they are out of date, and each repeats the notice: the PDF says "Results out of date" on its first page and at the start of every page's footer.
 
 ::: {.callout .built}
-**Built 9 December 2026** (work package 42; owner's decisions of 8 and 9 December 2026, OPEN-QUESTIONS 290 and 300; on the branch `feature/packages-36-42`, not merged). Until then a run started by itself about a third of a second after each change, and the Run button (built 7 December 2026) only started one at once.
+**Built 9 December 2026** (work package 42; owner's decisions of 8 and 9 December 2026, OPEN-QUESTIONS 290 and 300; merged into `main` on 12 December 2026). Until then a run started by itself about a third of a second after each change, and the Run button (built 7 December 2026) only started one at once.
 :::
 
 ## Step 4. Read the verdict
@@ -228,9 +228,9 @@ From top to bottom:
 1. **Status line**: "Screening options…" with the current stage while running; then "Last run 14 s on 3 workers", for example. Warnings appear here too (for example "Web Workers unavailable: running on the main thread instead").
 2. **Verdict** and **site map**, side by side (one above the other below 900 px wide): the leading strategy at a glance, and the site on the map (Step 4).
 3. **Run details**, one closed line. Inside: the run notes; the run's facts; the **run progress**, with the 13 stages and the event log; and the **run summary**: how the options were generated, the compatibility rules, the values not generated, the dispatch settings and the run-level flags (chapter 21).
-4. **Results tabs**: Options, Trade-offs, Compare, Site (Beta, only when it is turned on), Dispatch and Sensitivity.
+4. **Results tabs**: Options, Trade-offs, Compare, Site (shown by default since 14 December 2026; it can be turned off in Settings), Dispatch and Sensitivity. The tabs appear once a run has finished.
 
-*Agreed:* the results open on the top-five cards; Compare (up to three options side by side) is added; the Site tab is hidden unless turned on as a Beta feature in the general settings; the tornado measures LCOE by default.
+*Agreed:* the results open on the top-five cards; Compare (up to three options side by side) is added; the Site tab was hidden unless turned on in the general settings (shown by default since 14 December 2026); the tornado measures LCOE by default.
 
 ## Keyboard and accessibility
 

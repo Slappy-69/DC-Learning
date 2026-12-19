@@ -71,7 +71,7 @@ function UtilitiesList({ inputs }) {
     <div className="nearby-utilities">
       <h4>Utilities near the site</h4>
       <ol className="plain small">{u.map((x) => <li key={x.id}>{utilityLine(x)}</li>)}</ol>
-      <p className="note">Warnings only: no mapped distance changes a cost; the grid cable and gas pipe stay as entered (OPEN-QUESTIONS 223).</p>
+      <p className="note">Warnings only: no mapped distance changes a cost. The grid cable and gas pipe lengths come from the POC and gas-main positions in the site inputs, and are shown and not costed (OPEN-QUESTIONS 223 and 314).</p>
     </div>
   );
 }

@@ -27,6 +27,8 @@ import {
   createProgressTracker, mergeLogs, nowAbs, lightenRun, lightTransferable, partOwners, detailAsks, applyDetail, DETAIL_KEEP,
   searchMergedSteps, appendLogEvents,
 } from './engine/index.js';
+import { IDLE_COMPUTE, computeOnRequest } from './runState.js';
+import { releaseRunCaches } from './runCaches.js';
 
 function poolSize() {
   const hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
@@ -50,7 +52,7 @@ const UI_THROTTLE_MS = 150;
 const WORKER_SILENCE_MS = 30000; // watchdog: no message from a working worker for this long = failed (run setting)
 const WATCHDOG_EVERY_MS = 2000;
 
-const IDLE = { status: 'idle', run: null, error: null, mode: null, ms: 0, progress: null, runMeta: null, notice: null, tag: null, ranAt: null };
+const IDLE = IDLE_COMPUTE;
 
 export function useCompute(inputs, computeKey, tag = null) {
   const [state, setState] = useState(IDLE);
@@ -66,7 +68,8 @@ export function useCompute(inputs, computeKey, tag = null) {
       workersRef.current.forEach((w) => w.terminate());
       workersRef.current = [];
       liveRef.current = null;
-      setState(IDLE);
+      releaseRunCaches(); // the caches that still held parts of the cleared run (known issue 78)
+      setState(computeOnRequest(null, 0));
       return undefined;
     }
     const id = ++reqRef.current;
@@ -104,8 +107,11 @@ export function useCompute(inputs, computeKey, tag = null) {
     // The last run's results are let go the moment a new run starts (the owner, 2026-12-15: "let's just do forget the
     // results after you start a new simulation"; known issue 78): otherwise the page held the old run and the new one
     // together, and a third run of the launch study in one page could run out of memory. The screen shows the run's
-    // progress, as when the app opens, until the new results arrive.
-    setState((s) => ({ ...s, status: 'running', run: null, error: null, notice: null, progress: tracker.snapshot(), runMeta }));
+    // progress, as when the app opens, until the new results arrive. The caches that still held parts of the last run
+    // (its context and rebuilt options, the Site tab's layouts, the tornado, breakevens and Monte Carlo) are let go
+    // too (Sonnet review N-2, 2026-12-18). runId tells this run from the last one (App.jsx, opening a study).
+    releaseRunCaches();
+    setState((s) => computeOnRequest(s, computeKey, { runId: id, runMeta, progress: tracker.snapshot() }));
 
     // Main-thread fallback: same pipeline, run in time slices.
     const runOnMainThread = (mode, notice = null) => {
@@ -129,7 +135,7 @@ export function useCompute(inputs, computeKey, tag = null) {
           // Work package 23: full detail for the best 2,000 options only (memory with every combination screened).
           const run = lightTransferable(r.value);
           if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt });
+          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt, runId: id });
         } catch (err) {
           setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err), progress: tracker.snapshot() }));
         }
@@ -221,7 +227,7 @@ export function useCompute(inputs, computeKey, tag = null) {
                   workersRef.current = [];
                   lightenRun(run); // work package 23: full detail for the best 2,000 options only
                   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-                  setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt });
+                  setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt, runId: id });
                 };
                 // The workers sent light records (more options than keep their detail): ask each for the full detail of
                 // its options among the best DETAIL_KEEP, then finish. A worker that does not answer in time leaves
