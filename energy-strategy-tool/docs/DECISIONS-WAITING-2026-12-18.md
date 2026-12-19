@@ -4,6 +4,8 @@ Written by a records session on `docs/records-2026-12-18`. Records only: nothing
 
 **How to read it.** One entry for each decision. Each has the question in one sentence, the options, Claude's suggested answer with a one-line reason, and whether it is hard to reverse. Entries 1 to 12 block the merge of `feature/site-3d-model`, or are the merge itself. Entries 13 onwards do not block a merge.
 
+**The owner's answer to the whole list (2026-12-19, 14:05 local): "Follow your recommendation in all 37".** So every entry takes its **Suggest** line, including the merges (entries 8, 11, 12, 32) and the branch tidy-up (31, 37). Entries 1 to 3, 5 and 6 were answered one by one first, the same way. Two points need a word: entry 4, where he asked for something else first (row 350), now takes (a); and entries 24 and 36 suggest different things for the number of buildings (entry 24: up to 30 and hand edits wiped; entry 36: confirm the build's up to 20 and hand edits kept), so that one is asked.
+
 **Added 2026-12-19:** section D, the three branches finished overnight (Advanced site planning, the review fixes, package 45), their readings and the order to merge them.
 
 **Where things stand (2026-12-18, GitHub checked about 22:40 UTC).** `main` is at 2ad3f3a; its checks passed and the Windows program is built from it. `feature/site-3d-model` is at dab2ee4 and is not merged. Its last checks were cancelled by the owner on 2026-12-16.
@@ -38,18 +40,21 @@ Written by a records session on `docs/records-2026-12-18`. Records only: nothing
 - **Options:** (a) keep ten of 125 MW. (b) Open with about 23 buildings of about 54 MW, as at Nierstein; this needs the number-of-buildings input (row 316) first. (c) Keep one phase per 125 MW and split each phase into two or three buildings.
 - **Suggest:** (a) for now. Reason: (b) is the better answer and comes with row 316; row 323 already made the buildings shorter.
 - **Hard to reverse:** No.
+- **Owner, 2026-12-19 (asked this):** no choice made; he asked instead: "Make the site tab support infrastructure adapt to what the best option rank is and automatically create it during the run" (being built on `feature/site-follows-leader`, row 350). Still open.
 
 ### 5. Land for gas turbines (row 320)
 - **Question:** Should turbines take 200 m² per MW in place of 120?
 - **Options:** (a) 200, range 120 to 240. (b) Keep 120. (c) Another figure.
 - **Suggest:** (a). Reason: Shannonbridge takes 208 with fuel tanks; Kilshane 240 for the whole site.
 - **Hard to reverse:** No. Turbine options would need more land.
+- **Answer (owner, 2026-12-19): (a), 200 m² per MW, range 120 to 240.**
 
 ### 6. The standby generator yard (row 321)
 - **Question:** Should the standby yard use sets 6.25 m apart in a yard 25 m deep (about 155 m² a set) in place of 5 m and 21 m (105 m² a set)?
 - **Options:** (a) the new figures. (b) Keep the old. (c) Keep the old and add a second row or two levels when a full yard does not fit.
 - **Suggest:** (a). Reason: three drawings show 6.1 to 6.3 m and two show yards 23 to 27.5 m deep; the one whole yard known is 152 m² a set.
 - **Hard to reverse:** No. It makes every campus a little bigger.
+- **Answer (owner, 2026-12-19): (a), sets 6.25 m apart in a yard 25 m deep.**
 
 ### 7. Spacing rules, one at a time (row 322)
 - **Question:** Which spacing rules should the Site tab use? Three parts: (a) gap between buildings; (b) distance from batteries to occupied buildings; (c) transformers.
