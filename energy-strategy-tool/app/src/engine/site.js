@@ -242,7 +242,8 @@ export function buildSiteModel(inputs) {
   if (envCells === 0) warn('envelope-empty', 'No buildable cell: the setbacks and hard exclusions leave no buildable area');
 
   // ---- 8. Route lengths for cost (§5.2: the POC "drives … cable-route length for cost", the gas main
-  // "drives … connection cost"; §5.4 "cable route cost per km from the POC"). Straight-line distance from the
+  // "drives … connection cost"; §5.4 "cable route cost per km from the POC"). Since work package 47 (OPEN-QUESTIONS
+  // 314, energy only) the lengths are shown and not costed. Straight-line distance from the
   // point to the nearest point of the buildable envelope, where the auto-layout anchors the substation and the
   // plant (0 when the point lies inside it). It depends on the site only, not on the layout, so it is the same
   // for every option on the site. null = no buildable area (or no gas main).

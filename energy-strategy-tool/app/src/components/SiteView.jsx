@@ -6,9 +6,10 @@ import BlocksTable from './site/BlocksTable.jsx';
 import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
 import Site3DPanel from './site/Site3DPanel.jsx';
 import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
-import { cleanSitePicture, scaleByTwoPoints, widenExtent } from '../engine/sitepicture.js';
+import { cleanSitePicture, scaleByTwoPoints, twoPointScaleProblem, widenExtent, PICTURE_MAX_WIDTH_M } from '../engine/sitepicture.js';
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
+import { onRunRelease } from '../runCaches.js';
 
 // Site tab (BRIEF §10.7, §10.6, §5.2): 2D plan of one option (the leader unless another is chosen) with
 // layers, scale bar, north arrow and dimensions on hover and keyboard focus; site-fit panel; small
@@ -18,7 +19,8 @@ import { listedOptions } from '../engine/detail.js';
 // Work package 43 (OPEN-QUESTIONS 291 to 297): five views; a sixth, "Buildings on the site" (the designed campus on
 // the real site plan; owner, 2026-12-14; OPEN-QUESTIONS 307), sits after "Campus layout". "Campus layout" (the first, as before) and the building
 // designer's four (the building in 3D and plan, the area schedule, the plant and checks, the comparison with today's
-// tool), for space planning only: the designer changes no result and needs no run. A seventh, "Site in 3D" (owner,
+// tool), for space planning only: the designer changes no result and needs no run of its own, though the Site tab
+// itself appears only once a run has finished (OPEN-QUESTIONS 311, reading 2). A seventh, "Site in 3D" (owner,
 // 2026-12-15; OPEN-QUESTIONS 317): the designed campus and the power plant of the option shown, after "Buildings on the site".
 const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS.filter(([k]) => k === 'onsite'), ['site3d', 'Site in 3D'], ...DESIGN_VIEWS.filter(([k]) => k !== 'onsite')];
 
@@ -43,8 +45,9 @@ export function siteFor(nInputs) {
   } else { siteCache.delete(key); siteCache.set(key, m); }
   return m;
 }
-// Layouts by run and option (rescoring does not change them).
+// Layouts by run and option (rescoring does not change them). Let go when a new run starts (known issue 78).
 const layoutCache = new Map();
+onRunRelease('site layouts', () => { const n = layoutCache.size; layoutCache.clear(); return n; });
 function layoutFor(run, site, nInputs, o) {
   const key = `${run.inputHash || ''}|${site.key}|${o.id}|${o.layoutKey || ''}`;
   let r = layoutCache.get(key);
@@ -87,9 +90,8 @@ function Legend({ res }) {
   );
 }
 
-function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error, onScale }) {
+function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error, onScale, dist = '', setDist = () => {} }) {
   const poly = edit.shape === 'polygon';
-  const [dist, setDist] = useState('');
   if (edit.shape === 'line') {
     // The picture's scale (OPEN-QUESTIONS 310): two points a known distance apart, then the distance.
     const d = parseFloat(dist);
@@ -98,7 +100,7 @@ function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error, o
         <p><strong>Set the picture's scale:</strong> click two points on the picture a known distance apart ({draft.length} of 2 so far), for example the two ends of Google Earth's scale bar or of a line you measured there, then type the distance. A third click moves the second point.</p>
         <div className="btn-row">
           <label className="inline" htmlFor="scale-dist">Distance between the two points
-            <input id="scale-dist" type="number" inputMode="decimal" min={1} step={1} value={dist} onChange={(e) => setDist(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && draft.length === 2 && d > 0) onScale(d); }} /> m
+            <input id="scale-dist" type="number" inputMode="decimal" min={1} max={PICTURE_MAX_WIDTH_M} step={1} value={dist} onChange={(e) => setDist(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && draft.length === 2 && d > 0) onScale(d); }} /> m
           </label>
           <button type="button" className="chip-btn" disabled={draft.length < 2 || !(d > 0)} onClick={() => onScale(d)}>Set the scale</button>
           <button type="button" className="chip-btn" disabled={!draft.length} onClick={onUndo}>Undo last point</button>
@@ -162,6 +164,14 @@ function SmallMultiples({ run, site, items, selectedId, onSelect }) {
   );
 }
 
+// The Site tab's own state, kept while the tab is away (Sonnet review N-4, 2026-12-18). A run takes the results tabs
+// away until it finishes (the last run's results are let go when it starts), and choosing another tab does too, so the
+// view, the plan's layers, a drawing in progress (a site outline, a point or the picture's two-point scale) and the
+// last notice would be lost. They are kept here and come back with the tab. A drawing and its notice are dropped when
+// the site changed meanwhile ("Load T1 example", "Reset to defaults", another study): their points belong to the
+// plan of the site they were drawn on.
+const kept = { view: 'campus', layers: null, edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
+
 export default function SiteView({ run, inputs, update, optionId, setOptionId, computing, focusPlan = false, onPlanFocused = null }) {
   const nRun = useMemo(() => normalizeInputs(run.inputs), [run.inputs]);
   const runSite = useMemo(() => siteFor(nRun), [nRun]);
@@ -181,25 +191,29 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
   const nMult = smallMultiplesCount();
   const multiples = useMemo(() => ranked.slice(0, nMult), [ranked, nMult]);
 
-  const [layers, setLayers] = useState({ boundary: true, setbacks: true, exclusions: true, blocks: true, rings: false, flags: true, points: true, dims: true, edges: false });
-  const [edit, setEdit] = useState(null); // { kind, shape, label, meta, initial }
-  const [draft, setDraft] = useState([]);
-  const [drawError, setDrawError] = useState('');
+  const sameSite = kept.siteKey === editSite.key; // the kept drawing belongs to this site's plan
+  const [layers, setLayers] = useState(() => kept.layers || { boundary: true, setbacks: true, exclusions: true, blocks: true, rings: false, flags: true, points: true, dims: true, edges: false });
+  const [edit, setEdit] = useState(() => (sameSite ? kept.edit : null)); // { kind, shape, label, meta, initial }
+  const [draft, setDraft] = useState(() => (sameSite ? kept.draft : []));
+  const [drawError, setDrawError] = useState(() => (sameSite ? kept.drawError : ''));
+  const [scaleDist, setScaleDist] = useState(() => (sameSite ? kept.dist : ''));
   const [active, setActive] = useState(null);
-  const [notice, setNotice] = useState('');
-  const [view, setView] = useState('campus');
+  const [notice, setNotice] = useState(() => (sameSite ? kept.notice : ''));
+  const [view, setView] = useState(() => kept.view);
   const planRef = useRef(null);
+  useEffect(() => { Object.assign(kept, { view, layers, edit, draft, drawError, notice, dist: scaleDist, siteKey: editSite.key }); });
 
   const site = editSite; // the plan always shows the current site inputs; blocks only when the run matches them
   // "Skip to site plan" (review O4): focus the plan once the Site tab has rendered it.
   useEffect(() => {
     if (!focusPlan) return;
+    if (view !== 'campus') { setView('campus'); return; } // the plan is on "Campus layout"; a kept view may be another
     const el = typeof document !== 'undefined' ? document.getElementById('site-plan') : null;
     if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'start' }); }
     if (onPlanFocused) onPlanFocused();
-  }, [focusPlan]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusPlan, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const startEdit = (e) => {
-    setEdit(e); setDraft([]); setDrawError(''); setNotice('');
+    setEdit(e); setDraft([]); setDrawError(''); setNotice(''); setScaleDist('');
     setTimeout(() => { const el = document.getElementById('site-plan'); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } }, 0);
   };
   const endEdit = (msg) => { setEdit(null); setDraft([]); setDrawError(''); if (msg) setNotice(msg); };
@@ -239,11 +253,15 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
   const onScale = (distanceM) => {
     const pic = cleanSitePicture(inputs.siteImage);
     if (!edit || edit.kind !== 'scale' || !pic || draft.length < 2) return;
+    // A distance that would make the picture smaller or larger than its width field allows is refused, with the reason
+    // (Sonnet review N-11 (c): 1e9 m stretched the plan to the picture's corners).
+    const why = twoPointScaleProblem(pic, draft[0], draft[1], distanceM);
+    if (why) { setDrawError(why); return; }
     update('siteImage', scaleByTwoPoints(pic, draft[0], draft[1], distanceM));
     endEdit('Picture scale set. Draw the site outline on the picture when it lines up.');
   };
   const picPlan = useMemo(() => pictureForPlan(inputs, editSite), [inputs.siteImage, editSite]); // eslint-disable-line react-hooks/exhaustive-deps
-  const banner = edit ? <DrawBanner edit={edit} draft={draft} error={drawError} onFinish={onFinish} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => endEdit('Drawing cancelled.')} onTyped={onTyped} onScale={onScale} /> : null;
+  const banner = edit ? <DrawBanner edit={edit} draft={draft} error={drawError} onFinish={onFinish} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => endEdit('Drawing cancelled.')} onTyped={onTyped} onScale={onScale} dist={scaleDist} setDist={setScaleDist} /> : null;
   const planMode = edit ? (edit.shape === 'point' ? 'place' : 'draw') : 'view';
   const planEdit = { mode: planMode, draft, onAddPoint, onFinish, onCancel: () => endEdit('Drawing cancelled.'), onUndo: () => setDraft((d) => d.slice(0, -1)), editing: !!edit };
 
@@ -262,7 +280,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
       <section className="site" aria-labelledby="site-h">
         <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
         <ViewNav view={view} setView={setView} />
-        <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page, and needs no run (OPEN-QUESTIONS 296).</p>
+        <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run of its own, but the Site tab opens after the first run (OPEN-QUESTIONS 296 and 311).</p>
         {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
         {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
         {view === 'onsite' ? banner : null}

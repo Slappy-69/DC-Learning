@@ -21,7 +21,7 @@ import { latestMonteCarlo } from './components/UncertaintyPanel.jsx';
 import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
-import { computeKeyOf, runState } from './runState.js';
+import { computeKeyOf, runState, studyRunNote } from './runState.js';
 import { withDetail } from './engine/detail.js';
 import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
@@ -85,7 +85,8 @@ export default function App() {
   // (owner, 2026-12-15): the results of the earlier inputs are cleared, and the results area says what was loaded and
   // asks for a run (noRunWhy).
   const [noRunWhy, setNoRunWhy] = useState('');
-  const clearRun = useCallback((ins, why, cleared) => { setRunReq({ n: 0, inputs: ins, key: null }); setNoRunWhy(`${why}${cleared ? ' The results of the earlier inputs were cleared.' : ''}`); }, []);
+  // A study opened before stops waiting for its run here (Sonnet review N-1): opening one sets its own message after this.
+  const clearRun = useCallback((ins, why, cleared) => { setRunReq({ n: 0, inputs: ins, key: null }); setNoRunWhy(`${why}${cleared ? ' The results of the earlier inputs were cleared.' : ''}`); setOpenedStudy(null); setStudyMsg(''); }, []);
   const runReqRef = useRef(runReq);
   runReqRef.current = runReq;
   const [view, setView] = useState(() => defaultView()); // registry defaults: no filter, hide dominated off
@@ -275,19 +276,27 @@ export default function App() {
       clearRun(ins, `Study "${r.file.name}" opened (saved ${String(r.file.savedAt || '').slice(0, 10)}).`, !!compute.run);
       setSummaryNote(r.notes && r.notes.summary ? r.notes.summary : null);
       setReportDetails(r.notes && r.notes.report ? r.notes.report : {});
-      // `before` is the run on screen as the study opens. It is cleared only once this render is done, so for one render
-      // it still shows as finished; when the study holds the same inputs, the check below would take it for the re-run and
-      // say "matches the saved study" with no run at all. Only a run made after opening counts (2026-12-15).
-      setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote, before: compute.run });
+      // `before` is the number of the run on screen (or in progress) as the study opens. That run is cleared only once
+      // this render is done, so for one render it still shows; when the study holds the same inputs, the check below
+      // would take it for the re-run and say "matches the saved study" with no run at all. Only a run made after opening
+      // counts (2026-12-15). The number, not the run: holding the run here kept it in memory until the next run, and
+      // for the session if the inputs were changed before it (Sonnet review N-1, 2026-12-18; known issue 78).
+      setOpenedStudy({ file: r.file, hash: hashInputs(normalizeInputs(ins)), betaNote, warnings: r.warnings.join(' '), before: compute.runId });
       setStudyMsg(`Opened "${r.file.name}" (saved ${String(r.file.savedAt || '').slice(0, 10)}). ${r.warnings.join(' ')} ${betaNote} No run yet: check the inputs, then press Run simulation; the results are then compared with the ones saved in the file.`.replace(/\s+/g, ' '));
     } catch (err) { setStudyMsg(`Could not open ${file.name}: ${err && err.message ? err.message : err}`); }
   };
+  // The first run after opening a study: of the study's inputs, it is compared with the saved result when it finishes;
+  // of inputs changed since opening, it is not compared, and the message says so at once (Sonnet review N-1).
   useEffect(() => {
-    if (!openedStudy || compute.status !== 'done' || !compute.run || compute.run === openedStudy.before || compute.run.inputHash !== openedStudy.hash) return;
-    const c = compareWithSaved(openedStudy.file, compute.run);
-    setStudyMsg(`Opened "${openedStudy.file.name}". ${c ? c.message : 'The file holds no saved result to compare with.'}${openedStudy.betaNote ? ` ${openedStudy.betaNote}` : ''}`);
-    setOpenedStudy(null);
-  }, [compute.status, compute.run, openedStudy]);
+    const note = studyRunNote(openedStudy, compute);
+    if (!note) return;
+    const o = openedStudy, tail = `${o.betaNote ? ` ${o.betaNote}` : ''}`;
+    if (note.kind === 'changed') setStudyMsg(`Opened "${o.file.name}". The inputs were changed after opening, so this run is not compared with the result saved in the file.${tail}`);
+    else if (note.kind === 'running') setStudyMsg(`Opened "${o.file.name}". ${o.warnings ? `${o.warnings} ` : ''}Running the study's inputs; the results are compared with the ones saved in the file when the run finishes.${tail}`.replace(/\s+/g, ' '));
+    else if (note.kind === 'compare') { const c = compareWithSaved(o.file, compute.run); setStudyMsg(`Opened "${o.file.name}". ${c ? c.message : 'The file holds no saved result to compare with.'}${tail}`); }
+    else setStudyMsg(`Opened "${o.file.name}". The run failed, so nothing was compared with the result saved in the file.${tail}`);
+    if (note.done) setOpenedStudy(null);
+  }, [compute.status, compute.run, compute.runId, openedStudy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setPdfMsg(''); }, [run]);
   const savePdf = () => {
     if (!canSave || !run) return;
@@ -558,7 +567,7 @@ export default function App() {
                 <dl className="run-facts">
                   <div><dt>Options</dt><dd>{shown.toLocaleString('en-GB')} shown / {run.options.length.toLocaleString('en-GB')} screened / {run.generation.totalCombinations.toLocaleString('en-GB')} combinations · {dominated.toLocaleString('en-GB')} dominated</dd></div>
                   <div><dt>Power adequacy</dt><dd><span aria-hidden="true">✓ </span>{adequate.toLocaleString('en-GB')} adequate · <span aria-hidden="true">✕ </span>{(run.options.length - adequate).toLocaleString('en-GB')} not adequate. Adequate options rank first; none is hidden.</dd></div>
-                  {siteBeta ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} Site inputs set the POC and gas-main route costs.</dd></div> : null}
+                  {siteBeta ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} The POC and gas-main positions set the route lengths, which are shown and not costed.</dd></div> : null}
                   <div><dt>Model</dt><dd>{run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'} · synthetic profiles · {COUNTRIES[run.country].name}</dd></div>
                   <div><dt>Settings</dt><dd>Sample above cap: {runSet.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{runSet.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{runSet.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
                   <div><dt>Weights</dt><dd>Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</dd></div>

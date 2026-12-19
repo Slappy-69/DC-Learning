@@ -12,6 +12,10 @@
 
 export const PICTURE_MAX_PX = 2400; // the longer side after the upload shrinks it (judgement: sharp enough to trace)
 export const PICTURE_MAX_CHARS = 12e6; // about 9 MB of picture in a study file at most
+// The picture's width on the ground, as its width field allows (judgement: a 10 m to 50 km view); a two-point scale
+// that would give a width outside it is refused with the reason (Sonnet review N-11 (c), 2026-12-18).
+export const PICTURE_MIN_WIDTH_M = 10;
+export const PICTURE_MAX_WIDTH_M = 50000;
 const SRC_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
@@ -37,7 +41,9 @@ export function cleanSitePicture(p) {
 // A new picture, centred on the site (the boundary's centre, or the map pin while the site is the area rectangle) and
 // scaled at first so that it spans 1.6 times the site's longer side. The scale is marked "not set" until the engineer
 // sets it (two points a known distance apart, or the width on the ground).
+// null when the site has no outline to centre it on, or when the picture cannot be kept (SitePicturePanel says which).
 export function newSitePicture(site, { src, w, h, name = '' }) {
+  if (!site || !site.boundary || !Array.isArray(site.boundary.xy) || site.boundary.xy.length < 3 || typeof site.toLatLon !== 'function') return null;
   const xs = site.boundary.xy.map((q) => q[0]), ys = site.boundary.xy.map((q) => q[1]);
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 50);
   const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
@@ -56,11 +62,26 @@ export function pictureOnPlan(site, p) {
   };
 }
 
-// The scale from two points clicked on the plan (xy, m at the picture's present scale) and their true distance (m).
-// The picture grows or shrinks about its centre.
+// Why two points clicked on the plan (xy, m at the picture's present scale) and their true distance (m) cannot set
+// the scale, in words, or '' when they can: the distance must be a number above 0 and at most 50,000 m, and the
+// picture's width on the ground that follows must lie inside its width field's bounds.
+export function twoPointScaleProblem(p, a, b, distanceM) {
+  const d = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+  if (!(d > 0)) return 'The two points are at the same place: click two points apart.';
+  if (!(typeof distanceM === 'number' && Number.isFinite(distanceM) && distanceM > 0)) return 'Type the distance between the two points, in metres.';
+  if (distanceM > PICTURE_MAX_WIDTH_M) return `The distance can be at most ${PICTURE_MAX_WIDTH_M.toLocaleString('en-GB')} m.`;
+  const widthM = (p.w * p.mPerPx * distanceM) / d;
+  if (!(widthM >= PICTURE_MIN_WIDTH_M && widthM <= PICTURE_MAX_WIDTH_M)) {
+    return `That distance would make the picture ${Math.round(widthM).toLocaleString('en-GB')} m wide on the ground; it must be between ${PICTURE_MIN_WIDTH_M} and ${PICTURE_MAX_WIDTH_M.toLocaleString('en-GB')} m. Check the distance and the two points.`;
+  }
+  return '';
+}
+
+// The scale from two points clicked on the plan and their true distance (m). The picture grows or shrinks about its
+// centre. A pair that twoPointScaleProblem refuses leaves the picture as it is.
 export function scaleByTwoPoints(p, a, b, distanceM) {
+  if (twoPointScaleProblem(p, a, b, distanceM)) return p;
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (!(d > 0) || !(distanceM > 0)) return p;
   return { ...p, mPerPx: (p.mPerPx * distanceM) / d, scaleSet: true };
 }
 

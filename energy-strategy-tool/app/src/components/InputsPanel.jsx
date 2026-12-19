@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { NumberField, TextField, SelectField, ToggleField, Section, UnverifiedTag } from './Field.jsx';
+import { NumberField, TextField, SelectField, ToggleField, Section, UnverifiedTag, ExampleTag, exampleNote } from './Field.jsx';
 import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLICY, carbonPathFactor } from '../engine/countryrules.js';
 import { nearbyRenewables } from '../engine/renewables.js';
 import { plantCandidates, TECH_TICKS, techTicked , realismOn } from '../engine/defaults.js';
@@ -72,7 +72,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           <p className="note">Site area {norm.site.areaHa.toFixed(2)} ha, from the {inputs.site.boundary.source || 'drawn'} boundary polygon. Use the Site tab to change or remove it.</p>
         ) : (
           <>
-            <NumberField label="Site area" unit="ha" value={inputs.site.areaHa} onCommit={set('site.areaHa')} required min={0.1} />
+            <NumberField label="Site area" unit="ha" value={inputs.site.areaHa} onCommit={set('site.areaHa')} required min={0.1} inputs={inputs} examplePath="site.areaHa" />
             <NumberField label="Aspect ratio" unit=": 1" value={inputs.site.aspect} onCommit={set('site.aspect')} path="site.aspect" inputs={inputs} min={1} max={10}
               hint="Area + aspect gives a rectangle, long side east–west. Draw, type or import a boundary on the Site tab instead." />
           </>
@@ -433,11 +433,12 @@ function WeightSlider({ k, label, raw, eff, inputs, onChange }) {
 
 function PhasesEditor({ inputs, norm, update }) {
   const atDefault = inputs.load.phases == null;
+  const example = exampleNote(inputs, 'load.phases', atDefault); // the launch study's phase dates (OPEN-QUESTIONS 306)
   const phases = norm.load.phases;
   const setPhases = (p) => update('load.phases', p);
   return (
-    <fieldset className="phases" aria-describedby={atDefault ? 'phases-basis' : undefined}>
-      <legend>Phasing {atDefault ? <UnverifiedTag path="load.phases" compact ring descId="phases-basis" /> : null}</legend>
+    <fieldset className="phases" aria-describedby={atDefault || example ? 'phases-basis' : undefined}>
+      <legend>Phasing {atDefault ? <UnverifiedTag path="load.phases" compact ring descId="phases-basis" /> : example ? <ExampleTag note={example} descId="phases-basis" /> : null}</legend>
       {atDefault ? <p className="note">Default: 1 phase, 100 % of IT at the grid full-connection date.</p> : null}
       <table className="mini">
         <thead><tr><th scope="col">Phase</th><th scope="col">IT MW</th><th scope="col">Date</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>

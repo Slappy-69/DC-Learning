@@ -109,6 +109,7 @@ import { runRequestTests } from './run-request-tests.mjs';
 import { buildingTests } from './building-tests.mjs';
 import { sitePictureTests } from './sitepicture-tests.mjs';
 import { site3dTests } from './site3d-tests.mjs';
+import { review48Tests } from './review-48-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
@@ -1367,6 +1368,8 @@ await site3dTests(test, siteRuns);
 await versionTests(test);
 // 112 to 115. The sizing search (work package 44) (search-tests.mjs).
 await searchTests(test, siteRuns);
+// 140 to 143. Fixes from the Sonnet review of the work of 14 and 15 December 2026 (tests/review-48-tests.mjs).
+await review48Tests(test, siteRuns);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);
