@@ -4,7 +4,7 @@ Checkpoint, updated after every completed step so any session can resume from he
 
 **Last updated: 2026-12-19 (afternoon)**, on `docs/records-2026-12-18` (records only). **Three branches finished, pushed and not merged:** `feature/advanced-site-planning` (690c8f5: the lost 16 December work rebuilt on package 49; GitHub run 50465656275 passed in full), `feature/review-fixes-48` (b25e8fd: the Sonnet review's findings fixed; run 50467392360 passed in full) and `feature/app-look` (a13347f: package 45 rebuilt; run 50493344500 still running at 13:45 UTC; the run before, on 9b4e377, failed six browser checks, fixed since). The Sonnet review is merged into this branch (`verification/december-work-48/`). Every decision waiting for the owner, with the merge order, is in `docs/DECISIONS-WAITING-2026-12-18.md` (section D is new). `wip/review-fixes-48` is a safety copy, safe to delete.
 
-**Earlier, 2026-12-18:** 2026-12-18 (evening)**, on `docs/records-2026-12-18` (records only; not in `main`; it also holds `docs/records-2026-12-16`). Checked on GitHub at about 22:40 UTC.
+**Earlier, 2026-12-18 (evening)**, on `docs/records-2026-12-18` (records only; not in `main`; it also holds `docs/records-2026-12-16`). Checked on GitHub at about 22:40 UTC.
 
 **Real state, 2026-12-18.**
 - **`main` is at 2ad3f3a:** the December work and package 47. CI run 49670745593 passed in full. "Desktop builds" run 49670745637 built the Windows program (artifact `desktop-win32-x64`).
