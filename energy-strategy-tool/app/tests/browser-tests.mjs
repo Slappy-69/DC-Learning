@@ -1787,6 +1787,7 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ colorScheme });
     try {
+      await showPage(page, 'project'); // work package 45: the map is on the Project tab
       const map = page.locator('#map-picker');
       await map.scrollIntoViewIfNeeded();
       const vb0 = await map.getAttribute('viewBox');
@@ -2478,6 +2479,8 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
       ok(!started, 'a changed input started a run');
       const pill = await page.locator('.run-pill').innerText();
       ok(await page.locator('.run-pill.pill-stale').count() === 1 && /▲/.test(pill) && /out of date/i.test(pill), `pill "${pill}"`);
+      // Work package 45: WACC is on the Economics tab; the notice and the results are on Results.
+      await showPage(page, 'results');
       const note = (await page.locator('#stale-note').innerText()).replace(/\s+/g, ' ');
       ok(/Results out of date: inputs changed since the last run/.test(note) && /Press Run simulation/.test(note), `notice "${note}"`);
       const same = await snap();
@@ -2516,12 +2519,14 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
         ok(/Its first page says the results are out of date/.test(await page.locator('.status').innerText()), 'the status line does not say the PDF is of out-of-date results');
         pdfLine = '; the PDF says so on page 1 and in its footers';
         // Changed back: the notice goes, with no run.
+        await reveal(it);
         await it.fill(was); await it.press('Tab');
         await page.waitForFunction(() => !document.querySelector('#stale-note') && !!document.querySelector('.run-pill.pill-ok'), null, { timeout: 2000 });
         ok(!/Screening options/.test(await page.locator('.status').innerText()), 'changing the input back started a run');
         // Changed again, then the notice's "Run simulation": one run with the inputs as they are; the notice goes when it ends.
         await it.fill(String(Number(was) + 2)); await it.press('Tab');
         await page.waitForSelector('#stale-note', { timeout: 2000, state: 'attached' });
+        await showPage(page, 'results');
         await page.locator('#stale-run').click();
         await page.waitForFunction(() => /Screening options/.test(document.querySelector('.status').textContent), null, { timeout: 30000, polling: 50 });
         ok(await page.locator('#stale-note').count() === 0 && await page.locator('#run-now').isDisabled(), 'during the run of the inputs as they are: notice shown or Run open');
@@ -2672,9 +2677,12 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const ax = await runAxe(page, `Site tab, buildings on the site (${colorScheme})`);
       // A site too small: every building drawn, a flag, not a limit.
       await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-      const area = page.getByRole('spinbutton', { name: /^Site area/ }).first();
+      // Work package 45: the site area is on the Site tab of the inputs; the plan stays on Results, Site plan.
+      await showPage(page, 'site');
+      const area = page.locator('#ip-site').getByRole('spinbutton', { name: /^Site area/ }).first();
       await area.fill('60');
       await area.press('Enter');
+      await showPage(page, 'results');
       await page.waitForFunction(() => /does not fit inside the site's buildable area/.test((document.querySelector('#bd-onsite-fit') || {}).textContent || ''), null, { timeout: 20000 });
       const flags = await page.locator('.bd-onsite-flags li').count();
       const drawn = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());

@@ -90,7 +90,8 @@ export default function SupplyDiagram({ option: o, run, start, title = true }) {
       {stages.length ? (
         <>
           <p className="note sd-key"><span className="sd-k sd-k-firm" aria-hidden="true" /> supplies the campus <span className="sd-k sd-k-sb" aria-hidden="true" /> standby only (backup) · units × unit size = MW · a battery outlined in dashes is not counted as firm supply</p>
-          <ol className="sd-stages">
+          {/* Focusable, so a keyboard can scroll the stages sideways when they are wider than the page (axe: scrollable-region-focusable). */}
+          <ol className="sd-stages" tabIndex={0} aria-label={`${stages.length} supply stage${stages.length === 1 ? '' : 's'}; scroll sideways for more`}>
             {stages.map((st) => <StagePanel key={st.i} st={st} stages={stages} start={start} ppa={ppa} />)}
           </ol>
         </>
