@@ -17,18 +17,21 @@ Written by a records session on `docs/records-2026-12-18`. Records only: nothing
 - **Options:** (a) confirm all; (b) change named ones. Each reading can be changed later.
 - **Suggest:** (a). Reason: the owner has seen the view and asked for further changes, not for these to be undone.
 - **Hard to reverse:** No.
+- **Answer (owner, 2026-12-19, 14:00 local): (a), confirm all.**
 
 ### 2. Confirm Claude's readings for two halls across each building (row 323)
 - **Question:** Is "2 data halls wide" read right: two halls side by side on every floor, building 353 × 130 m (was 705 × 65 m), solar left out of the 3D picture only, every cooler on the roof (102 on each building)?
 - **Options:** (a) confirm; (b) change. Note: no real building with two 65 m rows was found; the deepest found is 116 m.
 - **Suggest:** (a). Reason: it is what the owner asked for, and it is an input that can go back to one hall.
 - **Hard to reverse:** No. The opening study's campus land need falls from 152.7 to 137.1 ha.
+- **Answer (owner, 2026-12-19): (a), confirm.**
 
 ### 3. Confirm Claude's readings for engines beside the halls (row 324)
 - **Question:** Are the engines right as built? The 413 gas engines stand in strips 28 m deep along both long sides of each building, 41 or 42 at each building, 2 or 3 centred on each hall; rented engines first; a switch puts them back in yards. It is a picture only. No cost, score or rank changes.
 - **Options:** (a) confirm; (b) change the strip depth or the sharing.
 - **Suggest:** (a). Reason: it is what the owner asked for. Real design must still check noise, exhaust from 12 m stacks beside a 17 m building, and gas safety beside occupied halls.
 - **Hard to reverse:** No.
+- **Answer (owner, 2026-12-19): (a), confirm.**
 
 ### 4. Size of each building in the opening study (row 319)
 - **Question:** Should the opening study keep ten buildings of 125 MW?
