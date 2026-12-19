@@ -114,7 +114,11 @@ The program opens with the **T1 example** loaded and starts a run straight away.
 
 ## Step 2. Enter your site
 
-The inputs are on the **tabs along the top**, like an office program's ribbon: **Project**, **Site**, **Load**, **Grid**, **Economics**, **Requirements**, **Choices**, **Equipment** and **Run settings**, then **Results** at the end. Each tab fills the whole screen below it. The program opens on **Project**, which holds the site map and a **First run** box with the inputs to enter first and its own **Run simulation** button. At minimum, enter:
+The inputs are on the **tabs along the top**, like an office program's ribbon: **Project**, **Site**, **Load**, **Grid**, **Economics**, **Requirements**, **Choices**, **Equipment** and **Run settings**, then **Results** at the end. Each tab fills the whole screen below it. The program opens on **Project**, which holds the site map and a **First run** box with the inputs to enter first and its own **Run simulation** button.
+
+![The Project tab as the program opens (T1 example, 18 December 2026): the tabs along the top, the First run box with its Run simulation button, and the site map beside it.](img/s33-tabs-project.png)
+
+At minimum, enter:
 
 - **Location.** Today: latitude and longitude. *Agreed:* click on a map to drop a pin (chapter 14).
 - **Site area** in hectares.
@@ -153,7 +157,7 @@ On a phone-width screen "Why it leads" and "Watch out" fold into one line each (
 
 **The full-screen map** ("Full-screen map" under the map) opens zoomed to the site, so roads, towns and the grid near it show at once; "All of Europe" zooms out. Its layers and key stay closed until you select "Layers and key", in the card and in full screen, and the sources are behind "About this map". The site is marked with rings in dark ink (red until 9 December 2026, which read as a problem); the grid voltages keep their usual map colours, as the key says (work package 40, item 14).
 
-![The first screen after the T1 run (7 December 2026): the top bar with the status pill, Run and the study buttons; the verdict beside the site map; the Run details line; and the results tabs. The inputs are on the left.](img/s01-results-first-screen.png)
+![The results after the T1 run (18 December 2026): the tabs along the top with Results selected, the Run details line, the results views with Overview selected, the top three strategies side by side and the supply diagram of the first. The picture of the first screen before work package 45, with the verdict beside the map, was `s01-results-first-screen.png`.](img/s35-overview.png)
 
 ::: {.callout .built}
 **Built 7 December 2026** (work package 37, visual rework; OPEN-QUESTIONS 270 to 275 and 289). The verdict, the map card and Run details replace the eight-box header strip; nothing in the strip was lost: its counts are in Run details, its leader in the verdict.

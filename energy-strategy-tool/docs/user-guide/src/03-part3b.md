@@ -17,6 +17,8 @@
 
 **The supply diagram.** Under the cards, for the card picked (the first at the start), a simple single-line drawing of how the campus is supplied, **stage by stage** from first power to the end of the timeline. A new stage starts wherever the set of supplies changes: the grid arriving or stepping up, bridging plant arriving, being returned, retired or kept as standby, solar, wind or a battery coming in. Each stage has boxes for the grid, each kind of plant (with the number of units and their size, for example "24 × 2.5 MW = 60 MW"), the batteries, solar and wind, joined to the **campus** box (the buildings in use and their MW IT), and the standby plant under the campus, with a caption that says what changed (that the grid goes up to its new MW, that bridging plant is returned, retired or kept as standby, or that a supply is added). A battery outlined in dashes is not counted as firm supply. Every figure is the option's own, read by the rules the cards use; the drawing ranks, hides and resizes nothing. It is not in the PDF, and it is not tied to the Site plan view.
 
+![The supply diagram of T1's first choice (18 December 2026): in stage 1, from first power in November 2029, the grid (120 MW, with the hybrid PPA) and the solar feed the campus, two of its four buildings in use; in stage 2, from March 2030, eleven 3 MW high-speed gas engines are added as top-up and all four buildings are in use. The HVO standby gensets (68 × 2.5 MW) sit under the campus, dashed.](img/s36-supply-diagram.png)
+
 ## The summary
 
 ::: {.callout .built}

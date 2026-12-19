@@ -78,7 +78,7 @@ The net developable area is the land budget for every block of plant and the dat
 
 # 16. Inputs: load and building {#ch16}
 
-![Current version: section 3, Load and building, with the T1 phasing.](img/s04-inputs-load.png)
+![The Load tab (18 December 2026) with the T1 example changed to 1,500 MW in 7 buildings: the number of buildings beside the IT load, "Edit the phases by hand" not ticked, the first building date and the gap, and the seven phases worked out from them, 214 MW each.](img/s34-load-buildings.png)
 
 | Field | Default | What it does |
 |---|---|---|
