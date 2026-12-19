@@ -150,6 +150,17 @@ export function rebuildOption(run, o) {
   return { ...rest, ...detailOf(run, o), layoutKey: undefined, dispatchKey: undefined };
 }
 
+// Lets go of the last run's context and its rebuilt options (known issue 78; Sonnet review N-2, 2026-12-18): called
+// when a new run starts, so the page does not keep the old run's data while the new one is built. Returns how many
+// entries were let go.
+export function releaseDetailCache() {
+  const n = REBUILT.size + (CACHE.ctx ? 1 : 0);
+  REBUILT.clear();
+  CACHE.key = null; CACHE.ctx = null;
+  return n;
+}
+export const detailCacheSize = () => REBUILT.size + (CACHE.ctx ? 1 : 0);
+
 // Rebuilds the light options among `ids` in place (run.options is replaced by a new array); returns how many.
 export function ensureDetail(run, ids) {
   if (!run || !Array.isArray(run.options)) return 0;

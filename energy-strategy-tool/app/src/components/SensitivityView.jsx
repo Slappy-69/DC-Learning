@@ -7,6 +7,7 @@ import { siteFor } from './SiteView.jsx';
 import BreakevenPanel from './BreakevenPanel.jsx';
 import UncertaintyPanel from './UncertaintyPanel.jsx';
 import { listedOptions } from '../engine/detail.js';
+import { onRunRelease } from '../runCaches.js';
 
 // Sensitivity tab (BRIEF §13.3 tornado). Port of the other line's SensitivityView (commit f1fd5c5): one option at a
 // time (the leader unless another is chosen), run on request, never changing the run, its scores or its ranking.
@@ -234,6 +235,8 @@ const sensChoice = { drivers: null, measure: null };
 const DEFAULT_MEASURE = 'lcoe';
 // The last finished tornado, for the PDF report (work package 10): { result, inputHash, measure }.
 let latest = null;
+// Let go when a new run starts (known issue 78): the results belong to the run they were made for.
+onRunRelease('sensitivity', () => { const n = sensCache.size + (latest ? 1 : 0); sensCache.clear(); latest = null; return n; });
 export function latestSensitivity(run) {
   if (!latest || !run || latest.inputHash !== (run.inputHash || '') || !run.options.some((o) => o.id === latest.result.optionId)) return null;
   return { result: latest.result, measure: sensChoice.measure || DEFAULT_MEASURE };

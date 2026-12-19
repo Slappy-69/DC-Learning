@@ -321,7 +321,7 @@ Lithium-ion batteries in containers. Sized as a share of the design load (25 or 
 "Firm" means it can run whenever needed, unlike solar and wind.
 
 ::: {.callout .built}
-**Built 2026-12-09 (work package 36, branch `feature/packages-36-42`, not merged).** The engine and turbine classes are split, the figures come from the research of November 2026 (chapter 50), every figure can be changed in section 8 of the inputs (chapter 20), and the option detail suggests named models (chapter 23).
+**Built 2026-12-09 (work package 36; merged into `main` on 12 December 2026).** The engine and turbine classes are split, the figures come from the research of November 2026 (chapter 50), every figure can be changed in section 8 of the inputs (chapter 20), and the option detail suggests named models (chapter 23).
 :::
 
 - **Gas engines, medium-speed** (the earlier "gas recips"): 12 MW units by default (Wärtsilä 34SG and 31SG, Jenbacher J920, Bergen B36:45), 48 % efficient, €1,650/kW, 36 months to order and 12 to build.

@@ -4,6 +4,7 @@ import { normalizeInputs } from '../engine/defaults.js';
 import { UnverifiedTag } from './Field.jsx';
 import { sig } from '../format.js';
 import { siteFor } from './SiteView.jsx';
+import { onRunRelease } from '../runCaches.js';
 
 // Breakeven table (BRIEF §13.3; work package 17; OPEN-QUESTIONS 93–97): the leader against five competitors on the
 // eight drivers that move its score most. Run on request, one re-run per tick so the page stays responsive; the run,
@@ -12,6 +13,8 @@ import { siteFor } from './SiteView.jsx';
 // Results by run, weights and scoring settings (the leader and the scores depend on them); small LRU.
 const beCache = new Map();
 let latest = null;
+// Let go when a new run starts (known issue 78).
+onRunRelease('breakevens', () => { const n = beCache.size + (latest ? 1 : 0); beCache.clear(); latest = null; return n; });
 export const breakevenKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
 // The breakevens for the run on screen, if they were run for it (for the summary and the PDF).
 export function latestBreakevens(run) {

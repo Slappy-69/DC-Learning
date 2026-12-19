@@ -69,6 +69,8 @@ export async function getViewBundle() {
       export function renderTornado(result, measure) {
         return renderToStaticMarkup(React.createElement(TornadoChart, { result, measure, initialWidth: 900 }));
       }
+      // Known issue 78 (Sonnet review N-2): the caches the bundle's own views registered, let go when a run starts.
+      export { releaseRunCaches, runCacheNames } from ${src('src/runCaches.js')};
       export function renderDispatch(run, option, I, initialYear = null) {
         return renderToStaticMarkup(React.createElement(DispatchPanel, { run, option, I, ms: 0, chartWidth: 900, initialYear }));
       }`);
