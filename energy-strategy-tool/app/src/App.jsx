@@ -4,6 +4,7 @@ import { realismOn } from './engine/defaults.js';
 import { ENGINE_VERSION } from './engine/run.js';
 import { APP_VERSION_LABEL } from './version.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import InputsPanel, { mapMarkers } from './components/InputsPanel.jsx';
 import MapPicker from './components/MapPicker.jsx';
 import Verdict from './components/Verdict.jsx';
@@ -375,7 +376,9 @@ export default function App() {
   const dominated = run ? run.options.filter((o) => o.dominatedBy).length : 0;
   const adequate = run ? run.options.filter((o) => !o.adequacy || o.adequacy.adequate).length : 0;
   const shown = useMemo(() => (run ? applyView(run.options, view).list.length : 0), [run, view]);
-  const skipToResults = (e) => { e.preventDefault(); setPage('results'); setTimeout(() => document.getElementById('results')?.focus(), 0); };
+  // "Skip to results" shows the Results tab at once (flushSync), so the focus is on the results before the next key press,
+  // as the link's own jump did before the tabs along the top (browser check B54).
+  const skipToResults = (e) => { e.preventDefault(); flushSync(() => setPage('results')); document.getElementById('results')?.focus(); };
   const skipToChart = (e) => { e.preventDefault(); setPage('results'); setTab('tradeoffs'); setFocusChart(true); };
   const skipToPlan = (e) => { e.preventDefault(); setPage('results'); setTab('site'); setFocusPlan(true); };
   const showSite = (id) => { setSiteOptionId(id); setPage('results'); setTab('site'); setTimeout(() => document.getElementById('tab-site')?.focus(), 0); };
