@@ -25,11 +25,11 @@ export const ARRANGEMENTS = Object.freeze({
   engineHall: { title: 'Gas engines in a hall', basis: 'measured', text: 'Thurrock Flexible Generation: halls 24.5 m wide, engines 7.0 m apart, stacks in fours, radiators beside the hall; roof ridge 11.15 m.', doc: 'EN010092, document A2.6, sheet 2, and A2.8' },
   turbineYard: { title: 'Gas turbines', basis: 'measured', text: 'Shannonbridge temporary plant: eight 33 MW units about 30 m apart, one stack each.', doc: 'Licence LA010682, operational report, figure 3.2 (to about 15 %)' },
   fuelCellYard: { title: 'Fuel cells', basis: 'measured', text: 'Colchester, Connecticut: 4.99 MW in a compound 31.8 × 35.7 m, eight double rows with the electrical pads between.', doc: 'Connecticut Siting Council, petition 1533' },
-  bessYard: { title: 'Battery containers', basis: 'measured', text: 'Old Wood Energy Park: containers 6.06 × 2.5 m at 9.0 m centres, rows 5.4 m apart, tracks 4.5 m.', doc: 'Drawing WLL02A-EXG-04-00-D-K003 P07 (Rushcliffe planning appeal, document CD-86)' },
+  bessYard: { title: 'Battery containers', basis: 'measured', text: 'Old Wood Energy Park: containers 6.06 × 2.5 m at 9.0 m centres, rows 5.4 m apart, tracks 4.5 m. The yards stand 30 m from the buildings: the UK fire chiefs\' figure before mitigation (NFCC, December 2025), used everywhere for now (the owner, 2026-12-19, OPEN-QUESTIONS 322 (b)).', doc: 'Drawing WLL02A-EXG-04-00-D-K003 P07 (Rushcliffe planning appeal, document CD-86)' },
   tankFarm: { title: 'Fuel tanks', basis: 'stated', text: 'Shannonbridge: 2,060 m³ tanks, 13.5 m across and 14.4 m high, three to a concrete bund; Profile Park: tanks 15.2 m apart (1.45 times the diameter).', doc: 'Licence LA010682; drawing 11069-3002 Rev C' },
   gasCompound: { title: 'Gas reception', basis: 'measured', text: 'Profile Park, Dublin: gas network compound about 28 × 38 m. Microsoft, Grange Castle: about 29 × 34 m.', doc: 'Drawing 11069-3002 Rev C; licence P1187-01' },
-  substationAis: { title: 'Open-air substation', basis: 'measured', text: 'Thurrock, 275 kV: transformers in bunds of 18.5 × 14.4 m, 29 m apart; bays 14 m apart. Bay spacing at 400 kV and the number of transformers: judgement.', doc: 'EN010092, document A2.6, sheet 2' },
-  substationGis: { title: 'Indoor (gas-insulated) substation', basis: 'measured', text: 'Amazon, Drogheda, 110 kV: switchgear building 19 × 55 m, transformers 12.7 m apart with fire walls between, medium-voltage building 16 × 54 m.', doc: 'epawebapp.epa.ie, 090151b2808c8938, p. 47' },
+  substationAis: { title: 'Open-air substation', basis: 'measured', text: 'Thurrock, 275 kV: transformers in bunds of 18.5 × 14.4 m, 29 m apart; bays 14 m apart. Open gaps between the transformers, no fire walls (the owner, 2026-12-19): at least 10 m at 110 to 150 kV and 15 m at 220 to 400 kV (IEC 61936-1; the oil volume is judgement). Bay spacing at 400 kV and the number of transformers: judgement.', doc: 'EN010092, document A2.6, sheet 2' },
+  substationGis: { title: 'Indoor (gas-insulated) substation', basis: 'measured', text: 'Amazon, Drogheda, 110 kV: switchgear building 19 × 55 m, medium-voltage building 16 × 54 m. Drogheda has fire walls between transformers 12.7 m apart; the tool draws open gaps instead (the owner, 2026-12-19): 10 m at 110 to 150 kV and 15 m at 220 to 400 kV (IEC 61936-1; the oil volume is judgement).', doc: 'epawebapp.epa.ie, 090151b2808c8938, p. 47' },
   plain: { title: 'Plain block', basis: 'judgement', text: 'No drawing found yet for this kind of plant, so only its land and height are shown.', doc: '' },
 });
 
@@ -153,20 +153,22 @@ export function setPositions(n, block, P, close = false) {
   const g = block.generators, Lb = block.building.lengthM, s = block.building.supportStripM, k = block.halls.perRow, Lv = g.levels;
   const sides = g.twoYards ? [[1, Math.ceil(n / 2)], [-1, n - Math.ceil(n / 2)]] : [[1, n]];
   const out = [], gap = P.pitch - Math.min(P.pitch * 0.7, 3.5); // the space between two sets
+  const link = (block.block.road && block.block.road.linkM) || 0; // the link road through the yard at the east end (review N-10)
   for (const [side, count] of sides) {
     if (!count) continue;
     const rows = Math.max(1, side > 0 ? g.north.rows : g.south.rows), hall = (Lb - s) / k;
     const stacks = Math.ceil(count / Lv), perHall = Math.ceil(stacks / k), across = Math.ceil(perHall / rows);
     let left = count;
-    if (!close && across * P.pitch <= hall - 1) {
+    if (!close && across * P.pitch <= hall - 1 - link) {
       for (let h = 0, done = 0; h < k; h++) {
         const here = Math.round(((h + 1) * stacks) / k) - done; done += here;
-        const wide = Math.ceil(here / rows), x0 = -Lb / 2 + s + h * hall + (hall - wide * P.pitch + gap) / 2;
+        const room = h === k - 1 ? hall - link : hall; // the last hall's group keeps clear of the link road
+        const wide = Math.ceil(here / rows), x0 = -Lb / 2 + s + h * hall + (room - wide * P.pitch + gap) / 2;
         for (let i = 0; i < here; i++) for (let lv = 0; lv < Lv && left > 0; lv++, left--) out.push({ side, x: x0 + ((i % wide) + (wide - Math.min(wide, here - Math.floor(i / wide) * wide)) / 2) * P.pitch, row: Math.floor(i / wide), lv, top: lv === Lv - 1 || left === 1 });
       }
     } else {
       const each = Math.min(g.positionsPerRow, Math.ceil(stacks / rows));
-      for (let row = 0; left > 0 && row < 40; row++) for (let i = 0; i < each && left > 0; i++) for (let lv = 0; lv < Lv && left > 0; lv++, left--) out.push({ side, x: -Lb / 2 + 5 + i * P.pitch, row, lv, top: lv === Lv - 1 || left === 1 });
+      for (let row = 0; left > 0 && row < 40; row++) for (let i = 0; i < each && left > 0; i++) for (let lv = 0; lv < Lv && left > 0; lv++, left--) out.push({ side, x: -Lb / 2 + (link > 0 ? 2.5 : 5) + i * P.pitch, row, lv, top: lv === Lv - 1 || left === 1 });
     }
   }
   return out;
@@ -227,7 +229,7 @@ function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
   }
 
   // The generator yards: a container on its base tank, its silencer and its own flue; a transformer for each two sets.
-  const g = b.generators, px0 = ex.x0, px1 = W - ring, setW = Math.min(P.pitch * 0.7, 3.5);
+  const g = b.generators, px0 = ex.x0, px1 = W - ring, setW = Math.min(P.pitch * 0.7, 3.5), lk = (b.block.road && b.block.road.linkM) || 0;
   // Sprinkler tanks, the pump house and the tanker stand (17.5 × 5 m at least: Ministry of Defence guide): the first clear
   // 32 m of a yard, beside the offices when that is free; otherwise the north end of the parking; otherwise the sets
   // close up to leave the room.
@@ -235,7 +237,7 @@ function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
     if (P.yardD >= 14) for (const side of g.twoYards ? [1, -1] : [1]) for (let row = 0; row <= q.reduce((m, p) => Math.max(m, p.row), 0); row++) {
       const xs = q.filter((p) => p.side === side && p.row === row).map((p) => p.x), lo = xs.length ? Math.min(...xs) : -W, hi = xs.length ? Math.max(...xs) + setW + 2.5 : -W, y = side * (N + ring + row * P.yardD);
       if (lo - 1 - W >= 32) return { x: W + 1, y, d: side };
-      if (-W - hi >= 32) return { x: hi + 0.5, y, d: side };
+      if (-W - lk - hi >= 32) return { x: hi + 0.5, y, d: side };
     }
     return null;
   };
@@ -244,7 +246,8 @@ function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
   if (parked) spot = { x: px0 + 1, y: N - keepM, d: 1 };
   if (!spot) { const q = setPositions(sets, b, P, true); spot = clear(q); if (spot) pos = q; }
   const rowsDrawn = pos.reduce((m, q) => Math.max(m, q.row + 1), 0);
-  const yard = (side, y) => { if (y.sets || (side > 0 && sets)) { const d = Math.max(y.depthM, rowsDrawn * P.yardD); pen.flat(W, -W, side > 0 ? N + ring : S - ring - d, side > 0 ? N + ring + d : S - ring, 'concrete', 0.13); } };
+  // The yard, and the link road through it at the east end, from the road round the building to the campus roads (review N-10).
+  const yard = (side, y) => { if (y.sets || (side > 0 && sets)) { const d = Math.max(y.depthM, rowsDrawn * P.yardD), y0 = side > 0 ? N + ring : S - ring - d, y1 = side > 0 ? N + ring + d : S - ring; pen.flat(W, -W - lk, y0, y1, 'concrete', 0.13); if (lk > 0) pen.with({ layer: 'roads' }, () => pen.flat(-W - lk, -W, y0, y1, 'asphalt', 0.12)); } };
   pen.with({ layer: 'standby', from: null }, () => { yard(1, g.north); if (g.twoYards) yard(-1, g.south); });
   const git = pen.thing({ name: `${tag}: standby sets`, kind: 'standby', from: months.from, lines: [`${plural(sets, 'set')} of ${f1(setMW)} MW in the option (the building design works out ${f0(g.sets)} of ${f1(P.genMWe)} MW)`, `${f1(P.pitch)} m apart, flues ${f1(g.flueHeightM)} m high`] });
   pen.with({ layer: 'standby', item: git, from: months.from }, () => {
@@ -519,26 +522,28 @@ export function gasCompound() {
 }
 
 // A substation compound of w × h metres: open-air (AIS) or indoor switchgear (GIS).
+// Transformers stand with open gaps between them, not fire walls (the owner, 2026-12-19, OPEN-QUESTIONS 322 (c)): IEC
+// 61936-1 asks for 10 m between oil transformers of 20,000 to 45,000 L and 15 m above; the oil volume is a judgement
+// (110 to 150 kV grid transformers in the first band, 220 to 400 kV in the second).
+const TRAFO_GAP_M = (ehv) => (ehv ? 15 : 10);
 export function substation(w, h, { gis = false, transformers = 3, ehv = false } = {}) {
   const draw = (pen) => {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.fence(0.5, w - 0.5, 0.5, h - 0.5, 2.8, [w * 0.12, w * 0.12 + 6]); pen.ring({ x0: 2, x1: w - 2, y0: 2, y1: h - 2 }, { x0: 6.5, x1: w - 6.5, y0: 6.5, y1: h - 6.5 }, 'asphalt', 0.14);
     if (gis) {
-      const bl = Math.min(ehv ? 113 : 55, w - 18), bd = ehv ? 28 : 19, bh = ehv ? 14.5 : 12, cx = w / 2, step = Math.min(12.7, (w - 18) / transformers), x0 = cx - (transformers * step) / 2;
+      const bl = Math.min(ehv ? 113 : 55, w - 18), bd = ehv ? 28 : 19, bh = ehv ? 14.5 : 12, cx = w / 2, step = Math.min(5.2 + TRAFO_GAP_M(ehv), (w - 18) / transformers), x0 = cx - (transformers * step) / 2;
       pen.box(cx - bl / 2, cx + bl / 2, h - 8 - bd, h - 8, 0, bh, 'gis'); pen.box(cx - bl / 2, cx + bl / 2, h - 8 - bd - 0.1, h - 7.9, bh - 3.4, bh - 1.4, 'louvre');
       const ml = Math.min(54, w - 18), my = 8; pen.box(cx - ml / 2, cx + ml / 2, my, my + 16, 0, 6, 'clad2');
       const ty = my + 16 + Math.max(2, (h - 16 - bd - my - 16 - 11) / 2);
-      for (let t = 0; t <= transformers; t++) pen.box(x0 + t * step - 0.2, x0 + t * step + 0.2, ty, ty + 11, 0, 6.5, 'wall');
       for (let t = 0; t < transformers; t++) { const x = x0 + t * step + step / 2; pen.box(x - 2.6, x + 2.6, ty + 2.2, ty + 8.8, 0.4, 4.6, 'trafo'); for (let k = 0; k < 3; k++) pen.cyl(x - 1.6 + k * 1.6, ty + 5.5, 0.4, 4.6, 6.4, 'insulator'); pen.box(x - 3.6, x - 2.8, ty + 2.6, ty + 8.4, 0.6, 4, 'steel'); pen.box(x + 2.8, x + 3.6, ty + 2.6, ty + 8.4, 0.6, 4, 'steel'); }
       return;
     }
     const cb = ehv ? [48, 24, 7] : [22, 10, 5], pitch = ehv ? 20 : 14, bays = Math.max(2, Math.min(14, Math.floor((w - 30) / pitch))), bx0 = (w - bays * pitch) / 2, yT = 9, ph = ehv ? 5 : 3.2, hz = ehv ? 8 : 5.6;
     const y1 = yT + (ehv ? 30 : 22), dep = h - 10 - y1, at = (f) => y1 + dep * f, yA = at(0.36), yB = at(0.52), phase = [-1, 0, 1].map((p) => p * ph * 0.85), busY = (y, p) => y + phase[p] * 0.8;
-    const step = Math.min(29, (w - cb[0] - 26) / transformers);
+    const step = Math.min(Math.max(29, 9 + TRAFO_GAP_M(ehv)), (w - cb[0] - 26) / transformers);
     for (let t = 0; t < transformers; t++) {
       const x = cb[0] + 18 + t * step; pen.flat(x, x + 18.5, yT, yT + 14.4, 'concrete', 0.16); pen.box(x, x + 18.5, yT, yT + 0.3, 0, 0.8, 'bund'); pen.box(x, x + 18.5, yT + 14.1, yT + 14.4, 0, 0.8, 'bund'); pen.box(x, x + 0.3, yT, yT + 14.4, 0, 0.8, 'bund'); pen.box(x + 18.2, x + 18.5, yT, yT + 14.4, 0, 0.8, 'bund');
       pen.box(x + 4.5, x + 13.5, yT + 4, yT + 10, 0.5, 6, 'trafo'); pen.tube('x', x + 5.5, x + 12.5, yT + 7, 1.5, 7.2, 'steel'); pen.box(x + 1.4, x + 3.8, yT + 3, yT + 11, 0.5, 5, 'steel'); pen.box(x + 14.2, x + 16.6, yT + 3, yT + 11, 0.5, 5, 'steel');
       for (let k = 0; k < 3; k++) pen.cyl(x + 6 + k * 3, yT + 9.4, 0.5, 6, 8.6, 'insulator');
-      if (t) pen.box(x - (step - 18.5) / 2 - 0.2, x - (step - 18.5) / 2 + 0.2, yT - 1, yT + 16, 0, 7, 'wall');
     }
     // Two sets of busbars the length of the yard; in each bay the isolators, breakers and instrument transformers in
     // line for each phase, the conductors above them, and the line gantry at the far side.
@@ -615,7 +620,7 @@ export function optionCompounds(option, nInputs) {
   const bridge = sz.bridge ? plantCompounds(sz.bridge, 'bridge', [{ month: sz.bridge.availMonth ?? first, units: sz.bridge.units }], bridgeTo) : [];
   if ([...plants, ...bridge].some((c) => c.gas)) out.push({ key: 'gas', group: 'gas', layer: 'fuel', kind: 'fuel', from: [...plants, ...bridge].filter((c) => c.gas).reduce((m, c) => Math.min(m, c.from), Infinity), to: null, shape: gasCompound(), title: 'Gas reception', lines: ['Filters, meters and pressure reduction'], anchor: 'gas', short: 'Gas reception' });
   const sto = (sz.storage && sz.storage.mwh) || 0, bk = (sz.backup && sz.backup.bessMWh) || 0;
-  if (sto + bk > 1e-9) { const u = SPATIAL.bess.p.unitMWh; for (const n of splitEven(Math.ceil((sto + bk) / u - 1e-9), YARD_MAX.bess)) out.push({ key: 'bess', group: 'bess', layer: 'plant', kind: 'plant', units: n, unitMW: u, from: first, to: null, shape: bessYard(n), title: 'Battery storage', lines: [`${plural(n, 'container')} of ${u} MWh`], anchor: 'substation', short: 'Batteries', clearBuildingM: 30, runM2: n * u * TECH.bess.p.m2PerMWh }); }
+  if (sto + bk > 1e-9) { const u = SPATIAL.bess.p.unitMWh; for (const n of splitEven(Math.ceil((sto + bk) / u - 1e-9), YARD_MAX.bess)) out.push({ key: 'bess', group: 'bess', layer: 'plant', kind: 'plant', units: n, unitMW: u, from: first, to: null, shape: bessYard(n), title: 'Battery storage', lines: [`${plural(n, 'container')} of ${u} MWh`], anchor: 'substation', short: 'Batteries', clearBuildingM: SPATIAL.bess.p.sepBuildingM, runM2: n * u * TECH.bess.p.m2PerMWh }); }
   out.push(...plants);
   if (sz.backup && sz.backup.fuelM3 > 0) { const s = tankFarm(sz.backup.fuelM3); out.push({ key: 'fuel', group: 'fuel', layer: 'fuel', kind: 'fuel', from: sz.backup.availMonth ?? first, to: null, shape: s, title: 'Standby fuel store', lines: [`${f0(sz.backup.fuelM3)} m³ for ${f0(sz.backup.autonomyH)} h, in ${plural(s.tanks, 'tank')} of ${f0(s.tankM3)} m³`, `${plural(s.bunds, 'bund')}, walls ${f1(s.wallM)} m (110 % of one tank)`], anchor: 'campus', short: 'Fuel', runM2: sz.backup.fuelM3 * TECH.fuelStorage.p.m2PerM3 }); }
   out.push(...bridge); // last: rented plant may stand on land that a later yard takes

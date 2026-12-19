@@ -128,7 +128,7 @@ export const BUILDING_PRESETS = Object.freeze({
   cloud: Object.freeze({
     name: 'Cloud, air-cooled',
     itMW: 30, hallMW: 4, density: 3.0, grossUp: 2.2, storeys: 2, f2f: 8.5, roofAllow: 5, depth: 65, hallsWide: '2', shSup: 9, shEl: 55,
-    facFactor: 1.5, genMWe: 2.8, redundancy: 'P10', yardMode: 'auto', stackLevels: 1, pitch: 5, yardD: 21, trafo: 'yard', stackAbove: 4, stackMin: 18,
+    facFactor: 1.5, genMWe: 2.8, redundancy: 'P10', yardMode: 'auto', stackLevels: 1, pitch: 6.25, yardD: 25, trafo: 'yard', stackAbove: 4, stackMin: 18,
     autonomy: 48, bellyH: 48, fuelRate: 265, fuelArea: 1.0, tankerBay: 300, genL: 14, genH: 4.2, gantryH: 6,
     hrLoc: 'roof', coolRatio: 1.3, hrMW: 1.6, hrL: 14.4, hrW: 2.9, hrH: 2.6, hrSide: 2.5, hrEnd: 1.5, hrSpare: 0, roofUse: 70,
     sprinkler: 500, parkRatio: 400, spaceArea: 25,
@@ -137,7 +137,7 @@ export const BUILDING_PRESETS = Object.freeze({
   ai: Object.freeze({
     name: 'AI, liquid-cooled',
     itMW: 60, hallMW: 10, density: 10, grossUp: 3.5, storeys: 2, f2f: 8.5, roofAllow: 5, depth: 65, hallsWide: '2', shSup: 9, shEl: 60,
-    facFactor: 1.3, genMWe: 2.8, redundancy: 'P10', yardMode: 'auto', stackLevels: 1, pitch: 5, yardD: 21, trafo: 'yard', stackAbove: 4, stackMin: 18,
+    facFactor: 1.3, genMWe: 2.8, redundancy: 'P10', yardMode: 'auto', stackLevels: 1, pitch: 6.25, yardD: 25, trafo: 'yard', stackAbove: 4, stackMin: 18,
     autonomy: 48, bellyH: 48, fuelRate: 265, fuelArea: 1.0, tankerBay: 300, genL: 14, genH: 4.2, gantryH: 6,
     hrLoc: 'roof', coolRatio: 1.3, hrMW: 1.0, hrL: 12.2, hrW: 2.45, hrH: 2.9, hrSide: 2.5, hrEnd: 1.5, hrSpare: 0, roofUse: 70,
     sprinkler: 500, parkRatio: 400, spaceArea: 25,
@@ -164,8 +164,8 @@ const SOURCES = {
   redundancy: ['J', 'One spare per ten is the tool’s own rule.'],
   yardMode: ['I', 'One yard while the sets and the ancillaries fit along one long face; otherwise both faces. This frontage test is the report’s construction, not a published rule.'],
   stackLevels: ['S', 'Single level for a greenfield cloud block. Didcot double-stacks 38 sets per building; Iron Mountain and Poyle use three-storey gantries.', LINK.poyle],
-  pitch: ['J', '5 m per set in a 21 m strip, about 105 m² per set. No drawing of a 2 to 3.5 MW enclosure was found.'],
-  yardD: ['J', '21 m (18 to 26) with a service road; Herbata’s rear strip derives at roughly 18 to 24 m.'],
+  pitch: ['S', '6.25 m per set (the owner, 19 December 2026, OPEN-QUESTIONS 321): 6.1 to 6.3 m measured by Claude on the EPA licence drawings of Amazon Grange Castle and Amazon Drogheda, 6.24 m at Mission College (California). With a 25 m yard, about 155 m² per set; the one whole yard known, Clonshaugh, is 152. Was 5 m (judgement).', 'https://epawebapp.epa.ie/licences/lic_eDMS/090151b2807f5a71.pdf'],
+  yardD: ['S', '25 m with a service road (the owner, 19 December 2026, OPEN-QUESTIONS 321): measured by Claude on the EPA licence drawings, 23 m to the front of the sets and 27.5 m to the road at Amazon Grange Castle, 25.5 m at Amazon Drogheda. Was 21 m (judgement).', 'https://epawebapp.epa.ie/licences/lic_eDMS/090151b2808c8938.pdf'],
   trafo: ['J', 'No source says whether MV/LV transformers stand indoors or on yard pads. UPS and switchgear are indoors in every UK permit read.'],
   stackAbove: ['I', '4 m above the parapet (3 to 5): stacks of 18 to 38.6 m in EA permits; the EA’s draft data centre FAQ asks operators to consider stacks above the roofline. The real height comes from the air-quality model.'],
   stackMin: ['S', '18 m beside Didcot’s single-storey building.', LINK.didcot],
@@ -192,7 +192,7 @@ const SOURCES = {
   spaceArea: ['J', '25 m² per space, aisles included.'],
   campusMW: ['U', 'T1 example: 100 MW IT.'],
   siteHa: ['U', 'T1 example: 15 ha.'],
-  blockGap: ['I', '15 m (10 to 25): a 3.7 m fire road and a 6.2 m high-reach strip make 9.9 m; the rest is a crane margin.', LINK.nfcc],
+  blockGap: ['J', '15 m (10 to 25), kept by the owner on 19 December 2026 (OPEN-QUESTIONS 322 (a)): a judgement that assumes sprinklers. No published fire-separation rule for data centre buildings was found. Under BR 187 (UK), two walls 100 m long and 15 m high need 9 m with sprinklers and 18 m without when 20 % of the walls is unprotected, 18 and 36 m at 40 %. Earlier reason: a 3.7 m fire road and a 6.2 m high-reach strip make 9.9 m; the rest is a crane margin.', LINK.nfcc],
   loopRoad: ['I', '8 m (5.5 to 10): 6 m carriageway and 2 m verge. Floors: 3.7 m fire road (Approved Document B), 5 m transformer road (SPEN).'],
   bldgRoad: ['J', 'The owner\'s rule (14 December 2026, OPEN-QUESTIONS 308): a 7.5 m road against every face of each building, so there is road access to all four sides. The generator yards, the heat rejection yard and the parking zone sit outside the road. Not in the artifact.'],
   bldgClear: ['J', 'The owner\'s rule (14 December 2026, OPEN-QUESTIONS 308): 3 m clear between each face of the building and its road. Used only with a road. Not in the artifact.'],
@@ -389,7 +389,11 @@ export function computeBlock(P) {
   const red = SPARES[P.redundancy] ? SPARES[P.redundancy](Nreq) : 0, Ng = Nreq + red;
   // Frontage test: one yard while the sets fit along one long face, keeping 10 m clear for access at the ends
   // (judgement). Sprinklers and the tanker stand use spare yard length if there is any, otherwise the west end.
-  const Lv = Math.max(1, Math.round(P.stackLevels)), ancLen = (P.sprinkler + P.tankerBay) / P.yardD, Lu = Math.max(P.pitch, Lb - 10);
+  // A link road through each yard at the building's east end, the road round the building's width, so that the road joins
+  // the campus roads on every face (Sonnet review N-10, 2026-12-18; the owner, 2026-12-19: "Follow your recommendation").
+  // It takes the 10 m kept clear at the ends, so the yard holds as many sets as before while the road is 7.5 m or less.
+  const linkW = Math.max(0, P.bldgRoad || 0), endClear = Math.max(10, linkW > 0 ? linkW + 2.5 : 0);
+  const Lv = Math.max(1, Math.round(P.stackLevels)), ancLen = (P.sprinkler + P.tankerBay) / P.yardD, Lu = Math.max(P.pitch, Lb - endClear);
   const front1 = Math.ceil(Ng / Lv) * P.pitch;
   const two = P.yardMode === '2' || (P.yardMode === 'auto' && front1 > Lu);
   const nA = two ? Math.ceil(Ng / 2) : Ng, nB = Ng - nA, cap = Math.max(1, Math.floor(Lu / P.pitch));
@@ -479,7 +483,7 @@ export function computeBlock(P) {
       cornersM2: Math.max(0, comp - fp - yards - hrY - westA - ringM2),
       buildingAndYardsM2: fp + yards + hrY,
       extent: { x0: cx0, x1: cx1, y0: cy0, y1: cy1 },
-      road: { widthM: rdW, clearM: rcW, ringM: ringW, roadM2, clearM2: ringM2 - roadM2, ringM2 },
+      road: { widthM: rdW, clearM: rcW, ringM: ringW, roadM2, clearM2: ringM2 - roadM2, ringM2, linkM: linkW },
     },
   };
 }
@@ -579,6 +583,9 @@ export function buildingChecks(P, block, campus, preset) {
   if (C.mwPerHa >= 3.4 && C.mwPerHa <= 11.6) add('ok', f1(C.mwPerHa) + ' MW IT per gross hectare, inside the 3.4 to 11.6 of edge-of-town campuses (median 6.6).');
   else add('note', f1(C.mwPerHa) + ' MW IT per gross hectare; edge-of-town campuses show 3.4 to 11.6 (median 6.6). Dense urban plots go higher.');
   if (String(P.subKV) === '132' && C.importMVA > 400) add('note', 'About ' + f0(C.importMVA) + ' MVA at 110 to 150 kV needs ' + C.substation.stations + ' stations here; a 220 to 400 kV connection is more likely (inference).');
+  // The gap between buildings (the owner, 2026-12-19, OPEN-QUESTIONS 322 (a)): kept, and flagged as a judgement that
+  // assumes sprinklers. A flag, never a limit.
+  if (C && C.buildings > 1) add('caution', 'The ' + f0(P.blockGap) + ' m gap between buildings is a judgement that assumes sprinklers: no published fire-separation rule for data centre buildings was found. Without sprinklers, BR 187 (UK) asks for 18 m between walls 100 m long and 15 m high when 20 % of them is unprotected, and 36 m at 40 %. Check it with the fire engineer.');
   if (preset) {
     const eng = BUILDING_INPUTS.filter((p) => isEngineerValue(P, p.key, preset)).length;
     if (eng) add('note', eng + ' input' + (eng > 1 ? 's differ' : ' differs') + ' from the preset and ' + (eng > 1 ? 'are' : 'is') + ' marked as your value.');

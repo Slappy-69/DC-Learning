@@ -65,12 +65,15 @@ const checksOf = (r) => r.checks.map((c) => `${c.level}: ${c.text}`);
 // bldgClear) and one row of halls (the owner's two halls across of 2026-12-15, OPEN-QUESTIONS 323; input hallsWide):
 // all three are turned off to compare with the artifact's own figures, and the count line those values raise is left
 // out, so the artifact's words and figures stand as before.
-const NO_ROAD = Object.freeze({ bldgRoad: 0, bldgClear: 0, hallsWide: '1' });
+// The standby yard of the artifact too (5 m pitch, 21 m deep; the owner's 6.25 m and 25 m of 2026-12-19, OPEN-QUESTIONS
+// 321), and its words without the gap flag the owner asked for on 2026-12-19 (OPEN-QUESTIONS 322 (a)).
+const NO_ROAD = Object.freeze({ bldgRoad: 0, bldgClear: 0, hallsWide: '1', pitch: 5, yardD: 21 });
 function artBlock(values = {}, preset = 'cloud') {
   const r = buildingBlock({ ...NO_ROAD, ...values }, preset);
   if (!r.checks) return r;
   const checks = [];
   for (const c of r.checks) {
+    if (/gap between buildings is a judgement that assumes sprinklers/.test(c.text)) continue;
     const m = /^(\d+) inputs? differs? from the preset/.exec(c.text);
     if (!m) { checks.push(c); continue; }
     const k = Number(m[1]) - Object.keys(NO_ROAD).length;
@@ -331,8 +334,10 @@ export async function buildingTests(test) {
       }
       return c;
     };
-    assert.deepEqual(count('cloud'), { S: 19, C: 4, J: 19, I: 12, U: 4 });
-    assert.deepEqual(count('ai'), { S: 18, C: 4, I: 15, J: 17, U: 4 });
+    // 2026-12-19 (OPEN-QUESTIONS 321, 322 (a)): the set pitch and the yard depth sourced from measured drawings (were
+    // judgement); the gap between buildings a judgement that assumes sprinklers (was inference).
+    assert.deepEqual(count('cloud'), { S: 21, C: 4, J: 18, I: 11, U: 4 });
+    assert.deepEqual(count('ai'), { S: 20, C: 4, I: 14, J: 16, U: 4 });
     // The artifact's words for a few, and the AI overrides.
     assert.deepEqual(buildingSource('density', 'cloud'), { key: 'density', kind: 'S', label: 'Sourced', reason: '3.0 kW/m² (2.25 to 4.0): RICS 2024 gives 2.5 to 4.0 kW/m² of net hall; VIRTUS 2.25 to 2.5; CyrusOne LON6 3.0.', url: 'https://ww3.rics.org/uk/en/journals/construction-journal/data-centre-demand-retrofit.html', verified: false, note: BUILDING_NOT_VERIFIED });
     assert.equal(buildingSource('density', 'ai').kind, 'C');
@@ -504,7 +509,10 @@ export async function buildingTests(test) {
     const C = model.campus;
     const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, b), `${what}: ${a} against ${b}`);
     near(area('building'), C.parts.buildings, 'buildings');
-    near(area('yard'), C.parts.yards, 'generator yards');
+    // The link road through each yard (review N-10, 2026-12-19) is yard land drawn as road.
+    const links = pl.frame.links.reduce((s, q) => s + (q.rect.x1 - q.rect.x0) * (q.rect.y1 - q.rect.y0), 0);
+    assert.ok(links > 0 && pl.frame.links.length >= pl.buildings.length, 'no link road through the yards');
+    near(area('yard') + links, C.parts.yards, 'generator yards');
     near(area('hr'), C.parts.heatRejection, 'heat rejection on the ground');
     near(area('west'), C.parts.outsideYards, 'parking, fuel and extras');
     near(area('substation'), C.parts.substation, 'substation');

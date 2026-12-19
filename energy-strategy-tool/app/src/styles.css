@@ -1577,6 +1577,7 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .bd-onsite-flags { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
 .bd-onsite-flags span { color: var(--warn); }
 .sp-road-ring { fill: var(--plan-road); fill-rule: evenodd; stroke: none; }
+.sp-link-road { fill: var(--plan-road); stroke: none; }
 /* Drainage ponds on "Buildings on the site" (OPEN-QUESTIONS 350): the 3D view's water colour. */
 .sp-pond { fill: #8fb3c7; stroke: #5f8ea8; stroke-width: 1; }
 .sp-loop-road { fill: var(--plan-road); fill-rule: evenodd; stroke: none; opacity: 0.8; }

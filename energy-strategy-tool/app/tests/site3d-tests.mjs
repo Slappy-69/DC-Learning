@@ -15,6 +15,8 @@ import { designerModel } from '../src/components/site/designerModel.js';
 import { siteScene, campusForSite, optionCompounds, ARRANGEMENTS, LAYERS_3D, MAT, CAR_MAT, engineYard, tankFarm, roofGrid } from '../src/components/site/siteScene.js';
 
 const CLOUD = { type: 'cloud', values: {} }, AI = { type: 'ai', values: {} };
+// The standby yard before the owner's 6.25 m and 25 m of 2026-12-19 (OPEN-QUESTIONS 321), for the figures measured with it.
+const OLD_YARD = { type: 'cloud', values: { pitch: 5, yardD: 21 } };
 // The leader of the opening study, cut down to what the picture reads (run of 2026-12-15, option OD832QL).
 const LEADER = Object.freeze({
   id: 'OD832QL', v: { C1: 'bridge', C2: 'rented', C3: 'remove', C4: 'gasRecipHs', C9: 'split', C17: 'AIS' },
@@ -116,7 +118,7 @@ export async function site3dTests(test, { runT1, runT3 }) {
     // The AI building, and the same plant on a site a little larger than its campus: drawn in full, and flagged.
     const ai = siteScene({ site, model: designerModel(n, AI, 170), option: LEADER, nInputs: n }); assert.deepEqual(problems(ai), []);
     // Yards too short for the option's sets (three storeys make the building shorter): every set drawn, and flagged.
-    const tight = siteScene({ site, model: designerModel(n, { type: 'ai', values: { storeys: 3 } }, 170), option: LEADER, nInputs: n }); assert.equal(tight.parts.filter((p) => p.m === 'genset').length, 830); assert.ok(tight.notes.some((q) => q.level === 'flag' && /more standby sets than/.test(q.text)) && !c.notes.some((q) => q.level === 'flag'));
+    const tight = siteScene({ site, model: designerModel(n, { type: 'ai', values: { storeys: 3, pitch: 5, yardD: 21 } }, 170), option: LEADER, nInputs: n }); assert.equal(tight.parts.filter((p) => p.m === 'genset').length, 830); // the yard before 2026-12-19 (OPEN-QUESTIONS 321): the new one holds the option's sets assert.ok(tight.notes.some((q) => q.level === 'flag' && /more standby sets than/.test(q.text)) && !c.notes.some((q) => q.level === 'flag'));
     const small = launchStudy({ today: new Date('2026-12-15') }); small.site.areaHa = 125; const n2 = normalizeInputs(small), s2 = buildSiteModel(n2), c2 = siteScene({ site: s2, model: designerModel(n2, CLOUD, 125), option: LEADER, nInputs: n2 });
     assert.deepEqual(problems(c2), []); assert.ok(!c2.fits && c2.compounds.some((q) => q.off)); assert.equal(c2.parts.filter((p) => p.m === 'engine' || p.m === 'engine2').length, 413, 'nothing hidden');
     assert.ok(!c2.enginesBeside && c2.notes.some((q) => /drawn in yards, not beside the halls they serve: /.test(q.text)), 'no room for the strips: yards, and the reason');
@@ -154,11 +156,15 @@ export async function site3dTests(test, { runT1, runT3 }) {
     // The page's example: seven corners, a notch in the north side, about 176 ha (metres east and north of the opening site's centre).
     const { n, site } = drawn([[-900, -500], [700, -650], [950, 100], [300, 650], [-100, 200], [-650, 600], [-1000, 50]]);
     assert.equal(site.boundary.source, 'drawn');
-    const model = designerModel(n, CLOUD, site.areas.grossM2 / 1e4), g = site.grid, gap = model.campus.gapM;
+    const model = designerModel(n, OLD_YARD, site.areas.grossM2 / 1e4), g = site.grid, gap = model.campus.gapM;
     const block = siteScene({ site, model, option: LEADER, nInputs: n0, layout: 'campus' });
     assert.equal(block.enclosed, false, 'the campus as one block should not fit this outline');
     const c = siteScene({ site, model, option: LEADER, nInputs: n0, layout: 'each' });
     assert.deepEqual(problems(c), []);
+    // With the yard of 2026-12-19 (6.25 m, 25 m deep; OPEN-QUESTIONS 321) the wider plots leave no room for the rest of the
+    // plant on this outline, so the engines go to yards and the view says why (the rest of this test keeps the earlier yard).
+    const now = siteScene({ site, model: designerModel(n, CLOUD, site.areas.grossM2 / 1e4), option: LEADER, nInputs: n0, layout: 'each' });
+    assert.deepEqual(problems(now), []); assert.ok(now.notes.some((q) => /^The engines are drawn in yards, not beside the halls they serve/.test(q.text)), 'no reason for the yards');
     assert.equal(c.layout, 'each'); assert.equal(c.placedBuildings, 10); assert.equal(c.enclosed, true); assert.equal(c.fits, true, 'all the plant on the site');
     assert.equal(c.compounds.filter((q) => q.off).length, 0);
     const plots = c.plots.map((q) => q.rect), cellsOn = (r) => { let all = 0, on = 0; for (let j = Math.floor((r.y0 - g.v0) / g.cell + 1e-6); j < Math.ceil((r.y1 - g.v0) / g.cell - 1e-6); j++) for (let i = Math.floor((r.x0 - g.u0) / g.cell + 1e-6); i < Math.ceil((r.x1 - g.u0) / g.cell - 1e-6); i++) { all++; if (i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.env[i + j * g.nx]) on++; } return [on, all]; };
@@ -178,7 +184,7 @@ export async function site3dTests(test, { runT1, runT3 }) {
     const bh = besideHalls(c, model, (p) => plots.findIndex((r) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1)); assert.ok(bh.off < 0.05, `a group ${bh.off.toFixed(2)} m off its hall`); assert.equal(bh.each.reduce((a, b) => a + b, 0), 413);
     assert.ok(c.notes.some((q) => q.level === 'note' && /placed on its own/.test(q.text)));
     // A small outline: the buildings that find no room are drawn beside the site, on red ground, and flagged.
-    const small = drawn([[-500, -300], [450, -380], [380, 260], [-200, 420]]), ms = designerModel(small.n, CLOUD, small.site.areas.grossM2 / 1e4);
+    const small = drawn([[-500, -300], [450, -380], [380, 260], [-200, 420]]), ms = designerModel(small.n, OLD_YARD, small.site.areas.grossM2 / 1e4);
     const d = siteScene({ site: small.site, model: ms, option: LEADER, nInputs: n0, engines: 'yards', layout: 'each' });
     assert.ok(d.placedBuildings >= 1 && d.placedBuildings < 10, `${d.placedBuildings} placed on the small site`);
     assert.equal(d.buildings.length, 10, 'every building drawn');

@@ -231,7 +231,11 @@ export async function siteModelTests(test) {
     // (7) Every new site, spatial and layout default has a §18 record with the label and a basis.
     const recs = Object.values(reg).filter((x) => /^(site\.|spatial\.|settings\.layout|requirements\.(noise|landTake)|deliverability\.siteFit)/.test(x.path));
     assert.ok(recs.length >= 80, `only ${recs.length} site records`);
-    assert.ok(recs.every((x) => x.label === LABEL && ['source', 'judgement', 'run setting'].includes(x.basis) && x.verified === false && x.confidence === 'C'));
+    // Since 2026-12-19 one is sourced and approved by the owner: the battery gap to the data halls (OPEN-QUESTIONS 322 (b)).
+    const approved = recs.filter((x) => x.approved);
+    assert.deepEqual(approved.map((x) => x.path), ['spatial.bess.sepBuildingM']);
+    assert.ok(approved.every((x) => x.basis === 'source' && x.verified === false && /not independently checked/.test(x.label)));
+    assert.ok(recs.filter((x) => !x.approved).every((x) => x.label === LABEL && ['source', 'judgement', 'run setting'].includes(x.basis) && x.verified === false && x.confidence === 'C'));
     const byBasis = recs.reduce((acc, x) => ((acc[x.basis] = (acc[x.basis] || 0) + 1), acc), {});
     out.push(`${recs.length} site/spatial/layout records, all "${LABEL}" (${Object.entries(byBasis).map(([k, v]) => `${k} ${v}`).join(', ')})`);
     return out.join('; ') + '.';

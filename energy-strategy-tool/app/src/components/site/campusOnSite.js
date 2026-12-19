@@ -26,7 +26,8 @@ export function campusPieces(model) {
   const top = north ? C.substationWidthM + gap : 0; // the substation row above the blocks
   const yN = B.generators.north.depthM, yS = B.generators.south.depthM, hr = B.heatRejection.groundDepthM;
   const rd = B.block.road || { ringM: 0, clearM: 0, widthM: 0 }, rw = rd.ringM, rc = rd.clearM; // rw: the clear strip and the road
-  const pieces = [], roads = [];
+  const lk = rd.linkM || 0; // the link road through each yard, at the east end (review N-10)
+  const pieces = [], roads = [], links = [];
   const phases = (model.main && model.main.buildings) || [];
   for (let i = 0; i < C.buildings; i++) {
     const c = i % C.columns, r = Math.floor(i / C.columns);
@@ -38,8 +39,10 @@ export function campusPieces(model) {
     const tag = `Building ${n}`;
     pieces.push({ kind: 'building', building: n, label: `B${n}`, source: 'building', type: 'building', name: `${tag}: data halls, ${C.mwEach.toFixed(1)} MW IT${ph && ph.date ? `, phase ${n} (${ph.date})` : ''}`,
       rect: at(-Lb / 2, -D / 2, Lb / 2, D / 2), heightM: B.building.topOfRoofPlantM });
-    if (yN > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, D / 2 + rw, Lb / 2, D / 2 + rw + yN), heightM: null });
-    if (yS > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, -D / 2 - rw - yS, Lb / 2, -D / 2 - rw), heightM: null });
+    if (yN > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, D / 2 + rw, Lb / 2 - lk, D / 2 + rw + yN), heightM: null });
+    if (yS > 0) pieces.push({ kind: 'yard', building: n, source: 'diesel', type: 'genset', name: `${tag}: generator yard`, rect: at(-Lb / 2, -D / 2 - rw - yS, Lb / 2 - lk, -D / 2 - rw), heightM: null });
+    if (lk > 0 && yN > 0) links.push({ building: n, rect: at(Lb / 2 - lk, D / 2 + rw, Lb / 2, D / 2 + rw + yN) });
+    if (lk > 0 && yS > 0) links.push({ building: n, rect: at(Lb / 2 - lk, -D / 2 - rw - yS, Lb / 2, -D / 2 - rw) });
     if (hr > 0) pieces.push({ kind: 'hr', building: n, source: 'cooling', type: 'heatRejection', name: `${tag}: heat rejection on the ground`, rect: at(Lb / 2 + rw, -D / 2, Lb / 2 + rw + hr, D / 2), heightM: null });
     if (ex.x0 < -Lb / 2 - rw - 1e-6) pieces.push({ kind: 'west', building: n, source: 'fuel', type: 'fuel', label: '', name: `${tag}: parking, fuel and extras`, rect: at(ex.x0, -D / 2, -Lb / 2 - rw, D / 2), heightM: null });
     // The road: the outer edge of the ring and its inner edge (the clear strip stays inside, against the building).
@@ -50,7 +53,7 @@ export function campusPieces(model) {
     : { x0: ring + C.gridLengthM + gap, y0: Wf - ring - C.gridWidthM, x1: ring + C.gridLengthM + gap + C.substationLengthM, y1: Wf - ring };
   pieces.push({ kind: 'substation', building: null, source: 'grid', type: 'substation', name: `Campus substation, ${Math.round(C.importMVA).toLocaleString('en-GB')} MVA`, rect: sub, heightM: null });
   return {
-    lengthM: Lf, widthM: Wf, ringM: ring, pieces, roads, road: rd,
+    lengthM: Lf, widthM: Wf, ringM: ring, pieces, roads, links, road: rd,
     fence: { x0: 0, y0: 0, x1: Lf, y1: Wf },
     roadOuter: { x0: P.fenceZone, y0: P.fenceZone, x1: Lf - P.fenceZone, y1: Wf - P.fenceZone },
     roadInner: { x0: ring, y0: ring, x1: Lf - ring, y1: Wf - ring },
@@ -268,6 +271,7 @@ export function placeCampusOnSite(site, model, { corner = false } = {}) {
   const roadShapes = [
     ...(cp.roadOuter.x1 > cp.roadInner.x1 + 1e-6 ? [{ key: 'loop', className: 'sp-loop-road', rings: [ringXY(cp.roadOuter), ringXY(cp.roadInner)], title: 'Loop road' }] : []),
     ...cp.roads.map((q) => ({ key: `road${q.building}`, className: 'sp-road-ring', rings: [ringXY(q.outer), ringXY(q.inner)], title: `Building ${q.building}: road round the building, ${cp.road.widthM} m wide, ${cp.road.clearM} m clear of each face` })),
+    ...cp.links.map((q, i) => ({ key: `link${i}`, className: 'sp-link-road', rings: [ringXY(q.rect)], title: `Building ${q.building}: link road through the generator yard, ${cp.road.linkM} m wide, from the road round the building to the campus roads` })),
   ];
   return {
     fits: !!best,

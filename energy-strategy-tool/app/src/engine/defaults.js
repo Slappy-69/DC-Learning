@@ -60,6 +60,8 @@ const SRC = {
   eqTurbines: { source: 'Research of November 2026 (generation-equipment-2026-11.md), aeroderivative and industrial turbines: EIA AEO2026 aeroderivative US$2,275/kW (2025 dollars) = €2,045; new units US$2.0–2.5 m/MW, used US$1.5–1.7 m/MW (Reuters via Decrypt, 2026); 50 Hz ratings 17–62 MWe at 36–41 % simple cycle (GE LM2500XPRESS, LM6000, Siemens SGT-800, Solar Titan 350); 12–24 months new, refurbished about 12–15 months (APR Energy, ProEnergy)', year: '2026', url: 'https://www.eia.gov/outlooks/aeo/assumptions/pdf/EMM_Assumptions.pdf', accessed: '2026-11-13', approved: '2026-11-13' },
   eqCcgt: { source: 'Research of November 2026 (generation-equipment-2026-11.md), heavy-duty turbines in combined cycle: CCGT US$2,000–2,500/kW (E3 RECOST, Q1 2026); NextEra\'s CEO, US$2,400/kW (Gas Outlook); delivery around 2031 (Mitsubishi Power, October 2026), heavy-duty lead time about three years (GE Vernova); combined cycle above 64 % at full load (GE 9HA)', year: '2026', url: 'https://www.ethree.com/recost-q1-2026-update/', accessed: '2026-11-13', approved: '2026-11-13' },
   eqFuelCells: { source: 'Research of November 2026 (generation-equipment-2026-11.md), solid oxide fuel cells: Bloom Energy Server 6.5, 325 kW, 65 % falling to 53 % (LHV) over module life (datasheet, February 2026); AEP contract about US$2,944/kW; RaboResearch US$3,000–4,000/kW; "50 MW in 90 days, 100 MW in 120 days" once gas and permits are in place (a United States claim); median module life 4.9 years. No European data centre deployment named (Bloom, October 2026)', year: '2026', url: 'https://www.bloomenergy.com/wp-content/uploads/bloom-energy-server-datasheet-feb-2026.pdf', accessed: '2026-11-13', approved: '2026-11-13' },
+  turbineLand: { source: 'Shannonbridge temporary gas turbines (Ireland), EPA licence LA010682, operational report, figure 3.2: eight units, 264 MW net, 5.5 ha with the fuel tanks, 208 m²/MW (worked out by Claude, 2026-12-15). Kilshane, Dublin, An Bord Pleanála file 321017: 600 MW on a whole site of 14.42 ha, 240 m²/MW', year: '2023', url: 'https://epawebapp.epa.ie/licences/lic_eDMS/090151b280880783.pdf', accessed: '2026-12-15', approved: '2026-12-19' },
+  bessFireChiefs: { source: 'National Fire Chiefs Council (UK), Grid scale battery energy storage system planning: guidance for fire and rescue services, December 2025: 30 m from batteries to occupied buildings before mitigation (25 m in the 2024 version); less where the design shows it is safe', year: '2025', url: 'https://nfcc.org.uk/our-services/building-safety/grid-scale-energy-storage-system-planning-guidance-for-fire-and-rescue-services/', accessed: '2026-12-15', approved: '2026-12-19' },
   fuelCellLand: { source: 'Connecticut Siting Council, petition 1533 (Colchester, Connecticut), staff report: 4.99 MW of Bloom fuel cells in a fenced compound of 31.8 × 35.7 m, 227 m²/MW, measured from the site drawing. Three more two-row Bloom sites in Connecticut, read by Perplexity: 200 (CCSU), 208 (McDermott Avenue) and 223 (TJX Bloomfield) m²/MW; a single row takes 121 (Milford)', year: '2022', url: 'https://portal.ct.gov/-/media/CSC/4_CSC_CalendarofEvents/MeetingMaterials/2022/20221013/PE1533-SR--draft_rev3.pdf', accessed: '2026-12-15', approved: '2026-12-15' },
   eqDiesel: { source: 'Research of November 2026 (generation-equipment-2026-11.md), diesel and HVO gensets: about US$1,000/kW (United States, secondary source, scope unclear; Latitude Media); usable 50 Hz data centre continuous rating 2.2–2.7 MWe per set (Cummins, mtu, Cat, Rehlko datasheets); 52–70 weeks for 1.25–3.25 MW sets from United States dealers, new Cummins orders into the second half of 2028; planning assumption 18–24 months or more', year: '2026', url: 'https://www.latitudemedia.com/news/the-data-center-boom-is-a-diesel-generator-boom/', accessed: '2026-11-13', approved: '2026-11-13' },
   eqRental: { source: 'ESB North Wall temporary emergency generation contract with EirGrid, 200 MW, €508.7 m over five years (BreakingNews.ie): about €42/kW-month (€50 on the three-year basis), availability only, fuel and maintenance on top. No rental company publishes prices. Unit sizes: Aggreko 1.5 MW gas units (grid-code certified in 11 countries, September 2026), 1 MW Stage V diesel/HVO sets; Cat rental units 455 kW–2 MW', year: '2026', url: 'https://www.breakingnews.ie/ireland/emergency-power-plan-for-esb-north-wall-station-to-cost-e508m-over-five-years-1406362.html', accessed: '2026-11-13', approved: '2026-11-13' },
@@ -1169,6 +1171,22 @@ if (!LEGACY_ENGINE) {
     if (LEGACY_EQUIPMENT && !always) continue;
     const [, id, k] = path.split('.');
     TECH[id].p[k] = value;
+    Object.assign(REGISTRY[path], { value, low, high, note, basis: 'source' });
+    applySource(REGISTRY[path], src);
+  }
+}
+// The Site tab's space planning figures the owner decided on 2026-12-19 ("Follow your recommendation in all 37";
+// OPEN-QUESTIONS 320 and 322 (b); research in docs/research/site-layout-plant-2026-12*). Turbine land is read by the run's
+// land budget and site layout, so turbine options need more land; the battery gap is read by the run's site layout.
+{
+  const O = 'Owner 2026-12-19 (OPEN-QUESTIONS 320).';
+  const SITE = [
+    ['tech.gasTurbine.m2PerMW', 200, 120, 240, SRC.turbineLand, `${O} Open-cycle turbines with their fuel tanks and the whole site: Shannonbridge 208, Kilshane 240; a bare plant takes less. Was 120 m²/MW (80–200), indicative.`],
+    ['spatial.bess.sepBuildingM', 30, 10, 30, SRC.bessFireChiefs, 'Owner 2026-12-19 (OPEN-QUESTIONS 322 (b)): 30 m to occupied buildings everywhere for now, the UK fire chiefs\' figure before mitigation; each country\'s own rule later (the Dutch PGS 37-1 allows 5 to 10 m with fire resistance). The relaxed minimum (3 m, with a flag) is unchanged. Was 10 m (5–15).'],
+  ];
+  for (const [path, value, low, high, src, note] of SITE) {
+    const [kind, id, k] = path.split('.');
+    (kind === 'tech' ? TECH : SPATIAL)[id].p[k] = value;
     Object.assign(REGISTRY[path], { value, low, high, note, basis: 'source' });
     applySource(REGISTRY[path], src);
   }
