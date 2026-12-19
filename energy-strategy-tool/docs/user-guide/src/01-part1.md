@@ -121,7 +121,7 @@ Press **Inputs** at the top to open the inputs panel. At minimum, enter:
 - **IT load at full build** in MW, and its phasing if you know it. *Agreed:* if you do not know it, the tool estimates it from the site area (chapter 16).
 - **Grid**: import capacity available now, at full connection, and the full-connection date. *Agreed:* each can be "Not known", in which case a country default is used and flagged (chapter 17).
 
-Every field you leave alone keeps its default. Every default that is not yet verified shows a small hollow amber ring beside its field (a dashed blue ring once it has a source that has not been checked independently); hover over the ring for its source. The key is at the top of the inputs. Required fields filled in with the T1 example values show a grey **required · example value** tag.
+Every field you leave alone keeps its default. Every default that is not yet verified shows a small hollow amber ring beside its field (a dashed blue ring once it has a source that has not been checked independently); hover over the ring for its source. The key is at the top of the inputs. Required fields filled in with the T1 example values show a grey **required · example value** tag. Since 18 December 2026 the values the launch study filled in where the owner gave none (the site area, the grid now, the full-connection date, the phase dates, gas available and the PPA included; OPEN-QUESTIONS 306 and 349) show a grey **example value** tag while they are unchanged, with their source on hover: replace them with your site's values.
 
 ## Step 3. Run it
 
