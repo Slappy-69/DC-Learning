@@ -2726,7 +2726,7 @@ The owner, 2026-12-16 (14:34 local): "I want a feature where an irregular area i
 
 - The one-block scenes of the opening study (parts, items, labels, notes, rows, views, compounds; with and without the leader; engines beside the halls and in yards) hash the same as on dab2ee4, after the placer step and again after the rented-plant fix.
 - Node test 121 alone, after each step: the same figures as on 16 December. Tests 118, 119 and 121 after the app step.
-- The full Node suite on 4e2f4f6: **157/157**.
+- The full Node suite on 4e2f4f6: **157/157**; again on cccf59a (the records commit, 2026-12-19): **157/157**.
 - Browser checks B55, B57, B58 and B59 (`BROWSER_ONLY`) on the built app: **4/4 pass** (B59 now opens "Site in 3D" on "Each placed on its own": 10 of 10 buildings, 413 engines beside the halls, axe clean in light and dark, 390 px wide).
 - The page built from the branch, in a headless browser (no WebGL), light at 1440 px and dark at 390 px: the opening site "1,375 MW IT"; the 121 ha pentagon drawn by five clicks "875 MW IT" (7 of 10); the odd-shaped example "1,375 MW IT"; 6 ponds drawn; not too wide; no page errors.
 - **GitHub's checks on 4e2f4f6** (CI run 50408786449): the Node suite, the build and the installable web app passed; 58 of 59 browser checks passed. Only B40 failed, on its timing bound (a timer waited 279 ms against 250 ms on GitHub's computer), the same bound that failed and passed there before on unchanged code. The bound is not loosened. The run on 773d87d (50405601912) was cancelled when 4e2f4f6 was pushed.
