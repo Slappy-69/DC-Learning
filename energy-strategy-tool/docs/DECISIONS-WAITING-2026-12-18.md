@@ -4,7 +4,7 @@ Written by a records session on `docs/records-2026-12-18`. Records only: nothing
 
 **How to read it.** One entry for each decision. Each has the question in one sentence, the options, Claude's suggested answer with a one-line reason, and whether it is hard to reverse. Entries 1 to 12 block the merge of `feature/site-3d-model`, or are the merge itself. Entries 13 onwards do not block a merge.
 
-**Not in this list.** OPEN-QUESTIONS 325 to 339 belong to the two rebuilds running today (Advanced site planning, and the look of the app). Their rows will carry their own readings. Package 45 is agreed ("Do 45", 2026-12-16), so it is not a decision here.
+**Added 2026-12-19:** section D, the three branches finished overnight (Advanced site planning, the review fixes, package 45), their readings and the order to merge them.
 
 **Where things stand (2026-12-18, GitHub checked about 22:40 UTC).** `main` is at 2ad3f3a; its checks passed and the Windows program is built from it. `feature/site-3d-model` is at dab2ee4 and is not merged. Its last checks were cancelled by the owner on 2026-12-16.
 
@@ -207,3 +207,41 @@ Each reading below is reversible. Suggest: **confirm all** unless the owner has 
 - **Options:** (a) delete the "fully in main" group; (b) also the two old records branches; (c) keep all.
 - **Suggest:** (a). Reason: nothing is lost; each can be recreated from its last commit. Keep the others until entries 11 and 12 are answered.
 - **Hard to reverse:** Easy (recreate from the commit), but only until GitHub drops the commit.
+
+---
+
+## D. New on 2026-12-19: three finished branches
+
+All three are pushed and not merged. Checked on GitHub on 2026-12-19.
+
+### 32. The order to merge
+- **Question:** In which order should the finished branches go into `main`?
+- **Options:** (a) `feature/site-3d-model` (49), then `feature/advanced-site-planning` (built on 49), then `feature/review-fixes-48`, then `feature/app-look` (45); (b) another order; (c) hold some back.
+- **Suggest:** (a). Reason: the second is built on the first, and 45 changes the most files, so it goes last and takes the small clashes (`App.jsx`, `Field.jsx`, `SiteView.jsx`, the user guide).
+- **Hard to reverse:** A merge into `main` can be undone, but it is untidy. Each merge needs the owner's yes.
+
+### 33. Advanced site planning readings (rows 325 to 329)
+- **Question:** Are these right? The substation goes nearest the grid connection, then each building nearest it, 15 m apart (325); "complete" means every plot, the substation and every plant compound on the site (326); ponds may fall short by one small pond, 60 × 40 m (327); "Site in 3D" opens with each building placed on its own (328); the live page is left as it is (329).
+- **Checks:** GitHub run 50465656275 on 690c8f5 passed in full. Node suite 157/157.
+- **Suggest:** confirm all. Reason: they replay the 16 December build that the owner saw.
+- **Hard to reverse:** No.
+
+### 34. Review fixes readings (rows 345 to 349) and known issue 79
+- **Question:** Are these right? A new run lets go of the stored tornado, breakeven and Monte Carlo results, so they are run again after it (345); opening a study (346); the Site tab keeps its state across a run (347); the site picture checks (348); the launch study's example values carry an "example value" tag (349). Known issue 79: those example values are not yet flagged on each option, because that would change the cards' counts and the PDF.
+- **Checks:** GitHub run 50467392360 on b25e8fd passed in full. Node suite 157/157.
+- **Suggest:** confirm 345 to 349; for 79, flag them on each option too (the rule in `CLAUDE.md`), as a small later fix.
+- **Hard to reverse:** No.
+
+### 35. Review findings left for the owner (N-5, N-10)
+- **N-5:** the browser checks open the T1 example through a test address (`?example=t1`) that ships in the app, and the launch study misses two layout bounds (B19, B48). Options: (a) keep T1 for those checks and add launch-study checks with their own bounds; (b) move every check to the launch study. Suggest (a).
+- **N-10:** the road round each building joins the campus roads only on a face with no yard. Options: (a) add a link road through each yard; (b) leave it as a drawing note. Suggest (a), with package 46.
+- **Hard to reverse:** No.
+
+### 36. Package 45 readings (rows 330 to 333)
+- **Question:** Are these right? Phase dates from a first building date and a 6-month gap, up to 20 buildings, the hand-edited table kept when the tick box is cleared (330); the tab order and the results views as a second row after a run (331); the Overview's top three are three different strategies, the diagram not in the PDF (332); the help says what each input is and how it is used, with no decision history (333).
+- **Checks:** Node suite 156/156 and PWA 12/12 here. GitHub's run on a13347f (50493344500) was still running when this was written; read it first.
+- **Suggest:** confirm all. Reason: they follow the owner's words in rows 313, 315 and 316.
+- **Hard to reverse:** No.
+
+### 37. Branch to delete: `wip/review-fixes-48`
+- A safety copy of the review fixes, made when an agent stopped mid-work. Everything in it is in `feature/review-fixes-48`. Safe to delete.
