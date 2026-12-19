@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { designerModel, siteDesignOf } from './designerModel.js';
-import { siteScene, campusForSite } from './siteScene.js';
+import { sceneKey, sceneOf, madeScene } from './leaderSite.js';
 import Site3D, { Site3DNotes } from './Site3D.jsx';
 import CampusPlan, { ITLimit } from './CampusPlan.jsx';
 import { BUILDING_INPUTS } from '../../engine/building.js';
@@ -28,7 +28,11 @@ export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: pic
   const [engines, setEngines] = useState('halls'); // beside the halls they serve, or together in yards (OPEN-QUESTIONS 324)
   const [layout, setLayout] = useState('each'); // each building on its own (OPEN-QUESTIONS 325), or the campus as one block
   const [drawing, setDrawing] = useState(null), [problem, setProblem] = useState(null);
-  const scene = useMemo(() => (!model.ok ? null : layout === 'each' ? campusForSite({ site, model, option, nInputs: nRun, engines }) : siteScene({ site, model, option, nInputs: nRun, engines })), [site, model, option, nRun, engines, layout]);
+  // The leader's scene comes with the run (OPEN-QUESTIONS 350): made after the ranking, for the view's first settings.
+  // Another option, other settings or changed inputs: made here, as before.
+  const key = useMemo(() => (option ? sceneKey({ site, nInputs: nCur, design, optionId: option.id, fitStatus: option.siteFit ? option.siteFit.status : '', engines, layout }) : null), [site, nCur, design, option, engines, layout]);
+  const fromRun = !!(key && madeScene(run, key));
+  const scene = useMemo(() => (!model.ok ? null : madeScene(run, key) || sceneOf({ site, model, option, nInputs: nRun, engines, layout })), [run, key, site, model, option, nRun, engines, layout]);
   const planned = option && option.sizing && option.sizing.energise && option.sizing.energise.planned, phase = nRun.load && nRun.load.phases && nRun.load.phases[0];
   const first = planned && planned[0] != null && phase && phase.date ? { date: phase.date, month: planned[0] } : null;
   const L = scene && scene.ok ? scene.limit : null;
@@ -44,7 +48,7 @@ export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: pic
   };
   const planLabel = scene && scene.ok ? `Site plan: ${f0(areaHa || 0)} ha, ${scene.placedBuildings} buildings on the site${L ? `, ${f0(L.mwIT)} MW of IT` : ''}${drawing ? `; drawing a new outline, ${drawing.length} corners so far` : ''}` : 'Site plan';
   return (
-    <div className="s3-panel">
+    <div className="s3-panel" data-from-run={fromRun ? 'yes' : 'no'} data-leader-ms={run && run.siteLeader && run.siteLeader.ms != null ? run.siteLeader.ms : ''}>
       {option ? (
         <label className="small site-pick">Power plant of{' '}
           <select id="site3d-option" value={option.id} onChange={(e) => setOptionId(e.target.value)} title={`#${option.rank} ${option.name}`}>{optionList}</select>

@@ -2583,6 +2583,11 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
       for (let i = 1; i <= 10; i++) ok(labels.includes(`B${i}`), `no B${i} on the plan: ${labels.join(',')}`);
       ok(labels.includes('Sub'), 'no substation label');
+      // The leader's supporting infrastructure, laid out by the run (OPEN-QUESTIONS 350): its plant round the campus.
+      ok(await page.locator('.bd-onsite').getAttribute('data-from-run') === 'yes', 'the leader\'s plant was not laid out by the run');
+      const plantLine = (await page.locator('#bd-onsite-plant').innerText()).replace(/\s+/g, ' ');
+      ok(/^✓ The leader's supporting infrastructure: \d+ compounds round the campus, all on the site/.test(plantLine) && labels.includes('Grid substation') && labels.includes('Engines'), `plant: ${plantLine}; labels ${labels.join(',')}`);
+      ok(await page.locator('#bd-onsite-plant-t tbody tr').count() >= 5 && await page.locator('#onsite-option').inputValue() === await page.locator('#onsite-option option').first().getAttribute('value'), 'no plant table, or the list does not start on the leader');
       ok(await page.locator('#bd-site-plan .sp-fence').count() === 1 && await page.locator('#bd-site-plan .sp-loop-road').count() === 1, 'no fence or loop road');
       // The owner's rule (OPEN-QUESTIONS 308): a 7.5 m road round every face of each building, 3 m clear of it.
       ok(await page.locator('#bd-site-plan .sp-road-ring').count() === 10 && /A 7\.5 m road runs round every face of each building, 3\.0 m clear of it/.test(await page.locator('#bd-onsite-road').innerText()), 'no road round each building');
@@ -2608,7 +2613,7 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const bad = [ax].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
       ok(bad.length === 0, bad.join(' | '));
       ok(errors.length === 0, errors.join(' | '));
-      out.push(`${colorScheme}: ${fit.slice(0, 80)}; 10 buildings, substation, fence and road drawn; ${rows} table rows; arrow keys "${live.slice(0, 40)}…"; 60 ha: ${flags} flag lines, all 10 drawn; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
+      out.push(`${colorScheme}: ${fit.slice(0, 80)}; 10 buildings, substation, fence and road drawn; ${plantLine.slice(2, 90)}; ${rows} table rows; arrow keys "${live.slice(0, 40)}…"; 60 ha: ${flags} flag lines, all 10 drawn; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`);
     } finally { await ctx.close(); }
   }
   return out.join('\n      ');
@@ -2683,6 +2688,8 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
       await openSite(page);
       await page.locator('.site-views button[data-view="site3d"]').click();
       await page.waitForSelector('#site3d canvas', { timeout: 30000 });
+      // The leader's site came with the run (OPEN-QUESTIONS 350).
+      ok(await page.locator('.s3-panel').getAttribute('data-from-run') === 'yes', 'the leader\'s 3D site was not laid out by the run');
       const lab = () => page.locator('#site3d').getAttribute('aria-label');
       ok(/^3D picture of the whole site in month \d+: 10 of 10 buildings/.test(await lab()), `label: ${await lab()}`);
       // The picture itself: not one flat colour (read back from a screenshot of the canvas).

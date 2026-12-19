@@ -235,20 +235,21 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
 }
 
 // What is drawn against the option, what to know about it, and where each arrangement comes from.
-export function Site3DNotes({ scene }) {
+// tableId, caption: the table's id and caption; plan: on the "Buildings on the site" plan (OPEN-QUESTIONS 350), not the picture.
+export function Site3DNotes({ scene, tableId = 's3-table', caption = 'What is drawn, against the option', plan = false }) {
   const arrs = [...new Set((scene.enginesBeside ? ['engineStrip'] : []).concat(scene.compounds.map((c) => c.arr).concat(scene.items.filter((i) => i.arr).map((i) => i.arr))))].filter((k) => ARRANGEMENTS[k]);
   return (
     <div className="s3-notes">
       <ul className="s3-list">{scene.notes.map((n, i) => <li key={i} className={n.level === 'flag' ? 's3-flagged' : ''}><span aria-hidden="true">{n.level === 'flag' ? '▲ ' : '· '}</span>{n.text}</li>)}</ul>
-      <table className="bd-table" id="s3-table">
-        <caption>What is drawn, against the option</caption>
+      <table className="bd-table" id={tableId}>
+        <caption>{caption}</caption>
         <thead><tr><th scope="col">Item</th><th scope="col">Drawn</th><th scope="col">The option</th><th scope="col">Arranged as</th></tr></thead>
         <tbody>{scene.rows.map((r) => <tr key={r.what}><th scope="row">{r.what}</th><td><span aria-hidden="true">{r.ok ? '✓ ' : '▲ '}</span>{r.drawn}{r.ok ? '' : ' (short)'}</td><td>{r.option}</td><td>{r.basis}</td></tr>)}</tbody>
       </table>
       <details className="bd-src"><summary>Where the arrangements come from ({arrs.length})</summary>
         {arrs.map((k) => { const a = ARRANGEMENTS[k]; return <p key={k}><strong>{a.title}</strong> · {a.basis === 'measured' ? 'measured by Claude from the planning drawing, 2026-12-15; not independently checked' : a.basis === 'stated' ? 'stated in the document, read 2026-12-15; not independently checked' : 'judgement'}. {a.text}{a.doc ? ` ${a.doc}.` : ''}</p>; })}
       </details>
-      <p className="small">Space planning only: this picture changes no cost, score, rank or PDF page. The buildings are the building design's; the plant is the option's. Sizes of single items (a silencer, a window) are for show.</p>
+      {plan ? null : <p className="small">Space planning only: this picture changes no cost, score, rank or PDF page. The buildings are the building design's; the plant is the option's. Sizes of single items (a silencer, a window) are for show.</p>}
     </div>
   );
 }

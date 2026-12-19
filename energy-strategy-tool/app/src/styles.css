@@ -1585,6 +1585,8 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .bd-onsite-flags { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
 .bd-onsite-flags span { color: var(--warn); }
 .sp-road-ring { fill: var(--plan-road); fill-rule: evenodd; stroke: none; }
+/* Drainage ponds on "Buildings on the site" (OPEN-QUESTIONS 350): the 3D view's water colour. */
+.sp-pond { fill: #8fb3c7; stroke: #5f8ea8; stroke-width: 1; }
 .sp-loop-road { fill: var(--plan-road); fill-rule: evenodd; stroke: none; opacity: 0.8; }
 /* The site picture (OPEN-QUESTIONS 310). */
 .sp-boundary-line { fill: none; stroke: var(--ink); stroke-width: 2; }
@@ -1632,7 +1634,7 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .s3-flagged { color: var(--bad); }
 .s3-panel, .s3, .s3-notes { min-width: 0; max-width: 100%; }
 /* The app's control style, not the browser's own: in dark mode the browser's grey left the words at 4.42 to 1 (GitHub's check). */
-.s3-panel .site-pick select { min-height: 32px; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 6px; }
+.s3-panel .site-pick select, .bd-onsite .site-pick select { min-height: 32px; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 2px 6px; }
 @media (max-width: 640px) { /* the table of what is drawn, one item under another */
   #s3-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   #s3-table, #s3-table tbody, #s3-table caption { display: block; }

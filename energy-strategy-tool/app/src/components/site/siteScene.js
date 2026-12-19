@@ -587,7 +587,7 @@ function plantCompounds(plant, role, steps, to) {
       const rented = plant.tech === 'rented' || plant.tech === 'rentedHvo';
       const shape = kind === 'container' ? engineYard(n, { rented, stackM, heightM: hs }) : kind === 'hall' ? engineHall(n, { stackM }) : kind === 'turbine' ? turbineYard(n, { stackM, combined: plant.tech === 'gasTurbineCc' }) : kind === 'fuelCells' ? fuelCellYard(n, plant.unitMW)
         : plainBlock(Math.sqrt(n * plant.unitMW * (t.p.m2PerMW || 200) * 1.5), Math.sqrt((n * plant.unitMW * (t.p.m2PerMW || 200)) / 1.5), 10);
-      out.push({ key: role, group: role, layer: 'plant', kind: 'plant', units: n, unitMW: plant.unitMW, mw: n * plant.unitMW, from: st.month, to, shape, title: name, gas: t.fuel === 'gas', anchor: 'plant', short: rented ? 'Rented' : kind === 'turbine' ? 'Turbines' : kind === 'fuelCells' ? 'Fuel cells' : kind === 'plain' ? name.split(' ')[0] : 'Engines', runM2: n * plant.unitMW * (t.p.m2PerMW || 0) });
+      out.push({ key: role, group: role, layer: 'plant', kind: 'plant', tech: plant.tech, units: n, unitMW: plant.unitMW, mw: n * plant.unitMW, from: st.month, to, shape, title: name, gas: t.fuel === 'gas', anchor: 'plant', short: rented ? 'Rented' : kind === 'turbine' ? 'Turbines' : kind === 'fuelCells' ? 'Fuel cells' : kind === 'plain' ? name.split(' ')[0] : 'Engines', runM2: n * plant.unitMW * (t.p.m2PerMW || 0) });
     }
   }
   return out;
@@ -744,6 +744,14 @@ export function campusForSite({ site, model, option = null, nInputs, engines = '
       ? { level: 'flag', text: `This site holds ${N} of the study's ${want} buildings with all the infrastructure they need on it (plant and drainage ponds): ${f0(limit.mwIT)} MW of IT, of the ${f0(limit.wantedMW)} MW the study asks for. ${want - N === 1 ? 'The other building is' : `The other ${want - N} buildings are`} drawn beside the site, on red ground. The plant shown is the option's, scaled to ${plural(N, 'building')}.` }
       : { level: 'flag', text: `This site holds no building of the study with all the infrastructure it needs on it: 0 MW of IT, of the ${f0(limit.wantedMW)} MW the study asks for.` };
   return { ...c, limit, notes: [say, ...c.notes] };
+}
+
+// The option's standby sets, as the plans draw them (OPEN-QUESTIONS 350): how many at each building, their size and kind;
+// null with no option.
+export function standbyOf(model, option) {
+  const sz = option && option.sizing; if (!sz) return null;
+  const bk = sz.backup || null;
+  return { setsAt: setsAt(model, sz), unitMW: bk && bk.unitMW ? bk.unitMW : model.P.genMWe, name: bk && bk.tech && TECH[bk.tech] ? TECH[bk.tech].name : 'standby sets' };
 }
 
 // How many standby sets stand at each building: the option's, or the building design's own with no option.

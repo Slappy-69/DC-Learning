@@ -2731,3 +2731,33 @@ The owner, 2026-12-16 (14:34 local): "I want a feature where an irregular area i
 - The page built from the branch, in a headless browser (no WebGL), light at 1440 px and dark at 390 px: the opening site "1,375 MW IT"; the 121 ha pentagon drawn by five clicks "875 MW IT" (7 of 10); the odd-shaped example "1,375 MW IT"; 6 ponds drawn; not too wide; no page errors.
 - **GitHub's checks on 4e2f4f6** (CI run 50408786449): the Node suite, the build and the installable web app passed; 58 of 59 browser checks passed. Only B40 failed, on its timing bound (a timer waited 279 ms against 250 ms on GitHub's computer), the same bound that failed and passed there before on unchanged code. The bound is not loosened. The run on 773d87d (50405601912) was cancelled when 4e2f4f6 was pushed.
 
+
+## The leader's supporting infrastructure, made by the run (2026-12-19, branch feature/site-follows-leader; not merged)
+
+The owner, 2026-12-19 (14:05 local): "Make the site tab support infrastructure adapt to what the best option rank is and automatically create it during the run". OPEN-QUESTIONS 350 (the request) and 351 to 354 (Claude's readings, each reversible). Space planning only.
+
+**What drew what, before this branch:**
+
+| View | From the option shown | From the building design alone |
+|---|---|---|
+| Campus layout | everything (the run's own layout; the launch study's leader is laid out on opening, 1.3 s, as the run skips large campuses) | — |
+| Site in 3D | grid substation (the option's voltage band and AIS/GIS, the study's grid connection), gas reception, engines, turbines, fuel cells, batteries, standby set count and size, fuel store, rented plant; made when the view opened (0.9 s) | buildings, roads, parking, roof coolers, campus substation, yards' size, ponds |
+| Buildings on the site | nothing | generator yards (the design's sets), heat rejection on the ground, parking and fuel zone, campus substation |
+
+**Built:**
+
+- `components/site/leaderSite.js` (new): `leaderOf(run)` (rank 1); `sceneKey(...)` (the site key, the phases, the site area, the building design, the option and its site fit, the view's engines and layout setting: one string); `makeLeaderSite(run, rawInputs)` lays out the leader once: the run's own layout when the run skipped it (`layoutForOption`, as "Campus layout" did on opening), the 3D scene with each building on its own and engines beside the halls (`campusForSite`), and the one-block scene with engines in yards (`siteScene`); `madeScene`, `madeLayout` find them again; `plantOnPlan(pl, scene, site, ...)` adds the option's compounds to the "Buildings on the site" plan as blocks (flagged with "no room on the site: drawn beside it" when off), names each generator yard with the option's sets (`standbyOf`, new in `siteScene.js`), adds the ponds as shapes under the blocks (`.sp-pond`), and says the 3D view's slider note in plan words.
+- `useCompute.js`: after the ranking (after `lightenRun` on the workers' path, after `lightTransferable` on the main thread), a notice ("Laying out the leader's site for the Site tab"), then `run.siteLeader = makeLeaderSite(run, inputs)` in a `setTimeout` (so the notice paints), then the run is done. Skipped while the Site tab is off (`viewSetting('siteTabBeta')`). A failure is kept as `run.siteLeader.error` and the run goes on. The time is inside the run's own time.
+- `App.jsx`: a new run puts the Site tab's option back to the leader (`setSiteOptionId(null)` on `compute.run`).
+- `SiteView.jsx`: `layoutFor` takes the kept layout first; "Buildings on the site" gets the option shown, its site fit and the list.
+- `Site3DPanel.jsx`: the kept scene when the key matches (`data-from-run="yes"`, `data-leader-ms`); otherwise made as before.
+- `BuildingDesigner.jsx` (`OnSite`): "Supporting infrastructure of" (`#onsite-option`); a line on the plant (`#bd-onsite-plant`); the plan with the plant, the yards named, the ponds; the legend; `Site3DNotes` with its own table id (`#bd-onsite-plant-t`) and caption; `data-from-run`.
+- `siteScene.js`: each plant compound carries its `tech`; `standbyOf(model, option)`.
+
+**Kept with the run, no cache of its own.** `run.siteLeader` goes when the run goes (the app lets the last run go when a new one starts). Nothing needs joining to `runCaches.js` (`feature/review-fixes-48`). The one-block and 3D scenes of other options are made when shown, as before.
+
+**Time (the owner: no more than about 10 % of a run):** the launch study in Chromium, one worker on this two-core computer: run 48 s, leader's site 1.9 s (`data-leader-ms` 1,880), about 4 %; the notice showed 2.8 s before the run was done (with the drawing). In Node on one thread: run 66 s; the leader's layout 1.26 s, 3D 0.86 s, one-block 0.13 s, 2.2 s in all (3 %). T1 0.34 s, T3 0.18 s. Opening "Buildings on the site" after the run: 0.25 s.
+
+**Tests:** Node tests 145 to 149 (`tests/leader-site-tests.mjs`): 145 the kept scenes and layout equal what the views make themselves, T1 and T3; 146 nothing in the run changes, no engine or report file reads it, no cache of its own; 147 the key: another option, design, setting, site or phases are made on demand, new weights keep it; 148 the plant on "Buildings on the site" (T1, T3 on a site four times larger, T3 on a small site): every compound one block, clear of the fence, flagged when off, never resized, yards named, ponds drawn; 149 the order in `useCompute.js` (after the ranking, before done, both paths, Site tab off skipped, failure kept out), the return to the leader, the three views taking what was kept, the pickers kept.
+
+**Not changed:** the buildings, roads, roof coolers and campus substation (the building design's; rows 296, 317 (7), 323); the building design's own standby inputs and its "Building", "Area schedule" and "Plant and checks" views; the run's site fit; the PDF.

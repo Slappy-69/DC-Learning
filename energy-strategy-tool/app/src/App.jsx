@@ -151,6 +151,8 @@ export default function App() {
   const curCode = displayCurrencyCode(inputs);
   setDisplayCurrency(curCode, FX[curCode]);
   const compute = useCompute(runReq.inputs, runReq.n, runReq.key);
+  // Each new run's Site tab starts on its leader again (OPEN-QUESTIONS 350): the run lays the leader out for it.
+  useEffect(() => { setSiteOptionId(null); }, [compute.run]);
   const prevLeader = useRef(null);
   const prevRunRules = useRef(null);
 

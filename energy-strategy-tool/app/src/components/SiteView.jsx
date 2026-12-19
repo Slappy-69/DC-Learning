@@ -9,6 +9,7 @@ import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
 import { cleanSitePicture, scaleByTwoPoints, widenExtent } from '../engine/sitepicture.js';
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
+import { madeLayout } from './site/leaderSite.js';
 
 // Site tab (BRIEF §10.7, §10.6, §5.2): 2D plan of one option (the leader unless another is chosen) with
 // layers, scale bar, north arrow and dimensions on hover and keyboard focus; site-fit panel; small
@@ -43,13 +44,13 @@ export function siteFor(nInputs) {
   } else { siteCache.delete(key); siteCache.set(key, m); }
   return m;
 }
-// Layouts by run and option (rescoring does not change them).
+// Layouts by run and option (rescoring does not change them). The leader's comes with the run (OPEN-QUESTIONS 350).
 const layoutCache = new Map();
 function layoutFor(run, site, nInputs, o) {
   const key = `${run.inputHash || ''}|${site.key}|${o.id}|${o.layoutKey || ''}`;
   let r = layoutCache.get(key);
   if (!r) {
-    r = layoutForOption(site, nInputs, o);
+    r = madeLayout(run, site, o) || layoutForOption(site, nInputs, o);
     layoutCache.set(key, r);
     while (layoutCache.size > 48) layoutCache.delete(layoutCache.keys().next().value);
   }
@@ -268,7 +269,8 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
         {view === 'onsite' ? banner : null}
         {view === 'onsite' && stale ? <p className="site-stale" role="status">The site inputs changed. The drawing follows them now; the results update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
         <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite} picture={picPlan} planEdit={planEdit}
-          siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null} />
+          siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null}
+          plant={view === 'onsite' ? { option, fit: f, optionList, setOptionId, nRun, stale, computing } : null} />
       </section>
     );
   }
