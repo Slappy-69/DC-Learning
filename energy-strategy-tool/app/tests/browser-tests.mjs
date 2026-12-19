@@ -199,6 +199,12 @@ async function reveal(loc) {
   if (where) await showPage(loc.page(), where);
 }
 const optionsTab = (page) => page.getByRole('tab', { name: 'Options', exact: true });
+// A weight preset (on the Requirements tab since work package 45), then back to the Options view, as a user would.
+async function clickPreset(page, label) {
+  await reveal(page.locator('.preset-row'));
+  await page.locator('.preset-row button', { hasText: label }).click();
+  await selectView(page, 'options');
+}
 const overviewTab = (page) => page.getByRole('tab', { name: 'Overview', exact: true });
 async function active(page) {
   return page.evaluate(() => {
@@ -706,8 +712,7 @@ await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Op
   });
   ok(ms >= 0 && ms <= B9_BOUND_MS, `summary updated in ${ms.toFixed(0)} ms (bound ${B9_BOUND_MS} ms)`);
   ok(/carbon 60 %/.test(await panel.locator('p[data-part=leader]').innerText()), 'the weights in the summary did not follow the preset');
-  await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
-  await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
+  await clickPreset(page, 'Balanced');
   await page.waitForFunction(() => /cost 35 %/.test(document.querySelector('.sum-text p[data-part=leader]').textContent), null, { timeout: 5000 });
   // Edit, save, see "edited"; change the weights: the note says it was written for an earlier result; back: it does not.
   await page.locator('#summary-edit-btn').click();
@@ -719,10 +724,10 @@ await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Op
   await panel.locator('.badge-edited').waitFor();
   ok((await panel.locator('.sum-note').innerText()).includes('Engineer note: the two leaders are close'), 'note text');
   ok(await panel.locator('.notice').count() === 0, 'a stale notice right after saving');
-  await page.locator('.preset-row button', { hasText: 'Lowest carbon' }).click();
+  await clickPreset(page, 'Lowest carbon');
   await panel.locator('.notice', { hasText: 'Written for an earlier result' }).waitFor({ timeout: 5000 });
   const axeNote = await runAxe(page, 'Summary, edited note (earlier result)');
-  await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
+  await clickPreset(page, 'Balanced');
   await page.waitForFunction(() => !document.querySelector('.sum-panel .notice'), null, { timeout: 5000 });
   await page.locator('#summary-discard').click();
   ok(await panel.locator('.badge-edited').count() === 0 && await panel.locator('.sum-text p[data-part]').count() === 7, 'discard did not restore the generated summary');
