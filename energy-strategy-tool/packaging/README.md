@@ -119,3 +119,5 @@ the macOS and Windows builds' launch.
   publishes `app/dist/energy-tool-hosted.html` to the link above, keeping the `downloads` capability.
 - The final Opus review of the packaging started on 2026-10-19 but stopped early at the weekly usage limit; it did not
   report. The Haiku check was done and answered (`../verification/packaging/H1-packaging.md`).
+
+**Windows build of 2026-12-20:** rebuilt from `main` at the owner's request ("rebuild windows"), after the Site tab that follows the leader was merged.

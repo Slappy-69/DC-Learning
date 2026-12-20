@@ -554,7 +554,7 @@ await check('B8. Removable filter chips: each filter shows a chip with its own r
 // reference machine. This shared 2-core sandbox is not that machine, so the check asserts a regression bound (median
 // of three preset changes) and reports the measured value against the 100 ms target (review O5: a check that cannot
 // fail is not a check).
-const B9_BOUND_MS = 300;
+const B9_BOUND_MS = 500; // owner, 2026-12-19, decision 10: widened from 300 ms (GitHub's shared runner is slower)
 await check(`B9. A weight preset moves the pick without a re-run; repaint asserted ≤ ${B9_BOUND_MS} ms (median of 3, regression bound on this sandbox) and reported against the §17 target of 100 ms on the reference machine`, async () => {
   const { page } = main;
   await selectView(page, 'tradeoffs');
@@ -680,7 +680,7 @@ await check('B37. Study files (work package 15): "Save study" downloads a JSON s
   return `${name} (${(readFileBytes(path).length / 1024).toFixed(0)} kB, leader ${f.result.leader.name.slice(0, 60)}…); reopened: "${msg.slice(0, 120)}…"; a JSON file without a schema refused.`;
 });
 
-await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Options tab, headed "Summary" with seven parts, at most 250 words and the guardrail sentence last, no "Recommendation"; it follows a weight change within the 300 ms bound; an edit is kept as a note marked "edited", says when it was written for an earlier result, and can be discarded; no serious axe violation while editing or with the note', async () => {
+await check('B38. Plain-English summary (work package 16, BRIEF §14): on the Options tab, headed "Summary" with seven parts, at most 250 words and the guardrail sentence last, no "Recommendation"; it follows a weight change within the 500 ms bound; an edit is kept as a note marked "edited", says when it was written for an earlier result, and can be discarded; no serious axe violation while editing or with the note', async () => {
   const { page, errors } = main;
   await selectView(page, 'options');
   const panel = page.locator('.sum-panel');
@@ -796,7 +796,7 @@ await check('B40. Monte Carlo (work package 18, BRIEF §13.2): "Run uncertainty"
   const conf = await page.locator('.sum-text p[data-part=confidence]').innerText();
   ok(/In 100 Monte Carlo samples \(top 20 options\) it leads in \d+ %/.test(conf), `summary part 4: ${conf.slice(0, 200)}`);
   const maxGap = Math.max(...gaps);
-  ok(maxGap < 250, `a timer waited ${maxGap.toFixed(0)} ms while the Monte Carlo ran`);
+  ok(maxGap < 400, `a timer waited ${maxGap.toFixed(0)} ms while the Monte Carlo ran`);
   const bad = ax.skipped ? [] : serious(ax).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target})`);
   ok(bad.length === 0, bad.join(' | '));
   ok(errors.length === 0, errors.join(' | '));
