@@ -127,3 +127,13 @@ Report: `../verification/packaging/H1-packaging.md` (commit f797cca).
   apart in `build-info.json`. "Desktop builds" run 30 (on 84fa902) built it before the sizing search (work package 44);
   this note starts the workflow again on the branch with the sizing search, because a Claude session cannot press
   "Run workflow". The build is an artifact on GitHub: the owner's own program folder is not replaced.
+
+## Windows build of 2026-12-20: Advanced site planning
+
+- The owner, 2026-12-20 (about 22:00 local), asked for the Windows program to be rebuilt from `main` (31a0cac), which now
+  holds the release of 2026-12-19: Site in 3D, Advanced site planning, the review fixes, the look of the app (work
+  package 45) and the Site tab's infrastructure that follows the leader. The last build (run on 2ad3f3a) has none of
+  these. A Claude session cannot press "Run workflow" (no GitHub sign-in), so this note, on branch
+  `feature/windows-build-2026-12-20` (`main` plus this note only), starts the "Desktop builds" workflow, as the rebuilds
+  of 2026-10-30 and 2026-12-09 did. The program built from it is `main` at 31a0cac. The owner's own program folder is
+  not replaced.
