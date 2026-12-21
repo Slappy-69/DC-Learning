@@ -15,7 +15,7 @@
 import { drawPond } from './siteLandscape.js';
 import { TECH, SPATIAL } from '../../engine/defaults.js';
 import { computeCampus } from '../../engine/building.js';
-import { placeCampusOnSite, placeEachOnSite, plannedOnSite } from './campusOnSite.js';
+import { placeCampusOnSite, placeEachOnSite, plannedOnSite, buildableM2 } from './campusOnSite.js';
 
 // ---- Where each arrangement comes from ---------------------------------------------------------------------------
 // basis: 'measured' (Claude measured the drawing), 'stated' (the document says it), 'judgement' (no drawing found).
@@ -845,41 +845,65 @@ export function optionCompounds(option, nInputs) {
 const PERIM_M = 12; // judgement: a 7 m road and a belt of trees outside it, with the 10 m setback
 const MARGIN = 4; // half of the 8 m road round each compound
 
+// score: { ref, k, extra }: k metres of score for each metre along and across from ref, plus extra(rect), never negative.
 function roomFinder(site, taken, buildings) {
-  const g = site.grid, { nx, ny, cell, u0, v0 } = g, free = new Uint8Array(nx * ny);
+  const g = site.grid, { nx, ny, cell, u0, v0 } = g, w1 = nx + 1, free = new Uint8Array(nx * ny);
   for (let q = 0; q < free.length; q++) free[q] = g.env[q] ? 1 : 0;
-  const block = (r) => { const i0 = Math.max(0, Math.floor((r.x0 - u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 - u0) / cell - 1e-6)), j0 = Math.max(0, Math.floor((r.y0 - v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 - v0) / cell - 1e-6)); for (let j = j0; j < j1; j++) free.fill(0, i0 + j * nx, Math.max(i0, i1) + j * nx); };
+  // The summed-area table of the free land; made again from the first row that changed.
+  let S = new Int32Array(w1 * (ny + 1)), dirty = 0;
+  const block = (r) => { const i0 = Math.max(0, Math.floor((r.x0 - u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 - u0) / cell - 1e-6)), j0 = Math.max(0, Math.floor((r.y0 - v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 - v0) / cell - 1e-6)); for (let j = j0; j < j1; j++) free.fill(0, i0 + j * nx, Math.max(i0, i1) + j * nx); dirty = Math.min(dirty, j0); };
   taken.forEach(block);
-  let S = null, stale = true; // the sums are made again only when some land has been taken
-  const sum = () => { if (!stale) return; stale = false; S = new Int32Array((nx + 1) * (ny + 1)); const w = nx + 1; for (let j = 0, q = 0; j < ny; j++) { let row = 0, k = (j + 1) * w; for (let i = 0; i < nx; i++) { row += free[q++]; k++; S[k] = S[k - w] + row; } } };
-  const whole = (i, j, cw, ch) => { const a = i + j * (nx + 1), b = a + ch * (nx + 1); return S[b + cw] - S[a + cw] - S[b] + S[a] === cw * ch; };
-  const count = (i0, j0, i1, j1) => { i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(nx, i1); j1 = Math.min(ny, j1); return i1 <= i0 || j1 <= j0 ? 0 : S[i1 + j1 * (nx + 1)] - S[i0 + j1 * (nx + 1)] - S[i1 + j0 * (nx + 1)] + S[i0 + j0 * (nx + 1)]; };
+  const sum = () => { if (dirty < ny) coarse = null; for (let j = dirty, q = dirty * nx; j < ny; j++) { let row = 0, k = (j + 1) * w1; for (let i = 0; i < nx; i++) { row += free[q++]; k++; S[k] = S[k - w1] + row; } } dirty = ny; };
+  const count = (i0, j0, i1, j1) => { i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(nx, i1); j1 = Math.min(ny, j1); return i1 <= i0 || j1 <= j0 ? 0 : S[i1 + j1 * w1] - S[i0 + j1 * w1] - S[i1 + j0 * w1] + S[i0 + j0 * w1]; };
   const gapTo = (r, b) => Math.hypot(Math.max(b.x0 - r.x1, 0, r.x0 - b.x1), Math.max(b.y0 - r.y1, 0, r.y0 - b.y1));
-  // The best free place for a w × h compound: the lowest score; tidy corners (touching what is already there) win.
-  const find = (w, h, score, { turns = [0, 1], clear = 0, hug = 60, step = 1 } = {}) => {
-    sum(); let best = null;
+  // The places along one side, the lowest score first: k metres of score for each metre from where the distance is nought.
+  const ranked = (n, step, from, k) => {
+    const m = Math.ceil(n / step), at = new Int32Array(m), f = new Float64Array(m); let lo = 0, hi = m - 1;
+    for (let q = 0; q < m; q++) { const a = Math.abs(from + lo * step * cell), b = Math.abs(from + hi * step * cell), far = a >= b, to = k < 0 ? q : m - 1 - q; at[to] = (far ? lo++ : hi--) * step; f[to] = k * (far ? a : b); }
+    return { at, f };
+  };
+  // A quick no: whether a cw × ch place could exist, on blocks of four cells that are all free. Never wrong when it says no.
+  let coarse = null; const cx = nx >> 2, cy = ny >> 2, c1 = cx + 1;
+  const mayHold = (cw, ch) => {
+    const a = Math.floor((cw - 3) / 4), b = Math.floor((ch - 3) / 4); if (a < 1 || b < 1) return true;
+    if (!coarse) { coarse = new Int32Array(c1 * (cy + 1)); for (let j = 0; j < cy; j++) { let row = 0; for (let i = 0; i < cx; i++) { const p = i * 4 + j * 4 * w1, q = p + 4 * w1; if (S[q + 4] - S[p + 4] - S[q] + S[p] === 16) row++; coarse[i + 1 + (j + 1) * c1] = coarse[i + 1 + j * c1] + row; } } }
+    for (let j = 0; j + b <= cy; j++) for (let i = 0, p = j * c1, q = p + b * c1; i + a <= cx; i++) if (coarse[q + i + a] - coarse[p + i + a] - coarse[q + i] + coarse[p + i] === a * b) return true;
+    return false;
+  };
+  // The best free place for a w × h compound: the lowest score; tidy corners (touching what is already there) win; of two
+  // as good, the first from the south-west. Rows are taken from the most promising, and the rest left when none can win.
+  const find = (w, h, { ref, k, extra = null }, { turns = [0, 1], clear = 0, hug = 60, step = 1 } = {}) => {
+    sum(); let best = null, top = Infinity;
     for (const turn of turns) {
-      const W = (turn ? h : w) + 2 * MARGIN, H = (turn ? w : h) + 2 * MARGIN, cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6);
-      for (let j = 0; j + ch <= ny; j += step) for (let i = 0; i + cw <= nx; i += step) {
-        if (!free[i + j * nx] || !whole(i, j, cw, ch)) continue;
-        const r = { x0: u0 + i * cell + MARGIN, y0: v0 + j * cell + MARGIN }; r.x1 = r.x0 + (turn ? h : w); r.y1 = r.y0 + (turn ? w : h);
-        if (clear > 0 && buildings.some((b) => gapTo(r, b) < clear)) continue;
-        const at = score([(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], r); if (best && at - hug >= best.s - 1e-9) continue; // cannot be better
-        const touch = (2 * (cw + ch) - (count(i - 1, j, i, j + ch) + count(i + cw, j, i + cw + 1, j + ch) + count(i, j - 1, i + cw, j) + count(i, j + ch, i + cw, j + ch + 1))) / (2 * (cw + ch));
-        const s = at - hug * touch;
-        if (!best || s < best.s - 1e-9) best = { s, r, turn, out: { x0: u0 + i * cell, y0: v0 + j * cell, x1: u0 + (i + cw) * cell, y1: v0 + (j + ch) * cell } };
+      const wr = turn ? h : w, hr = turn ? w : h, W = wr + 2 * MARGIN, H = hr + 2 * MARGIN, cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6), all = cw * ch, around = 2 * (cw + ch);
+      if (cw > nx || ch > ny) continue;
+      if (!mayHold(cw, ch)) continue;
+      const X = ranked(nx - cw + 1, step, u0 + MARGIN + wr / 2 - ref[0], k), Y = ranked(ny - ch + 1, step, v0 + MARGIN + hr / 2 - ref[1], k);
+      for (let y = 0; y < Y.at.length; y++) {
+        const j = Y.at[y], fy = Y.f[y], a = j * w1, b = a + ch * w1;
+        if (fy + X.f[0] - hug > top + 1e-9) break;
+        for (let x = 0; x < X.at.length; x++) {
+          const i = X.at[x], at0 = X.f[x] + fy; if (at0 - hug > top + 1e-9) break;
+          if (S[b + i + cw] - S[a + i + cw] - S[b + i] + S[a + i] !== all) continue;
+          const x0 = u0 + i * cell + MARGIN, y0 = v0 + j * cell + MARGIN, r = extra || clear > 0 ? { x0, y0, x1: x0 + wr, y1: y0 + hr } : null;
+          const at = extra ? at0 + extra(r) : at0; if (at - hug > top + 1e-9) continue; // cannot be better
+          const s = at - (hug * (around - (count(i - 1, j, i, j + ch) + count(i + cw, j, i + cw + 1, j + ch) + count(i, j - 1, i + cw, j) + count(i, j + ch, i + cw, j + ch + 1)))) / around;
+          if (best && !(s < top - 1e-9 || (s < top + 1e-9 && turn === best.turn && (j < best.j || (j === best.j && i < best.i))))) continue;
+          if (clear > 0 && buildings.some((q) => gapTo(r, q) < clear)) continue;
+          top = s; best = { s, turn, i, j, r: { x0, y0, x1: x0 + wr, y1: y0 + hr }, out: { x0: u0 + i * cell, y0: v0 + j * cell, x1: u0 + (i + cw) * cell, y1: v0 + (j + ch) * cell } };
+        }
       }
     }
-    if (best) { block(best.out); stale = true; }
+    if (best) block(best.out);
     return best;
   };
   // Takes the land within d of the edge of the buildable area.
   const inset = (d) => {
     const c = Math.ceil(d / cell - 1e-6), edge = free.slice(), off = (i, j) => i < 0 || j < 0 || i >= nx || j >= ny || !g.env[i + j * nx];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (edge[i + j * nx] && (off(i - c, j) || off(i + c, j) || off(i, j - c) || off(i, j + c))) free[i + j * nx] = 0;
-    stale = true;
+    dirty = 0;
   };
-  return { free, find, block, inset, take: (r) => { block(r); stale = true; }, g, save: () => free.slice(), load: (f) => { free.set(f); stale = true; } };
+  return { free, find, block, inset, open: () => { sum(); return S[S.length - 1] * cell * cell; }, g, save: () => ({ free: free.slice(), S: S.slice(), dirty }), load: (f) => { free.set(f.free); S.set(f.S); dirty = f.dirty; coarse = null; } };
 }
 
 // ---- The whole scene ---------------------------------------------------------------------------------------------------
@@ -913,28 +937,41 @@ export function siteScene({ site, model, option = null, nInputs, engines = 'hall
 // packed the same way round; then packed any way round, so that a site never holds fewer than it did. The engines beside
 // the halls are tried before the yards. quick: any complete arrangement will do (campusForSite counting buildings).
 // Returns what drawSite draws, with complete (OPEN-QUESTIONS 326).
-const ENOUGH = 12; // complete arrangements compared before the best of them is drawn
+const ENOUGH = 9, PATIENCE = 8; // complete arrangements compared before the best is drawn; tries after the best so far
 function eachOn({ site, model, option, nInputs, engines = 'halls', quick = false }) {
   const all = optionCompounds(option, nInputs), sz = (option && option.sizing) || null;
   const plan = engines === 'halls' ? enginesByHall(all, model, sz && sz.energise && sz.energise.starts ? sz.energise.starts : null, setsAt(model, sz)) : null;
-  const best = (m, by) => {
-    const args = { site, model: m, option, nInputs, plan: by }, off = (q) => q.at.none.length;
-    const tryOne = (pl) => { if (!pl) return null; const at = whereAll({ ...args, pl, each: true }); return { ...args, pl, at, complete: pl.fits && !at.none.length && at.pondsDone }; };
-    const packed = () => tryOne(placeEachOnSite(site, m));
-    if (quick) { const p = packed(); if (p && p.complete) return p; }
-    let pick = null, whole = 0;
+  const none = (args, pl) => ({ ...args, pl, at: { none: [] }, complete: false });
+  // One way of placing the engines (by: beside the halls, or null: in yards). The plant is worked out once and copied for
+  // each arrangement tried.
+  const wayOf = (m, by) => {
+    const args = { site, model: m, option, nInputs, plan: by };
+    const tryOne = (pl) => { if (!pl) return null; if (quick && !pl.fits) return none(args, pl); const at = whereAll({ ...args, pl, each: true, quick, all: all.map((c) => ({ ...c })) }); return { ...args, pl, at, complete: pl.fits && !at.none.length && at.pondsDone }; };
     // The open land it needs at least: every compound with its road, and the ponds.
     const needM2 = all.filter((c) => !(by && by.moved.has(c)) && c.to == null).reduce((t, c) => t + (c.shape.w + 2 * MARGIN) * (c.shape.h + 2 * MARGIN), 0) + (m.P.suds / 100) * m.campus.siteM2 - POND_SLACK_M2;
-    for (const pl of plannedOnSite(site, m, { needM2, quick, most: quick ? 16 : 48 })) {
+    const e = m.block.block.extent, land = m.campus.buildings * (e.x1 - e.x0) * (e.y1 - e.y0) + m.campus.substation.ha * 1e4 + needM2;
+    return { args, tryOne, needM2, m, enough: land <= buildableM2(site) };
+  };
+  if (quick) { // the arrangements most likely to be complete come first; the first that is will do
+    const ways = [...(plan && !plan.why ? [wayOf(stripModel(model, plan), plan)] : []), wayOf(model, null)].filter((w) => w.enough);
+    for (const w of ways) { const c = w.tryOne(placeEachOnSite(site, w.m, { starts: [0, 1] })); if (c && c.complete) return c; }
+    for (const w of ways) for (const pl of plannedOnSite(site, w.m, { needM2: w.needM2, quick, most: 10 })) { const c = w.tryOne(pl); if (c.complete) return c; }
+    for (const w of ways) { const c = w.tryOne(placeEachOnSite(site, w.m, { starts: [1, 5] })); if (c && c.complete) return c; }
+    return none({ site, model, option, nInputs, plan: null }, null);
+  }
+  const best = (m, by) => {
+    const { tryOne, needM2, enough } = wayOf(m, by); let pick = null, whole = 0, since = 0;
+    if (enough) for (const pl of plannedOnSite(site, m, { needM2, most: 48 })) {
       if (pick && pl.plan.setBackM < pick.pl.plan.setBackM) break; // one with a wide green front has been found
       if (pick && pick.bad <= pl.plan.tidy) continue; // no plant could make it the better one
-      const c = tryOne(pl); if (!c.complete) continue; if (quick) return c; whole++;
+      if (pick && ++since > PATIENCE) break;
+      const c = tryOne(pl); if (!c.complete) continue; whole++;
       // The tidiest arrangement, with the grid substation near the grid connection and little land taken by odd corners.
-      c.bad = pl.plan.bad + 0.06 * c.at.gridM; if (!pick || c.bad < pick.bad) pick = c;
+      c.bad = pl.plan.bad + 0.06 * c.at.gridM; if (!pick || c.bad < pick.bad) { pick = c; since = 0; }
       if (whole >= ENOUGH) break;
     }
     if (pick) return pick;
-    const mixed = quick ? null : packed(); if (quick || (mixed && !mixed.complete)) return mixed;
+    const mixed = tryOne(placeEachOnSite(site, m)); if (mixed && !mixed.complete) return mixed;
     for (const turns of [[0], [1]]) { const c = tryOne(placeEachOnSite(site, m, { turns })); if (c && c.complete && (!pick || c.pl.spreadM2 < pick.pl.spreadM2)) pick = c; }
     return pick || mixed;
   };
@@ -984,7 +1021,18 @@ export function optionFor(option, N, want) {
     storage: z.storage ? { ...z.storage, mwh: (z.storage.mwh || 0) * k } : z.storage,
   } };
 }
-export function campusForSite({ site, model, option = null, nInputs, engines = 'halls' }) {
+// The last few campuses are kept, so that going back to an option or a setting needs no new search. The key holds all the
+// campus is made from: the site, the building design, the campus and its phases, the option and the grid connection.
+const MADE = [];
+export function campusForSite(q) {
+  const { site, model, option = null, nInputs, engines = 'halls' } = q, m = model.main || {};
+  const key = JSON.stringify([site.key, model.P, model.type, model.campus, m.campusMW, m.buildings, nInputs.grid, engines, option && [option.id, option.v]]);
+  const had = MADE.findIndex((x) => x.key === key && x.sizing === (option && option.sizing));
+  const it = had >= 0 ? MADE.splice(had, 1)[0] : { key, sizing: option && option.sizing, scene: searchCampus({ site, model, option, nInputs, engines }) };
+  MADE.unshift(it); MADE.length = Math.min(MADE.length, 3);
+  return it.scene;
+}
+function searchCampus({ site, model, option, nInputs, engines }) {
   const want = model.campus.buildings, mwEach = model.campus.mwEach;
   // Where everything goes for N buildings; only the campus that is kept is drawn.
   const at = (N, quick = false) => eachOn({ site, model: campusOf(model, N), option: optionFor(option, N, want), nInputs, engines, quick });
@@ -997,7 +1045,7 @@ export function campusForSite({ site, model, option = null, nInputs, engines = '
   } else c = drawSite({ ...c, layout: 'each', beyond: 0 });
   // The site's own limit, when the study's buildings all fit: more of the same buildings, the plant scaled to them.
   let most = N, atLeast = false;
-  if (N === want) { for (let M = want + 1; M <= 2 * want; M++) { if (!at(M, true).complete) break; most = M; } atLeast = most === 2 * want; }
+  if (N === want && at(2 * want, true).complete) { most = 2 * want; atLeast = true; } else if (N === want) { for (let M = want + 1; M < 2 * want; M++) { if (!at(M, true).complete) break; most = M; } }
   const limit = { buildings: N, most, atLeast, wanted: want, mwEach, mwIT: most * mwEach, wantedMW: want * mwEach, complete: N === want, option: N > 0 ? optionFor(option, N, want) : option };
   const say = N === want
     ? { level: 'note', text: `This site holds all ${want} buildings of the study with all the infrastructure they need on it (plant and drainage ponds). ${most > want ? `It would hold ${atLeast ? 'at least ' : ''}${most} such buildings, ${f0(limit.mwIT)} MW of IT, with the plant scaled to them. That is land only: the run has not checked the power for more than the study's ${f0(limit.wantedMW)} MW.` : `It would not hold one more: ${f0(limit.mwIT)} MW of IT is its limit.`}` }
@@ -1034,14 +1082,14 @@ function groundOf(site, pl, each) {
 }
 
 // Where the power plant and the drainage ponds go, for one arrangement of the buildings. Nothing is drawn.
-function whereAll({ site, model, option, nInputs, plan, pl, each }) {
+function whereAll({ site, model, option, nInputs, plan, pl, each, quick = false, all = optionCompounds(option, nInputs) }) {
   const { inSite, fenceUV, gapL1 } = groundOf(site, pl, each), P = model.P, acc = site.points.access && site.points.access[0] ? site.toUV(site.points.access[0].xy) : null;
   const poc = site.toUV(site.points.poc.xy), gasAt = site.points.gasMain ? site.toUV(site.points.gasMain.xy || site.points.gasMain) : null, tidy = each && pl.plan ? pl.plan : null;
   // The power plant, on the land the campus leaves.
   const bUV = each ? pl.buildings.map((b) => ({ ...b.uv, building: b.building })) : pl.pieces.filter((p) => p.kind === 'building').map((p) => ({ ...p.uv, building: p.building })), spine = tidy ? tidy.laneM : 10; // half of an 8 m road where the lanes are planned, as round each compound
   const grow = (r) => ({ x0: r.x0 - spine, y0: r.y0 - spine, x1: r.x1 + spine, y1: r.y1 + spine });
   const room = roomFinder(site, each ? [...inSite.map(grow), ...(tidy ? tidy.keep : [])] : [grow(fenceUV)], bUV);
-  const all = optionCompounds(option, nInputs), list = plan ? all.filter((c) => !(c.shape.arr === 'engineYard' || (plan.rented && c.shape.arr === 'rentedYard'))) : all, placed = [], none = [];
+  const list = plan ? all.filter((c) => !(c.shape.arr === 'engineYard' || (plan.rented && c.shape.arr === 'rentedYard'))) : all, placed = [], none = [];
   const centre = (r) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], l1 = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   const toCampus = each ? (r) => (inSite.length ? Math.min(...inSite.map((f) => gapL1(r, f))) : 0) : (r) => gapL1(r, fenceUV);
   const spot = (key) => { const c = placed.find((p) => p.key === key); return c ? centre(c.rect) : null; };
@@ -1056,10 +1104,11 @@ function whereAll({ site, model, option, nInputs, plan, pl, each }) {
     }
     if (!hit) {
       const ref = c.anchor === 'poc' ? poc : c.anchor === 'gas' ? gasAt || spot('gridSub') || poc : c.anchor === 'plant' || c.anchor === 'substation' ? spot(c.gas ? 'gas' : 'gridSub') || spot('gridSub') || poc : acc || poc;
-      const by = spot('gridSub') || poc, score = tidy && c.anchor === 'campus' ? (q) => l1(q, by) : c.anchor === 'campus' ? (q, r) => toCampus(r) + 0.2 * l1(q, ref) : (q) => l1(q, ref);
+      const by = spot('gridSub') || poc, score = tidy && c.anchor === 'campus' ? { ref: by, k: 1 } : c.anchor === 'campus' ? { ref, k: 0.2, extra: toCampus } : { ref, k: 1 };
       const same = list.filter((x) => x.key === c.key && x.to == null), opt = { clear: c.clearBuildingM || 0 };
       if (same.length > 2 && !facing.has(c.key)) {
-        const keep = room.save(), tries = [0, 1].map((turn) => { let far = 0, n2 = 0; for (const x of same) { const t = room.find(x.shape.w, x.shape.h, score, { ...opt, turns: [turn], step: tidy ? 2 : 1 }); if (!t) break; far = Math.max(far, l1(centre(t.r), ref)); n2++; } room.load(keep); return { turn, far, n2 }; });
+        const keep = room.save(), tries = []; for (const turn of [0, 1]) { let far = 0, n2 = 0; for (const x of same) { if (tries.length && tries[0].n2 === same.length && far >= tries[0].far) break; // the first way keeps them closer
+          const t = room.find(x.shape.w, x.shape.h, score, { ...opt, turns: [turn], step: tidy ? 2 : 1 }); if (!t) break; far = Math.max(far, l1(centre(t.r), ref)); n2++; } room.load(keep); tries.push({ turn, far, n2 }); }
         tries.sort((a, b) => b.n2 - a.n2 || a.far - b.far); facing.set(c.key, tries[0].turn);
       }
       hit = (facing.has(c.key) && room.find(w, h, score, { ...opt, turns: [facing.get(c.key)] })) || room.find(w, h, score, opt);
@@ -1070,14 +1119,16 @@ function whereAll({ site, model, option, nInputs, plan, pl, each }) {
   // A planned campus: first with PERIM_M more between the ponds and the edge, for the perimeter road and the trees; if that
   // leaves too little, anywhere.
   const pondWant = (P.suds / 100) * model.campus.siteM2, ref = spot('gridSub') || poc; let pondRects = [], pondM2 = 0;
-  for (const back of tidy ? [PERIM_M, 0] : [0]) {
+  const enough = pondWant - POND_SLACK_M2;
+  if (tidy && room.open() < enough) return { none, pondsDone: false }; // not enough land left for them
+  for (const back of tidy && !quick ? [PERIM_M, 0] : [0]) {
     const keep = back ? room.save() : null; if (back) room.inset(back);
     pondRects = []; pondM2 = 0;
     for (const [w, h] of [[300, 120], [220, 100], [220, 70], [140, 70], [90, 50], [60, 40]]) for (let k = 0; k < 12 && pondM2 + w * h <= pondWant * 1.05; k++) {
-      const at = (q) => -0.4 * l1(q, ref), hit = (tidy && room.find(w, h, at, { hug: 120, step: 2 })) || room.find(w, h, at, { hug: 120 }); if (!hit) break;
+      const at = { ref, k: -0.4 }, hit = (tidy && room.find(w, h, at, { hug: 120, step: 2 })) || room.find(w, h, at, { hug: 120 }); if (!hit) break;
       pondM2 += w * h; pondRects.push(hit.r);
     }
-    if (back) { room.load(keep); if (pondM2 >= pondWant - POND_SLACK_M2) { pondRects.forEach((r) => room.take({ x0: r.x0 - MARGIN, y0: r.y0 - MARGIN, x1: r.x1 + MARGIN, y1: r.y1 + MARGIN })); break; } }
+    if (back) { room.load(keep); if (pondM2 >= pondWant - POND_SLACK_M2) { pondRects.forEach((r) => room.block({ x0: r.x0 - MARGIN, y0: r.y0 - MARGIN, x1: r.x1 + MARGIN, y1: r.y1 + MARGIN })); break; } }
   }
   const gs = spot('gridSub');
   // Each building on its own: the ponds count as required (OPEN-QUESTIONS 327), to within the smallest pond drawn.

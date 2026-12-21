@@ -22,28 +22,30 @@ function cellsOf(g, p, by, fn) {
   }
 }
 
-const inside = (ring, x, y) => {
-  let v = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i], [bx, by] = ring[j];
-    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) v = !v;
-  }
-  return v;
-};
+// Fills the cells of a row whose middle, at height y, is inside the ring (x0: the row's west end).
+function across(ring, y, x0, row, v) {
+  const xs = [];
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if ((ay > y) !== (by > y)) xs.push(((bx - ax) * (y - ay)) / (by - ay) + ax); }
+  xs.sort((p, q) => p - q);
+  for (let k = 0; k + 1 < xs.length; k += 2) { const i0 = Math.max(0, Math.ceil((xs[k] - x0) / CELL - 0.5)), i1 = Math.min(row.length, Math.ceil((xs[k + 1] - x0) / CELL - 0.5)); if (i1 > i0) row.fill(v, i0, i1); }
+}
 
-function gridOf(parts, ring, noGo) {
+// closed: compounds no road may run through (their own road runs round them).
+function gridOf(parts, ring, noGo, closed = []) {
   const xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
   const g = { x0, y0, nx: Math.ceil((Math.max(...xs) - x0) / CELL), ny: Math.ceil((Math.max(...ys) - y0) / CELL) };
   const n = g.nx * g.ny;
   g.road = new Uint8Array(n); g.shut = new Uint8Array(n); g.cost = new Float32Array(n).fill(1);
   g.wide = new Uint8Array(n); // as shut, with the main road's greater width
-  // A road's whole width stays inside the boundary and off hard exclusions.
-  const open = (x, y, h) => [[x - h, y], [x + h, y], [x, y - h], [x, y + h]].every(([a, b]) => inside(ring, a, b) && !noGo.some((r) => inside(r, a, b)));
-  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
-    const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, k = i + j * g.nx;
-    if (!open(x, y, LINK / 2)) g.shut[k] = 1;
-    if (!open(x, y, MAIN / 2)) g.wide[k] = 1;
-  }
+  // A road's whole width stays inside the boundary and off hard exclusions: tested at half its width each way from the
+  // middle of the cell, a row of cells at a time.
+  const row = new Uint8Array(g.nx);
+  const mark = (y, dx, out, at) => { // shuts the cells of a row whose point (x + dx, y) is outside, or in an exclusion
+    row.fill(0); across(ring, y, x0 - dx, row, 1); for (let i = 0; i < g.nx; i++) if (!row[i]) out[at + i] = 1;
+    for (const r of noGo) { row.fill(0); across(r, y, x0 - dx, row, 1); for (let i = 0; i < g.nx; i++) if (row[i]) out[at + i] = 1; }
+  };
+  for (let j = 0; j < g.ny; j++) for (const [h, out] of [[LINK / 2, g.shut], [MAIN / 2, g.wide]]) { const y = y0 + (j + 0.5) * CELL, at = j * g.nx; mark(y, -h, out, at); mark(y, h, out, at); mark(y - h, 0, out, at); mark(y + h, 0, out, at); }
+  for (const r of closed) cellsOf(g, { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, dx: r.x1 - r.x0, dy: r.y1 - r.y0 }, 0, (k) => { g.shut[k] = 1; g.wide[k] = 1; });
   for (const p of parts) {
     if (p.l === 'roads' && p.m === 'asphalt') cellsOf(g, p, 0, (k) => { g.road[k] = 1; });
     else if (TREES.has(p.m) || p.m === 'line' || p.l === 'labels') continue;
@@ -204,7 +206,7 @@ function layPerimeter(g, ring, out) {
 export function connectRoads(scene, ring, entry = null, noGo = []) {
   if (!scene || !scene.ok || scene.roads) return scene;
   const plan = scene.plan && scene.plan.streets ? scene.plan : null; if (plan) entry = plan.entrance;
-  const g = gridOf(scene.parts, ring, noGo), links = [], done = new Uint8Array(g.road.length);
+  const g = gridOf(scene.parts, ring, noGo, plan ? [...scene.compounds.filter((c) => !c.off && !c.beside).map((c) => c.rect), ...(scene.substationOnSite && scene.campusSub ? [scene.campusSub] : [])] : []), links = [], done = new Uint8Array(g.road.length);
   let left = 0;
   const narrow = g.shut;
   if (plan) { layStreets(g, plan, links); layPerimeter(g, ring, links); } else { g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow; }
