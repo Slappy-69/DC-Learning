@@ -41,11 +41,11 @@ export const LAYERS_3D = Object.freeze([
 // Surface colours (the 3D view's own; one name per material).
 export const MAT = Object.freeze({
   grass: 0xa9b98c, campus: 0xb9c3a3, concrete: 0xc9c8c1, gravel: 0xc3c2b9, asphalt: 0x6f7377, paving: 0x8b8f92, line: 0xf2f2ee, pad: 0xb7a98d,
-  clad: 0xe6e8e8, clad2: 0xd3d8da, cladMid: 0xb7bfc3, cladAnth: 0x687278, cladDark: 0x9aa3aa, timber: 0xa9825a, plinth: 0x7d858b, glass: 0x46647a, louvre: 0x59636b, door: 0x7b868d, roofing: 0xc9cdce,
+  clad: 0xe6e8e8, clad2: 0xd3d8da, cladMid: 0xb7bfc3, cladAnth: 0x687278, cladDark: 0x9aa3aa, plinth: 0x7d858b, glass: 0x5c7d94, louvre: 0x66717a, door: 0x7b868d, roofing: 0xc9cdce,
   screen: 0x99a3a8, walk: 0xaab0b0, pipe: 0xdde1e3, sedum: 0x93a578, kerb: 0xd6d4cb, bollard: 0xd8b545, bayBlue: 0x5c85ae, bayGreen: 0x86ac8d,
   cooler: 0xf4f5f5, fan: 0x3d464d,
   genset: 0xc3c9c4, tank: 0x4a5157, steel: 0xa9b0b5, silencer: 0xc2c7ca, flue: 0xa3abb0,
-  engine: 0xd9dbd5, engine2: 0xc9cdc8, rented: 0xcf9a55, turbine: 0xe4e6e7, hall: 0xb4c0c8, fuelCell: 0xe8eaec, battery: 0xf0f1f1,
+  engine: 0xd9dbd5, engine2: 0xc9cdc8, rented: 0xc4a274, turbine: 0xe4e6e7, hall: 0xb4c0c8, fuelCell: 0xe8eaec, battery: 0xf0f1f1,
   trafo: 0x6d7c75, wall: 0xa7a39a, insulator: 0x8a4f38, gis: 0xcfd6da, gasPipe: 0xe2b93b, fuelTank: 0xf1f2f0, bund: 0xb5b1a6,
   fence: 0x3b444a, water: 0x5f8ea8, bank: 0x94a577, tree: 0x5f7d4c, tree2: 0x718f58, trunk: 0x6b5a45, flag: 0xc2362b, gate: 0x2f6f9f, plain: 0xc5bda8, tower: 0xf2f4f5,
 });
@@ -182,7 +182,7 @@ function tanker(pen, x, y) { // a 16.5 m articulated tanker, along x
 //  - The front half of the support strip (16 m) is a lower office block of three floors at 4.2 m, with the loading dock in
 //    a notch beside it, so a 13.6 m trailer stands clear of the road round the building.
 //  - Behind it a dark core the height of the halls (stairs, stores), then the halls in panels of three greys, about 5 m
-//    wide, with a dark joint at each hall, louvres to the electrical rooms, a goods door and a way out at each hall.
+//    wide, with a dark joint at each hall, bands of louvres to the electrical rooms, a goods door and a way out at each hall; no windows.
 const FRONT_M = 16, DOCK_M = 30, OFFICE = Object.freeze({ fl: 4.2, floors: 3 });
 const PANELS = Object.freeze(['cladMid', null, 'clad2', null, null, 'cladMid', null, 'clad2']); // null: the wall behind
 
@@ -204,18 +204,17 @@ function drawWalls(pen, b, P) {
       face(x - 0.5, x + 0.5, 0.9, top, 'cladAnth', 0.2);
       for (let st = 0; st < floors; st++) {
         const z = st * fl + fl * 0.4, z1 = Math.min(st * fl + fl * 0.84, top - 0.5);
-        for (const i of st ? [1, 3, 6] : [3, 6]) face(x + i * w + 0.3, x + (i + 1.4) * w, z, z1, 'louvre', 0.22);
+        for (const [i, n] of st ? [[0.5, 7]] : [[3.5, 4]]) { face(x + i * w, x + (i + n) * w, z, z1, 'screen', 0.22); for (let q = 1; q < 4; q++) face(x + i * w, x + (i + n) * w, z + ((z1 - z) * q) / 4 - 0.1, z + ((z1 - z) * q) / 4 + 0.1, 'louvre', 0.26); }
       }
-      face(x + w + 0.4, x + w + 4.4, 0.1, 4.8, 'door', 0.2); face(x + 2.5 * w, x + 2.5 * w + 1.1, 0.1, 2.3, 'louvre', 0.24);
+      face(x + w + 0.4, x + w + 4.4, 0.1, 4.8, 'door', 0.2); face(x + 2.5 * w, x + 2.5 * w + 1.1, 0.1, 2.3, 'cladAnth', 0.24);
     }
     for (let st = 1; st < floors; st++) face(H0, -W, st * fl - 0.15, st * fl + 0.15, 'cladAnth', 0.15);
     face(-W - 0.6, -W, 0.9, top, 'cladAnth', 0.2);
-    for (let st = 0; st < floors; st++) face(X + 4, H0 - 4, st * fl + 3, st * fl + 4.6, 'glass', 0.1); // the stairs in the core
   }
   // The far end: panels, the plant gallery's louvres, and two outside escape stairs on the strip kept clear.
   const nE = Math.max(4, Math.round(D / 8)), wE = D / nE, gal = b.halls.across === 2 ? b.building.crossSection.mechanicalM / 2 : 0;
   for (let i = 0; i < nE; i++) { const m = PANELS[i % PANELS.length]; if (m) pen.box(-W, -W + 0.1, S + i * wE, S + (i + 1) * wE, 0.9, top, m); }
-  for (let st = 0; st < floors; st++) if (gal) for (const y of [-gal + 1, 1]) pen.box(-W, -W + 0.22, y, y + gal - 2, st * fl + fl * 0.35, st * fl + fl * 0.85, 'louvre');
+  for (let st = 0; st < floors; st++) if (gal) for (const y of [-gal + 1, 1]) pen.box(-W, -W + 0.22, y, y + gal - 2, st * fl + fl * 0.35, st * fl + fl * 0.85, 'screen');
   for (const y of [S + D * 0.2, N - D * 0.2 - 5.6]) {
     for (let st = 0; st <= floors; st++) { const z = Math.min(st * fl, Hb - 0.3); if (st) pen.box(-W, -W + 2.4, y, y + 5.6, z - 0.2, z, 'steel'); if (st < floors) pen.box(-W + 0.5, -W + 1.9, y + 1.4, y + 4.2, st * fl, st * fl + fl * 0.5, 'steel'); }
     for (const [x, q] of [[-W + 2.3, y + 0.1], [-W + 2.3, y + 5.5]]) pen.cyl(x, q, 0.2, 0, Hb + 0.9, 'steel');
@@ -242,9 +241,7 @@ function drawWalls(pen, b, P) {
   for (let st = 0; st <= OFFICE.floors; st++) { const z0 = st ? st * OFFICE.fl - 0.75 : 0.5, z1 = st === OFFICE.floors ? oh + 0.15 : st * OFFICE.fl + 0.75; for (const [a, c] of st === 1 || st === 0 ? [[y0, -lobby / 2], [lobby / 2, y1]] : [[y0, y1]]) pen.box(W, X, a, c, z0, z1, 'clad'); }
   const nF = Math.round((y1 - y0) / 3.6); for (let i = 0; i <= nF; i++) { const y = y0 + (i * (y1 - y0 - 0.25)) / nF; if (Math.abs(y) > lobby / 2) pen.box(W - 0.2, W + 0.4, y, y + 0.25, 0.5, oh + 0.8, i % 4 ? 'cladMid' : 'cladAnth'); }
   for (let i = 1; i < 4; i++) for (const y of [y0 - 0.12, y1 - 0.2]) pen.box(W + i * 4, W + i * 4 + 0.25, y, y + 0.32, 0.5, oh + 0.8, 'cladMid');
-  for (const y of [-lobby / 2 - 1.6, lobby / 2]) pen.box(W - 0.5, W + 1, y, y + 1.6, 0, 9.3, 'timber');
-  pen.box(W - 0.5, W + 1, -lobby / 2, lobby / 2, 8.5, 9.3, 'timber');
-  pen.box(W - 2.6, W, -lobby / 2 - 1.6, lobby / 2 + 1.6, 3.7, 4.1, 'timber'); for (const y of [-lobby / 2 - 1, lobby / 2 + 1]) pen.cyl(W - 2.3, y, 0.3, 0, 3.7, 'steel');
+  pen.box(W - 2.6, W, -lobby / 2 - 1.6, lobby / 2 + 1.6, 3.8, 4.1, 'cladAnth'); for (const y of [-lobby / 2 - 1, lobby / 2 + 1]) pen.cyl(W - 2.3, y, 0.3, 0, 3.7, 'steel');
   pen.box(W + 0.5, X - 0.4, y0 + 0.5, y1 - 0.5, oh + 0.15, oh + 0.3, 'sedum'); // a planted roof
   for (const [a, c, d, e] of [[W, W + 0.4, y0, y1], [W, X, y0, y0 + 0.4], [W, X, y1 - 0.4, y1]]) pen.box(a, c, d, e, oh + 0.15, oh + 0.8, 'clad');
   for (const y of [y0 + 14, y1 - 26]) { pen.box(W + 5, W + 12, y, y + 11, oh + 0.3, oh + 2.4, 'screen'); pen.box(W + 5.4, W + 11.6, y + 0.4, y + 10.6, oh + 2.4, oh + 2.46, 'louvre'); }
@@ -311,7 +308,7 @@ function drawParking(pen, r, spaces, no, from, { doorY = 0, apron = null }) {
   pen.flat(r.x0, r.x1, r.y0, r.y1, 'paving', 0.11);
   for (let m = 0; m < nMod; m++) pen.flat(r.x0 + 1.2, r.x1, yOf(m) + bl, yOf(m) + bl + ai, 'asphalt', 0.13);
   if (path) { const y = yOf(before) - path / 2; pen.flat(r.x0, r.x1, y - 1.3, y + 1.3, 'kerb', 0.18); for (let i = 0; i < 6; i++) pen.flat(r.x1 + 0.7 + i * 1.2, r.x1 + 1.3 + i * 1.2, y - 1.3, y + 1.3, 'line', 0.15); }
-  const crown = (x, y, k) => pen.with({ layer: 'land', item: -1 }, () => { const h = 5 + 2 * hash(k, no), w = 3 + hash(k + 3, no), m = k % 2 ? 'tree' : 'tree2'; pen.cyl(x, y, 0.3, 0, h * 0.4, 'trunk'); pen.cyl(x, y, w, h * 0.36, h * 0.72, m); pen.cone(x, y, w, h * 0.72, h, m); });
+  const crown = (x, y, k) => pen.with({ layer: 'land', item: -1 }, () => { const h = 5 + 2 * hash(k, no), w = 3 + hash(k + 3, no), m = k % 2 ? 'tree' : 'tree2'; pen.cyl(x, y, 0.3, 0, h * 0.4, 'trunk'); pen.cyl(x, y, w * 0.72, h * 0.34, h * 0.5, m); pen.cyl(x, y, w, h * 0.46, h * 0.7, m); pen.cone(x, y, w * 0.92, h * 0.68, h, m); });
   for (let y = r.y0 + 4, j = 0; y < r.y1 - 2; y += 10, j++) crown(r.x0 + 0.4, y, j);
   let left = spaces; const disabled = new Set(dis.map(([q, i]) => id(q, i))), ev = new Set();
   for (let q = 0; q < rowsN && left > 0; q++) {
@@ -384,7 +381,7 @@ function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
     if (!(y.sets || (side > 0 && sets))) return;
     const d = Math.max(y.depthM, rowsDrawn * P.yardD), y0 = side > 0 ? N + ring : S - ring - d, y1 = side > 0 ? N + ring + d : S - ring, near = side > 0 ? y0 : y1;
     pen.flat(W, -W - lk, y0, y1, 'concrete', 0.13); pen.box(W, -W - lk, Math.min(near, near + side * 0.3), Math.max(near, near + side * 0.3), 0, 0.28, 'kerb');
-    if (lane >= 3) for (let r = 0; r < Math.max(1, rowsDrawn); r++) { const a = near + side * ((r + 1) * P.yardD - lane), c = near + side * (r + 1) * P.yardD; pen.with({ layer: lk > 0 ? 'roads' : pen.layer }, () => pen.flat(W, -W - lk, Math.min(a, c), Math.max(a, c), 'asphalt', 0.15)); }
+    if (lane >= 3) for (let r = 0; r < Math.max(1, rowsDrawn); r++) { const a = near + side * ((r + 1) * P.yardD - lane), c = near + side * (r + 1) * P.yardD; pen.flat(W, -W - lk, Math.min(a, c), Math.max(a, c), 'asphalt', 0.15); } // the yard's own, not a road of the campus
     if (lk > 0) pen.with({ layer: 'roads' }, () => pen.flat(-W - lk, -W, y0, y1, 'asphalt', 0.12));
   };
   pen.with({ layer: 'standby', from: null }, () => { yard(1, g.north); if (g.twoYards) yard(-1, g.south); });
@@ -400,8 +397,17 @@ function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
       { const [a, c] = by(inn + d * 0.1, inn - d * 0.35); pen.box(q.x + 0.3, q.x + w - 0.3, a, c, z + 1.4, zt - 0.4, 'louvre'); } // inlet
       { const [a, c] = by(inn + d * 5, inn + d * 7.4); pen.box(q.x - 0.06, q.x + w + 0.06, a, c, z + 1.1, z + 3.3, 'door'); }
       if (q.top) { pen.tube('y', ...by(inn + d * 1.6, inn + d * 7.4), q.x + w / 2, 1.1, zt + 0.75, 'silencer'); pen.cyl(q.x + w / 2, inn + d * 1.2, 0.6, zt, g.flueHeightM, 'flue'); }
-      if (q.lv === 0) pen.cyl(q.x + w + (P.pitch - w) / 2, inn - d * 1.2, 0.22, 0, 1.1, 'bollard');
+      if (q.lv === 0 && i % 2 === 0) pen.cyl(q.x + w + (P.pitch - w) / 2, inn - d * 1.2, 0.22, 0, 1.1, 'bollard');
       if (P.trafo === 'yard' && q.lv === 0 && i % 2 === 0) { const [a, c] = by(out + d * 1.3, out + d * 3.3); pen.box(q.x + w - 0.6, q.x + w + 1.6, a, c, 0.1, 2.3, 'trafo'); pen.box(q.x + w + 1.6, q.x + w + 2.3, a + 0.2, c - 0.2, 0.3, 2, 'steel'); }
+    });
+  });
+  // The flues of each group tied together by two beams, as a stack that tall needs (judgement).
+  pen.with({ layer: 'standby', item: git, from: months.from }, () => {
+    const tops = pos.filter((q) => q.top).sort((a, c) => a.side - c.side || a.row - c.row || a.x - c.x), z0 = P.genH + (g.levels - 1) * P.gantryH; let a = 0;
+    tops.forEach((q, i) => {
+      const nx = tops[i + 1]; if (nx && nx.side === q.side && nx.row === q.row && nx.x - q.x < P.pitch * 1.6) return;
+      const y = q.side * (N + ring + q.row * P.yardD + 2 + 1.2); if (i > a) for (const f of [0.5, 0.88]) pen.box(tops[a].x + setW / 2, q.x + setW / 2, y - 0.12, y + 0.12, z0 + (g.flueHeightM - z0) * f, z0 + (g.flueHeightM - z0) * f + 0.24, 'steel');
+      a = i + 1;
     });
   });
   const it2 = pen.thing({ name: `${tag}: sprinkler tanks and tanker stand`, kind: 'fuel', from: months.from, lines: [`${f0(P.sprinkler)} m² for tanks and pump house, ${f0(P.tankerBay)} m² for the tanker stand`] });
@@ -688,25 +694,31 @@ export function gasCompound() {
 const TRAFO_GAP_M = (ehv) => (ehv ? 15 : 10);
 export function substation(w, h, { gis = false, transformers = 3, ehv = false } = {}) {
   const draw = (pen) => {
-    pen.flat(0, w, 0, h, 'gravel', 0.12); pen.fence(0.5, w - 0.5, 0.5, h - 0.5, 2.8, [w * 0.12, w * 0.12 + 6]); pen.ring({ x0: 2, x1: w - 2, y0: 2, y1: h - 2 }, { x0: 6.5, x1: w - 6.5, y0: 6.5, y1: h - 6.5 }, 'asphalt', 0.14);
+    pen.flat(0, w, 0, h, 'gravel', 0.12); pen.fence(0.5, w - 0.5, 0.5, h - 0.5, 2.8, [w * 0.12, w * 0.12 + 6]); for (const [a, c, d, e] of [[0.5, w * 0.12, 0.5, 0.6], [w * 0.12 + 6, w - 0.5, 0.5, 0.6], [0.5, w - 0.5, h - 0.6, h - 0.5], [0.5, 0.6, 0.5, h - 0.5], [w - 0.6, w - 0.5, 0.5, h - 0.5]]) for (const z of [0.4, 2.7]) pen.box(a, c, d, e, z, z + 0.12, 'screen');
+    { const a = w * 0.12; for (const x of [a, a + 6]) pen.box(x - 0.2, x + 0.2, 0.35, 0.75, 0, 3, 'steel'); for (const z of [0.3, 1.4, 2.5]) pen.box(a + 0.2, a + 5.8, 0.5, 0.6, z, z + 0.12, 'steel'); for (let i = 1; i < 8; i++) pen.box(a + i * 0.75 - 0.04, a + i * 0.75 + 0.04, 0.5, 0.6, 0.3, 2.6, 'steel'); pen.flat(a, a + 6, 0, 2.2, 'asphalt', 0.15); } // the gate, shut
+    for (let y = 20; y < h - 12; y += 28) for (const x of [1.4, w - 1.4]) { pen.cyl(x, y, 0.2, 0, 8, 'steel'); pen.box(x - 0.5, x + 0.5, y - 0.2, y + 0.2, 8, 8.2, 'steel'); } // lighting
+    pen.ring({ x0: 2, x1: w - 2, y0: 2, y1: h - 2 }, { x0: 6.5, x1: w - 6.5, y0: 6.5, y1: h - 6.5 }, 'asphalt', 0.14);
     if (gis) {
       const bl = Math.min(ehv ? 113 : 55, w - 18), bd = ehv ? 28 : 19, bh = ehv ? 14.5 : 12, cx = w / 2, step = Math.min(5.2 + TRAFO_GAP_M(ehv), (w - 18) / transformers), x0 = cx - (transformers * step) / 2;
       // The switchgear hall: base, pale walls with dark joints, high louvres, a goods door, vents on the roof.
       const gx0 = cx - bl / 2, gy0 = h - 8 - bd; pen.box(gx0, gx0 + bl, gy0, h - 8, 0, bh, 'gis'); pen.box(gx0 - 0.1, gx0 + bl + 0.1, gy0 - 0.1, h - 7.9, 0, 1.2, 'plinth'); pen.box(gx0 - 0.15, gx0 + bl + 0.15, gy0 - 0.15, h - 7.85, bh - 0.6, bh + 0.5, 'cladAnth'); pen.box(gx0 + 0.4, gx0 + bl - 0.4, gy0 + 0.4, h - 8.4, bh + 0.5, bh + 0.55, 'roofing');
       const nb = Math.max(3, Math.round(bl / 6)); for (let i = 0; i < nb; i++) { const x = gx0 + ((i + 0.5) * bl) / nb; pen.box(x - 1.6, x + 1.6, gy0 - 0.12, h - 7.88, bh - 3.6, bh - 1.6, 'louvre'); if (i) pen.box(gx0 + (i * bl) / nb - 0.15, gx0 + (i * bl) / nb + 0.15, gy0 - 0.12, h - 7.88, 1.2, bh - 0.6, 'cladMid'); if (i % 2) pen.cyl(x, h - 8 - bd / 2, 1.4, bh + 0.55, bh + 1.5, 'screen'); }
       pen.box(gx0 + bl - 0.1, gx0 + bl + 0.15, gy0 + 3, gy0 + 8, 0.1, 5.5, 'door');
-      const ml = Math.min(54, w - 18), my = 8; kiosk(pen, cx - ml / 2, cx + ml / 2, my, my + 16, 6, 'clad2', 1); pen.box(cx - ml / 2 - 0.05, cx + ml / 2 + 0.05, my - 0.05, my + 16.05, 0, 0.7, 'plinth');
-      const ty = my + 16 + Math.max(2, (h - 16 - bd - my - 16 - 11) / 2), hb = Math.min(5.6, step / 2 - 0.6);
+      // The transformers stand 12 m from the switchgear hall and the medium-voltage building 8 m from them; what the compound
+      // has beyond that is grass, held for later (judgement: the drawings give the buildings, not the space between).
+      const ty = Math.max(24 + 2, gy0 - 12 - 11.5), my = Math.max(8, ty - 0.5 - 8 - 16), ml = Math.min(54, w - 18); if (my > 26) { pen.flat(6.5, w - 6.5, my - 9, my - 4, 'asphalt', 0.15); pen.flat(8.5, w - 8.5, 8.5, my - 11, 'campus', 0.16); }
+      kiosk(pen, cx - ml / 2, cx + ml / 2, my, my + 16, 6, 'clad2', 1); pen.box(cx - ml / 2 - 0.05, cx + ml / 2 + 0.05, my - 0.05, my + 16.05, 0, 0.7, 'plinth');
+      const hb = Math.min(5.6, step / 2 - 0.6);
       for (let t = 0; t < transformers; t++) {
         const x = x0 + t * step + step / 2; pen.flat(x - hb, x + hb, ty - 0.5, ty + 11.5, 'concrete', 0.16); walls(pen, x - hb, x + hb, ty - 0.5, ty + 11.5, 0.3, 0.8); gridTrafo(pen, x, ty + 5.5, 5.2, 6.6, 4.6);
         for (const [a, c] of [[my + 16.2, ty - 0.5], [ty + 11.5, gy0 - 0.2]]) if (c - a > 1) pen.box(x - 0.6, x + 0.6, a, c, 0, 0.18, 'kerb'); // cable trenches
         for (let k = -1; k <= 1; k++) pen.cyl(x + k * 1.5, gy0 - 1.6, 0.35, 0, 3.6, 'insulator'); // cable ends
       }
-      pen.flat(6.5, w - 6.5, ty + 13, Math.min(ty + 17, gy0 - 2.5), 'asphalt', 0.15); for (const [a, c] of [[7.5, 7.5], [w - 7.5, 7.5], [7.5, h - 7.5], [w - 7.5, h - 7.5]]) { pen.cyl(a, c, 0.3, 0, bh + 6, 'steel'); }
+      if (gy0 - ty > 20) pen.flat(6.5, w - 6.5, ty + 13, ty + 17, 'asphalt', 0.15); for (const [a, c] of [[7.5, 7.5], [w - 7.5, 7.5], [7.5, h - 7.5], [w - 7.5, h - 7.5]]) { pen.cyl(a, c, 0.3, 0, bh + 6, 'steel'); }
       pen.cyl(w - 9.5, ty + 5, 4, 0, 0.9, 'bund'); // oil separator
       return;
     }
-    const cb = ehv ? [48, 24, 7] : [22, 10, 5], pitch = ehv ? 20 : 14, bays = Math.max(2, Math.min(14, Math.floor((w - 30) / pitch))), bx0 = (w - bays * pitch) / 2, yT = 9, ph = ehv ? 5 : 3.2, hz = ehv ? 8 : 5.6, gh0 = ehv ? 13 : 9;
+    const cb = ehv ? [48, 24, 7] : [22, 10, 5], pitch = ehv ? 20 : 14, bays = Math.max(2, Math.min(14, Math.floor((w - 30) / pitch))), bx0 = (w - bays * pitch) / 2, yT = 9, ph = ehv ? 5 : 3.2, hz = ehv ? 8 : 5.6, gh0 = ehv ? 13 : 11;
     const y1 = yT + (ehv ? 30 : 22), dep = h - 10 - y1, at = (f) => y1 + dep * f, yA = at(0.36), yB = at(0.52), phase = [-1, 0, 1].map((p) => p * ph * 0.85), busY = (y, p) => y + phase[p] * 0.8;
     const step = Math.min(Math.max(29, 9 + TRAFO_GAP_M(ehv)), (w - cb[0] - 26) / transformers);
     for (let t = 0; t < transformers; t++) {
@@ -730,7 +742,7 @@ export function substation(w, h, { gis = false, transformers = 3, ehv = false } 
         pen.tube('y', at(0.05), at(0.92), px, 0.22, hz + 1.6, 'steel');
       }
       // Line gantries at both ends: lattice legs drawn as pairs of posts, a beam of two chords, the lines coming down.
-      const gh = ehv ? 13 : 9, half = pitch * 0.44;
+      const gh = gh0, half = pitch * 0.44;
       for (const gy of [at(0.92), at(0) - 1.5]) {
         for (const e of [-half, half]) { for (const c of [0, 1.1]) pen.box(x + e - 0.15, x + e + 0.15, gy + c, gy + c + 0.3, 0, gh, 'steel'); for (const z of [gh * 0.33, gh * 0.66]) pen.box(x + e - 0.1, x + e + 0.1, gy, gy + 1.4, z, z + 0.2, 'steel'); }
         for (const [c, z] of [[0, gh - 1.2], [1.1, gh - 1.2], [0, gh - 0.3], [1.1, gh - 0.3]]) pen.box(x - half, x + half, gy + c, gy + c + 0.3, z, z + 0.25, 'steel');
@@ -743,7 +755,7 @@ export function substation(w, h, { gis = false, transformers = 3, ehv = false } 
     pen.box(bx0 - 4.6, bx0 - 3.6, yT + cb[1], at(0.7), 0, 0.18, 'kerb'); for (const [a, c] of [[7.6, 7.6], [w - 7.6, 7.6], [7.6, h - 7.6], [w - 7.6, h - 7.6]]) pen.cyl(a, c, 0.35, 0, gh0 + 9, 'steel'); // lightning masts
     kiosk(pen, 9, 9 + cb[0], yT, yT + cb[1], cb[2], 'clad2', 1); pen.box(8.9, 9.1 + cb[0], yT - 0.1, yT + cb[1] + 0.1, 0, 0.8, 'plinth');
   };
-  return { w, h, draw, topM: gis ? 14.5 : ehv ? 13 : 9, arr: gis ? 'substationGis' : 'substationAis' };
+  return { w, h, draw, topM: gis ? 14.5 : ehv ? 13 : 11, arr: gis ? 'substationGis' : 'substationAis' };
 }
 
 function plainBlock(w, h, heightM, mat = 'plain') {
