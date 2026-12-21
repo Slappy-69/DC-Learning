@@ -164,7 +164,7 @@ function layPerimeter(g, ring, out) {
   const n = ring.length, area = ring.reduce((s, a, i) => { const b = ring[(i + 1) % n]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), turn = area > 0 ? 1 : -1;
   const at = (x, y) => { const i = Math.floor((x - g.x0) / CELL), j = Math.floor((y - g.y0) / CELL); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : i + j * g.nx; };
   const sides = ring.map((a, i) => { const b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; return { a, L, ux, uy, nx: -uy * turn, ny: ux * turn }; });
-  const own = Uint8Array.from(g.road);
+  const own = Uint8Array.from(g.road), runs = [];
   for (const s of sides) {
     s.in = 6;
     for (const d of [18, 14, 10]) { let ok = 0, all = 0; for (let t = d; t <= s.L - d; t += 5) { const k = at(s.a[0] + s.ux * t + s.nx * d, s.a[1] + s.uy * t + s.ny * d); all++; if (k >= 0 && !g.shut[k]) ok++; } if (all && ok / all > 0.97) { s.in = d; break; } }
@@ -180,13 +180,23 @@ function layPerimeter(g, ring, out) {
       const good = k <= m && need(k * step); if (good && a == null) a = k * step; if (good || a == null) continue;
       const t0 = a - LINK / 2, t1 = (k - 1) * step + LINK / 2; a = null; if (t1 - t0 < 40) continue;
       // A side at an angle is laid in short lengths.
-      const parts = straight ? 1 : Math.ceil((t1 - t0) / 14), len = (t1 - t0) / parts, alongU = Math.abs(s.ux) > 0.5;
+      const parts = straight ? 1 : Math.ceil((t1 - t0) / 14), len = (t1 - t0) / parts, alongU = Math.abs(s.ux) > 0.5, run = { parts: [], cells: new Set(), ends: [t0, t1].map((t) => [p[0] + s.ux * t, p[1] + s.uy * t]) };
       for (let c = 0; c < parts; c++) {
         const t = t0 + (c + 0.5) * len, part = { s: 'box', m: 'asphalt', x: p[0] + s.ux * t, y: p[1] + s.uy * t, z: 0.05, dx: straight && !alongU ? LINK : len + (straight ? 0 : 0.5), dy: straight && !alongU ? len : LINK, dz: 0.09, a: straight ? 0 : Math.atan2(s.uy, s.ux), l: 'roads', i: -1, from: null, to: null };
-        out.push(part); cellsOf(g, part, 0, (r) => { g.road[r] = 1; });
+        run.parts.push(part); cellsOf(g, part, 0, (r) => run.cells.add(r));
       }
+      runs.push(run);
     }
   });
+  // Only what leads somewhere at both ends is laid: no dead ends. A short gap at an end is closed.
+  const met = ([x, y], run) => {
+    let best = null;
+    for (let v = y - 20; v <= y + 20; v += CELL) for (let u = x - 20; u <= x + 20; u += CELL) { const k = at(u, v), d = Math.hypot(u - x, v - y); if (k >= 0 && d <= 20 && (!best || d < best.d) && (own[k] || runs.some((r) => r !== run && r.cells.has(k)))) best = { k, d }; }
+    return best;
+  };
+  for (let again = true; again;) { again = false; for (let i = runs.length - 1; i >= 0; i--) if (!runs[i].ends.every((e) => met(e, runs[i]))) { runs.splice(i, 1); again = true; } }
+  for (const r of runs) { out.push(...r.parts); for (const k of r.cells) g.road[k] = 1; }
+  for (const r of runs) for (const e of r.ends) { const m = met(e, r), k = at(e[0], e[1]); if (m && m.d > 5 && k >= 0 && !g.shut[m.k]) { const path = nearest(g, null, k, m.k); if (path && path.length < 40) lay(g, path, LINK, out); } }
 }
 
 // scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null; noGo: the
