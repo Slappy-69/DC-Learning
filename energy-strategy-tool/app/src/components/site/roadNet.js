@@ -157,6 +157,38 @@ function layStreets(g, plan, out) {
   }
 }
 
+// The perimeter road inside the fence (owner's campus brief, 2026-12-21): along each side of the outline, as far in as the
+// belt of trees allows (18 m) or, where something stands there, in the setback (6 m in; judgement). Where a planned street
+// or the road round a compound already runs along that side, that one serves.
+function layPerimeter(g, ring, out) {
+  const n = ring.length, area = ring.reduce((s, a, i) => { const b = ring[(i + 1) % n]; return s + a[0] * b[1] - b[0] * a[1]; }, 0), turn = area > 0 ? 1 : -1;
+  const at = (x, y) => { const i = Math.floor((x - g.x0) / CELL), j = Math.floor((y - g.y0) / CELL); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : i + j * g.nx; };
+  const sides = ring.map((a, i) => { const b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; return { a, L, ux, uy, nx: -uy * turn, ny: ux * turn }; });
+  const own = Uint8Array.from(g.road);
+  for (const s of sides) {
+    s.in = 6;
+    for (const d of [18, 14, 10]) { let ok = 0, all = 0; for (let t = d; t <= s.L - d; t += 5) { const k = at(s.a[0] + s.ux * t + s.nx * d, s.a[1] + s.uy * t + s.ny * d); all++; if (k >= 0 && !g.shut[k]) ok++; } if (all && ok / all > 0.97) { s.in = d; break; } }
+  }
+  // Where two sides' lines meet: the corner of the road.
+  const meet = (p, q) => { const c = p.ux * q.uy - p.uy * q.ux; if (Math.abs(c) < 0.05) return null; const px = p.a[0] + p.nx * p.in, py = p.a[1] + p.ny * p.in, qx = q.a[0] + q.nx * q.in, qy = q.a[1] + q.ny * q.in, t = ((qx - px) * q.uy - (qy - py) * q.ux) / c; return [px + p.ux * t, py + p.uy * t]; };
+  sides.forEach((s, i) => {
+    const before = sides[(i + n - 1) % n], after = sides[(i + 1) % n], end = (q, t) => q || [s.a[0] + s.nx * s.in + s.ux * t, s.a[1] + s.ny * s.in + s.uy * t], p = end(meet(before, s), 0), q = end(meet(s, after), s.L);
+    const L = (q[0] - p[0]) * s.ux + (q[1] - p[1]) * s.uy; if (L < 20) return;
+    const need = (t) => { const x = p[0] + s.ux * t, y = p[1] + s.uy * t, k = at(x, y); if (k < 0 || g.shut[k]) return false; for (let d = -5; d <= 20; d += CELL) { const r = at(x + s.nx * d, y + s.ny * d); if (r >= 0 && own[r]) return false; } return true; };
+    const straight = Math.min(Math.abs(s.ux), Math.abs(s.uy)) < 1e-3, step = CELL, m = Math.floor(L / step);
+    for (let k = 0, a = null; k <= m + 1; k++) {
+      const good = k <= m && need(k * step); if (good && a == null) a = k * step; if (good || a == null) continue;
+      const t0 = a - LINK / 2, t1 = (k - 1) * step + LINK / 2; a = null; if (t1 - t0 < 40) continue;
+      // A side at an angle is laid in short lengths.
+      const parts = straight ? 1 : Math.ceil((t1 - t0) / 14), len = (t1 - t0) / parts, alongU = Math.abs(s.ux) > 0.5;
+      for (let c = 0; c < parts; c++) {
+        const t = t0 + (c + 0.5) * len, part = { s: 'box', m: 'asphalt', x: p[0] + s.ux * t, y: p[1] + s.uy * t, z: 0.05, dx: straight && !alongU ? LINK : len + (straight ? 0 : 0.5), dy: straight && !alongU ? len : LINK, dz: 0.09, a: straight ? 0 : Math.atan2(s.uy, s.ux), l: 'roads', i: -1, from: null, to: null };
+        out.push(part); cellsOf(g, part, 0, (r) => { g.road[r] = 1; });
+      }
+    }
+  });
+}
+
 // scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null; noGo: the
 // hard exclusions there.
 export function connectRoads(scene, ring, entry = null, noGo = []) {
@@ -165,7 +197,7 @@ export function connectRoads(scene, ring, entry = null, noGo = []) {
   const g = gridOf(scene.parts, ring, noGo), links = [], done = new Uint8Array(g.road.length);
   let left = 0;
   const narrow = g.shut;
-  if (plan) layStreets(g, plan, links); else { g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow; }
+  if (plan) { layStreets(g, plan, links); layPerimeter(g, ring, links); } else { g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow; }
   for (;;) {
     const { at, size } = roadPieces(g);
     // The network starts at the entrance's piece, else the largest one.

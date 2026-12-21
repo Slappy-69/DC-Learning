@@ -198,7 +198,7 @@ function placement(site, model, { slots, sub, subW, subH, gap, from, plan = null
 // Buildings in parallel rows on both sides of an avenue, their office and parking ends facing it, their yards side by side
 // with a service street between them; the way in crosses the rows at right angles, or runs straight into the avenue when
 // the entrance is at its end. Every arrangement is tried both ways round, with one avenue or more, at several offsets, each
-// row cut by the site's own outline. Gives, one at a time and the tidiest first, at most `most` arrangements that hold every
+// row cut by the site's own outline. Gives, one at a time and the best of each kind first, at most `most` arrangements that hold every
 // building and the campus substation and leave needM2 of open land for the plant and the ponds, in the same shape as placeEachOnSite plus plan (the avenue, the way in and the streets,
 // for roadNet.js and the landscape); siteScene.js then checks each for the plant and the ponds. Space planning only.
 //
@@ -206,6 +206,7 @@ function placement(site, model, { slots, sub, subW, subH, gap, from, plan = null
 // a verge and a row of trees each side; the narrower ones only when the site is tight), the space the way in takes through
 // the rows (ENTRY_M), a 7 m service street, LANE_M from a plot's edge to the middle of the street round it.
 const AVENUE_M = [44, 34, 25, 18], ENTRY_M = [44, 30], MAIN_M = 10, STREET_M = 7, LANE_M = 4;
+const FRONT_M = [32, 13]; // from the middle of the way in to the nearest switchyard: a planted strip of 27 m; less when the site is tight
 const SUB_ASPECT = [2, 2.35, 2.8, 3.4]; // the campus substation's length over its depth: the same land, a shallower strip
 
 // quick: only the narrow avenues, for counting how many buildings the site takes.
@@ -231,6 +232,7 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
     let A0 = Infinity, A1 = -Infinity, B0 = Infinity, B1 = -Infinity;
     for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) if (G.env[o ? j + i * G.nx : i + j * G.nx]) { env[i + j * na] = 1; A0 = Math.min(A0, a0 + i * cell); A1 = Math.max(A1, a0 + (i + 1) * cell); B0 = Math.min(B0, b0 + j * cell); B1 = Math.max(B1, b0 + (j + 1) * cell); }
     if (!(A1 > A0)) return;
+    if (n * pa * pb + Asub + needM2 > env.reduce((t, x) => t + x, 0) * cell * cell) return; // not enough land, whatever the arrangement
     const count = summed(na, nb, env), ab = (q) => (o ? [q[1], q[0]] : q);
     const free = (x0, y0) => { const i0 = Math.floor((x0 - a0) / cell + 1e-6), i1 = Math.ceil((x0 + pa - a0) / cell - 1e-6), j0 = Math.floor((y0 - b0) / cell + 1e-6), j1 = Math.ceil((y0 + pb - b0) / cell - 1e-6); return i0 >= 0 && j0 >= 0 && count(i0, j0, i1, j1) === (i1 - i0) * (j1 - j0); };
     const e = ab(acc), P = ab(poc), into = ab(inward), across = Math.abs(into[1]) >= Math.abs(into[0]), up = into[1] > 0, s0 = ab(side.p), s1 = ab(side.q);
@@ -276,15 +278,21 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
   }
   cands.sort((x, y) => x.bad - y.bad);
   // A spread of them: the best two of each kind (which way round, how wide, how much land is left at the grid connection), then the campus substation in the land left.
-  const seen = new Set(), tally = new Map(); let given = 0;
+  // Those that differ most come first: the tidiest for each amount of land left at the grid connection, then the next.
+  const seen = new Set(), tally = new Map(), kinds = new Map(), list = []; let given = 0;
   for (const q of cands) {
     const id = q.use.map((s) => `${Math.round(s.a / 8)},${Math.round(q.rows[s.k].b / 8)}`).sort().join(' ') + q.o; if (seen.has(id)) continue; seen.add(id);
-    const k = tally.get(q.group) || 0; if (k >= 2) continue;
-    const pl = finish(q); if (!pl) continue;
-    tally.set(q.group, k + 1); yield pl; if (++given >= most) return;
+    const g4 = tally.get(q.group) || 0; if (g4 >= 4) continue; tally.set(q.group, g4 + 1);
+    const kind = `${q.o}|${q.group.split('|').pop()}`; q.turn = kinds.get(kind) || 0; kinds.set(kind, q.turn + 1); list.push(q);
   }
+  list.sort((x, y) => x.turn - y.turn || x.bad - y.bad);
+  for (const front of quick ? FRONT_M.slice(-1) : FRONT_M) { tally.clear(); given = 0; for (const q of list) {
+    const k = tally.get(q.group) || 0; if (k >= 2) continue;
+    const pl = finish(q, front); if (!pl) continue;
+    tally.set(q.group, k + 1); yield pl; if (++given >= most) break;
+  } }
 
-  function finish(q) {
+  function finish(q, front) {
     const { o, rows, use, c, E, A } = q, uv = ([a, b]) => (o ? [b, a] : [a, b]), box = (x0, y0, x1, y1) => { const p = uv([x0, y0]), r = uv([x1, y1]); return { x0: Math.min(p[0], r[0]), y0: Math.min(p[1], r[1]), x1: Math.max(p[0], r[0]), y1: Math.max(p[1], r[1]) }; };
     const used = [...new Set(use.map((s) => s.k))].sort((x, y) => x - y).map((k) => ({ ...rows[k], cols: use.filter((s) => s.k === k).map((s) => s.a).sort((x, y) => x - y) }));
     const streets = [], keep = [], put = (p, r, w) => { if (Math.hypot(p[0] - r[0], p[1] - r[1]) > 1) streets.push({ from: uv(p), to: uv(r), w }); };
@@ -306,6 +314,9 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
     }
     const legs = turn ? [[turn[0], turn[1]], [turn[1], turn[2]], way] : [way];
     for (const [p, r] of legs) { put(p, r, MAIN_M); const h = 13; keep.push(box(Math.min(p[0], r[0]) - (p[0] === r[0] ? h : 0), Math.min(p[1], r[1]) - (Math.abs(p[1] - r[1]) < 3 ? h : 0), Math.max(p[0], r[0]) + (Math.abs(p[0] - r[0]) < 3 ? h : 0), Math.max(p[1], r[1]) + (Math.abs(p[1] - r[1]) < 3 ? h : 0))); }
+    // The green front: from the entrance to the first row, wider, so that nobody arrives between two switchyards.
+    if (q.across) { const s = q.up ? 1 : -1, near = q.up ? Math.min(...used.map((r) => r.b)) : Math.max(...used.map((r) => r.b)) + pb, x = q.door[0]; keep.push(box(x - front, Math.min(q.door[1], near - s * LANE_M), x + front, Math.max(q.door[1], near - s * LANE_M))); }
+    else { const y = q.door[1], xs = used.flatMap((r) => [r.cols[0], r.cols[r.cols.length - 1] + pa]), end = Math.abs(q.door[0] - Math.min(...xs)) < Math.abs(q.door[0] - Math.max(...xs)) ? Math.min(...xs) - LANE_M : Math.max(...xs) + LANE_M; keep.push(box(Math.min(q.door[0], end), y - front, Math.max(q.door[0], end), y + front)); }
     // Round each row: the back lane, a street in each gap between two yards and one at each end; and at each building two
     // short roads at each end, in line with the road round it.
     const rd = model.block.block.road, reach = model.block.building.depthM / 2 + rd.clearM + rd.widthM / 2, slots = [];
@@ -342,7 +353,7 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
     const R = sub.r, l = LANE_M, rim = [[R.x0 - l, R.y0 - l], [R.x1 + l, R.y0 - l], [R.x1 + l, R.y1 + l], [R.x0 - l, R.y1 + l]]; rim.forEach((p, i) => streets.push({ from: p, to: rim[(i + 1) % 4], w: STREET_M }));
     const start = uv(legs[0][0]), next = uv(legs[0][1]), len = Math.hypot(next[0] - start[0], next[1] - start[1]) || 1;
     return placement(site, model, { slots, sub: R, subW: 0, subH: 0, gap: g, from: 'the avenue', plan: {
-      kind: 'planned', avenue: way.map(uv), avenues, width: MAIN_M, entrance: start, inward: [(next[0] - start[0]) / len, (next[1] - start[1]) / len], entry: legs.map((x) => x.map(uv)), streets, keep, moved: slides ? Math.hypot(start[0] - acc[0], start[1] - acc[1]) : 0, tidy: q.bad, bad: q.bad + 0.08 * sub.d, laneM: LANE_M,
+      kind: 'planned', avenue: way.map(uv), avenues, width: MAIN_M, entrance: start, inward: [(next[0] - start[0]) / len, (next[1] - start[1]) / len], entry: legs.map((x) => x.map(uv)), streets, keep, moved: slides ? Math.hypot(start[0] - acc[0], start[1] - acc[1]) : 0, tidy: q.bad, setBackM: front, bad: q.bad + 0.08 * sub.d, laneM: LANE_M,
     } });
   }
 }
