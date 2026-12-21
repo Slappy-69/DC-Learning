@@ -2835,3 +2835,7 @@ Test runs after packages C and D, 2026-12-21: `npm run build`; `npm test` 169/16
 ## Load graphs (2026-12-21, branch feature/site-first; merged into `main` on 2026-12-21 with the owner's yes)
 
 OPEN-QUESTIONS 357. `components/LoadCharts.jsx`, on the ribbon's Load page only. Numbers from `engine/context.js` `itInstalledByMonth` and `itShape` (seed `project.seed`), IT only. Browser check B62 is new.
+
+## Site tab as one page; connected roads (2026-12-21, branch feature/site-one-page; not merged)
+
+OPEN-QUESTIONS 360 and 361. `components/SiteView.jsx` opens on the site page (`Site3DPanel.jsx`), with the plan and editor folded under "Site details". "Campus layout", `SiteFitPanel.jsx`, `BlocksTable.jsx`, the small multiples and the record `view.site.smallMultiples` are removed. `components/site/roadNet.js` (`connectRoads`, used by `leaderSite.js` `withRoads` and `tools/site-page/page.jsx`): a 2.5 m grid; a 10 m loop from the road nearest the entrance round the campus, then 7 m links by least cost (turns cost 30) until one piece; buildings, plant and water are obstacles; trees under a new road are removed; a piece that cannot be reached is flagged. Widths and costs are judgements. Tests: 9i rewritten, 140 and 149 changed, 151 new.

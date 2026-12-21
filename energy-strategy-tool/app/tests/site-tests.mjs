@@ -828,36 +828,20 @@ export async function siteFitTests(test, ctxRuns) {
     return out.join('; ') + '.';
   });
 
-  await test('9i. Site tab (server render): plan with layers, scale bar and north arrow, one drawn block per placed block, site-fit panel, unplaced tray, plan as a table with every block, small multiples, editor', async () => {
+  await test('9i. Site tab (server render): one page with the site in 3D and, under "Site details", the plan with its layers, scale bar, north arrow and editor; no flat block plan, site-fit panel, blocks table or small multiples (OPEN-QUESTIONS 360)', async () => {
     const B = await getViewBundle();
     const out = [];
     for (const [label, run] of [['T2', runT2], ['T1 + constraints', runTC], ['T4', runT4]]) {
-      const lead = run.options.reduce((x, y) => (x.rank < y.rank ? x : y));
       const html = B.renderSite(run, run.inputs);
-      const st = buildSiteModel(run.inputs);
-      const re = HOOKS.layout(st, run.inputs, lead);
       const svgTag = (html.match(/<svg[^>]*id="site-plan"[^>]*>/) || [''])[0];
       assert.ok(/role="application"/.test(svgTag) && /tabindex="0"/.test(svgTag) && /aria-describedby="site-plan-desc"/.test(svgTag), `${label}: plan svg is not a focusable application with a description`);
-      assert.ok(svgTag.includes(`aria-label="Site plan of #1 `), `${label}: plan label does not name the option`);
-      const i0 = html.indexOf('id="site-plan"');
-      const mainSvg = html.slice(i0, html.indexOf('</svg>', i0));
-      const drawn = (mainSvg.match(/<g data-block="/g) || []).length;
-      assert.equal(drawn, re.layout.placed.length, `${label}: drawn blocks ≠ placed blocks`);
+      assert.ok(svgTag.includes('aria-label="Site plan: outline, constraints and connection points"'), `${label}: plan label`);
       for (const k of ['sp-scale', 'sp-north', 'sp-boundary', 'sp-setback']) assert.ok(html.includes(`class="${k}`), `${label}: ${k} missing`);
-      assert.equal((html.match(/<fieldset class="sp-layers">[\s\S]*?<\/fieldset>/)[0].match(/type="checkbox"/g) || []).length, 9, `${label}: layer toggles`);
-      for (const t of ['Area budget', 'Height check', 'Separation checklist', 'screening proxy, not an acoustic assessment', 'Roof use', 'Expansion headroom', 'Residual net area']) assert.ok(html.includes(t), `${label}: "${t}" missing in the site-fit panel`);
-      if (re.siteFit.unplaced.length) {
-        assert.ok(html.includes('Unplaced tray'), `${label}: no unplaced tray`);
-        for (const u of re.siteFit.unplaced) assert.ok(html.includes(esc(u.name)), `${label}: unplaced ${u.name} not listed`);
-      }
-      const table = html.match(/<table class="mini blocks-table"[\s\S]*?<\/table>/)[0];
-      const trs = (table.match(/<tr/g) || []).length - 1; // minus the header row
-      assert.equal(trs, B.blockRows(st, re).length, `${label}: table rows ≠ blocks`);
-      assert.equal(trs, re.layout.placed.length + re.layout.unplaced.length + (re.layout.fill ? 1 : 0) + re.bs.roof.length + re.bs.offsite.length);
-      assert.ok(/class="blocks-table-wrap" role="region"[^>]*tabindex="0"/.test(html), `${label}: the table's scroll region is not focusable`);
+      for (const k of ['data-block=', 'blocks-table', 'class="multiple"', 'sp-layers', 'Area budget', 'data-view="campus"']) assert.ok(!html.includes(k), `${label}: "${k}" of the old flat plan is still there`);
+      assert.ok(/<button[^>]*aria-pressed="true"[^>]*data-view="site3d"/.test(html), `${label}: the Site tab does not open on the site page`);
+      assert.ok(/<details class="site-details"><summary>Site details/.test(html), `${label}: no folded site details`);
       for (const t of ['Draw boundary on the plan', 'accept=".geojson,.json,.kml', 'Boundary corners, one', 'Setbacks', 'Exclusions and height zones', 'Grid POC, gas main, access and receptors']) assert.ok(html.includes(t), `${label}: editor "${t}" missing`);
-      assert.equal((html.match(/class="multiple"/g) || []).length, Math.min(6, run.options.length));
-      out.push(`${label}: leader ${re.siteFit.status}, ${drawn} blocks drawn = placed, ${trs} table rows (placed ${re.layout.placed.length}, unplaced ${re.layout.unplaced.length}, fill ${re.layout.fill ? 1 : 0}, roof ${re.bs.roof.length}, off-site ${re.bs.offsite.length})`);
+      out.push(`${label}: one page, plan and editor under Site details`);
     }
     return out.join('; ') + '.';
   });

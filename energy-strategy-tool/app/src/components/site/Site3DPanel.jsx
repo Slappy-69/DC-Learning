@@ -14,14 +14,30 @@ import { geometry as G } from '../../engine/index.js';
 // Each building placed on its own, with the MW IT limit (owner, 2026-12-16: "integrate this into the main app";
 // OPEN-QUESTIONS 325 to 328): by default each building takes its own place inside the site, and the view gives the most
 // IT the site holds with all the infrastructure it needs (plant and drainage ponds); a switch gives back one block. A site
-// outline drawn on the plan here becomes the study's site boundary, as one drawn on "Campus layout" does: the results go
+// outline drawn on the plan here becomes the study's site boundary, so: the results go
 // out of date until the next run.
 const f0 = (x) => Math.round(x).toLocaleString('en-GB');
 const ringArea = (r) => Math.abs(r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
 
-export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: picked, fit, optionList, setOptionId, stale, computing, update = null }) {
+// The key figures, as the "Advanced site planning" page gives them.
+function factsOf(scene, model, L, areaHa) {
+  const z = ((L ? L.option : null) || {}).sizing || null;
+  const units = (p, what) => (p && p.units > 0 ? [[`${f0(p.units)} × ${p.unitMW.toLocaleString('en-GB', { maximumFractionDigits: 1 })} MW`, what]] : []);
+  return [
+    [`${L ? L.buildings : scene.placedBuildings} × ${f0(model.campus.mwEach)} MW`, 'data centre buildings'],
+    ...(z ? [...units(z.prime, 'prime plant'), ...units(z.backup, 'standby sets'), ...units(z.bridge, 'rented plant')] : []),
+    [`${f0(areaHa || 0)} ha`, 'site'],
+  ];
+}
+
+export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: picked, optionList, setOptionId, stale, computing, update = null }) {
   // An option kept without its detail is rebuilt; one the run did not lay out takes the site fit of the Site tab's own layout.
-  const option = useMemo(() => { const o = picked && picked.light ? rebuildOption(run, picked) : picked; return o && fit && o.siteFit !== fit ? { ...o, siteFit: fit } : o; }, [picked, run, fit]);
+  const option = useMemo(() => {
+    const o = picked && picked.light ? rebuildOption(run, picked) : picked;
+    // The leader's site fit is kept with the run's own layout of it, which is how the run's scene of it was keyed.
+    const made = run && run.siteLeader && o && run.siteLeader.optionId === o.id && run.siteLeader.layout ? run.siteLeader.layout.siteFit : null;
+    return made && o.siteFit !== made ? { ...o, siteFit: made } : o;
+  }, [picked, run]);
   const design = useMemo(() => siteDesignOf(inputs), [inputs]);
   const areaHa = site.areas && site.areas.grossM2 > 0 ? site.areas.grossM2 / 1e4 : null;
   const model = useMemo(() => designerModel(nCur, design, areaHa), [nCur, design, areaHa]);
@@ -73,6 +89,7 @@ export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: pic
       ) : !scene || !scene.ok ? <p className="empty">The site has no area to draw. Enter an area or draw a boundary.</p> : (
         <>
           <ITLimit limit={L} mwEach={model.campus.mwEach} id="site3d-limit" />
+          <dl className="s3-facts">{factsOf(scene, model, L, areaHa).map(([a, b]) => <div key={b}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
           <div className="s3-plan">
             <CampusPlan scene={scene} toXY={(q) => site.toXYfromUV(q)} boundary={xy} poc={site.points.poc ? site.points.poc.xy : null} label={planLabel} testId="site3d-plan"
               base={{ x0: cx - half, x1: cx + half, y0: cy - half, y1: cy + half }} drawing={drawing} onAdd={(q) => setDrawing((d) => [...(d || []), q])} />
@@ -89,11 +106,11 @@ export default function Site3DPanel({ inputs, nCur, nRun, run, site, option: pic
               ) : (
                 <>
                   <p className="small" role="status">{L ? (L.complete ? `All ${L.wanted} buildings fit, with all the infrastructure they need.` : L.buildings ? `${L.buildings} of the ${L.wanted} buildings fit with all the infrastructure they need. The other ${L.wanted - L.buildings} are drawn beside the site, in red.` : `No building fits with the infrastructure it needs. All ${L.wanted} are drawn beside the site, in red.`) : `The campus as one block${scene.enclosed ? ' fits inside the buildable area' : ' does not fit inside the buildable area'}.`}</p>
-                  {update ? <p className="site-btns"><button type="button" className="chip-btn primary" onClick={() => { setDrawing([]); setProblem(null); }}>Draw a site outline</button></p> : null}
+                  {update ? <p className="site-btns"><button type="button" className="chip-btn primary" onClick={() => { setDrawing([]); setProblem(null); }}>Draw a site outline</button>{inputs.site && inputs.site.boundary ? <button type="button" className="chip-btn" onClick={() => { update('site.setbackByEdge', null); update('site.boundary', null); }}>Remove the outline, use the site area</button> : null}</p> : null}
                 </>
               )}
               {problem ? <p className="site-problem" role="alert">{problem}</p> : null}
-              <p className="small">The outline drawn here becomes the study's site boundary, as one drawn on "Campus layout" does: the results go out of date until the next run. The site's setback is kept clear. Each building's plot keeps the building design's gap from the next and from the campus substation, which goes nearest the grid connection. A building counts only when its standby yard, road, engines and its share of the campus plant and drainage ponds all find room. With fewer buildings, the option's plant is scaled to them; the run is not repeated.</p>
+              <p className="small">The outline drawn here becomes the study's site boundary, so the results go out of date until the next run. The site's setback is kept clear. Each building's plot keeps the building design's gap from the next and from the campus substation, which goes nearest the grid connection. A building counts only when its standby yard, road, engines and its share of the campus plant and drainage ponds all find room. With fewer buildings, the option's plant is scaled to them; the run is not repeated.</p>
             </div>
           </div>
           <Site3D scene={scene} first={first} />

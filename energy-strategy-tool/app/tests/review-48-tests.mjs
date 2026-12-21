@@ -20,7 +20,7 @@ import { campusFromMain } from '../src/components/site/designerModel.js';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 export async function review48Tests(test, ctxRuns) {
-  await test('140. Known issue 78 (Sonnet review N-2): when a run starts, the page lets go of the last run\'s context and rebuilt options (engine/detail.js), the Site tab\'s layouts and the results of the tornado, the breakevens and the Monte Carlo; the compute hook drops the run itself', async () => {
+  await test('140. Known issue 78 (Sonnet review N-2): when a run starts, the page lets go of the last run\'s context and rebuilt options (engine/detail.js), the results of the tornado, the breakevens and the Monte Carlo; the compute hook drops the run itself', async () => {
     // The engine's cache: a light option rebuilt fills it; the release empties it.
     const run = { ...ctxRuns.runT1, ctx: undefined, options: ctxRuns.runT1.options.slice(0, 3).map((o) => lightOption(slimOption(o))) };
     releaseRunCaches();
@@ -36,11 +36,8 @@ export async function review48Tests(test, ctxRuns) {
     // The views' caches, in the views as the page bundles them: each registers its release.
     const vb = await ctxRuns.getViewBundle();
     const names = vb.runCacheNames();
-    for (const n of ['detail', 'site layouts', 'sensitivity', 'breakevens', 'monte carlo']) assert.ok(names.includes(n), `no release for ${n}: ${names.join(', ')}`);
+    for (const n of ['detail', 'sensitivity', 'breakevens', 'monte carlo']) assert.ok(names.includes(n), `no release for ${n}: ${names.join(', ')}`);
     vb.releaseRunCaches();
-    vb.renderSite(ctxRuns.runT1, ctxRuns.runT1.inputs); // draws the leader's layout, which is cached
-    const let2 = vb.releaseRunCaches();
-    assert.ok(let2['site layouts'] >= 1, `the Site tab's layout was not let go: ${JSON.stringify(let2)}`);
     const let3 = vb.releaseRunCaches();
     assert.ok(Object.values(let3).every((x) => x === 0), `a second release found more: ${JSON.stringify(let3)}`);
     // The compute hook: a new request drops the run, keeps the last finished run's tag and start for the notice.
@@ -48,7 +45,7 @@ export async function review48Tests(test, ctxRuns) {
     const next = computeOnRequest(done, 5, { runId: 5, runMeta: { inputHash: 'h' } });
     assert.ok(next.status === 'running' && next.run === null && next.runId === 5 && next.tag === 'A' && next.ranAt === done.ranAt);
     assert.deepEqual(computeOnRequest(done, 0), IDLE_COMPUTE, 'a cleared request does not go idle');
-    return `detail cache ${held} entries let go; views register ${names.join(', ')}; ${let2['site layouts']} site layout let go`;
+    return `detail cache ${held} entries let go; views register ${names.join(', ')}`;
   });
 
   await test('141. Opening a study (Sonnet review N-1): the study keeps the number of the run on screen, not the run; that run, and the idle state after it, are not taken for the study\'s run; a run of the study\'s inputs is compared when it finishes; a run of changed inputs is not compared, said at once; a failed run ends the wait', () => {

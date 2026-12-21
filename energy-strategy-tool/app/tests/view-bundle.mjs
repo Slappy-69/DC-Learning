@@ -33,7 +33,6 @@ export async function getViewBundle() {
       import SiteView from ${src('src/components/SiteView.jsx')};
       import RunSummary from ${src('src/components/RunSummary.jsx')};
       import OptionDetail from ${src('src/components/OptionDetail.jsx')};
-      export { blockRows } from ${src('src/components/site/BlocksTable.jsx')};
       export function renderSite(run, inputs, optionId = null) {
         return renderToStaticMarkup(React.createElement(SiteView, { run, inputs, update: () => {}, optionId, setOptionId: () => {}, computing: false }));
       }

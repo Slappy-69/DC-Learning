@@ -1,32 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import SitePlan, { SourceSwatch, planExtent } from './site/SitePlan.jsx';
-import SiteFitPanel, { FitBadge } from './site/SiteFitPanel.jsx';
+import SitePlan, { planExtent } from './site/SitePlan.jsx';
 import SiteEditor, { TypedCoords } from './site/SiteEditor.jsx';
-import BlocksTable from './site/BlocksTable.jsx';
 import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
 import Site3DPanel from './site/Site3DPanel.jsx';
 import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
 import { cleanSitePicture, scaleByTwoPoints, twoPointScaleProblem, widenExtent, PICTURE_MAX_WIDTH_M } from '../engine/sitepicture.js';
-import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
+import { normalizeInputs, buildSiteModel, siteKey, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
 import SiteCloseUp from './site/SiteCloseUp.jsx';
-import { madeLayout } from './site/leaderSite.js';
 import { withFittedLoad } from './site/fitLoad.js';
-import { onRunRelease } from '../runCaches.js';
 
-// Site tab (BRIEF §10.7, §10.6, §5.2): 2D plan of one option (the leader unless another is chosen) with
-// layers, scale bar, north arrow and dimensions on hover and keyboard focus; site-fit panel; small
-// multiples of the top options at one scale; the plan as a table; and the site editor (area + aspect,
-// draw, typed coordinates, GeoJSON/KML import). Layouts are recomputed on demand with the run's own
-// functions (HOOKS.layout), so the plan is the layout the option's site-fit status came from.
-// Work package 43 (OPEN-QUESTIONS 291 to 297): five views; a sixth, "Buildings on the site" (the designed campus on
-// the real site plan; owner, 2026-12-14; OPEN-QUESTIONS 307), sits after "Campus layout". "Campus layout" (the first, as before) and the building
-// designer's four (the building in 3D and plan, the area schedule, the plant and checks, the comparison with today's
-// tool), for space planning only: the designer changes no result and needs no run of its own. Before a run (run is null)
-// the same views are shown on the ribbon's "Site" page (owner, 2026-12-19; OPEN-QUESTIONS 355, which changes 311's
-// reading 2): the site, the outline and the buildings, with no option, plant layout, site fit or table. A seventh, "Site in 3D" (owner,
-// 2026-12-15; OPEN-QUESTIONS 317): the designed campus and the power plant of the option shown, after "Buildings on the site".
-const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS.filter(([k]) => k === 'onsite'), ['site3d', 'Site in 3D'], ...DESIGN_VIEWS.filter(([k]) => k !== 'onsite')];
+// Site tab (owner, 2026-12-21: "Yes remove the old plan / I also want the logic of the site tab in the app to be more like
+// the artifact"; OPEN-QUESTIONS 360). One page, as the "Advanced site planning" page works: the most IT the site holds, the
+// plan to draw the outline on, and the site in 3D (Site3DPanel.jsx). Under it, folded, the site details: the picture to
+// trace, the close-up map, the connection points, exclusions, height zones and receptors. Then the building designer's
+// views (the building, the area schedule, the plant and checks, the comparison with today's tool). Space planning only:
+// nothing here changes a result. The flat block plan that was "Campus layout" is gone.
+const SITE_VIEWS = [['site3d', 'Site'], ...DESIGN_VIEWS];
 
 function ViewNav({ view, setView }) {
   return (
@@ -49,44 +39,15 @@ export function siteFor(nInputs) {
   } else { siteCache.delete(key); siteCache.set(key, m); }
   return m;
 }
-// Layouts by run and option (rescoring does not change them). Let go when a new run starts (known issue 78). The
-// leader's comes with the run (OPEN-QUESTIONS 350): it is put in this cache when shown, so it goes with it.
-const layoutCache = new Map();
-onRunRelease('site layouts', () => { const n = layoutCache.size; layoutCache.clear(); return n; });
-function layoutFor(run, site, nInputs, o) {
-  const key = `${run.inputHash || ''}|${site.key}|${o.id}|${o.layoutKey || ''}`;
-  let r = layoutCache.get(key);
-  if (!r) {
-    r = madeLayout(run, site, o) || layoutForOption(site, nInputs, o);
-    layoutCache.set(key, r);
-    while (layoutCache.size > 48) layoutCache.delete(layoutCache.keys().next().value);
-  }
-  return r;
-}
-function cachedLayout(run, site, o) {
-  return layoutCache.get(`${run.inputHash || ''}|${site.key}|${o.id}|${o.layoutKey || ''}`) || null;
-}
+const PLAN_LAYERS = { boundary: true, setbacks: true, exclusions: true, blocks: false, rings: false, flags: true, points: true, dims: true, edges: false };
 
-export function smallMultiplesCount() {
-  const n = Math.floor(Number(viewSetting('site.smallMultiples')));
-  return n >= 0 ? n : 6;
-}
-
-const LAYERS = [
-  ['boundary', 'Boundary'], ['setbacks', 'Setbacks'], ['exclusions', 'Exclusions and height zones'], ['blocks', 'Blocks'],
-  ['rings', 'Clearance rings'], ['flags', 'Flags'], ['points', 'POC, access, gas, receptors'], ['dims', 'Dimensions'], ['edges', 'Edge numbers'],
-];
-
-function Legend({ res }) {
-  const srcs = res ? [...new Set([...res.bs.ground.map((b) => b.source), ...(res.layout.fill && res.layout.fill.areaM2 > 0 ? ['solar'] : [])])] : [];
+function Legend() {
   return (
     <div className="sp-legend" aria-label="Plan legend" role="group">
-      {srcs.map((s) => <span key={s}><SourceSwatch src={s} /> {SOURCE_LABEL[s] || s}</span>)}
       <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="17" height="12" fill="none" stroke="var(--plan-excl)" strokeWidth="1.5" /><path d="M2,11 L9,2 M8,12 L16,2" stroke="var(--plan-excl)" /></svg> Hard exclusion</span>
       <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="17" height="12" fill="none" stroke="var(--plan-soft)" strokeWidth="1.5" strokeDasharray="4 2" /></svg> Soft exclusion</span>
       <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="17" height="12" fill="none" stroke="var(--plan-zone)" strokeWidth="1.5" strokeDasharray="2 3" /></svg> Height zone</span>
       <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="17" height="12" fill="none" stroke="var(--ink-3)" strokeDasharray="5 3" /></svg> Setback line</span>
-      <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="15" height="10" fill="none" stroke="var(--bad)" strokeWidth="2.5" /></svg> Flagged block (!)</span>
       <span><svg className="sw-svg" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="5" fill="var(--accent)" /></svg> Grid POC</span>
       <span><svg className="sw-svg" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2,12 L7,2 L12,12 Z" fill="var(--ink-2)" /></svg> Access</span>
       <span><svg className="sw-svg" width="14" height="14" aria-hidden="true" focusable="false"><rect x="2" y="2" width="10" height="10" fill="var(--src-gas)" /></svg> Gas main</span>
@@ -131,51 +92,19 @@ function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error, o
   );
 }
 
-function SmallMultiples({ run, site, items, selectedId, onSelect }) {
-  const ext = useMemo(() => planExtent(site), [site]);
-  const [ready, setReady] = useState(0);
-  const sig = items.map((o) => o.id).join(',');
-  useEffect(() => { setReady(0); }, [sig, site]);
-  useEffect(() => {
-    if (ready >= items.length) return undefined;
-    const t = setTimeout(() => {
-      const nIn = normalizeInputs(run.inputs);
-      layoutFor(run, site, nIn, items[ready]);
-      setReady((r) => r + 1);
-    }, 0);
-    return () => clearTimeout(t);
-  }, [ready, sig, site]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!items.length) return null;
-  const spanM = Math.round(ext.x1 - ext.x0);
-  return (
-    <section className="site-multiples" aria-labelledby="mult-h">
-      <h3 id="mult-h">Top {items.length} options at the same scale</h3>
-      <p className="note">Each thumbnail spans {spanM.toLocaleString('en-GB')} m east–west, north up. Choose one to show its plan, site fit and table above.</p>
-      <div className="multiples">
-        {items.map((o, i) => {
-          const r = cachedLayout(run, site, o);
-          const sf = o.siteFit && o.siteFit.skipped && r ? r.siteFit : o.siteFit;
-          const lt = sf && !sf.skipped ? sf.landTakeHa : null;
-          return (
-            <button key={o.id} type="button" className="multiple" aria-pressed={o.id === selectedId} onClick={() => onSelect(o.id)} data-id={o.id}>
-              {r ? <SitePlan site={site} res={r} small extent={ext} initialWidth={240} svgId={`mult-${i}`} /> : <span className="mult-wait" aria-hidden="true">Laying out…</span>}
-              <span className="mt">#{o.rank} {o.name}</span>
-              <span className="mt">{sf ? <FitBadge s={sf.status} /> : null}{lt != null ? ` ${lt.toFixed(2)} ha on site` : ''}</span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
+// The site fit drawn with an option: the leader's was made after the ranking when the run skipped it (work package 13).
+function fitOf(run, o) {
+  const made = run && run.siteLeader && run.siteLeader.optionId === o.id && run.siteLeader.layout ? run.siteLeader.layout.siteFit : null;
+  return made || o.siteFit;
 }
 
 // The Site tab's own state, kept while the tab is away (Sonnet review N-4, 2026-12-18). A run takes the results tabs
 // away until it finishes (the last run's results are let go when it starts), and choosing another tab does too, so the
-// view, the plan's layers, a drawing in progress (a site outline, a point or the picture's two-point scale) and the
+// view, a drawing in progress (a site outline, a point or the picture's two-point scale) and the
 // last notice would be lost. They are kept here and come back with the tab. A drawing and its notice are dropped when
 // the site changed meanwhile ("Load T1 example", "Reset to defaults", another study): their points belong to the
 // plan of the site they were drawn on.
-const kept = { view: 'campus', layers: null, edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
+const kept = { view: 'site3d', edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
 
 // "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). Shown once the site has an outline.
 function FitLoad({ inputs, update, fit, pending }) {
@@ -210,35 +139,24 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
 
   const ranked = useMemo(() => (run ? run.options.slice().sort((a, b) => a.rank - b.rank) : []), [run && run.options]); // eslint-disable-line react-hooks/exhaustive-deps
   const option = (optionId != null && ranked.find((o) => o.id === optionId)) || ranked[0] || null;
-  const res = option && !stale ? layoutFor(run, runSite, nRun, option) : null;
-  // An option the run did not lay out (large campus, work package 13) takes the site fit of its on-demand layout. The
-  // option shown gives that status in the list too, so its line there, the closed control's title and the badge agree
-  // (browser check B20, 2026-12-14: the launch study's leader read "Not laid out" in the list, "Does not fit" beside it).
-  const f = option ? (option.siteFit && option.siteFit.skipped && res ? res.siteFit : option.siteFit) : null;
-  const fShown = f ? f.status : '';
-  const optionList = useMemo(() => listedOptions(ranked, option).map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name} · {o === option ? fShown : o.siteFit ? o.siteFit.status : ''}</option>), [ranked, option, fShown]);
-  const nMult = smallMultiplesCount();
-  const multiples = useMemo(() => ranked.slice(0, nMult), [ranked, nMult]);
-
+  const optionList = useMemo(() => listedOptions(ranked, option).map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name}</option>), [ranked, option]);
   const sameSite = kept.siteKey === editSite.key; // the kept drawing belongs to this site's plan
-  const [layers, setLayers] = useState(() => kept.layers || { boundary: true, setbacks: true, exclusions: true, blocks: true, rings: false, flags: true, points: true, dims: true, edges: false });
   const [edit, setEdit] = useState(() => (sameSite ? kept.edit : null)); // { kind, shape, label, meta, initial }
   const [draft, setDraft] = useState(() => (sameSite ? kept.draft : []));
   const [drawError, setDrawError] = useState(() => (sameSite ? kept.drawError : ''));
   const [scaleDist, setScaleDist] = useState(() => (sameSite ? kept.dist : ''));
-  const [active, setActive] = useState(null);
   const [notice, setNotice] = useState(() => (sameSite ? kept.notice : ''));
   const [view, setView] = useState(() => kept.view);
   const planRef = useRef(null);
-  useEffect(() => { Object.assign(kept, { view, layers, edit, draft, drawError, notice, dist: scaleDist, siteKey: editSite.key }); });
+  useEffect(() => { Object.assign(kept, { view, edit, draft, drawError, notice, dist: scaleDist, siteKey: editSite.key }); });
 
   const site = editSite; // the plan always shows the current site inputs; blocks only when the run matches them
   // "Skip to site plan" (review O4): focus the plan once the Site tab has rendered it.
   useEffect(() => {
     if (!focusPlan) return;
-    if (view !== 'campus') { setView('campus'); return; } // the plan is on "Campus layout"; a kept view may be another
+    if (view !== 'site3d') { setView('site3d'); return; } // the plan is on the first view; a kept view may be another
     const el = typeof document !== 'undefined' ? document.getElementById('site-plan') : null;
-    if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'start' }); }
+    if (el) { const box = el.closest('details'); if (box) box.open = true; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'start' }); }
     if (onPlanFocused) onPlanFocused();
   }, [focusPlan, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const startEdit = (e) => {
@@ -295,86 +213,41 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
   const planEdit = { mode: planMode, draft, onAddPoint, onFinish, onCancel: () => endEdit('Drawing cancelled.'), onUndo: () => setDraft((d) => d.slice(0, -1)), editing: !!edit };
 
   if (view === 'site3d') {
+    const planLabel = edit ? `Site plan, ${edit.shape === 'polygon' ? 'drawing' : 'placing'} ${edit.label}` : 'Site plan: outline, constraints and connection points';
     return (
       <section className="site" aria-labelledby="site-h">
-        <div className="site-head"><h2 id="site-h">Site in 3D</h2></div>
+        <div className="site-head"><h2 id="site-h">Site</h2></div>
         <ViewNav view={view} setView={setView} />
         {fitBox}
-        <p className="small bd-intro">The buildings of the building design and the power plant of one option, on the site, with the most IT the site holds. Space planning only: it changes no cost, score, rank or PDF page.</p>
-        <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} fit={f} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} update={update} />
-      </section>
-    );
-  }
-  if (view !== 'campus') {
-    return (
-      <section className="site" aria-labelledby="site-h">
-        <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
-        <ViewNav view={view} setView={setView} />
-        {fitBox}
-        <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run (OPEN-QUESTIONS 296 and 355).</p>
-        {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
-        {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
-        {view === 'onsite' ? banner : null}
-        {view === 'onsite' && stale ? <p className="site-stale" role="status">The site inputs changed. The drawing follows them now; the results update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
-        <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite} picture={picPlan} planEdit={planEdit}
-          siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null}
-          plant={view === 'onsite' ? { option, fit: f, optionList, setOptionId, nRun, stale, computing } : null} />
-      </section>
-    );
-  }
-  if (run && !option) return <section className="site"><h2>Site</h2><ViewNav view={view} setView={setView} /><p className="empty">No options to lay out. Site fit needs a site boundary or an area.</p></section>;
-  const placedN = res ? res.layout.placed.length : 0;
-  const planLabel = edit ? `Site plan, ${edit.shape === 'polygon' ? 'drawing' : 'placing'} ${edit.label}` : !option ? 'Site plan, before the run: no plant laid out' : `Site plan of #${option.rank} ${option.name}: ${f ? f.status : ''}${res ? `, ${placedN} blocks placed${res.layout.unplaced.length ? `, ${res.layout.unplaced.length} not placed` : ''}` : ''}`;
-
-  return (
-    <section className="site" aria-labelledby="site-h">
-      <div className="site-head">
-        <h2 id="site-h">Site layout</h2>
-        {option ? <label className="small site-pick">Option shown{' '}
-          {/* Every screened option, in rank order (none hidden). Names run to 180 characters, so the closed control
-              is width-bound with an ellipsis (review O3); the open list and the title show the full name. */}
-          <select value={option.id} onChange={(e) => setOptionId(e.target.value)} title={`#${option.rank} ${option.name} · ${f ? f.status : ''}`}>
-            {optionList}
-          </select>
-        </label> : null}
-        {f ? <FitBadge s={f.status} /> : null}
-      </div>
-      <ViewNav view={view} setView={setView} />
-      {fitBox}
-      {!run ? <p className="note" id="site-noplant">{computing ? 'The run is in progress: the plant layout appears in Results when it finishes.' : 'The plant layout appears after the run. Press "Run simulation" to lay out the power plant and see the site fit.'}</p> : null}
-      {stale ? <p className="site-stale" role="status">The site inputs changed. The plan shows the new site; layouts and site-fit statuses update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
-      {notice ? <p className="small" role="status">{notice}</p> : null}
-
-      <div className="site-columns">
-        <div className="site-plan-wrap">
-          <fieldset className="sp-layers">
-            <legend className="sr-only">Plan layers</legend>
-            {LAYERS.map(([k, l]) => (
-              <label key={k}><input type="checkbox" checked={!!layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>
-            ))}
-          </fieldset>
+        <p className="small bd-intro">Draw your site outline and each building finds its own place inside it, with the most IT the site holds. Space planning only: it changes no cost, score, rank or PDF page.</p>
+        <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} update={update} />
+        <details className="site-details" open={!!edit || undefined}>
+          <summary>Site details: picture, map, connection points and exclusions</summary>
+          {notice ? <p className="small" role="status">{notice}</p> : null}
           <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-campus" />
           {banner}
-          <div ref={planRef}>
-            <SitePlan site={site} res={res} layers={layers} mode={planMode} draft={draft} picture={picPlan} extent={picPlan ? widenExtent(planExtent(site, draft), picPlan.corners) : null}
-              onAddPoint={onAddPoint} onFinish={onFinish} onCancel={() => endEdit('Drawing cancelled.')} onUndo={() => setDraft((d) => d.slice(0, -1))}
-              svgId="site-plan" label={planLabel} describeId="site-plan-desc" onActiveChange={setActive} />
-          </div>
-          <p id="site-plan-desc" className="note">
-            {edit ? 'Drawing mode.' : run ? 'Arrow keys move between blocks in placement order (Home, End, Escape); the focused or hovered block shows its dimensions and details.' : ''}{' '}
-            {run ? <><a href="#site-table-h">The plan as a table</a> lists the same blocks. </> : null}Plain plan, no map tiles; flat ground.
-          </p>
-          <Legend res={res} />
+          <SitePlan site={editSite} res={null} layers={PLAN_LAYERS} mode={planMode} draft={draft} picture={picPlan} extent={picPlan ? widenExtent(planExtent(editSite, draft), picPlan.corners) : null}
+            onAddPoint={onAddPoint} onFinish={onFinish} onCancel={() => endEdit('Drawing cancelled.')} onUndo={() => setDraft((d) => d.slice(0, -1))}
+            svgId="site-plan" label={planLabel} describeId="site-plan-desc" />
+          <p id="site-plan-desc" className="note">{edit ? 'Drawing mode. ' : ''}Plain plan, no map tiles; flat ground.</p>
+          <Legend />
           <SiteCloseUp inputs={inputs} site={editSite} />
           <SiteEditor inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} />
-        </div>
-        <div className="site-side">
-          {res ? <SiteFitPanel res={res} option={option} inputs={nRun} /> : <p className="small">{run ? "Site fit appears when the run for the current site finishes." : "Site fit and the table of blocks appear after the run."}</p>}
-        </div>
-      </div>
-
-      {run && !stale ? <SmallMultiples run={run} site={runSite} items={multiples} selectedId={option.id} onSelect={setOptionId} /> : null}
-      {option ? <BlocksTable site={site} res={res} option={option} activeIndex={active} /> : null}
+        </details>
+      </section>
+    );
+  }
+  return (
+    <section className="site" aria-labelledby="site-h">
+      <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
+      <ViewNav view={view} setView={setView} />
+      {fitBox}
+      <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run (OPEN-QUESTIONS 296 and 355).</p>
+      {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
+      {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
+      {view === 'onsite' ? banner : null}
+      <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite} picture={picPlan} planEdit={planEdit} siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null}
+        plant={view === 'onsite' && option ? { option, fit: fitOf(run, option), optionList, setOptionId, nRun, stale, computing } : null} />
     </section>
   );
 }

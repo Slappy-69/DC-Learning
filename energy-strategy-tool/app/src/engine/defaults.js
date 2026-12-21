@@ -1284,7 +1284,6 @@ viewRec('view.pareto.encoding', 'resilience', '"resilience" | "ttp-capex"', 'jud
 viewRec('view.pareto.ttpClasses', 5, 'quantile classes', 'run setting', 'Number of colour classes for time-to-power, quantiles over the scoring set.');
 viewRec('view.pareto.canvasAbove', 500, 'points', 'run setting', 'Points are drawn on Canvas above this count (§4), SVG at or below it.');
 viewRec('view.pareto.display', 'chart', '"chart" | "table"', 'judgement', 'Chart shown first; the table alternative is one click away and holds the same rows.');
-viewRec('view.site.smallMultiples', 6, 'plans', 'run setting', 'Number of top-ranked options drawn as small-multiple plans on the Site tab, all at the same scale (§10.7 "thumbnails of pinned or top options"; pinning is not in this slice). 0 hides them.', '§10.7');
 viewRec('view.table.pageSize', 50, 'rows per page', 'run setting', 'Rows per page in the ranked table and the trade-off table; every page is reachable with the pager.');
 
 // Tornado sensitivity (§13.3, port slice): driver ranges that have no input record of their own (the gas and carbon

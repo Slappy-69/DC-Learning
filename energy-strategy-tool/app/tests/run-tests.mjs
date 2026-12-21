@@ -1063,15 +1063,6 @@ await test('8f. Every registered view setting and run setting is the value the c
   await withRecord(reg, 'view.pareto.yAxis', 'deliverability', () => assert.equal(HOOKS.paretoView(runT1, null).axes.y, 'deliverability'));
   await withRecord(reg, 'view.pareto.xAxis', 'nonsense', () => assert.throws(() => defaultParetoAxes({}), /xAxis/));
   out.push('axes follow-scoring (record "ttp" → x = time-to-power)');
-  // (h) view.site.smallMultiples: number of small-multiple plans on the Site tab (top options by rank).
-  const multIds = (h) => [...h.matchAll(/<button[^>]*class="multiple"[^>]*data-id="([^"]+)"/g)].map((m) => m[1]);
-  const top = runT1.options.slice().sort((a, b) => a.rank - b.rank);
-  const s0 = multIds(B.renderSite(runT1, runT1.inputs));
-  assert.equal(s0.length, breg['view.site.smallMultiples'].value, 'small multiples differ from view.site.smallMultiples');
-  assert.deepEqual(s0, top.slice(0, s0.length).map((o) => o.id), 'small multiples are not the top options in rank order');
-  await withRecord(breg, 'view.site.smallMultiples', 3, () => assert.equal(multIds(B.renderSite(runT1, runT1.inputs)).length, 3));
-  await withRecord(breg, 'view.site.smallMultiples', 0, () => assert.equal(multIds(B.renderSite(runT1, runT1.inputs)).length, 0));
-  out.push(`site smallMultiples ${breg['view.site.smallMultiples'].value} (top options in rank order; record 3 → 3, 0 → none)`);
   // (h2) view.siteTabBeta: the Site tab (Beta) switch, off by default; App.jsx starts from the record (the switch's
   // behaviour is checked in test 15 and browser check B30).
   assert.equal(reg['view.siteTabBeta'].value, true, 'the Site tab must be on by default (out of Beta)');
@@ -1082,7 +1073,7 @@ await test('8f. Every registered view setting and run setting is the value the c
   assert.equal(reg['view.pareto.encoding'].value, 'resilience');
   assert.match(readFileSync(new URL('../src/components/ParetoView.jsx', import.meta.url), 'utf8'), /useState\(\(\) => viewSetting\('pareto\.encoding'\)/, 'ParetoView.jsx does not start the encoding select from view.pareto.encoding');
   out.push('pareto encoding "resilience" (ParetoView starts from the record)');
-  const probed = ['view.pareto.canvasAbove', 'view.pareto.display', 'view.pareto.encoding', 'view.pareto.ttpClasses', 'view.pareto.xAxis', 'view.pareto.yAxis', 'view.site.smallMultiples', 'view.siteTabBeta', 'view.table.pageSize'];
+  const probed = ['view.pareto.canvasAbove', 'view.pareto.display', 'view.pareto.encoding', 'view.pareto.ttpClasses', 'view.pareto.xAxis', 'view.pareto.yAxis', 'view.siteTabBeta', 'view.table.pageSize'];
   assert.deepEqual(Object.keys(reg).filter((k) => k.startsWith('view.')).sort(), probed, 'a registered view setting has no usage check in test 8f');
   assert.deepEqual(Object.keys(breg).filter((k) => k.startsWith('view.')).sort(), probed);
   return out.join('; ') + '.';

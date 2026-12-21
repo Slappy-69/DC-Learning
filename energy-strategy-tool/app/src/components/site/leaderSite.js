@@ -18,6 +18,7 @@ import { normalizeInputs, buildSiteModel, layoutForOption } from '../../engine/i
 import { rebuildOption } from '../../engine/detail.js';
 import { designerModel, siteDesignOf } from './designerModel.js';
 import { siteScene, campusForSite } from './siteScene.js';
+import { connectRoads } from './roadNet.js';
 
 // The leader: the option ranked first by the run, as the results show it.
 export function leaderOf(run) {
@@ -41,7 +42,13 @@ export const LEADER_VIEWS = Object.freeze([
 
 // One scene, as the Site tab draws it: "each" is the suggested campus with its MW IT limit (campusForSite).
 export function sceneOf({ site, model, option, nInputs, engines, layout }) {
-  return layout === 'each' ? campusForSite({ site, model, option, nInputs, engines }) : siteScene({ site, model, option, nInputs, engines, layout });
+  const scene = layout === 'each' ? campusForSite({ site, model, option, nInputs, engines }) : siteScene({ site, model, option, nInputs, engines, layout });
+  return withRoads(scene, site);
+}
+// The scene's roads joined up to the entrance (roadNet.js).
+export function withRoads(scene, site) {
+  const acc = site.points.access && site.points.access[0];
+  return connectRoads(scene, site.boundary.uv, acc ? site.toUV(acc.xy) : null);
 }
 
 // The scene the run made, if it is the one asked for; otherwise null (the view makes its own).

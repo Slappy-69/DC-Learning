@@ -164,9 +164,11 @@ const siteTab = (page) => page.getByRole('tab', { name: 'Site plan', exact: true
 async function openSite(page) {
   await showPage(page, 'results');
   await siteTab(page).click();
-  await page.waitForSelector('#site-plan');
-  await page.waitForFunction(() => !document.querySelector('.mult-wait'), null, { timeout: 60000, polling: 200 });
+  await page.waitForSelector('.site-views');
+  await openDetails(page);
+  await page.waitForSelector('#site-plan', { state: 'visible' });
 }
+const openDetails = (page) => page.evaluate(() => { const d = document.querySelector('.site-details'); if (d) d.open = true; });
 const openAllSiteDetails = (page) => page.evaluate(() => document.querySelectorAll('.site details').forEach((d) => { d.open = true; }));
 // Work package 42 (OPEN-QUESTIONS 290 and 300): changing an input starts no run. A check that needs the results of its
 // change presses "Run simulation" and waits for that run to start and to finish.
@@ -1007,17 +1009,18 @@ await check('B14. Phone width (375 px, touch): the Site tab causes no horizontal
   return `scrollWidth/clientWidth ${w1.join('/')} px with every section open, plan ${Math.round(plan.right - plan.left)} px wide; 4 taps + Finish → drawn 4-edge boundary of ${area} ha, options re-screened (run summary: "drawn polygon (4 edges)"); drawing ${w2.join('/')} px, after ${w3.join('/')} px.`;
 });
 
-await check('B15. Keyboard on the Site tab: Tab reaches the plan; arrow keys focus blocks with dimensions, tooltip, live text and the matching table row; the table alternative is reachable; a boundary can be drawn with the keyboard alone', async () => {
+await check('B15. Keyboard on the Site tab: Tab reaches the plan; a boundary can be drawn with the keyboard alone', async () => {
   const { ctx, page, errors } = await openPage({ siteBeta: true });
   await page.locator('#tab-options').focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await page.waitForSelector('#site-plan');
+  await page.waitForSelector('.site-views');
+  await openDetails(page);
   ok((await active(page)).id === 'tab-site', 'ArrowRight × 3 from Options (Trade-offs, Compare, Site) did not focus the Site tab');
   let presses = 0, onPlan = false;
   const stops = [];
-  while (presses < 40 && !onPlan) {
+  while (presses < 120 && !onPlan) {
     await page.keyboard.press('Tab'); presses++;
     const a = await active(page);
     ok(a.visible, `Tab stop ${presses} (${a.tag}) is not visible`);
@@ -1026,35 +1029,7 @@ await check('B15. Keyboard on the Site tab: Tab reaches the plan; arrow keys foc
   }
   ok(onPlan, `plan not reached in ${presses} Tab presses (${stops.join(', ')})`);
   ok((await active(page)).focusVisible, 'plan focused without a visible focus indicator');
-  const read = () => page.evaluate(() => ({
-    active: document.querySelectorAll('#site-plan .sp-active').length, dims: [...document.querySelectorAll('#site-plan .sp-dim text')].map((t) => t.textContent),
-    tip: (document.querySelector('.sp-tip strong') || {}).textContent || '', live: (document.querySelector('.site-plan > [aria-live]') || {}).textContent || '',
-    row: (document.querySelector('.blocks-table tr.on th') || {}).textContent || '',
-  }));
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
-  const s1 = await read();
-  const name1 = s1.live.split('. ')[0];
-  ok(s1.active === 1 && s1.dims.length === 2 && s1.dims.every((t) => / m$/.test(t)), `focused block: ${JSON.stringify(s1)}`);
-  ok(/m²/.test(s1.live) && /east/.test(s1.live) && /north/.test(s1.live), `live text "${s1.live}"`);
-  ok(s1.tip === name1 && s1.row === name1, `tooltip "${s1.tip}" / table row "${s1.row}" / live "${name1}" differ`);
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
-  const s2 = await read();
-  ok(s2.live !== s1.live, 'ArrowRight did not move to the next block');
-  await page.keyboard.press('End'); await page.waitForTimeout(100);
-  const sEnd = await read();
-  await page.keyboard.press('Home'); await page.waitForTimeout(100);
-  ok((await read()).live === s1.live, 'Home did not return to the first block');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
-  ok((await read()).active === 0, 'Escape did not clear the focused block');
-  // The table alternative: the next Tab stop is the "plan as a table" link; following it, Tab reaches the table region.
-  await page.keyboard.press('Tab');
-  const link = await active(page);
-  ok(/The plan as a table/.test(link.text), `Tab after the plan went to "${link.text}"`);
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  const inTable = await page.evaluate(() => document.activeElement.classList.contains('blocks-table-wrap'));
-  ok(inTable, 'the table region was not the next Tab stop after the link target');
-  const rows = await page.locator('.blocks-table tbody tr').count();
+  const read = () => page.evaluate(() => ({ live: (document.querySelector('.site-plan > [aria-live]') || {}).textContent || '' }));
   // Keyboard drawing: the Draw button moves focus to the plan; arrows move the crosshair, Enter adds corners, F finishes.
   await page.getByRole('button', { name: 'Draw boundary on the plan' }).focus();
   await page.keyboard.press('Enter');
@@ -1073,7 +1048,7 @@ await check('B15. Keyboard on the Site tab: Tab reaches the plan; arrow keys foc
   ok(Math.abs(area - 0.72) < 0.02, `keyboard triangle 120 × 120 m should be 0.72 ha, got ${area}`);
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));
-  return `${presses} Tab presses from the Site tab to the plan (${stops.join(' → ')}), focus visible; ArrowRight → "${name1}" with dimensions ${s1.dims.join(' × ')}, tooltip and table row match; End → "${sEnd.live.split('. ')[0]}"; Home back; Escape clears; Tab → "The plan as a table" link → Enter → Tab → table region (${rows} rows); keyboard drawing: Enter, 12 × Shift+→, Enter, 12 × Shift+↑, Enter, F → 3-edge boundary of ${area} ha (120 × 120 m triangle), options re-screened.`;
+  return `${presses} Tab presses from the Site tab to the plan, focus visible; keyboard drawing: Enter, 12 × Shift+→, Enter, 12 × Shift+↑, Enter, F → 3-edge boundary of ${area} ha (120 × 120 m triangle), options re-screened.`;
 });
 
 await check('B16. GeoJSON import on the Site tab: each feature gets a "use as" choice (guessed from its name), and applying sets the boundary, a soft flood exclusion, the POC and a receptor, then re-screens the options', async () => {
@@ -1104,14 +1079,12 @@ await check('B16. GeoJSON import on the Site tab: each feature gets a "use as" c
   const r = await page.evaluate(() => ({
     rs: [...document.querySelectorAll('.run-summary li')].map((l) => l.textContent.replace(/\s+/g, ' ')).filter((t) => /^Boundary|^Exclusions/.test(t)),
     facts: [...document.querySelectorAll('.site-facts tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ')),
-    receptorRow: [...document.querySelectorAll('.fit-panel tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ')).find((t) => /^Dwelling/.test(t)) || '',
   }));
   await ctx.close();
   ok(r.rs.some((t) => /imported polygon \(4 edges\)/.test(t)) && r.rs.some((t) => /Exclusions 1 \(0 hard\).*receptors 1/.test(t)), `run summary: ${r.rs.join(' | ')}`);
   ok(r.facts.some((t) => /Flood zone 2.*Flood zone, soft/.test(t)) && r.facts.some((t) => /^Grid POC/.test(t) && !/default/.test(t)), `site facts: ${r.facts.slice(0, 8).join(' | ')}`);
-  ok(/dB\(A\)/.test(r.receptorRow), `no noise level at the imported receptor: "${r.receptorRow}"`);
   ok(errors.length === 0, errors.join(' | '));
-  return `uses guessed ${uses.join(', ')}; "${msg}"; re-screened: ${r.rs[0].slice(0, 110)}…; receptor row "${r.receptorRow.slice(0, 70)}".`;
+  return `uses guessed ${uses.join(', ')}; "${msg}"; re-screened: ${r.rs[0].slice(0, 110)}….`;
 });
 
 async function siteAxe(colorScheme) {
@@ -1121,13 +1094,6 @@ async function siteAxe(colorScheme) {
   const out = [];
   out.push(await runAxe(page, `Site tab, leader (${colorScheme})`));
   const review = await verifyNeedsReviewContrast(page);
-  const noFit = await page.evaluate(() => { const o = [...document.querySelectorAll('.site-head select option')].find((x) => /Does not fit/.test(x.textContent)); return o ? o.value : null; });
-  if (noFit) {
-    await page.locator('.site-head select').selectOption(noFit);
-    await page.waitForSelector('.fit-panel h4:has-text("Unplaced tray")');
-    await openAllSiteDetails(page);
-    out.push(await runAxe(page, `Site tab, an option that does not fit (${colorScheme})`));
-  }
   await page.getByRole('button', { name: 'Draw boundary on the plan' }).click();
   await page.waitForSelector('.draw-banner');
   const box = await page.locator('#site-plan').boundingBox();
@@ -1139,7 +1105,7 @@ async function siteAxe(colorScheme) {
   await ctx.close();
   return { out, errors, body, review };
 }
-await check('B17. axe, light theme: Site tab (plan, layers, legend, editor with every section open, site-fit panel incl. unplaced tray, small multiples, table) and drawing mode have no serious or critical violation', async () => {
+await check('B17. axe, light theme: Site tab (site in 3D, plan, legend, editor with every section open) and drawing mode have no serious or critical violation', async () => {
   if (!AXE) return { skip: 'axe-core is not installed.' };
   const { out, errors, review } = await siteAxe('light');
   const bad = out.flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
@@ -1233,7 +1199,7 @@ await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll w
     await page.setViewportSize({ width: w, height: w < 768 ? 812 : 900 });
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
-      const s = document.querySelector('.site-head select'); const b = s.getBoundingClientRect();
+      const s = document.querySelector('#site3d-option'); const b = s.getBoundingClientRect();
       return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: Math.round(b.left), right: Math.round(b.right), n: s.options.length, title: s.title, text: s.options[s.selectedIndex].textContent.replace(/\s+/g, ' ').trim(), longest: Math.max(...[...s.options].map((o) => o.textContent.length)) };
     });
     ok(r.sw <= r.cw, `${w} px: scrollWidth ${r.sw} > clientWidth ${r.cw}`);
@@ -1258,14 +1224,10 @@ await check('B21. "Skip to site plan" is the third Tab stop: Enter selects the S
   const a = await active(page);
   ok(a.focusVisible, 'plan focused without a visible focus indicator');
   ok((await siteTab(page).getAttribute('aria-selected')) === 'true', 'Site tab not selected');
-  await page.waitForFunction(() => !!document.querySelector('#site-plan g[data-block]'), null, { timeout: 30000 });
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
-  const live = await page.evaluate(() => (document.querySelector('.site-plan > [aria-live]') || {}).textContent || '');
-  ok(/m²/.test(live), `ArrowRight on the plan after the skip link: "${live}"`);
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));
   report.skipPlan = '3 Tab + Enter';
-  return `Tab stops 1–3: "${stops.map((x) => x.text).join('", "')}"; Enter → Site tab selected, focus on the plan (:focus-visible); ArrowRight → "${live.split('. ')[0]}". Plan: 3 Tab + Enter (before: 36 Tab presses after "Skip to results", 218 with Tab only).`;
+  return `Tab stops 1–3: "${stops.map((x) => x.text).join('", "')}"; Enter → Site tab selected, focus on the plan (:focus-visible). Plan: 3 Tab + Enter (before: 36 Tab presses after "Skip to results", 218 with Tab only).`;
 });
 
 // ---------------------------------------------------------------------------
@@ -2549,15 +2511,15 @@ await check('B54. Run only when asked (work package 42, OPEN-QUESTIONS 290 and 3
 });
 
 // Work package 43 (OPEN-QUESTIONS 291 to 297): the Site tab's building designer, for space planning only.
-await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on "Campus layout" as before, with six more views ("Buildings on the site" since 2026-12-14, "Site in 3D" since 2026-12-15); "Building" shows the launch study\'s ten buildings of 125 MW from the main inputs (T1\'s four of 25 MW before 2026-12-14), a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
+await check('B55. The Site tab\'s building designer (work package 43): the Site tab opens on the site in 3D ("Site"), with five more views; "Building" shows the launch study\'s ten buildings of 125 MW from the main inputs (T1\'s four of 25 MW before 2026-12-14), a 3D view that turns and a plan to scale; a design input changed is marked as the engineer\'s, changes the drawing and leaves the results up to date (no run, no out-of-date notice); changing the type asks first when values were changed; the area schedule, the plant and checks and the comparison with today\'s tool show their tables and checks; axe passes in light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
     try {
       await openSite(page);
       const views = await page.locator('.site-views button').allInnerTexts();
-      ok(views.join('|') === 'Campus layout|Buildings on the site|Site in 3D|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
-      ok(await page.locator('.site-views button[data-view="campus"]').getAttribute('aria-pressed') === 'true', 'the Site tab does not open on Campus layout');
+      ok(views.join('|') === 'Site|Buildings on the site|Building|Area schedule|Plant and checks|Compare with today’s tool', `views ${views.join('|')}`);
+      ok(await page.locator('.site-views button[data-view="site3d"]').getAttribute('aria-pressed') === 'true', 'the Site tab does not open on the site page');
       await page.locator('.site-views button[data-view="building"]').click();
       await page.waitForSelector('#bd-3d');
       const tiles = (await page.locator('.bd-tiles').innerText()).replace(/\s+/g, ' ');
@@ -2593,8 +2555,8 @@ await check('B55. The Site tab\'s building designer (work package 43): the Site 
       await page.locator('.site-views button[data-view="compare"]').click();
       const rows = await page.locator('#bd-compare-t tbody tr').count();
       ok(rows === 4 && /changes no result/.test(await page.locator('.bd-compare').innerText()), `compare rows ${rows}`);
-      await page.locator('.site-views button[data-view="campus"]').click();
-      await page.waitForSelector('#site-plan');
+      await page.locator('.site-views button[data-view="site3d"]').click();
+      await page.waitForSelector('#site3d');
       const bad = [axB, axS].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
       ok(bad.length === 0, bad.join(' | '));
       ok(errors.length === 0, errors.join(' | '));
@@ -2757,13 +2719,14 @@ await check('B58. The site picture (owner, 2026-12-14; OPEN-QUESTIONS 310): on "
     ok(await page.locator('#bd-site-plan image.sp-picture').count() === 1 && await page.locator('#bd-site-plan .sp-boundary-line').count() === 1, 'the picture or the outline is not on the plan');
     ok(await page.locator('.site-stale').count() === 1, 'the results should be out of date after the boundary changed');
     const ax = await runAxe(page, 'Site tab, buildings on the site with a site picture (light)');
-    // The campus layout shows the picture too.
-    await page.locator('.site-views button[data-view="campus"]').click();
+    // The site page's plan shows the picture too.
+    await page.locator('.site-views button[data-view="site3d"]').click();
+    await openDetails(page);
     await page.waitForSelector('#site-plan image.sp-picture', { timeout: 20000 });
     const bad = [ax].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
     ok(bad.length === 0, bad.join(' | '));
     ok(errors.length === 0, errors.join(' | '));
-    return `${state0.slice(0, 60)}…; width 2,600 m; two points → 1,300 m wide; outline of 5 points; ${(await page.locator('.bd-onsite').count()) ? '' : ''}ten buildings inside; results out of date; campus layout shows the picture; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`;
+    return `${state0.slice(0, 60)}…; width 2,600 m; two points → 1,300 m wide; outline of 5 points; ${(await page.locator('.bd-onsite').count()) ? '' : ''}ten buildings inside; results out of date; the site plan shows the picture; axe ${ax.skipped ? 'skipped' : `${ax.violations.length} violations`}`;
   } finally { await ctx.close(); }
 });
 
@@ -2795,7 +2758,6 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
       await page.locator('.s3-layers label', { hasText: 'Labels' }).locator('input').uncheck();
       await page.waitForFunction(() => [...document.querySelectorAll('.s3-lab')].every((l) => l.style.display === 'none'), null, { timeout: 10000 });
       // The engines stand beside the halls they serve; the switch puts them together in yards and back (OPEN-QUESTIONS 324).
-      ok(/The run's site fit reads: Does not fit/.test(await page.locator('.s3-panel').innerText()), 'the run\'s own site fit is not said');
       const said = () => page.locator('#s3-table').innerText(), b0 = await said(); ok(/413 units beside th/.test(b0) && await page.locator('#site3d-engines').inputValue() === 'halls', `engines: ${b0.slice(0, 400)}`);
       await page.locator('#site3d-engines').selectOption('yards'); await page.waitForFunction(() => !/units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
       await page.locator('#site3d-engines').selectOption('halls'); await page.waitForFunction(() => /413 units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
@@ -2814,7 +2776,7 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
 });
 
 // The Site tab before a run (owner, 2026-12-19; OPEN-QUESTIONS 355).
-await check("B60. Before any run the ribbon Site page holds the site plan, the 3D site, the buildings and the building designer, with no option picker, site fit or blocks table and no duplicated ids, and opening them starts no run; after \"Run simulation\" the Site page points to Results, Site plan", async () => {
+await check("B60. Before any run the ribbon Site page holds the site plan, the 3D site, the buildings and the building designer, with no option picker and no duplicated ids, and opening them starts no run; after \"Run simulation\" the Site page points to Results, Site plan", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
@@ -2825,11 +2787,11 @@ await check("B60. Before any run the ribbon Site page holds the site plan, the 3
     await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
     await page.waitForSelector("#no-run-yet", { state: "attached" });
     await showPage(page, "site");
-    await page.waitForSelector("#site-plan");
-    ok(await page.locator("#site-noplant").isVisible(), "no note that the plant layout appears after the run");
-    ok((await page.locator(".site-pick, .site-multiples, #site-table-h").count()) === 0, "run-only parts are shown with no run");
+    await page.waitForSelector("#site-plan", { state: "attached" });
+    ok(/No option to show yet/.test(await page.locator(".site").innerText()), "no note that the plant layout appears after the run");
+    ok((await page.locator("#site3d-option, #onsite-option").count()) === 0, "run-only parts are shown with no run");
     const dup = () => page.evaluate(() => { const c = {}; document.querySelectorAll("[id]").forEach((e) => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter((k) => c[k] > 1); });
-    for (const v of ["site3d", "onsite", "building", "schedule", "plant", "compare", "campus"]) {
+    for (const v of ["site3d", "onsite", "building", "schedule", "plant", "compare"]) {
       await page.locator(`.site-views button[data-view="${v}"]`).click();
       await page.waitForTimeout(400);
       const d = await dup();
@@ -2845,12 +2807,12 @@ await check("B60. Before any run the ribbon Site page holds the site plan, the 3
     ok((await page.locator("#site-plan").count()) === 0, "the site plan is still on the Site page after the run");
     await page.getByRole("button", { name: "Open the site plan" }).click();
     await page.waitForSelector(".site-views");
-    await page.locator(".site-views button[data-view=\"campus\"]").click();
-    await page.waitForSelector("#site-plan");
+    await openDetails(page);
+    await page.waitForSelector("#site-plan", { state: "visible" });
     ok((await siteTab(page).getAttribute("aria-selected")) === "true", "the button did not open Results, Site plan");
     ok(errors.length === 0, errors.join(" | "));
   } finally { await ctx.close(); }
-  return "seven views before the run; the Site page points to Results after it";
+  return "six views before the run; the Site page points to Results after it";
 });
 
 // "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). A 450 m square at the launch study pin holds
@@ -2867,7 +2829,7 @@ await check("B61. With an outline too small for the typed load, the Site page sa
     await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
     await page.waitForSelector("#no-run-yet", { state: "attached" });
     await showPage(page, "site");
-    await page.waitForSelector("#site-plan");
+    await page.waitForSelector("#site-plan", { state: "attached" });
     ok((await page.locator("#fit-load").count()) === 0, "the tick box is shown with no outline");
     const pin = await page.evaluate(() => { const v = (re) => { const l = [...document.querySelectorAll("label")].find((x) => re.test(x.textContent)); const i = l && (l.control || document.getElementById(l.htmlFor)); return i ? Number(i.value) : null; }; return [v(/latitude/i), v(/longitude/i)]; });
     ok(Number.isFinite(pin[0]) && pin[0] !== null, "no pin latitude found on the page");

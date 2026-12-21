@@ -424,7 +424,7 @@ function CampusPlan({ model }) {
         <text x={0} y={Math.max(H, siteSide) + fs * 1.4} fontSize={fs} fill="var(--ink-2)">Fence {f0(Lf)} × {f0(Wf)} m; site needed {f2(model.needHa)} ha{siteSide > 0 ? `; dashed square: the site's ${f2(model.main.siteHa)} ha` : ''}</text>
         <ScaleBar x={span - 120 > 0 ? span - 120 : 0} y={-pad / 2} span={span} />
       </svg>
-      <figcaption className="small">The building design's own campus, as the artifact arranges it: equal blocks on a grid, the substation (blue) at the {C.substationSide === 'east' ? 'east end' : 'north side'}, the loop road and fence round them and the setback outside. The site's real shape and the run's own site layout are on the "Campus layout" view; the dashed square only compares the areas.</figcaption>
+      <figcaption className="small">The building design's own campus, as the artifact arranges it: equal blocks on a grid, the substation (blue) at the {C.substationSide === 'east' ? 'east end' : 'north side'}, the loop road and fence round them and the setback outside. The site's real shape is on the "Site" view; the dashed square only compares the areas.</figcaption>
     </figure>
   );
 }
@@ -499,7 +499,7 @@ function CompareTool({ model, run }) {
         <thead><tr><th scope="col">Figure</th><th scope="col">Building design</th><th scope="col">Today's tool</th><th scope="col">Note</th></tr></thead>
         <tbody>{rows.map(([k, a, t, n]) => <tr key={k}><th scope="row">{k}</th><td>{a}</td><td>{t}</td><td className="small">{n}</td></tr>)}</tbody>
       </table>
-      <p className="small">{sf ? `The run's own site layout of the leader (#${lead.rank}) takes ${f2(sf.landTakeHa ?? (sf.landTakeM2 || 0) / 1e4)} ha on the site; it sets the land for ground solar and the site-fit statuses, as before.` : 'The run’s own site layout (the "Campus layout" view) sets the land for ground solar and the site-fit statuses, as before.'} The building design changes no result: the costs, the ranking and the PDF do not read it (OPEN-QUESTIONS 296).</p>
+      <p className="small">{sf ? `The run's own site layout of the leader (#${lead.rank}) takes ${f2(sf.landTakeHa ?? (sf.landTakeM2 || 0) / 1e4)} ha on the site; it sets the land for ground solar and the site-fit statuses, as before.` : 'The run’s own site layout sets the land for ground solar and the site-fit statuses, as before.'} The building design changes no result: the costs, the ranking and the PDF do not read it (OPEN-QUESTIONS 296).</p>
     </div>
   );
 }
@@ -562,7 +562,7 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
           : <>The fenced campus, {f0(pl.lengthM)} × {f0(pl.widthM)} m, <strong>does not fit inside the site's buildable area</strong>: about {f2(pl.outsideHa)} ha of it lies outside. It is drawn where most of it is on buildable land, with every building shown (a flag, not a limit).</>}
       </p>
       {pl.road && pl.road.widthM > 0 ? <p className="small" id="bd-onsite-road">A {f1(pl.road.widthM)} m road runs round every face of each building, {f1(pl.road.clearM)} m clear of it; the generator yards and the parking zone sit outside the road (the owner's rule; the inputs "Road round each building" and "Clear strip" under Campus).</p> : null}
-      <p className="small">Turned {pl.alongLongSide ? 'along' : 'across'} the site's long side{pl.mirrored.x || pl.mirrored.y ? ' and mirrored' : ''} so that the substation sits nearest the grid POC, about {f0(pl.subPocM)} m from it{pl.pocIsDefault ? ' (the POC is still the default point; place it on the "Campus layout" view)' : ''}. The building design needs {f2(model.needHa)} ha in all, with its landscaping, drainage and corridors, against the site's {f2(model.main.siteHa)} ha.</p>
+      <p className="small">Turned {pl.alongLongSide ? 'along' : 'across'} the site's long side{pl.mirrored.x || pl.mirrored.y ? ' and mirrored' : ''} so that the substation sits nearest the grid POC, about {f0(pl.subPocM)} m from it{pl.pocIsDefault ? ' (the POC is still the default point; place it on the "Site" view, under "Site details")' : ''}. The building design needs {f2(model.needHa)} ha in all, with its landscaping, drainage and corridors, against the site's {f2(model.main.siteHa)} ha.</p>
       {byBuilding.size ? (
         <ul className="bd-onsite-flags">
           {[...byBuilding.entries()].map(([k, set]) => <li key={k}><span aria-hidden="true">▲ </span>{k}: {[...set].join('; ')}.</li>)}
@@ -594,7 +594,7 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
         </tbody>
       </table>
       {pl.scene ? <Site3DNotes scene={pl.scene} tableId="bd-onsite-plant-t" caption={`What is drawn, against option #${option.rank}`} plan /> : null}
-      <p className="small">Space planning only: this drawing changes no cost, score, rank or PDF page. The run's own layout of each option (the "Campus layout" view) still sets the land for ground solar and the site-fit statuses (OPEN-QUESTIONS 296).</p>
+      <p className="small">Space planning only: this drawing changes no cost, score, rank or PDF page. The run's own layout of each option still sets the land for ground solar and the site-fit statuses (OPEN-QUESTIONS 296).</p>
     </div>
   );
 }

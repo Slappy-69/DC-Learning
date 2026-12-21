@@ -9,6 +9,7 @@ import React, { useMemo, useState } from 'react'; import { createRoot } from 're
 import { launchStudy, normalizeInputs, buildSiteModel } from 'APP/engine/index.js';
 import { designerModel, siteDesignOf } from 'APP/components/site/designerModel.js';
 import { siteScene, campusForSite } from 'APP/components/site/siteScene.js';
+import { withRoads } from 'APP/components/site/leaderSite.js';
 import Site3D, { Site3DNotes } from 'APP/components/site/Site3D.jsx';
 import CampusPlan, { ITLimit } from 'APP/components/site/CampusPlan.jsx';
 import 'APP/styles.css';
@@ -37,7 +38,7 @@ function Page() {
   const S = useMemo(() => siteFrom(outline), [outline]);
   const model = useMemo(() => designerModel(S.n, siteDesignOf(S.inputs), S.site.areas.grossM2 / 1e4), [S]);
   // Each building on its own: the largest campus with everything it needs on the site, and its MW IT limit (OPEN-QUESTIONS 326).
-  const scene = useMemo(() => (!model.ok ? null : layout === 'each' ? campusForSite({ site: S.site, model, option, nInputs: n0, engines }) : siteScene({ site: S.site, model, option, nInputs: n0, engines, layout })), [S, model, engines, layout]);
+  const scene = useMemo(() => (!model.ok ? null : withRoads(layout === 'each' ? campusForSite({ site: S.site, model, option, nInputs: n0, engines }) : siteScene({ site: S.site, model, option, nInputs: n0, engines, layout }), S.site)), [S, model, engines, layout]);
   const L = scene && scene.ok ? scene.limit : null, z = (L ? L.option : option).sizing, mwEach = model.campus.mwEach;
   const use = (ring) => {
     const test = siteFrom(ring);

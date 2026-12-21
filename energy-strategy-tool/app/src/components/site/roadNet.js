@@ -1,0 +1,158 @@
+// One connected road network (owner, 2026-12-21: "the road should form an actually connected infrastructure").
+// A finishing step on a drawn scene: the roads already drawn (round each building, round each compound, the links through
+// the yards, the way in) are read back from its parts, and link roads are added until every one of them can be driven to
+// from the entrance. Links go round buildings, plant and ponds, and prefer straight runs over open ground. Drawing only.
+
+const CELL = 2.5; // m
+const LINK = 7; // m, the width of a link road
+const MAIN = 10; // m, the width of the main loop road
+const TURN = 30; // what a turn costs, in cells of open ground: long straight runs
+const TREES = new Set(['tree', 'tree2', 'trunk']);
+const WATER = new Set(['water', 'bank']);
+
+// Calls fn(k) for every cell whose centre lies in the part's footprint, grown by `by` metres.
+function cellsOf(g, p, by, fn) {
+  const c = Math.cos(p.a || 0), s = Math.sin(p.a || 0), hx = p.dx / 2 + by, hy = p.dy / 2 + by;
+  const rx = Math.abs(c) * hx + Math.abs(s) * hy, ry = Math.abs(s) * hx + Math.abs(c) * hy;
+  const i0 = Math.max(0, Math.ceil((p.x - rx - g.x0) / CELL - 0.5)), i1 = Math.min(g.nx - 1, Math.floor((p.x + rx - g.x0) / CELL - 0.5));
+  const j0 = Math.max(0, Math.ceil((p.y - ry - g.y0) / CELL - 0.5)), j1 = Math.min(g.ny - 1, Math.floor((p.y + ry - g.y0) / CELL - 0.5));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const dx = g.x0 + (i + 0.5) * CELL - p.x, dy = g.y0 + (j + 0.5) * CELL - p.y;
+    if (Math.abs(dx * c + dy * s) <= hx + 1e-6 && Math.abs(-dx * s + dy * c) <= hy + 1e-6) fn(i + j * g.nx);
+  }
+}
+
+const inside = (ring, x, y) => {
+  let v = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[j];
+    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) v = !v;
+  }
+  return v;
+};
+
+function gridOf(parts, ring) {
+  const xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const g = { x0, y0, nx: Math.ceil((Math.max(...xs) - x0) / CELL), ny: Math.ceil((Math.max(...ys) - y0) / CELL) };
+  const n = g.nx * g.ny;
+  g.road = new Uint8Array(n); g.shut = new Uint8Array(n); g.cost = new Float32Array(n).fill(1);
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (!inside(ring, x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL)) g.shut[i + j * g.nx] = 1;
+  for (const p of parts) {
+    if (p.l === 'roads' && p.m === 'asphalt') cellsOf(g, p, 0, (k) => { g.road[k] = 1; });
+    else if (TREES.has(p.m) || p.m === 'line' || p.l === 'labels') continue;
+    else if (p.m === 'mesh') cellsOf(g, p, 1, (k) => { g.cost[k] = Math.max(g.cost[k], 6); }); // a fence: a gate if it must be crossed
+    else if (WATER.has(p.m) || p.z + p.dz > 0.6) cellsOf(g, p, LINK / 2 - 0.5, (k) => { g.shut[k] = 1; });
+    else if (p.m === 'gravel' || p.m === 'pad') cellsOf(g, p, 0, (k) => { g.cost[k] = Math.max(g.cost[k], 5); });
+    else if (p.m === 'concrete') cellsOf(g, p, 0, (k) => { g.cost[k] = Math.max(g.cost[k], 3); });
+  }
+  return g;
+}
+
+// The road cells in pieces that touch: label per cell (0 none) and the size of each piece.
+export function roadPieces(g) {
+  const at = new Int32Array(g.road.length), size = [0];
+  for (let k = 0; k < g.road.length; k++) {
+    if (!g.road[k] || at[k] || g.shutEdge?.[k]) continue;
+    const id = size.length, stack = [k]; at[k] = id; let n = 0;
+    while (stack.length) {
+      const q = stack.pop(), i = q % g.nx; n++;
+      for (const r of [i > 0 ? q - 1 : -1, i < g.nx - 1 ? q + 1 : -1, q - g.nx, q + g.nx]) if (r >= 0 && r < g.road.length && g.road[r] && !at[r]) { at[r] = id; stack.push(r); }
+    }
+    size.push(n);
+  }
+  return { at, size };
+}
+
+class Heap {
+  constructor() { this.k = []; this.v = []; }
+  push(v, k) { let i = this.k.length; while (i > 0) { const p = (i - 1) >> 1; if (this.v[p] <= v) break; this.v[i] = this.v[p]; this.k[i] = this.k[p]; i = p; } this.v[i] = v; this.k[i] = k; }
+  pop() {
+    const top = this.k[0], v = this.v.pop(), k = this.k.pop(), n = this.k.length;
+    if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && this.v[c + 1] < this.v[c]) c++; if (this.v[c] >= v) break; this.v[i] = this.v[c]; this.k[i] = this.k[c]; i = c; } this.v[i] = v; this.k[i] = k; }
+    return top;
+  }
+}
+
+// Cheapest way from any cell of piece `root` to any other piece; a turn costs extra, so links run straight.
+function nearest(g, at, root, goal = null, price = null) {
+  const n = g.road.length, step = [1, -1, g.nx, -g.nx], best = new Float32Array(n * 4).fill(Infinity), from = new Int32Array(n * 4).fill(-1), heap = new Heap();
+  for (let k = 0; k < n; k++) if (at ? at[k] === root : k === root) for (let d = 0; d < 4; d++) { best[k * 4 + d] = 0; heap.push(0, k * 4 + d); }
+  while (heap.k.length) {
+    const v = heap.v[0], s = heap.pop(); if (v > best[s] + 1e-3) continue;
+    const k = s >> 2, dir = s & 3;
+    if (goal != null ? k === goal : at[k] && at[k] !== root) { const path = []; for (let q = s; q >= 0; q = from[q]) path.push(q >> 2); return path; }
+    for (let d = 0; d < 4; d++) {
+      const r = k + step[d];
+      if (r < 0 || r >= n || (d < 2 && ((r / g.nx) | 0) !== ((k / g.nx) | 0)) || (g.shut[r] && !g.road[r])) continue;
+      const w = v + (price ? price(r) : g.road[r] ? 0.2 : g.cost[r]) + (d === dir ? 0 : TURN), t = r * 4 + d;
+      if (w < best[t]) { best[t] = w; from[t] = s; heap.push(w, t); }
+    }
+  }
+  return null;
+}
+
+// Straight runs of a path become strips of road.
+function lay(g, path, width, out) {
+  const xy = (k) => [g.x0 + ((k % g.nx) + 0.5) * CELL, g.y0 + (((k / g.nx) | 0) + 0.5) * CELL];
+  let a = 0;
+  for (let b = 1; b < path.length; b++) {
+    if (b + 1 < path.length && path[b + 1] - path[b] === path[b] - path[b - 1]) continue;
+    const p = xy(path[a]), q = xy(path[b]);
+    const part = { s: 'box', m: 'asphalt', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: 0.05, dx: Math.abs(q[0] - p[0]) + width, dy: Math.abs(q[1] - p[1]) + width, dz: width === MAIN ? 0.11 : 0.09, a: 0, l: 'roads', i: -1, from: null, to: null };
+    out.push(part); cellsOf(g, part, 0, (k) => { g.road[k] = 1; });
+    a = b;
+  }
+  for (const k of path) g.road[k] = 1;
+}
+
+// The main loop road: from the road nearest the entrance, round by the roads nearest the four corners of the campus and
+// back. It runs on open ground where it can, and does not come back the way it went, so there are two ways round.
+function mainLoop(g, entry, out) {
+  const cells = [];
+  for (let k = 0; k < g.road.length; k++) if (g.road[k] && !g.shut[k]) cells.push([k, g.x0 + ((k % g.nx) + 0.5) * CELL, g.y0 + (((k / g.nx) | 0) + 0.5) * CELL]);
+  if (cells.length < 8) return;
+  const near = (x, y) => cells.reduce((m, c) => (Math.hypot(c[1] - x, c[2] - y) < Math.hypot(m[1] - x, m[2] - y) ? c : m));
+  const xs = cells.map((c) => c[1]), ys = cells.map((c) => c[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const stops = [near(x0, y0), near(x1, y0), near(x1, y1), near(x0, y1)];
+  if (entry) stops.push(near(entry[0], entry[1]));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  stops.sort((a, b) => Math.atan2(a[2] - cy, a[1] - cx) - Math.atan2(b[2] - cy, b[1] - cx));
+  const used = new Uint8Array(g.road.length);
+  for (let i = 0; i < stops.length; i++) {
+    const a = stops[i][0], b = stops[(i + 1) % stops.length][0]; if (a === b) continue;
+    const path = nearest(g, null, a, b, (k) => (used[k] ? 6 : g.road[k] ? 0.8 : g.cost[k]));
+    if (!path) continue;
+    for (const k of path) used[k] = 1;
+    lay(g, path, MAIN, out);
+  }
+}
+
+// scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null.
+export function connectRoads(scene, ring, entry = null) {
+  if (!scene || !scene.ok || scene.roads) return scene;
+  const g = gridOf(scene.parts, ring), links = [], done = new Uint8Array(g.road.length);
+  let left = 0;
+  mainLoop(g, entry, links);
+  for (;;) {
+    const { at, size } = roadPieces(g);
+    // The network starts at the entrance's piece, else the largest one.
+    let root = 0;
+    for (let k = 1; k < size.length; k++) if (!root || size[k] > size[root]) root = k;
+    if (entry) { let best = Infinity; for (let k = 0; k < at.length; k++) if (at[k] && size[at[k]] > 40) { const d = Math.hypot(g.x0 + ((k % g.nx) + 0.5) * CELL - entry[0], g.y0 + (((k / g.nx) | 0) + 0.5) * CELL - entry[1]); if (d < best) { best = d; root = at[k]; } } }
+    if (size.length <= 2) break;
+    const path = nearest(g, at, root);
+    if (!path) { // what cannot be reached is set aside and counted
+      let other = 0; for (let k = 1; k < size.length; k++) if (k !== root && size[k] > size[other]) other = k;
+      if (!other) break;
+      if (size[other] > 40) left++;
+      for (let k = 0; k < at.length; k++) if (at[k] === other) { g.road[k] = 0; done[k] = 1; g.shut[k] = 1; }
+      continue;
+    }
+    lay(g, path, LINK, links);
+  }
+  const onLink = new Uint8Array(g.road.length);
+  for (const p of links) cellsOf(g, p, 2, (k) => { onLink[k] = 1; });
+  const clear = (p) => { const i = Math.floor((p.x - g.x0) / CELL), j = Math.floor((p.y - g.y0) / CELL); return !(TREES.has(p.m) && i >= 0 && j >= 0 && i < g.nx && j < g.ny && onLink[i + j * g.nx]); };
+  const notes = left ? [...scene.notes, { level: 'flag', text: `${left === 1 ? 'One stretch of road has' : `${left} stretches of road have`} no way through to the entrance on this site.` }] : scene.notes;
+  return { ...scene, parts: [...scene.parts.filter(clear), ...links], notes, roads: { links: links.length, unconnected: left } };
+}

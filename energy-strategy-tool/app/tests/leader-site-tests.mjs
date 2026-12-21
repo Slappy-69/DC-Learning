@@ -144,7 +144,7 @@ export async function leaderSiteTests(test, { runT1, runT3 }) {
     return out.join('; ');
   });
 
-  await test('149. The run lays out its leader after the ranking and before it says it is done, in the workers\' run and on the main thread, only while the Site tab is on, with a notice; a layout that fails leaves the run as it is; each new run sends the Site tab back to its leader; "Site in 3D" and "Buildings on the site" take the kept scene, "Campus layout" the kept layout', () => {
+  await test('149. The run lays out its leader after the ranking and before it says it is done, in the workers\' run and on the main thread, only while the Site tab is on, with a notice; a layout that fails leaves the run as it is; each new run sends the Site tab back to its leader; "Site in 3D" and "Buildings on the site" take the kept scene', () => {
     const uc = read('useCompute.js');
     const lighten = uc.indexOf('lightenRun(run); // work package 23'), attach = uc.indexOf('attachLeaderSite(run, inputs);', lighten), done = uc.indexOf("setState({ status: 'done'", lighten);
     assert.ok(lighten > 0 && attach > lighten && done > attach, 'workers: not laid out after the ranking and before done');
@@ -156,9 +156,28 @@ export async function leaderSiteTests(test, { runT1, runT3 }) {
     assert.ok(/useEffect\(\(\) => \{ setSiteOptionId\(null\); \}, \[compute\.run\]\);/.test(read('App.jsx')), 'a new run does not go back to the leader');
     assert.ok(/madeScene\(run, key\) \|\| sceneOf\(/.test(read('components/site/Site3DPanel.jsx')), '"Site in 3D" does not take the kept scene');
     assert.ok(/madeScene\(run, key\) \|\| sceneOf\(/.test(read('components/site/BuildingDesigner.jsx')), '"Buildings on the site" does not take the kept scene');
-    assert.ok(/madeLayout\(run, site, o\) \|\| layoutForOption\(/.test(read('components/SiteView.jsx')), '"Campus layout" does not take the kept layout');
     // The option pickers stay: each starts on the leader (the Site tab's shared option) and can show another.
     assert.ok(/id="site3d-option"/.test(read('components/site/Site3DPanel.jsx')) && /id="onsite-option"/.test(read('components/site/BuildingDesigner.jsx')), 'a picker is missing');
     return 'after the ranking, before done, on both paths; Site tab off: skipped; failure kept out of the run; pickers kept';
+  });
+
+  await test('151. Roads are one network (OPEN-QUESTIONS 361): in each arrangement, on a rectangular and an odd-shaped outline, every piece of road joins the entrance, and no added road runs through a building, plant or pond', () => {
+    const n0 = normalizeInputs(runT1.inputs), s0 = buildSiteModel(n0), lead = leaderOf(runT1);
+    const odd = [[-900, -500], [700, -650], [950, 100], [300, 650], [-100, 200], [-650, 600], [-1000, 50]];
+    const out = [];
+    for (const [name, outline] of [['as entered', null], ['odd outline', odd]]) {
+      const raw = structuredClone(RAW(runT1)); if (outline) raw.site.boundary = { points: outline.map((q) => s0.toLatLon(q)), source: 'drawn' };
+      const n = normalizeInputs(raw), site = buildSiteModel(n), model = designerModel(n, siteDesignOf(raw), site.areas.grossM2 / 1e4);
+      for (const v of LEADER_VIEWS) {
+        const scene = sceneOf({ site, model, option: lead, nInputs: n, engines: v.engines, layout: v.layout });
+        assert.ok(scene.ok, `${name} ${v.view}: no scene`);
+        assert.equal(scene.roads.unconnected, 0, `${name} ${v.view}: ${scene.roads.unconnected} piece(s) of road not joined`);
+        const solid = scene.parts.filter((p) => p.s === 'box' && !p.a && p.l !== 'roads' && p.z + p.dz > 0.6 && p.dx > 4 && p.dy > 4);
+        const links = scene.parts.filter((p) => p.l === 'roads' && p.i === -1 && p.m === 'asphalt' && (p.dz === 0.09 || p.dz === 0.11));
+        for (const r of links) for (const p of solid) assert.ok(Math.abs(r.x - p.x) >= (r.dx + p.dx) / 2 - 2.5 || Math.abs(r.y - p.y) >= (r.dy + p.dy) / 2 - 2.5, `${name} ${v.view}: a road runs through a ${p.l} at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+        out.push(`${name} ${v.view}: ${links.length} lengths added, all joined`);
+      }
+    }
+    return out.join('; ');
   });
 }
