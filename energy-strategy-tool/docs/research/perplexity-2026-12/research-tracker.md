@@ -4,14 +4,14 @@ States: not started, prompt written, sent to Perplexity, answer received, qualit
 
 | Job | State | Round | Verdict | Last change |
 |---|---|---|---|---|
-| 1a grid charges and levies check | checked | 2 (free search) | accept in part; proposals not written | 2026-12-21 |
-| 1b gas price and grid capex | answer received | 1 (free search) | not scored yet | 2026-12-21 |
-| 2a gas and diesel plant | quality scored | 1 (free search) | reprompt: values mostly unsourced | 2026-12-21 |
-| 2b batteries, fuel cells, reactors, renewables | prompt written | 1 | | 2026-12-21 |
-| 3 country gaps | prompt written | 1 | | 2026-12-21 |
-| 4 large-load discounts | prompt written | 1 | | 2026-12-21 |
-| 5 price index | prompt written | 1 | | 2026-12-21 |
-| 6 map data | prompt written | 1 | | 2026-12-21 |
+| 1a grid charges and levies check | proposal written | 1 (free search) | accept in part | 2026-12-21 |
+| 1b gas price and grid capex | proposal written | 1 (free search) | accept in part | 2026-12-21 |
+| 2a gas and diesel plant | checked | 2 (free search) | accept in part: not enough for proposals | 2026-12-21 |
+| 2b batteries, fuel cells, reactors, renewables | checked | 1 (free search) | accept in part: nothing confirmed | 2026-12-21 |
+| 3 country gaps | checked | 1 (free search) | accept in part: leads only | 2026-12-21 |
+| 4 large-load discounts | quality scored | 1 (free search) | accept in part: not checked at source | 2026-12-21 |
+| 5 price index | checked | 1 (free search) | accept in part: ratios wrong | 2026-12-21 |
+| 6 map data | quality scored | 1 (free search) | accept in part: licences not checked | 2026-12-21 |
 
 ## Score tables
 
@@ -100,3 +100,19 @@ Verdict: **accept in part**. No third round planned. Nothing changes in the tool
 ## Job 2a, round 1 (2026-12-21)
 
 Completeness passed; source quality **failed** (defaults handed back with no source); traceability failed; detail passed; honest labels passed (says judgement); currency partly; consistency partly. Verdict: **reprompt**; only the SCR costs and the US cross-checks are usable leads. Not checked at source.
+
+## Scores, jobs 1b to 6 (2026-12-21)
+
+P passed, p partly, F failed.
+
+| Job | Completeness | Sources | Traceability | Detail | Honest labels | Currency | Consistency | Checked at source |
+|---|---|---|---|---|---|---|---|---|
+| 1b | p | p | p | P | p | P | p | gas price and EirGrid charges confirmed; GB, ES, FR grid costs not |
+| 2a r2 | p | P | p | P | p | p (2020 prices) | p (O&M units wrong) | NOx limits confirmed; DEA, DESNZ, IEA not reached or not found; US combined cycle 868 confirmed, other US figures not |
+| 2b | p | p | p | p | p | p | p | none confirmed |
+| 3 | p | p | p | p | p | P | p (French HTB3) | Norway seen in search results; Sweden, Estonia, Iceland, Greece not confirmed |
+| 4 | p | p | F | p | P | p | P | none |
+| 5 | p | P | F | p | P (says inference) | P | F | Eurostat read: ratios wrong |
+| 6 | p | P | p | p | P | P | P | none |
+
+No further follow-ups sent. Findings: `findings.md`; proposals: `proposals.csv`.
