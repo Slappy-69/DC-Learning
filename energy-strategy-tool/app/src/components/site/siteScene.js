@@ -999,7 +999,18 @@ export function optionFor(option, N, want) {
     storage: z.storage ? { ...z.storage, mwh: (z.storage.mwh || 0) * k } : z.storage,
   } };
 }
-export function campusForSite({ site, model, option = null, nInputs, engines = 'halls' }) {
+// The last few campuses are kept, so that going back to an option or a setting needs no new search. The key holds all the
+// campus is made from: the site, the building design, the campus and its phases, the option and the grid connection.
+const MADE = [];
+export function campusForSite(q) {
+  const { site, model, option = null, nInputs, engines = 'halls' } = q, m = model.main || {};
+  const key = JSON.stringify([site.key, model.P, model.type, model.campus, m.campusMW, m.buildings, nInputs.grid, engines, option && [option.id, option.v]]);
+  const had = MADE.findIndex((x) => x.key === key && x.sizing === (option && option.sizing));
+  const it = had >= 0 ? MADE.splice(had, 1)[0] : { key, sizing: option && option.sizing, scene: searchCampus({ site, model, option, nInputs, engines }) };
+  MADE.unshift(it); MADE.length = Math.min(MADE.length, 3);
+  return it.scene;
+}
+function searchCampus({ site, model, option, nInputs, engines }) {
   const want = model.campus.buildings, mwEach = model.campus.mwEach;
   // Where everything goes for N buildings; only the campus that is kept is drawn.
   const at = (N, quick = false) => eachOn({ site, model: campusOf(model, N), option: optionFor(option, N, want), nInputs, engines, quick });
