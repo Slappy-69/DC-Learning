@@ -8,9 +8,9 @@
 
 // Surface colours of the landscape's own parts. Trees carry a tint each (part.c).
 export const LAND_MAT = Object.freeze({
-  grass: 0x93a27a, campus: 0x9ba982, bank: 0x8b9a70, water: 0x566d70, asphalt: 0x686c70, // the scene's own ground, a little deeper than on the plan
-  leaf: 0xffffff, reed: 0x9a9a5c, shore: 0xa39a78, kerb: 0xb9bab5, path: 0xb7b1a2, dash: 0xf0f0ea, dashS: 0xf0f0ea, mark: 0xecece6, pole: 0x6d757a, lamp: 0xe9ecec,
-  verge: 0x9db07a, hedge: 0x64774d, road: 0x74777a, barn: 0x8f9a93, barnRoof: 0x6e7672, house: 0xcbbda4, tile: 0x8c5f4b, boom: 0xc8452f, gateM: 0x55606a, booth: 0xdde1e2, boothGlass: 0x4b6577, meadow: 0xa9ad72, securityFence: 0x3b444a,
+  grass: 0x93a27a, campus: 0x9ba982, bank: 0x8b9a70, water: 0x566d70, asphalt: 0x6c7074, concrete: 0xacacaa, gravel: 0xa5a5a1, kerb: 0xb9bab5, // the scene's own ground, a little deeper than on the plan
+  leaf: 0xffffff, reed: 0x93a062, shore: 0xa39a78, path: 0xb7b1a2, dash: 0xf0f0ea, dashS: 0xf0f0ea, mark: 0xecece6, pole: 0x6d757a, lamp: 0xe9ecec,
+  verge: 0x9db07a, hedge: 0x64774d, road: 0x74777a, barn: 0x8f9a93, barnRoof: 0x6e7672, house: 0xcbbda4, tile: 0x8c5f4b, boom: 0xc8452f, gateM: 0x55606a, booth: 0xdde1e2, boothGlass: 0x4b6577, meadow: 0x8f9a6c, bed: 0x7b7a64, securityFence: 0x3b444a,
 });
 export const AROUND_NOTE = 'The fields, hedges, farms and public road outside the red line are for show. They are not the real surroundings, and nothing is worked out from them. Planting, lamps, fences and the gatehouse are drawn as an example only.';
 
@@ -131,11 +131,16 @@ function dressRoads(G, add, avenues) {
       for (const r of [8, 5]) if (G.free(x + (i * (r + 1)) / 2, y + (j * (r + 1)) / 2, [1, 0], r / 2 - 1, r / 2 - 1)) { add('fillet', 'asphalt', x + (i * r) / 2, y + (j * r) / 2, 0.03, r, r, 0.09, (open * Math.PI) / 2); fillets.push([Math.min(x, x + i * r), Math.min(y, y + j * r), Math.max(x, x + i * r), Math.max(y, y + j * r)]); break; }
     }
   }
-  const round = (x, y) => fillets.some((f) => x > f[0] - 0.3 && x < f[2] + 0.3 && y > f[1] - 0.3 && y < f[3] + 0.3);
   // Stretches of a line, sampled every metre, where the test holds.
   const stretch = (L, ok, min, fn) => { let s = null; for (let t = -L / 2 + 0.5; t <= L / 2 + 0.5; t += 1) { const v = t <= L / 2 && ok(t); if (v && s == null) s = t; if (!v && s != null) { if (t - 1 - s >= min) fn(s - 0.5, t - 0.5); s = null; } } };
+  // A gap of up to 3 m between two roads side by side is paved: a sliver of grass there would never be built.
+  for (const q of [...G.roads]) {
+    const lng = q.dx >= q.dy, t = lng ? [q.c, q.s] : [-q.s, q.c], n = [-t[1], t[0]], L = lng ? q.dx : q.dy, W = lng ? q.dy : q.dx; if (L < 12) continue;
+    for (const side of [1, -1]) stretch(L, (d) => { const at = (o) => [q.x + t[0] * d + n[0] * side * (W / 2 + o), q.y + t[1] * d + n[1] * side * (W / 2 + o)]; return !G.onRoad(...at(0.3)) && [1, 2, 3].some((o) => G.onRoad(...at(o))) && !(G.at(...at(0.5)) & (SOLID | OUT)); }, 6, (a, b) => { const d = (a + b) / 2, o = W / 2 + 1.5, p = { x: q.x + t[0] * d + n[0] * side * o, y: q.y + t[1] * d + n[1] * side * o, dx: b - a, dy: 3.2, a: Math.atan2(t[1], t[0]) }; add('box', 'asphalt', p.x, p.y, 0.02, p.dx, p.dy, 0.08, p.a); G.road(p); });
+  }
+  const round = (x, y) => fillets.some((f) => x > f[0] - 0.3 && x < f[2] + 0.3 && y > f[1] - 0.3 && y < f[3] + 0.3);
   for (const q of G.roads) {
-    const lng = q.dx >= q.dy, t = lng ? [q.c, q.s] : [-q.s, q.c], n = [-t[1], t[0]], L = lng ? q.dx : q.dy, W = lng ? q.dy : q.dx; if (W > 14 || W < 4 || L < 12) continue;
+    const lng = q.dx >= q.dy, t = lng ? [q.c, q.s] : [-q.s, q.c], n = [-t[1], t[0]], L = lng ? q.dx : q.dy, W = lng ? q.dy : q.dx; if (W > 14 || W < 3.5 || L < 12) continue;
     const at = (d, o) => [q.x + t[0] * d + n[0] * o, q.y + t[1] * d + n[1] * o], ang = Math.atan2(t[1], t[0]);
     // A kerb wherever the road's edge is the edge of the hard ground.
     for (const side of [1, -1]) stretch(L, (d) => { const p = at(d, side * (W / 2 + 0.5)), k = at(d, side * (W / 2 + 1.2)); return !G.onRoad(...p) && !round(...p) && !(G.at(...k) & (HARD | SOLID | OUT)); }, 3, (a, b) => { const p = at((a + b) / 2, side * (W / 2 + 0.12)); add('box', 'kerb', p[0], p[1], 0.02, b - a, 0.28, 0.16, ang); });
@@ -264,11 +269,33 @@ function plant(G, parts, add, ring, line, entrance) {
   return n;
 }
 
+// The small pieces of ground left between roads, car parks and yards each get a use, in turn: a rain garden (a shallow
+// planted hollow that takes the water off the paving), a group of trees over low planting, or a bed of shrubs.
+function patches(G, add, ring, entrance) {
+  const near = G.far(ROAD | HARD | SOLID | OUT | KEEP), body = G.far(SOLID), spots = [];
+  for (let y = G.y0 + 3; y < G.y0 + G.ny * CELL; y += 4) for (let x = G.x0 + 3; x < G.x0 + G.nx * CELL; x += 4) { const r = near(x, y); if (r >= 5.5 && r <= 26 && body(x, y) < 48 && (r > 12 || toRing(ring, x, y) > 30) && !(entrance && Math.hypot(x - entrance.p[0], y - entrance.p[1]) < 45)) spots.push([x, y, r]); }
+  spots.sort((a, b) => b[2] - a[2] || a[0] - b[0] || a[1] - b[1]);
+  const taken = [];
+  for (const [x, y, r] of spots) {
+    if (taken.length > 160) break; if (taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < q[2] + r + 5)) continue; taken.push([x, y, r]);
+    // As long as the ground allows, along the way it runs.
+    let t = [1, 0], half = r; for (const c of [[1, 0], [0, 1]]) { let l = r; while (l < 24 && near(x + c[0] * l, y + c[1] * l) > 3.5 && near(x - c[0] * l, y - c[1] * l) > 3.5) l += 2; if (l > half) { half = l; t = c; } }
+    const w = Math.min(r - 1.6, 9), l = Math.max(w, half - 2), a = Math.atan2(t[1], t[0]), k = Math.round(x * 7 + y * 13), kind = taken.length % 3, s = `blob${Math.floor(hash(k, 1) * 4) % 4}`, at = (d, o) => [x + t[0] * d - t[1] * o, y + t[1] * d + t[0] * o];
+    const put = (n, fn, big = 1) => { for (let i = 0; i < n; i++) { const u = (hash(k, i + 20) * 2 - 1) * 0.86, v = (hash(k + 5, i + 40) * 2 - 1) * 0.8; if (u * u + v * v > 0.86) continue; const p = at(u * l, v * w * big); fn(p[0], p[1], k + i * 17, i); } };
+    const wood = (px, py, sd) => { if (near(px, py) >= 3 && body(px, py) >= 10) tree(add, px, py, sd, { fir: 0, big: 0.9 }); else shrub(add, px, py, sd); };
+    add(s, kind === 0 ? 'meadow' : 'bed', x, y, 0.02, l * 2, w * 2, 0.06, a);
+    if (kind === 0) { add(s, 'bank', x, y, 0.03, l * 1.5, w * 1.2, 0.065, a); put(Math.round(l * w * 0.15), (px, py, sd) => { const h = hash(sd, 2); add('reed', 'reed', px, py, 0.05, 1.3 + h, 1.3 + h, 0.7 + 0.7 * h, h * 6); }, 0.6); put(4, wood, 1); }
+    if (kind === 1) { put(Math.round(3 + (l * w) / 40), wood); put(Math.round((l * w) / 22), (px, py, sd) => shrub(add, px, py, sd)); }
+    if (kind === 2) { put(Math.round((l * w) / 9), (px, py, sd) => shrub(add, px, py, sd)); put(2, wood, 0.3); }
+    G.mark({ x, y, dx: 2 * l, dy: 2 * w, a }, KEEP);
+  }
+}
+
 // Reeds in groups along the water's edge.
 function reeds(ponds, add) {
   (ponds || []).forEach((r, k) => {
     const x = (r.x0 + r.x1) / 2, y = (r.y0 + r.y1) / 2, w = r.x1 - r.x0 - 2 * BANK, h = r.y1 - r.y0 - 2 * BANK, pts = BLOBS[blobOf(r)], m = pts.length;
-    for (let i = 0; i < m; i++) { const a = pts[i], b = pts[(i + 1) % m], L = Math.hypot((b[0] - a[0]) * w, (b[1] - a[1]) * h), c = Math.max(1, Math.round(L / 2.4)); for (let j = 0; j < c; j++) { const t = (j + hash(i, j + k)) / c, u = x + (a[0] + (b[0] - a[0]) * t) * w, v = y + (a[1] + (b[1] - a[1]) * t) * h; if (noise(u, v, 22, 3) < 0.5) continue; const s = hash(i * 50 + j, k); add('reed', 'reed', u + (s - 0.5) * 1.6, v + (hash(j, i) - 0.5) * 1.6, 0.05, 1.5 + s, 1.5 + s, 1.1 + 0.9 * s, s * 6); } }
+    for (let i = 0; i < m; i++) { const a = pts[i], b = pts[(i + 1) % m], L = Math.hypot((b[0] - a[0]) * w, (b[1] - a[1]) * h), c = Math.max(1, Math.round(L / 2.4)); for (let j = 0; j < c; j++) { if (hash(j, i + k) < 0.35) continue; const t = (j + hash(i, j + k)) / c, u = x + (a[0] + (b[0] - a[0]) * t) * w, v = y + (a[1] + (b[1] - a[1]) * t) * h; if (noise(u, v, 22, 3) < 0.5) continue; const s = hash(i * 50 + j, k); add('reed', 'reed', u + (s - 0.5) * 1.6, v + (hash(j, i) - 0.5) * 1.6, 0.05, 1.5 + s, 1.5 + s, 1.1 + 0.9 * s, s * 6); } }
   });
 }
 
@@ -280,6 +307,7 @@ function surroundings(ring, entrance, apart) {
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 300);
   const apartNear = (x, y, by) => apart.some((r) => x > r.x0 - by && x < r.x1 + by && y > r.y0 - by && y < r.y1 + by);
   const off = (x, y, by) => !inRing(ring, x, y) && toRing(ring, x, y) > by && !apartNear(x, y, by + 14);
+  const inwards = (t) => ((entrance.t[0] * -t[1] + entrance.t[1] * t[0]) > 0 ? [-t[1], t[0]] : [t[1], -t[0]]); // across a road, towards the site
   // The public road: along the side the entrance is on, clear of every corner of the site, bending gently further off.
   const road = [];
   if (entrance) {
@@ -301,13 +329,16 @@ function surroundings(ring, entrance, apart) {
       const sg = [p[0] + o[0] * (out - 11) + t[0] * (w / 2 + 11), p[1] + o[1] * (out - 11) + t[1] * (w / 2 + 11)]; if (off(...sg, 1)) add('box', 'booth', sg[0], sg[1], 0, 0.4, 5, 1.7, ang);
     }
   }
-  // A hedge round the site, 7 m outside the red line, with gaps.
+  // One grown-out hedge between the site and the public road: bushes of all sizes, close together, with a few trees.
   const toWay = (x, y) => { let d = Infinity; for (let i = 1; i < road.length; i++) d = Math.min(d, toSeg(x, y, road[i - 1], road[i])); return d; };
-  let turn = 0; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; turn += a[0] * b[1] - b[0] * a[1]; });
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)], n = turn > 0 ? [t[1], -t[0]] : [-t[1], t[0]], m = Math.max(1, Math.round(L / 22));
-    for (let z = 0; z < m; z++) { const d = ((z + 0.5) * L) / m, x = a[0] + t[0] * d + n[0] * 7, y = a[1] + t[1] * d + n[1] * 7; if (hash(z, i + 60) < 0.16 || !off(x, y, 5) || toWay(x, y) < 8 || (entrance && Math.hypot(x - entrance.p[0], y - entrance.p[1]) < 34)) continue; add('box', 'hedge', x, y, -0.5, L / m + 0.5, 2.2, 1.9, Math.atan2(t[1], t[0])); }
-  });
+  if (road.length) for (let i = 1; i < road.length; i++) {
+    const a = road[i - 1], b = road[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)];
+    for (let d = 1.4, z = 0; d < L; d += 3.4 + 1.6 * hash(z, i), z++) {
+      const k = i * 701 + z, o = 8.6 + 1.6 * hash(k, 3), n = inwards(t), x = a[0] + t[0] * d + n[0] * o, y = a[1] + t[1] * d + n[1] * o;
+      if (noise(x, y, 45, 8) < 0.24 || toRing(ring, x, y) > 60 || !off(x, y, 3.5) || toWay(x, y) < 7.5 || Math.hypot(x - entrance.p[0], y - entrance.p[1]) < 36) continue;
+      if (hash(k, 9) < 0.05) tree(add, x, y, k, { fir: 0, big: 0.8 }); else { const w = 3.8 + 2.2 * hash(k, 5); add('shrub', 'leaf', x, y, -0.4, w, w * 0.8, 1.7 + 1.3 * hash(k, 6), hash(k, 7) * 6, LEAF[Math.floor(hash(k, 8) * 5) % 5]); }
+    }
+  }
   const toRoad = (x, y) => { let d = Infinity; for (let i = 1; i < road.length; i++) d = Math.min(d, toSeg(x, y, road[i - 1], road[i])); if (entrance && road.length) d = Math.min(d, toSeg(x, y, entrance.p, [entrance.p[0] - entrance.t[0] * 40, entrance.p[1] - entrance.t[1] * 40]) - 6); return d; };
   // Fields: a loose patchwork at an angle to the site, with hedges, hedgerow trees and copses.
   const A = Math.max(170, span * 0.2), B = A * 0.68, R = 1.9 * span + 300, th = 0.21, c = Math.cos(th), s = Math.sin(th), NI = Math.ceil(R / A), NJ = Math.ceil(R / B), fields = [];
@@ -326,7 +357,14 @@ function surroundings(ring, entrance, apart) {
       }
     }
     // A copse in some corners, and three farms well away from the site.
-    if (hash(i + 77, j + 3) < 0.12) { const [x, y] = q[0], w = 34 + 50 * hash(i, j + 1); if (Math.hypot(x - cx, y - cy) < 1.6 * span) for (let z = 0; z < w; z++) { const r = 8 + 5.2 * Math.sqrt(z), a = z * 2.4, px = x + r * Math.cos(a) * 1.3, py = y + r * Math.sin(a); if (off(px, py, 22) && toRoad(px, py) > 14) tree(add, px, py, z + i * 31 + j * 77, { fir: 0.15, big: 1.05 }); } }
+    if (hash(i + 77, j + 3) < 0.12) {
+      const [x, y] = q[0], R = 30 + 40 * hash(i, j + 1), sq = 0.55 + 0.6 * hash(i + 2, j), lean = hash(j, i + 6) * 3.1, cl = Math.cos(lean), sl = Math.sin(lean), sd = (i + 60) * 31 + (j + 60) * 77, thin = 0.35 + 0.35 * hash(sd, 2);
+      if (Math.hypot(x - cx, y - cy) < 1.6 * span) for (let u = -R; u <= R; u += 8) for (let v = -R; v <= R; v += 8) {
+        const k = sd + Math.round(u) * 13 + Math.round(v) * 7, du = u + (hash(k, 1) - 0.5) * 9, dv = v + (hash(k, 2) - 0.5) * 9, px = x + du * cl - dv * sq * sl, py = y + du * sl + dv * sq * cl;
+        if (Math.hypot(du, dv) / R > 0.45 + 0.75 * noise(px, py, 24, 6) || noise(px, py, 13, 7) < thin - 0.2 || !off(px, py, 22) || toRoad(px, py) < 14) continue; // a ragged edge, and gaps inside
+        if (hash(k, 4) < 0.24) shrub(add, px, py, k, 'around'); else tree(add, px, py, k, { fir: hash(sd, 5) < 0.3 ? 0.6 : 0.06, big: 0.7 + 0.6 * hash(k, 5) });
+      }
+    }
   }
   let farms = 0;
   for (let k = 0; k < 40 && farms < 3; k++) {
@@ -362,7 +400,7 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   (plan.avenue || []).slice(1).forEach((b, i) => { const a = plan.avenue[i], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!avenues.some((q) => toSeg(m[0], m[1], q[0], q[1]) < 2)) avenues.push([a, b, W]); });
   const runs = dressRoads(G, add, avenues);
   crossings(scene.parts, runs, add);
-  reeds(scene.ponds, green); plant(G, scene.parts, green, ring, line, entrance);
+  reeds(scene.ponds, green); patches(G, green, ring, entrance); plant(G, scene.parts, green, ring, line, entrance);
   // Trees the buildings' own car parks have take the same forms as the rest.
   const own = parts.filter((q) => (q.m === 'tree' || q.m === 'tree2') && (q.s === 'cyl' || q.s === 'cone'));
   own.forEach((q, i) => land.push({ ...q, s: 'oak', m: 'leaf', z: 0, dz: q.z + q.dz, a: hash(i, 9) * 6, c: LEAF[i % 3], i: -1 }));

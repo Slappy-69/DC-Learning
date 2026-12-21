@@ -46,7 +46,7 @@ function geometryOf(shape) {
   if (shape === 'ash') return joined([[crown(1, -0.26, 0.5, 0, 0, 0.26, 2.4), leafy], [trunk(0.06, 0.4), bark]]);
   if (shape === 'fir') { const cone = (d, y0, y1) => { const g = new THREE.CylinderGeometry(0.02, d / 2, y1 - y0, 7, 1, true); g.translate(0, (y0 + y1) / 2, 0); return g; }; return joined([[cone(1, -0.4, 0.1), leafy], [cone(0.72, -0.12, 0.34), leafy], [cone(0.44, 0.14, 0.5), leafy], [trunk(0.09, 0.15), bark]]); }
   if (shape === 'shrub') return joined([[crown(1, -0.7, 0.5, 0, 0, 0.25, 3), leafy]]);
-  if (shape === 'reed') return new THREE.CylinderGeometry(0.5, 0.22, 1, 5, 1, true);
+  if (shape === 'reed') return joined([[0, 0, 1], [0.24, 0.1, 0.8], [-0.2, 0.2, 0.9], [-0.12, -0.26, 0.75], [0.2, -0.22, 0.85]].map(([x, z, h]) => { const g = new THREE.CylinderGeometry(0, 0.13, h, 3, 1, true); g.rotateZ(-x * 0.7); g.rotateX(z * 0.7); g.translate(x, h / 2 - 0.5, z); return [g, leafy]; })); // a tuft of five blades
   if (shape.startsWith('blob')) return upright(new THREE.Shape(BLOBS[Number(shape[4])].map(([x, y]) => new THREE.Vector2(x, y))));
   if (shape === 'fillet') { const s = new THREE.Shape(); s.moveTo(-0.5, -0.5); s.lineTo(0.5, -0.5); s.absarc(0.5, 0.5, 1, -Math.PI / 2, -Math.PI, true); s.lineTo(-0.5, -0.5); return upright(s); }
   if (shape === 'gable') { const s = new THREE.Shape([[-0.5, -0.5], [0.5, -0.5], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y))), g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); g.rotateY(Math.PI / 2); return g; }
@@ -74,13 +74,14 @@ const SURFACE = {
   gravel: 'float a = vn(q / 11.0), c = vn(q / 0.6); k *= 0.92 + 0.13 * a + (c - 0.5) * 0.3 * near(0.6);',
   concrete: 'float a = vn(q / 8.0); vec2 j = abs(fract(q / 6.0) - 0.5); k *= 0.95 + 0.09 * a; k *= 1.0 - 0.14 * step(0.49, max(j.x, j.y)) * near(0.3);',
   roofing: 'float a = vn(q / 21.0), b = vn(q / 4.0); k *= 0.95 + 0.07 * a + 0.03 * b;',
+  water: 'float a = vn(q / 38.0), b = vn(vec2(q.x / 3.0, q.y / 1.1)); k *= 0.88 + 0.2 * a + (b - 0.5) * 0.1 * near(1.1);',
   hedge: 'float a = vn(q / 5.0), b = vn(q / 1.6); k *= 0.72 + 0.35 * a + 0.25 * b * near(1.6);',
   leaf: 'float a = vn(q * 0.9 + vPlace.y); k *= 1.0 + (a - 0.5) * 0.3 * near(1.0);',
   dash: 'if (fract((q.x + q.y) / 9.0) > 0.45) discard;',
   dashS: 'if (fract((q.x + q.y) / 1.5) > 0.6) discard;',
   fence: 'float p = abs(fract((q.x + q.y) / 3.0) - 0.5); alpha = mix(0.3, 0.95, step(0.475, p) * near(0.2)); alpha = max(alpha, 0.9 * step(2.68, vPlace.y));',
 };
-const SURFACE_OF = { grass: 'grass', meadow: 'grass', verge: 'grass', bank: 'grass', campus: 'campus', asphalt: 'asphalt', road: 'asphalt', paving: 'asphalt', gravel: 'gravel', pad: 'gravel', path: 'gravel', concrete: 'concrete', roofing: 'roofing', hedge: 'hedge', leaf: 'leaf', dash: 'dash', dashS: 'dashS', securityFence: 'fence' };
+const SURFACE_OF = { grass: 'grass', meadow: 'grass', bed: 'gravel', water: 'water', verge: 'grass', bank: 'grass', campus: 'campus', asphalt: 'asphalt', road: 'asphalt', paving: 'asphalt', gravel: 'gravel', pad: 'gravel', path: 'gravel', concrete: 'concrete', roofing: 'roofing', hedge: 'hedge', leaf: 'leaf', dash: 'dash', dashS: 'dashS', securityFence: 'fence' };
 function grain(m, kind) {
   m.extensions = { derivatives: true };
   m.onBeforeCompile = (sh) => {
@@ -123,7 +124,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     host.insertBefore(renderer.domElement, host.firstChild);
     const world = new THREE.Scene();
     // Colours are worked with as light and shown through a film-like curve, so sunlit roofs and shaded walls both read.
-    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.66;
     const paint = (hex) => new THREE.Color(hex).convertSRGBToLinear();
     world.fog = new THREE.Fog(HAZE, 3200, 9000);
     world.add(new THREE.HemisphereLight(paint(0xdde8f4), paint(0x8b8a78), 0.6));
@@ -138,13 +139,13 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
         mats[m] = m === 'mesh' ? new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.17, depthWrite: false })
           : m === 'securityFence' ? grain(new THREE.MeshLambertMaterial({ color, transparent: true, depthWrite: false }), 'fence')
           : m === 'leaf' ? grain(new THREE.MeshLambertMaterial({ color, vertexColors: true }), 'leaf')
-          : m === 'reed' ? new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })
-          : m === 'water' || m === 'glass' ? new THREE.MeshPhongMaterial({ color, shininess: 70, specular: 0x55606a }) : new THREE.MeshLambertMaterial({ color });
+          : m === 'reed' ? new THREE.MeshLambertMaterial({ color, vertexColors: true })
+          : m === 'water' || m === 'glass' ? new THREE.MeshPhongMaterial({ color, shininess: m === 'water' ? 24 : 70, specular: m === 'water' ? 0x0c1114 : 0x39424a }) : new THREE.MeshLambertMaterial({ color });
         if (kind && !['leaf', 'securityFence'].includes(m)) grain(mats[m], kind);
       }
       return mats[m];
     };
-    const FLAT = new Set(['grass', 'campus', 'concrete', 'gravel', 'asphalt', 'paving', 'line', 'pad', 'water', 'bank', 'mark', 'dash', 'dashS', 'kerb', 'path', 'verge', 'road', 'securityFence', 'meadow']);
+    const FLAT = new Set(['grass', 'campus', 'concrete', 'gravel', 'asphalt', 'paving', 'line', 'pad', 'water', 'bank', 'mark', 'dash', 'dashS', 'kerb', 'path', 'verge', 'road', 'securityFence', 'meadow', 'bed']);
     const parts = [...scene.parts, ...(scene.land || []), ...(scene.around ? scene.around.parts : [])];
     const groups = new Map();
     const shapeOf = (p) => (p.s === 'cyl' && Math.max(p.dx, p.dy) < 2.8 ? 'post' : p.s), tint = new THREE.Color();
