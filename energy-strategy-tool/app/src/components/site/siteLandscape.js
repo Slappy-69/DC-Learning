@@ -34,11 +34,11 @@ export const BLOBS = Object.freeze([[0.16, 0.4, 0.1, 2.1, 0.05, 1], [0.2, 2.9, 0
   return pts.map(([x, y]) => [(x - x0) / (x1 - x0) - 0.5, (y - y0) / (y1 - y0) - 0.5]);
 }));
 const blobOf = (r) => Math.floor(hash(Math.round(r.x0), Math.round(r.y0)) * 4) % 4;
-const BANK = 5, SHORE = 2; // m: the grass bank round the water, and its shallow edge
+const BANK = 5; // m: the grass bank round the water
 
-// One pond on its land r, drawn by siteScene.js: a bank, a shallow edge and the water, all one natural outline.
-export function drawPond(pen, r) {
-  const x = (r.x0 + r.x1) / 2, y = (r.y0 + r.y1) / 2, w = r.x1 - r.x0, h = r.y1 - r.y0, s = `blob${blobOf(r)}`;
+// One pond on its w × h land with its middle at (x, y), drawn by siteScene.js: a bank and the water, one natural outline.
+export function drawPond(pen, [x, y], w, h) {
+  const s = `blob${blobOf({ x0: x - w / 2, y0: y - h / 2 })}`;
   pen.add(s, 'bank', x, y, 0.01, w, h, 0.07); pen.add(s, 'water', x, y, 0.1, w - 2 * BANK, h - 2 * BANK, 0.06);
 }
 

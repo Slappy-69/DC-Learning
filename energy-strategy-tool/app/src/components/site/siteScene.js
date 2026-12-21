@@ -902,7 +902,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
     const hit = room.find(w, h, (q) => -0.4 * l1(q, ref), { hug: 120 }); if (!hit) break;
     const W = hit.r.x1 - hit.r.x0, H = hit.r.y1 - hit.r.y0, c = centre(hit.r); ponds++; pondM2 += w * h; pondRects.push(hit.r);
     const item = pen.thing({ name: `Drainage pond ${ponds}`, kind: 'land', lines: [`About ${f0(W)} × ${f0(H)} m`] });
-    pen.with({ layer: 'land', item }, () => drawPond(pen, hit.r));
+    pen.with({ layer: 'land', item }, () => drawPond(pen, c, W, H));
   }
 
   // Trees, reeds, fences, road markings and the gatehouse: siteLandscape.js, after the roads are joined.
