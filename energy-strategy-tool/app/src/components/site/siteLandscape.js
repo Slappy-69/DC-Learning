@@ -115,7 +115,9 @@ const shrub = (add, x, y, seed, layer) => { const r = hash(seed, 4), w = 2.2 + 2
 // ---- Roads: centre lines, edges, give-way lines, kerbs, rounded corners, footpaths, lamps -----------------------------------
 
 const AVENUE_M = 14; // m between the avenue's trees
-function dressRoads(G, add, avenues) {
+// lots: the car parks, whose aisles take no road markings, lamps or crossings.
+function dressRoads(G, add, avenues, lots) {
+  const inLot = (p) => lots.some((q) => Math.abs(p[0] - q.x) < q.dx / 2 + 0.5 && Math.abs(p[1] - q.y) < q.dy / 2 + 0.5);
   const body = G.far(SOLID);
   const done = new Map(), runs = [], fillets = [];
   // Rounded corners where two roads meet at a right angle: three sides of the point are road and the fourth is open.
@@ -146,7 +148,7 @@ function dressRoads(G, add, avenues) {
     for (const side of [1, -1]) stretch(L, (d) => { const p = at(d, side * (W / 2 + 0.5)), k = at(d, side * (W / 2 + 1.2)); return !G.onRoad(...p) && !round(...p) && !(G.at(...k) & (HARD | SOLID | OUT)); }, 3, (a, b) => { const p = at((a + b) / 2, side * (W / 2 + 0.12)); add('box', 'kerb', p[0], p[1], 0.02, b - a, 0.28, 0.16, ang); });
     if (W < 5.5) continue;
     stretch(L, (d) => {
-      if (G.onRoad(...at(d, W / 2 + 0.8)) || G.onRoad(...at(d, -W / 2 - 0.8))) return false;
+      if (G.onRoad(...at(d, W / 2 + 0.8)) || G.onRoad(...at(d, -W / 2 - 0.8)) || inLot(at(d, 0))) return false;
       const p = at(d, 0), k = `${Math.round(p[0] / 2)},${Math.round(p[1] / 2)},${Math.abs(t[0]) > 0.7 ? 0 : 1}`; if (done.has(k) && done.get(k) !== q) return false; done.set(k, q); return true; // two roads drawn over each other get one line
     }, 6, (a, b) => {
       const p = at((a + b) / 2, 0), main = W >= 9.5; runs.push({ p, t, n, L: b - a, W, main });
@@ -174,9 +176,8 @@ function dressRoads(G, add, avenues) {
 }
 
 // Zebra crossings where the parking at a building's office end meets the nearest road.
-function crossings(parts, runs, add) {
-  for (const q of parts) {
-    if (q.m !== 'paving' || q.l !== 'roads' || q.dx * q.dy < 400) continue;
+function crossings(lots, runs, add) {
+  for (const q of lots) {
     let best = null;
     for (const r of runs) { const dx = q.x - r.p[0], dy = q.y - r.p[1], d = Math.max(-r.L / 2 + 5, Math.min(r.L / 2 - 5, dx * r.t[0] + dy * r.t[1])), far = Math.hypot(dx - d * r.t[0], dy - d * r.t[1]); if (r.L > 16 && far < Math.max(q.dx, q.dy) / 2 + 16 && (!best || far < best.far)) best = { far, r, d }; }
     if (!best) continue;
@@ -382,7 +383,9 @@ function surroundings(ring, entrance, apart) {
 // noGo: the hard exclusions there.
 export function landscape(scene, ring, acc = null, noGo = []) {
   if (!scene || !scene.ok || scene.land) return scene;
-  const plan = scene.plan || {}, way = scene.items.findIndex((q) => q.name === 'Site entrance'), G = new Ground(scene.parts.filter((q) => !(q.i >= 0 && q.i === way && q.m !== 'asphalt')), ring, noGo), land = [], add = adder(land, 'roads'), green = adder(land, 'land');
+  const plan = scene.plan || {}, way = scene.items.findIndex((q) => q.name === 'Site entrance'), G = new Ground(scene.parts.filter((q) => !(q.i >= 0 && q.i === way && q.m !== 'asphalt')), ring, noGo), land = [], add = adder(land, 'roads'), leafy = adder(land, 'land');
+  // Nothing is planted on a road, tested against the road itself and not only the 2 m squares.
+  const onWay = (x, y) => [[0, 0], [0.7, 0.7], [-0.7, 0.7], [-0.7, -0.7], [0.7, -0.7]].some(([u, v]) => G.onRoad(x + u, y + v)), green = (s, m, x, y, ...rest) => { if (m !== 'leaf' || !onWay(x, y)) leafy(s, m, x, y, ...rest); };
   const door = plan.entrance || acc; let entrance = null;
   const line = fenceLine(G, ring, door);
   if (door) {
@@ -398,12 +401,12 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   // The avenues the layout names: every row's own, and the way in where it is not one of them.
   const W = plan.width || 10, avenues = (plan.avenues || []).map((q) => [q.from, q.to, q.width || W]);
   (plan.avenue || []).slice(1).forEach((b, i) => { const a = plan.avenue[i], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!avenues.some((q) => toSeg(m[0], m[1], q[0], q[1]) < 2)) avenues.push([a, b, W]); });
-  const runs = dressRoads(G, add, avenues);
-  crossings(scene.parts, runs, add);
+  const lots = scene.parts.filter((q) => q.m === 'paving' && q.l === 'roads' && q.dx * q.dy > 400), runs = dressRoads(G, add, avenues, lots);
+  crossings(lots, runs, add);
   reeds(scene.ponds, green); patches(G, green, ring, entrance); plant(G, scene.parts, green, ring, line, entrance);
   // Trees the buildings' own car parks have take the same forms as the rest; one that a road was laid over goes.
   const own = parts.filter((q) => (q.m === 'tree' || q.m === 'tree2') && (q.s === 'cyl' || q.s === 'cone'));
-  own.forEach((q, i) => ![[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([u, v]) => G.onRoad(q.x + u, q.y + v)) && land.push({ ...q, s: 'oak', m: 'leaf', z: 0, dz: q.z + q.dz, a: hash(i, 9) * 6, c: LEAF[i % 3], i: -1 }));
+  own.forEach((q, i) => { const h = q.z + q.dz; green('oak', 'leaf', q.x, q.y, 0, h * 0.78, h * 0.74, h, hash(i, 9) * 6, LEAF[i % 3]); });
   const apart = [...scene.compounds.filter((q) => q.off).map((q) => q.rect), ...(scene.outside || [])].filter(Boolean);
   const around = surroundings(ring, entrance, apart);
   // The first view looks in from the entrance's side, a little to one side of it.

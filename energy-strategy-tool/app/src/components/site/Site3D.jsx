@@ -7,7 +7,7 @@ import { LAND_MAT, BLOBS } from './siteLandscape.js';
 // three.js already bundled for the building view (0.128.0, MIT), so nothing is loaded from the internet. Parts of one
 // shape, material, layer and period are drawn together (instancing), which keeps tens of thousands of parts light.
 
-const COLOURS = { ...MAT, ...CAR_MAT, ...LAND_MAT, mesh: 0x3b444a };
+const COLOURS = { ...MAT, ...CAR_MAT, ...LAND_MAT, mesh: 0x3b444a, white: 0xffffff, whiteFlat: 0xffffff };
 // The scene's own layers, and the land outside the red line (for show only).
 const LAYERS = [...LAYERS_3D, ['around', 'Surroundings (for show)']];
 const HAZE = 0xd3dee4;
@@ -32,8 +32,8 @@ function joined(pieces) {
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out;
 }
 // A lumpy crown: a ball with its corners pushed in and out, w wide and from y0 to y1 of the tree's height.
-function crown(w, y0, y1, dx = 0, dz = 0, lump = 0.22, seed = 1) {
-  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+function crown(w, y0, y1, dx = 0, dz = 0, lump = 0.22, seed = 1, fine = 1) {
+  const g = new THREE.IcosahedronGeometry(1, fine), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 - lump * (0.5 + 0.5 * Math.sin(x * 5.1 + seed) * Math.cos(z * 4.3 - seed) + 0.3 * Math.sin(y * 6 + seed * 2)); p.setXYZ(i, dx + (x * k * w) / 2, (y0 + y1) / 2 + (y * k * (y1 - y0)) / 2, dz + (z * k * w) / 2); }
   return g;
 }
@@ -41,11 +41,12 @@ const leafy = (y) => { const v = 0.5 + 0.62 * Math.max(0, Math.min(1, y + 0.5));
 const trunk = (d, h) => { const g = new THREE.CylinderGeometry(d / 2, d / 2, h, 5, 1, true); g.translate(0, h / 2 - 0.5, 0); return g; };
 const upright = (shape) => { const g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.5, 0); return g; };
 
-function geometryOf(shape) {
-  if (shape === 'oak') return joined([[crown(0.92, -0.28, 0.5, 0, 0, 0.24, 1), leafy], [crown(0.6, -0.24, 0.26, 0.22, 0.12, 0.2, 4), leafy], [trunk(0.07, 0.4), bark]]);
-  if (shape === 'ash') return joined([[crown(1, -0.26, 0.5, 0, 0, 0.26, 2.4), leafy], [trunk(0.06, 0.4), bark]]);
+// fine: 1, or 0 on a phone, where tree crowns have a quarter of the faces.
+function geometryOf(shape, fine = 1) {
+  if (shape === 'oak') return joined([[crown(0.92, -0.28, 0.5, 0, 0, 0.24, 1, fine), leafy], [crown(0.6, -0.24, 0.26, 0.22, 0.12, 0.2, 4, 0), leafy], [trunk(0.07, 0.4), bark]]);
+  if (shape === 'ash') return joined([[crown(1, -0.26, 0.5, 0, 0, 0.26, 2.4, fine), leafy], [trunk(0.06, 0.4), bark]]);
   if (shape === 'fir') { const cone = (d, y0, y1) => { const g = new THREE.CylinderGeometry(0.02, d / 2, y1 - y0, 7, 1, true); g.translate(0, (y0 + y1) / 2, 0); return g; }; return joined([[cone(1, -0.4, 0.1), leafy], [cone(0.72, -0.12, 0.34), leafy], [cone(0.44, 0.14, 0.5), leafy], [trunk(0.09, 0.15), bark]]); }
-  if (shape === 'shrub') return joined([[crown(1, -0.7, 0.5, 0, 0, 0.25, 3), leafy]]);
+  if (shape === 'shrub') return joined([[crown(1, -0.7, 0.5, 0, 0, 0.25, 3, 0), leafy]]);
   if (shape === 'reed') return joined([[0, 0, 1], [0.24, 0.1, 0.8], [-0.2, 0.2, 0.9], [-0.12, -0.26, 0.75], [0.2, -0.22, 0.85]].map(([x, z, h]) => { const g = new THREE.CylinderGeometry(0, 0.13, h, 3, 1, true); g.rotateZ(-x * 0.7); g.rotateX(z * 0.7); g.translate(x, h / 2 - 0.5, z); return [g, leafy]; })); // a tuft of five blades
   if (shape.startsWith('blob')) return upright(new THREE.Shape(BLOBS[Number(shape[4])].map(([x, y]) => new THREE.Vector2(x, y))));
   if (shape === 'fillet') { const s = new THREE.Shape(); s.moveTo(-0.5, -0.5); s.lineTo(0.5, -0.5); s.absarc(0.5, 0.5, 1, -Math.PI / 2, -Math.PI, true); s.lineTo(-0.5, -0.5); return upright(s); }
@@ -132,7 +133,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     const sun = new THREE.DirectionalLight(paint(0xfff5e6), 1.05); sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.35; world.add(sun); world.add(sun.target);
     const camera = new THREE.PerspectiveCamera(32, 1, 10, 12000);
     const geos = {}, mats = {}, extra = [], meshes = [];
-    const geo = (s) => { if (!geos[s]) geos[s] = geometryOf(s); return geos[s]; };
+    const geo = (s) => { if (!geos[s]) geos[s] = geometryOf(s, small ? 0 : 1); return geos[s]; };
     const mat = (m) => {
       if (!mats[m]) {
         const color = paint(COLOURS[m] ?? 0xcccccc), kind = SURFACE_OF[m];
@@ -147,15 +148,17 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     };
     const FLAT = new Set(['grass', 'campus', 'concrete', 'gravel', 'asphalt', 'paving', 'line', 'pad', 'water', 'bank', 'mark', 'dash', 'dashS', 'kerb', 'path', 'verge', 'road', 'securityFence', 'meadow', 'bed']);
     const parts = [...scene.parts, ...(scene.land || []), ...(scene.around ? scene.around.parts : [])];
+    // Plain painted surfaces share one white material and carry their colour with each part, so fewer groups are drawn.
+    const plain = (m) => !(SURFACE_OF[m] || ['mesh', 'water', 'glass', 'reed'].includes(m)), stuff = (m) => (plain(m) ? (FLAT.has(m) ? 'whiteFlat' : 'white') : m);
     const groups = new Map();
     const shapeOf = (p) => (p.s === 'cyl' && Math.max(p.dx, p.dy) < 2.8 ? 'post' : p.s), tint = new THREE.Color();
-    parts.forEach((p) => { const k = `${shapeOf(p)}|${p.m}|${p.l}|${p.from}|${p.to}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
+    parts.forEach((p) => { const k = `${shapeOf(p)}|${stuff(p.m)}|${p.l}|${p.from}|${p.to}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     groups.forEach((ps) => {
-      const p0 = ps[0], mesh = new THREE.InstancedMesh(geo(shapeOf(p0)), mat(p0.m), ps.length);
-      ps.forEach((p, i) => { pos.set(p.x, p.z + p.dz / 2, -p.y); Q.setFromAxisAngle(up, p.a || 0); scl.set(Math.max(p.dx, 0.01), Math.max(p.dz, 0.01), Math.max(p.dy, 0.01)); M.compose(pos, Q, scl); mesh.setMatrixAt(i, M); if (p.c != null) mesh.setColorAt(i, tint.setHex(p.c).convertSRGBToLinear()); });
+      const p0 = ps[0], mesh = new THREE.InstancedMesh(geo(shapeOf(p0)), mat(stuff(p0.m)), ps.length);
+      ps.forEach((p, i) => { pos.set(p.x, p.z + p.dz / 2, -p.y); Q.setFromAxisAngle(up, p.a || 0); scl.set(Math.max(p.dx, 0.01), Math.max(p.dz, 0.01), Math.max(p.dy, 0.01)); M.compose(pos, Q, scl); mesh.setMatrixAt(i, M); const c = p.c ?? (plain(p.m) ? COLOURS[p.m] ?? 0xcccccc : null); if (c != null) mesh.setColorAt(i, tint.setHex(c).convertSRGBToLinear()); });
       mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false;
-      mesh.castShadow = !FLAT.has(p0.m) && p0.m !== 'mesh'; mesh.receiveShadow = p0.m !== 'mesh';
+      mesh.castShadow = !FLAT.has(p0.m) && p0.m !== 'mesh' && p0.m !== 'reed' && !(small && p0.l === 'around'); mesh.receiveShadow = p0.m !== 'mesh';
       mesh.userData = { layer: p0.l, from: p0.from, to: p0.to, items: ps.map((p) => p.i), named: ps.some((p) => p.i >= 0) };
       world.add(mesh); meshes.push(mesh);
     });
