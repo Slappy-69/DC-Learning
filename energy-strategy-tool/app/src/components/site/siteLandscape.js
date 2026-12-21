@@ -8,7 +8,7 @@
 
 // Surface colours of the landscape's own parts. Trees carry a tint each (part.c).
 export const LAND_MAT = Object.freeze({
-  grass: 0x93a27a, campus: 0x9ba982, bank: 0x8b9a70, water: 0x4d6b78, asphalt: 0x686c70, // the scene's own ground, a little deeper than on the plan
+  grass: 0x93a27a, campus: 0x9ba982, bank: 0x8b9a70, water: 0x566d70, asphalt: 0x686c70, // the scene's own ground, a little deeper than on the plan
   leaf: 0xffffff, reed: 0x9a9a5c, shore: 0xa39a78, kerb: 0xb9bab5, path: 0xb7b1a2, dash: 0xf0f0ea, dashS: 0xf0f0ea, mark: 0xecece6, pole: 0x6d757a, lamp: 0xe9ecec,
   verge: 0x9db07a, hedge: 0x64774d, road: 0x74777a, barn: 0x8f9a93, barnRoof: 0x6e7672, house: 0xcbbda4, tile: 0x8c5f4b, boom: 0xc8452f, gateM: 0x55606a, booth: 0xdde1e2, boothGlass: 0x4b6577, meadow: 0xa9ad72, securityFence: 0x3b444a,
 });
@@ -114,7 +114,8 @@ const shrub = (add, x, y, seed, layer) => { const r = hash(seed, 4), w = 2.2 + 2
 
 // ---- Roads: centre lines, edges, give-way lines, kerbs, rounded corners, footpaths, lamps -----------------------------------
 
-function dressRoads(G, add, avenue, avenueW) {
+const AVENUE_M = 14; // m between the avenue's trees
+function dressRoads(G, add, avenues) {
   const done = new Map(), runs = [], fillets = [];
   // Rounded corners where two roads meet at a right angle: three sides of the point are road and the fourth is open.
   const flat = G.roads.filter((q) => Math.abs(q.s) < 1e-6 || Math.abs(q.c) < 1e-6).map((q) => { const t = Math.abs(q.s) > 0.5, hx = t ? q.hy : q.hx, hy = t ? q.hx : q.hy; return { x0: q.x - hx, x1: q.x + hx, y0: q.y - hy, y1: q.y + hy }; });
@@ -153,13 +154,13 @@ function dressRoads(G, add, avenue, avenueW) {
       }
     });
   }
-  // The avenue: evenly spaced trees and a footpath each side. With no avenue named by the layout, the main roads.
-  const ways = avenue ? avenue.slice(1).map((b, i) => { const a = avenue[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)]; return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], t, n: [-t[1], t[0]], L, W: avenueW, avenue: true }; }) : runs.filter((r) => r.main && r.L > 50);
+  // The avenues: evenly spaced trees both sides and a footpath along one. With none named by the layout, the main roads.
+  const ways = avenues.length ? avenues.map(([a, b, W]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)]; return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], t, n: [-t[1], t[0]], L, W }; }) : runs.filter((r) => r.main && r.L > 50);
   let k = 0;
   for (const r of ways) for (const side of [1, -1]) {
     const at = (d, o) => [r.p[0] + r.t[0] * d + r.n[0] * o * side, r.p[1] + r.t[1] * d + r.n[1] * o * side], ang = Math.atan2(r.t[1], r.t[0]);
-    if (r.avenue || side > 0) stretch(r.L, (d) => [1.8, 3.2].every((o) => !(G.at(...at(d, r.W / 2 + o)) & (OUT | HARD | SOLID | KEEP)) && !G.onRoad(...at(d, r.W / 2 + o))), 10, (a, b) => { const p = at((a + b) / 2, r.W / 2 + 2.5); add('box', 'path', p[0], p[1], 0.02, b - a, 1.8, 0.09, ang); G.mark({ x: p[0], y: p[1], dx: b - a, dy: 0.8, a: ang }, KEEP); });
-    for (let d = -r.L / 2 + 7; d < r.L / 2 - 6; d += 13) { const p = at(d, r.W / 2 + 6); k++; if (!G.free(p[0], p[1], r.t, 2, 2)) continue; add('ash', 'leaf', p[0], p[1], 0, 6.4, 6.4, 9.4 + hash(k, 1), hash(k, 2) * 6, LEAF[k % 2 ? 0 : 1]); G.mark({ x: p[0], y: p[1], dx: 5, dy: 5 }, KEEP); }
+    if (side > 0) stretch(r.L, (d) => [1.8, 3.2].every((o) => !(G.at(...at(d, r.W / 2 + o)) & (OUT | HARD | SOLID | KEEP)) && !G.onRoad(...at(d, r.W / 2 + o))), 10, (a, b) => { const p = at((a + b) / 2, r.W / 2 + 2.3); add('box', 'path', p[0], p[1], 0.02, b - a, 1.8, 0.09, ang); G.mark({ x: p[0], y: p[1], dx: b - a, dy: 0.8, a: ang }, KEEP); });
+    for (let d = -r.L / 2 + 7; d < r.L / 2 - 6; d += AVENUE_M) for (const o of side > 0 ? [6.2, 5.2] : [5.5, 3.8]) { const p = at(d, r.W / 2 + o); if (!G.free(p[0], p[1], r.t, 1.5, 1.5)) continue; k++; const h = 10.5 + 1.5 * hash(k, 1); add('oak', 'leaf', p[0], p[1], 0, 7.6, 7.6, h, hash(k, 2) * 6, LEAF[k % 2 ? 0 : 2], 'land'); G.mark({ x: p[0], y: p[1], dx: 7, dy: 7 }, KEEP); break; }
   }
   // Lamp columns, 8 m, about every 34 m on one side of each road.
   for (const r of runs) { if (r.L < 24) continue; const c = Math.max(1, Math.round(r.L / 34)); for (let i = 0; i < c; i++) for (const side of [-1, 1]) { const d = ((i + 0.5) / c - 0.5) * r.L, o = side * (r.W / 2 + 1), x = r.p[0] + r.t[0] * d + r.n[0] * o, y = r.p[1] + r.t[1] * d + r.n[1] * o; if (G.at(x + r.n[0] * side * 0.8, y + r.n[1] * side * 0.8) & (HARD | SOLID | OUT)) continue; add('post', 'pole', x, y, 0, 0.18, 0.18, 8); add('box', 'lamp', x - r.n[0] * side * 0.8, y - r.n[1] * side * 0.8, 7.9, 0.35, 1.9, 0.16, Math.atan2(r.t[1], r.t[0])); break; } }
@@ -246,8 +247,8 @@ function plant(G, parts, add, ring, line, entrance) {
     const solid = body(px, py); if (solid < 8 || door(px, py)) continue;
     const seed = i + j * 613, edge = clear < 34 ? toRing(ring, px, py) : 99, f = edge < 40 ? fenceNear(px, py) : 99; if (f < 2.2) continue;
     if (edge < 13 + 14 * noise(px, py, 90, 2)) { // the belt
-      const thick = noise(px, py, 38, 1); if (thick < 0.2) { if (hash(seed, 2) < 0.4) shrub(add, px, py, seed); continue; }
-      if (clear >= 3 && solid >= 10 && hash(seed, 1) < 0.5 + 0.45 * thick) { tree(add, px, py, seed, { big: 0.75 + 0.4 * thick, fir: 0.2 }); n++; } else if (hash(seed, 6) < 0.5) shrub(add, px, py, seed);
+      const thick = noise(px, py, 38, 1); if (thick < 0.14) { if (hash(seed, 2) < 0.4) shrub(add, px, py, seed); continue; }
+      if (clear >= 3 && solid >= 10 && hash(seed, 1) < 0.6 + 0.4 * thick) { tree(add, px, py, seed, { big: 0.85 + 0.45 * thick, fir: 0.2 }); n++; } else if (hash(seed, 6) < 0.5) shrub(add, px, py, seed);
       continue;
     }
     if (solid < 12) continue;
@@ -305,15 +306,15 @@ function surroundings(ring, entrance, apart) {
     for (const [a, b, e] of [[q[0], q[1], 0], [q[0], q[3], 1]]) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, far = Math.hypot(mx - cx, my - cy); if (hash(i + e * 50, j + 13) < 0.22 || far > 1.75 * span) continue;
       const m = Math.max(2, Math.round(L / 28)); let from = null;
-      const put = (p, r) => { const x = a[0] + (b[0] - a[0]) * ((p + r) / 2 / m), y = a[1] + (b[1] - a[1]) * ((p + r) / 2 / m); add('box', 'hedge', x, y, -0.5, ((r - p) * L) / m, 2.6, 2.4, ang); };
+      const put = (p, r) => { const x = a[0] + (b[0] - a[0]) * ((p + r) / 2 / m), y = a[1] + (b[1] - a[1]) * ((p + r) / 2 / m); add('box', 'hedge', x, y, -0.5, ((r - p) * L) / m, 3.4, 2.6, ang); };
       for (let z = 0; z <= m; z++) {
         const mid = [a[0] + ((b[0] - a[0]) * (z + 0.5)) / m, a[1] + ((b[1] - a[1]) * (z + 0.5)) / m], ok = z < m && off(mid[0], mid[1], 20) && toRoad(mid[0], mid[1]) > 24;
         if (ok && from == null) from = z; if (!ok && from != null) { put(from, z); from = null; }
-        if (ok && far < 1.2 * span && hash(z + i * 9, j * 5 + e) < 0.3) tree(add, mid[0], mid[1], z + i * 97 + j * 1009 + e, { fir: 0.03, big: 1.1 });
+        if (ok && far < 1.2 * span && hash(z + i * 9, j * 5 + e) < 0.45) tree(add, mid[0], mid[1], z + i * 97 + j * 1009 + e, { fir: 0.03, big: 1.1 });
       }
     }
     // A copse in some corners, and three farms well away from the site.
-    if (hash(i + 77, j + 3) < 0.09) { const [x, y] = q[0], w = 26 + 34 * hash(i, j + 1); if (Math.hypot(x - cx, y - cy) < 1.6 * span) for (let z = 0; z < w; z++) { const r = 8 + 5.2 * Math.sqrt(z), a = z * 2.4, px = x + r * Math.cos(a) * 1.3, py = y + r * Math.sin(a); if (off(px, py, 22) && toRoad(px, py) > 14) tree(add, px, py, z + i * 31 + j * 77, { fir: 0.15, big: 1.05 }); } }
+    if (hash(i + 77, j + 3) < 0.12) { const [x, y] = q[0], w = 34 + 50 * hash(i, j + 1); if (Math.hypot(x - cx, y - cy) < 1.6 * span) for (let z = 0; z < w; z++) { const r = 8 + 5.2 * Math.sqrt(z), a = z * 2.4, px = x + r * Math.cos(a) * 1.3, py = y + r * Math.sin(a); if (off(px, py, 22) && toRoad(px, py) > 14) tree(add, px, py, z + i * 31 + j * 77, { fir: 0.15, big: 1.05 }); } }
   }
   let farms = 0;
   for (let k = 0; k < 40 && farms < 3; k++) {
@@ -344,7 +345,10 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   const onEdge = (q) => q.m === 'mesh' && q.l === 'roads' && q.dy === 0.12 && toRing(ring, q.x, q.y) < 0.5, edge = scene.layout === 'each', hut = entrance && entrance.road, parts = scene.parts.filter((q) => !(edge && onEdge(q)) && !(hut && q.i === way && (q.m === 'glass' || q.m === 'clad')));
   if (edge) drawFence(G, add, line, entrance ? { p: [entrance.p[0] + entrance.t[0] * entrance.f, entrance.p[1] + entrance.t[1] * entrance.f], half: entrance.W / 2 + 0.4 } : null);
   if (hut) drawEntrance(G, add, entrance, entrance.W);
-  const runs = dressRoads(G, add, plan.avenue && plan.avenue.length > 1 ? plan.avenue : null, plan.width || 10);
+  // The avenues the layout names: every row's own, and the way in where it is not one of them.
+  const W = plan.width || 10, avenues = (plan.avenues || []).map((q) => [q.from, q.to, q.width || W]);
+  (plan.avenue || []).slice(1).forEach((b, i) => { const a = plan.avenue[i], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!avenues.some((q) => toSeg(m[0], m[1], q[0], q[1]) < 2)) avenues.push([a, b, W]); });
+  const runs = dressRoads(G, add, avenues);
   crossings(scene.parts, runs, add);
   reeds(scene.ponds, green); plant(G, scene.parts, green, ring, line, entrance);
   const apart = [...scene.compounds.filter((q) => q.off).map((q) => q.rect), ...(scene.outside || [])].filter(Boolean);

@@ -69,7 +69,7 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 const SURFACE = {
   grass: 'float a = vn(q / 46.0), b = vn(q / 9.0 + 7.0), c = vn(q / 1.3); k *= mix(vec3(0.87, 0.92, 0.86), vec3(1.13, 1.06, 1.0), a * 0.65 + b * 0.35); k *= 1.0 + (c - 0.5) * 0.2 * near(1.3);',
   campus: 'float a = vn(q / 30.0), c = vn(q / 0.9); k *= 0.95 + 0.1 * a + (c - 0.5) * 0.16 * near(0.9); k *= 1.0 + 0.05 * (step(0.5, fract((q.x + q.y * 0.0) / 6.0)) - 0.5) * near(3.0);',
-  field: 'float a = vn(q / 120.0), b = vn(q / 17.0); k *= 0.88 + 0.16 * a + 0.1 * b; float r = fract(vRow.x / 24.0); k *= 1.0 - vRow.y * 0.16 * (smoothstep(0.0, 0.035, r) - smoothstep(0.045, 0.08, r)) * near(1.5); k *= 1.0 - vRow.y * 0.07 * step(0.5, fract(vRow.x / 6.0)) * near(3.0);',
+  field: 'float a = vn(q / 120.0), b = vn(q / 17.0), c = vn(q / 1.7); k *= 0.9 + 0.14 * a + 0.07 * b + (c - 0.5) * 0.22 * near(1.7); float r = fract(vRow.x / 24.0); k *= 1.0 - vRow.y * 0.16 * (smoothstep(0.0, 0.035, r) - smoothstep(0.045, 0.08, r)) * near(1.5); k *= 1.0 - vRow.y * 0.07 * step(0.5, fract(vRow.x / 6.0)) * near(3.0);',
   asphalt: 'float a = vn(q / 14.0), c = vn(q / 0.35); k *= 0.92 + 0.14 * a + (c - 0.5) * 0.22 * near(0.35);',
   gravel: 'float a = vn(q / 11.0), c = vn(q / 0.6); k *= 0.92 + 0.13 * a + (c - 0.5) * 0.3 * near(0.6);',
   concrete: 'float a = vn(q / 8.0); vec2 j = abs(fract(q / 6.0) - 0.5); k *= 0.95 + 0.09 * a; k *= 1.0 - 0.14 * step(0.49, max(j.x, j.y)) * near(0.3);',
@@ -176,7 +176,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     const sky = new THREE.Mesh(dome, dm); sky.renderOrder = -10; sky.frustumCulled = false; world.add(sky);
     const shape = new THREE.Shape(scene.boundary.map(([u, v]) => new THREE.Vector2(u, v))), sg = new THREE.ShapeGeometry(shape); extra.push(sg);
     const siteMesh = new THREE.Mesh(sg, mat('grass')); siteMesh.rotation.x = -Math.PI / 2; siteMesh.receiveShadow = true; world.add(siteMesh);
-    const rm = new THREE.MeshBasicMaterial({ color: 0xd0342c, toneMapped: false, fog: false }); extra.push(rm);
+    const rm = new THREE.MeshBasicMaterial({ color: paint(0xd0342c), toneMapped: false, fog: false }); extra.push(rm);
     const red = [];
     scene.boundary.forEach((a, i) => { const b = scene.boundary[(i + 1) % scene.boundary.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), g = new THREE.BoxGeometry(L + 1, 0.5, 1); extra.push(g); const l = new THREE.Mesh(g, rm); l.position.set((a[0] + b[0]) / 2, 0.25, -(a[1] + b[1]) / 2); l.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(l); red.push(l); });
 
