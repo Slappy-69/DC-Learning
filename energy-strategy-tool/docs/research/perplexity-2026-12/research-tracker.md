@@ -4,7 +4,7 @@ States: not started, prompt written, sent to Perplexity, answer received, qualit
 
 | Job | State | Round | Verdict | Last change |
 |---|---|---|---|---|
-| 1a grid charges and levies check | quality scored | 1 (free search, four parts) | accept in part; round 2 needed | 2026-12-21 |
+| 1a grid charges and levies check | checked | 2 (free search) | accept in part; proposals not written | 2026-12-21 |
 | 1b gas price and grid capex | prompt written | 1 | | 2026-12-21 |
 | 2a gas and diesel plant | prompt written | 1 | | 2026-12-21 |
 | 2b batteries, fuel cells, reactors, renewables | prompt written | 1 | | 2026-12-21 |
@@ -62,3 +62,37 @@ Random check of five GB and IE rows: four confirmed (RO, Climate Change Levy, Ir
 | DK | 4.7 | 12.5 (wrong) | about 5.0 | checked at source |
 
 Verdict: **accept in part**. Nothing changes in the tool.
+
+## Job 1a, round 2 (follow-up on ES, GB, FR, 2026-12-21)
+
+| Test | Result | Note |
+|---|---|---|
+| Completeness | partly | All questions answered; British balancing charge (BSUoS) missing in both rounds |
+| Source quality | passed | Broker rows replaced by primary bodies |
+| Traceability | partly | Some citation links do not match the figure beside them |
+| Detail | passed | Rates and arithmetic shown |
+| Honest labels | failed | French HTB3 coefficients are not in the decision; "total unchanged" although the rows changed |
+| Currency | passed | 2026 |
+| Consistency | failed | British total does not add up; capacity charge used 100 MW, not 85 MW average |
+
+### Checked at source by Claude
+
+| Item | Result | Source |
+|---|---|---|
+| GB Feed-in Tariff, SY16: GBP 1,978,923,990 / 239,616,877 MWh = 8.26 | confirmed | Ofgem SY16 annual report |
+| FR HTB3 withdrawal tariff | **not confirmed**: energy 0.42 c/kWh only, no power coefficient | CRE deliberation 2026-104, table 3.4 |
+| FR HTB2 long use: b 11.64 to 4.20 EUR/kW, c 0.69 to 0.50 c/kWh | confirmed; Claude's estimate for a flat load about 7.3 EUR/MWh (hours per period approximated) | same, table 3.7 |
+| FR excise for high power from 1 Aug 2026 | **not confirmed**: 26.35 EUR/MWh (20.42 plus 5.93 surcharge for the islands), not 20.42 | impots.gouv.fr form 2040-TIC-SD |
+| FR formula b1 x P1 + bi x (Pi - Pi-1) | not checked | |
+| FR capacity mechanism 2.5 EUR/MWh; data-centre excise rate | not checked | |
+| ES system adjustment services | **disputed**: the answer put them "inside wholesale" with no source. Secondary pages give about 17 to 22 EUR/MWh on top of the day-ahead price in 2026 (papernest.es, forbes.es); not checked at a primary source | |
+
+### Where the three countries stand
+
+| Country | Tool | After checks (EUR/MWh) | Proposal |
+|---|---|---|---|
+| FR | 33.0 (400 kV network 4.1 + 26.35 excise + 2.5) | about 33 on the same basis; about 36 on 225 kV | keep the tool's figure |
+| ES | 40 | 4.65 regulated charges; about 25 with system adjustment services (secondary) | none yet: depends on the owner's answer on adjustment services |
+| GB | 115.6 | about 110 (GBP 92): Claude's sum of the rows, capacity charge on 85 MW, plus balancing GBP 13.1 from the tool's own secondary guide | none: difference is mainly the Contracts for Difference forecast |
+
+Verdict: **accept in part**. No third round planned. Nothing changes in the tool. Germany and Denmark remain the two clear proposals (round 1).
