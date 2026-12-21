@@ -908,7 +908,7 @@ await check('B11. axe, dark theme (prefers-color-scheme: dark): Trade-offs chart
   if (!AXE) return { skip: 'axe-core is not installed.' };
   const { ctx, page, errors } = await openPage({ colorScheme: 'dark' });
   const isDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  ok(/21, 23, 26/.test(isDark), `dark theme not applied (body ${isDark})`);
+  ok(/16, 24, 28/.test(isDark), `dark theme not applied (body ${isDark})`);
   const out = [];
   await selectView(page, 'tradeoffs'); await page.waitForSelector('#tradeoffs-chart');
   out.push(await runAxe(page, 'Trade-offs, chart (dark)'));
@@ -1117,7 +1117,7 @@ await check('B17. axe, light theme: Site tab (site in 3D, plan, legend, editor w
 await check('B18. axe, dark theme: the same Site tab states have no serious or critical violation', async () => {
   if (!AXE) return { skip: 'axe-core is not installed.' };
   const { out, errors, body, review } = await siteAxe('dark');
-  ok(/21, 23, 26/.test(body), `dark theme not applied (body ${body})`);
+  ok(/16, 24, 28/.test(body), `dark theme not applied (body ${body})`);
   const bad = out.flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
   ok(bad.length === 0, bad.join(' | '));
   ok(review.below.length === 0, `needs-review text below the contrast minimum: ${review.below.slice(0, 5).join(' | ')}`);
@@ -1415,7 +1415,7 @@ for (const scheme of ['light', 'dark']) {
   await check(`B${scheme === 'light' ? 26 : 27}. axe, ${scheme} theme: Dispatch tab (charts, legend, readout, every table open; the leader and an option with firm plant and a battery) and Sensitivity tab (tornado, readout, table) have no serious or critical violation`, async () => {
     if (!AXE) return { skip: 'axe-core is not installed.' };
     const { out, errors, body, reviewD, reviewS, pick } = await portAxe(scheme);
-    if (scheme === 'dark') ok(/30, 33, 37|21, 23, 26/.test(body), `dark theme not applied (body ${body})`);
+    if (scheme === 'dark') ok(/25, 36, 42|16, 24, 28/.test(body), `dark theme not applied (body ${body})`);
     const bad = out.flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
     ok(bad.length === 0, bad.join(' | '));
     for (const [lbl, rv] of [['Dispatch', reviewD], ['Sensitivity', reviewS]]) ok(!rv || rv.below.length === 0, `${lbl}: needs-review text below the contrast minimum: ${rv ? rv.below.slice(0, 5).join(' | ') : ''}`);
