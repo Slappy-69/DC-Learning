@@ -404,9 +404,10 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   const lots = scene.parts.filter((q) => q.m === 'paving' && q.l === 'roads' && q.dx * q.dy > 400), runs = dressRoads(G, add, avenues, lots);
   crossings(lots, runs, add);
   reeds(scene.ponds, green); patches(G, green, ring, entrance); plant(G, scene.parts, green, ring, line, entrance);
-  // Trees the buildings' own car parks have take the same forms as the rest; one that a road was laid over goes.
+  // Trees the buildings' own car parks have take the same forms as the rest; one that a road was laid over goes,
+  // and so do those of a building drawn beside the site.
   const own = parts.filter((q) => (q.m === 'tree' || q.m === 'tree2') && (q.s === 'cyl' || q.s === 'cone'));
-  own.forEach((q, i) => { const h = q.z + q.dz; green('oak', 'leaf', q.x, q.y, 0, h * 0.78, h * 0.74, h, hash(i, 9) * 6, LEAF[i % 3]); });
+  own.forEach((q, i) => { const h = q.z + q.dz; if (inRing(ring, q.x, q.y)) green('oak', 'leaf', q.x, q.y, 0, h * 0.78, h * 0.74, h, hash(i, 9) * 6, LEAF[i % 3]); });
   const apart = [...scene.compounds.filter((q) => q.off).map((q) => q.rect), ...(scene.outside || [])].filter(Boolean);
   const around = surroundings(ring, entrance, apart);
   // The first view looks in from the entrance's side, a little to one side of it.

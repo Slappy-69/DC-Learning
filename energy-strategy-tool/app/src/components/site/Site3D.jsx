@@ -125,7 +125,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     host.insertBefore(renderer.domElement, host.firstChild);
     const world = new THREE.Scene();
     // Colours are worked with as light and shown through a film-like curve, so sunlit roofs and shaded walls both read.
-    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.66;
+    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
     const paint = (hex) => new THREE.Color(hex).convertSRGBToLinear();
     world.fog = new THREE.Fog(HAZE, 3200, 9000);
     world.add(new THREE.HemisphereLight(paint(0xdde8f4), paint(0x8b8a78), 0.6));
