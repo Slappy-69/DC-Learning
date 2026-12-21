@@ -67,7 +67,7 @@ float h21(vec2 p) { p = fract(p * vec2(0.1234, 0.3417)); p += dot(p, p + 23.45);
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
 `;
 const SURFACE = {
-  grass: 'float a = vn(q / 46.0), b = vn(q / 9.0 + 7.0), c = vn(q / 1.3); k *= mix(vec3(0.86, 0.93, 0.84), vec3(1.16, 1.06, 0.98), a * 0.65 + b * 0.35); k *= 1.0 + (c - 0.5) * 0.3 * near(1.3);',
+  grass: 'float a = vn(q / 46.0), b = vn(q / 9.0 + 7.0), c = vn(q / 1.3); k *= mix(vec3(0.87, 0.92, 0.86), vec3(1.13, 1.06, 1.0), a * 0.65 + b * 0.35); k *= 1.0 + (c - 0.5) * 0.2 * near(1.3);',
   campus: 'float a = vn(q / 30.0), c = vn(q / 0.9); k *= 0.95 + 0.1 * a + (c - 0.5) * 0.16 * near(0.9); k *= 1.0 + 0.05 * (step(0.5, fract((q.x + q.y * 0.0) / 6.0)) - 0.5) * near(3.0);',
   field: 'float a = vn(q / 120.0), b = vn(q / 17.0); k *= 0.88 + 0.16 * a + 0.1 * b; float r = fract(vRow.x / 24.0); k *= 1.0 - vRow.y * 0.16 * (smoothstep(0.0, 0.035, r) - smoothstep(0.045, 0.08, r)) * near(1.5); k *= 1.0 - vRow.y * 0.07 * step(0.5, fract(vRow.x / 6.0)) * near(3.0);',
   asphalt: 'float a = vn(q / 14.0), c = vn(q / 0.35); k *= 0.92 + 0.14 * a + (c - 0.5) * 0.22 * near(0.35);',
@@ -75,7 +75,7 @@ const SURFACE = {
   concrete: 'float a = vn(q / 8.0); vec2 j = abs(fract(q / 6.0) - 0.5); k *= 0.95 + 0.09 * a; k *= 1.0 - 0.14 * step(0.49, max(j.x, j.y)) * near(0.3);',
   roofing: 'float a = vn(q / 21.0), b = vn(q / 4.0); k *= 0.95 + 0.07 * a + 0.03 * b;',
   hedge: 'float a = vn(q / 5.0), b = vn(q / 1.6); k *= 0.72 + 0.35 * a + 0.25 * b * near(1.6);',
-  leaf: 'float a = vn(q * 0.9 + vPlace.y); k *= 1.0 + (a - 0.5) * 0.45 * near(1.0);',
+  leaf: 'float a = vn(q * 0.9 + vPlace.y); k *= 1.0 + (a - 0.5) * 0.3 * near(1.0);',
   dash: 'if (fract((q.x + q.y) / 9.0) > 0.45) discard;',
   dashS: 'if (fract((q.x + q.y) / 1.5) > 0.6) discard;',
   fence: 'float p = abs(fract((q.x + q.y) / 3.0) - 0.5); alpha = mix(0.3, 0.95, step(0.475, p) * near(0.2)); alpha = max(alpha, 0.9 * step(2.68, vPlace.y));',
@@ -126,9 +126,9 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
     const paint = (hex) => new THREE.Color(hex).convertSRGBToLinear();
     world.fog = new THREE.Fog(HAZE, 3200, 9000);
-    world.add(new THREE.HemisphereLight(paint(0xdbe9f7), paint(0x8d8a6c), 0.62));
+    world.add(new THREE.HemisphereLight(paint(0xdde8f4), paint(0x8b8a78), 0.6));
     const small = Math.min(window.screen ? window.screen.width : 1000, window.screen ? window.screen.height : 1000) < 700; // a phone: a smaller shadow picture
-    const sun = new THREE.DirectionalLight(paint(0xfff0d9), 1.02); sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.35; world.add(sun); world.add(sun.target);
+    const sun = new THREE.DirectionalLight(paint(0xfff5e6), 1.05); sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.35; world.add(sun); world.add(sun.target);
     const camera = new THREE.PerspectiveCamera(32, 1, 10, 12000);
     const geos = {}, mats = {}, extra = [], meshes = [];
     const geo = (s) => { if (!geos[s]) geos[s] = geometryOf(s); return geos[s]; };
@@ -161,7 +161,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     // The ground, the site and its red line.
     const E = scene.extent, span = Math.max(E.x1 - E.x0, E.y1 - E.y0), cx = (E.x0 + E.x1) / 2, cy = (E.y0 + E.y1) / 2;
     const field = new THREE.PlaneGeometry(span * 14, span * 14); extra.push(field);
-    const fm = grain(new THREE.MeshLambertMaterial({ color: paint(0x9dab76) }), 'grass'); extra.push(fm);
+    const fm = grain(new THREE.MeshLambertMaterial({ color: paint(0x97a47a) }), 'grass'); extra.push(fm);
     const fieldMesh = new THREE.Mesh(field, fm); fieldMesh.rotation.x = -Math.PI / 2; fieldMesh.position.set(cx, -1, -cy); fieldMesh.receiveShadow = true; world.add(fieldMesh);
     // The fields round the site, as one shape: two triangles each, with their colour and the way their rows run.
     if (scene.around && scene.around.fields.length) {
@@ -176,7 +176,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     const sky = new THREE.Mesh(dome, dm); sky.renderOrder = -10; sky.frustumCulled = false; world.add(sky);
     const shape = new THREE.Shape(scene.boundary.map(([u, v]) => new THREE.Vector2(u, v))), sg = new THREE.ShapeGeometry(shape); extra.push(sg);
     const siteMesh = new THREE.Mesh(sg, mat('grass')); siteMesh.rotation.x = -Math.PI / 2; siteMesh.receiveShadow = true; world.add(siteMesh);
-    const rm = new THREE.MeshBasicMaterial({ color: 0xd0342c }); extra.push(rm);
+    const rm = new THREE.MeshBasicMaterial({ color: 0xd0342c, toneMapped: false, fog: false }); extra.push(rm);
     const red = [];
     scene.boundary.forEach((a, i) => { const b = scene.boundary[(i + 1) % scene.boundary.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), g = new THREE.BoxGeometry(L + 1, 0.5, 1); extra.push(g); const l = new THREE.Mesh(g, rm); l.position.set((a[0] + b[0]) / 2, 0.25, -(a[1] + b[1]) / 2); l.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(l); red.push(l); });
 
@@ -213,7 +213,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       camera.up.set(0, 1, 0); if (c.el > 88) camera.up.set(fx, 0, -fy);
       camera.near = Math.max(1, c.d * 0.04); camera.far = c.d + span * 9; camera.updateProjectionMatrix(); camera.lookAt(c.x, 0, -c.y);
       world.fog.near = c.d + span * 0.35; world.fog.far = c.d + span * 5.5; sky.position.copy(camera.position); sky.scale.setScalar(camera.near * 4);
-      red.forEach((l) => { l.scale.z = Math.max(0.5, Math.min(5, c.d * 0.0013)); }); // about the same on the screen near and far
+      red.forEach((l) => { l.scale.z = Math.max(0.5, Math.min(6, c.d * 0.0017)); }); // about the same on the screen near and far
       const s = state.current;
       for (const m of meshes) { const u = m.userData; m.visible = !!s.layers[u.layer] && shownAt(u, s.month); }
       // The sun's shadow follows the part of the site in view, so it stays sharp close up.

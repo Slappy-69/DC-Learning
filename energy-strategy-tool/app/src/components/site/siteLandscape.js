@@ -8,8 +8,9 @@
 
 // Surface colours of the landscape's own parts. Trees carry a tint each (part.c).
 export const LAND_MAT = Object.freeze({
+  grass: 0x93a27a, campus: 0x9ba982, bank: 0x8b9a70, water: 0x4d6b78, asphalt: 0x686c70, // the scene's own ground, a little deeper than on the plan
   leaf: 0xffffff, reed: 0x9a9a5c, shore: 0xa39a78, kerb: 0xb9bab5, path: 0xb7b1a2, dash: 0xf0f0ea, dashS: 0xf0f0ea, mark: 0xecece6, pole: 0x6d757a, lamp: 0xe9ecec,
-  verge: 0x9db07a, hedge: 0x5d7443, road: 0x74777a, barn: 0x8f9a93, barnRoof: 0x6e7672, house: 0xcbbda4, tile: 0x8c5f4b, boom: 0xc8452f, gateM: 0x55606a, booth: 0xdde1e2, boothGlass: 0x4b6577, meadow: 0xa9ad72, securityFence: 0x3b444a,
+  verge: 0x9db07a, hedge: 0x64774d, road: 0x74777a, barn: 0x8f9a93, barnRoof: 0x6e7672, house: 0xcbbda4, tile: 0x8c5f4b, boom: 0xc8452f, gateM: 0x55606a, booth: 0xdde1e2, boothGlass: 0x4b6577, meadow: 0xa9ad72, securityFence: 0x3b444a,
 });
 export const AROUND_NOTE = 'The fields, hedges, farms and public road outside the red line are for show. They are not the real surroundings, and nothing is worked out from them. Planting, lamps, fences and the gatehouse are drawn as an example only.';
 
@@ -102,7 +103,7 @@ class Ground {
 
 const adder = (out, l) => (s, m, x, y, z, dx, dy, dz, a = 0, c = null, layer = l) => { const p = { s, m, x, y, z, dx, dy, dz, a, l: layer, i: -1, from: null, to: null }; if (c != null) p.c = c; out.push(p); };
 // Tree tints: broad-leaved greens (a few turning yellow), and darker conifers.
-const LEAF = [0x6f8f4a, 0x7d9a50, 0x5f8243, 0x86a05a, 0x748c45, 0x97a45a], FIR = [0x456b48, 0x3f6245, 0x4f7350];
+const LEAF = [0x6a8450, 0x748c56, 0x5e7a4a, 0x7c915c, 0x6b8049, 0x8a955f], FIR = [0x46624a, 0x405a45, 0x4e6a52];
 function tree(add, x, y, seed, { big = 1, fir = 0.12, layer } = {}) {
   const r = hash(seed, 3), t = hash(seed, 8), a = r * 6.28;
   if (t < fir) { const h = (10 + 6 * r) * big; add('fir', 'leaf', x, y, 0, h * 0.42, h * 0.42, h, a, FIR[Math.floor(r * 3) % 3], layer); return; }
@@ -114,7 +115,7 @@ const shrub = (add, x, y, seed, layer) => { const r = hash(seed, 4), w = 2.2 + 2
 // ---- Roads: centre lines, edges, give-way lines, kerbs, rounded corners, footpaths, lamps -----------------------------------
 
 function dressRoads(G, add, avenue, avenueW) {
-  const done = new Set(), runs = [], fillets = [];
+  const done = new Map(), runs = [], fillets = [];
   // Rounded corners where two roads meet at a right angle: three sides of the point are road and the fourth is open.
   const flat = G.roads.filter((q) => Math.abs(q.s) < 1e-6 || Math.abs(q.c) < 1e-6).map((q) => { const t = Math.abs(q.s) > 0.5, hx = t ? q.hy : q.hx, hy = t ? q.hx : q.hy; return { x0: q.x - hx, x1: q.x + hx, y0: q.y - hy, y1: q.y + hy }; });
   const seen = new Set();
@@ -139,7 +140,7 @@ function dressRoads(G, add, avenue, avenueW) {
     if (W < 5.5) continue;
     stretch(L, (d) => {
       if (G.onRoad(...at(d, W / 2 + 0.8)) || G.onRoad(...at(d, -W / 2 - 0.8))) return false;
-      const p = at(d, 0), k = `${Math.round(p[0] / 1.5)},${Math.round(p[1] / 1.5)},${Math.abs(t[0]) > 0.7 ? 0 : 1}`; if (done.has(k)) return false; done.add(k); return true;
+      const p = at(d, 0), k = `${Math.round(p[0] / 2)},${Math.round(p[1] / 2)},${Math.abs(t[0]) > 0.7 ? 0 : 1}`; if (done.has(k) && done.get(k) !== q) return false; done.set(k, q); return true; // two roads drawn over each other get one line
     }, 6, (a, b) => {
       const p = at((a + b) / 2, 0), main = W >= 9.5; runs.push({ p, t, n, L: b - a, W, main });
       if (b - a > 14) add('box', 'dash', p[0], p[1], 0.1, b - a - 5, 0.16, 0.075, ang);
@@ -267,7 +268,7 @@ function reeds(ponds, add) {
 
 // ---- Outside the red line: for show only --------------------------------------------------------------------------------------
 
-const FIELD = [0x93a76b, 0xa3b074, 0xb9ae7e, 0x86a062, 0xc2b687, 0xa5946f, 0x9aa968, 0xadb57c];
+const FIELD = [0x8f9f74, 0x9aa67c, 0xaea785, 0x86976c, 0xb3aa8a, 0x9f9477, 0x939f73, 0xa2a880];
 function surroundings(ring, entrance, apart) {
   const parts = [], add = adder(parts, 'around'), xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 300);
