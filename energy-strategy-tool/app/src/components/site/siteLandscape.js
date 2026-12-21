@@ -116,6 +116,7 @@ const shrub = (add, x, y, seed, layer) => { const r = hash(seed, 4), w = 2.2 + 2
 
 const AVENUE_M = 14; // m between the avenue's trees
 function dressRoads(G, add, avenues) {
+  const body = G.far(SOLID);
   const done = new Map(), runs = [], fillets = [];
   // Rounded corners where two roads meet at a right angle: three sides of the point are road and the fourth is open.
   const flat = G.roads.filter((q) => Math.abs(q.s) < 1e-6 || Math.abs(q.c) < 1e-6).map((q) => { const t = Math.abs(q.s) > 0.5, hx = t ? q.hy : q.hx, hy = t ? q.hx : q.hy; return { x0: q.x - hx, x1: q.x + hx, y0: q.y - hy, y1: q.y + hy }; });
@@ -160,7 +161,7 @@ function dressRoads(G, add, avenues) {
   for (const r of ways) for (const side of [1, -1]) {
     const at = (d, o) => [r.p[0] + r.t[0] * d + r.n[0] * o * side, r.p[1] + r.t[1] * d + r.n[1] * o * side], ang = Math.atan2(r.t[1], r.t[0]);
     if (side > 0) stretch(r.L, (d) => [1.8, 3.2].every((o) => !(G.at(...at(d, r.W / 2 + o)) & (OUT | HARD | SOLID | KEEP)) && !G.onRoad(...at(d, r.W / 2 + o))), 10, (a, b) => { const p = at((a + b) / 2, r.W / 2 + 2.3); add('box', 'path', p[0], p[1], 0.02, b - a, 1.8, 0.09, ang); G.mark({ x: p[0], y: p[1], dx: b - a, dy: 0.8, a: ang }, KEEP); });
-    for (let d = -r.L / 2 + 7; d < r.L / 2 - 6; d += AVENUE_M) for (const o of side > 0 ? [6.2, 5.2] : [5.5, 3.8]) { const p = at(d, r.W / 2 + o); if (!G.free(p[0], p[1], r.t, 1.5, 1.5)) continue; k++; const h = 10.5 + 1.5 * hash(k, 1); add('oak', 'leaf', p[0], p[1], 0, 7.6, 7.6, h, hash(k, 2) * 6, LEAF[k % 2 ? 0 : 2], 'land'); G.mark({ x: p[0], y: p[1], dx: 7, dy: 7 }, KEEP); break; }
+    for (let d = -r.L / 2 + 7; d < r.L / 2 - 6; d += AVENUE_M) for (const o of side > 0 ? [6.2, 5.2] : [5.5, 3.8]) { const p = at(d, r.W / 2 + o); if (body(...p) < 6 || !G.free(p[0], p[1], r.t, 1.5, 1.5)) continue; k++; const h = 10.5 + 1.5 * hash(k, 1); add('oak', 'leaf', p[0], p[1], 0, 7.6, 7.6, h, hash(k, 2) * 6, LEAF[k % 2 ? 0 : 2], 'land'); G.mark({ x: p[0], y: p[1], dx: 7, dy: 7 }, KEEP); break; }
   }
   // Lamp columns, 8 m, about every 34 m on one side of each road.
   for (const r of runs) { if (r.L < 24) continue; const c = Math.max(1, Math.round(r.L / 34)); for (let i = 0; i < c; i++) for (const side of [-1, 1]) { const d = ((i + 0.5) / c - 0.5) * r.L, o = side * (r.W / 2 + 1), x = r.p[0] + r.t[0] * d + r.n[0] * o, y = r.p[1] + r.t[1] * d + r.n[1] * o; if (G.at(x + r.n[0] * side * 0.8, y + r.n[1] * side * 0.8) & (HARD | SOLID | OUT)) continue; add('post', 'pole', x, y, 0, 0.18, 0.18, 8); add('box', 'lamp', x - r.n[0] * side * 0.8, y - r.n[1] * side * 0.8, 7.9, 0.35, 1.9, 0.16, Math.atan2(r.t[1], r.t[0])); break; } }
@@ -222,7 +223,7 @@ function drawEntrance(G, add0, e, W) {
   // Where a road runs close inside the boundary, the check point stands beyond it: the first 22 m with no side road.
   const f0 = e.f; for (let d = f0; d < f0 + 46; d += 1) { let ok = true; for (let q = 0; ok && q <= LOCK + 1; q += 1.5) ok = G.onRoad(...at(d + q, 0)) && !G.onRoad(...at(d + q, h + 1.5)) && !G.onRoad(...at(d + q, -h - 1.5)); if (ok) { e = { ...e, f: d }; break; } }
   if (e.f > f0 + 1) gate(e.f + 0.2);
-  const long = G.free(...at(e.f + LOCK / 2, 0), e.t, LOCK / 2 + 1, h - 1, OUT | HARD | SOLID);
+  const long = G.free(...at(e.f + LOCK / 2 + 1, 0), e.t, LOCK / 2 - 1.5, h - 2, OUT | HARD | SOLID);
   if (long) { gate(e.f + LOCK); for (const s of [1, -1]) if (open(e.f + LOCK / 2, s * (h + 2), LOCK / 2 - 1, 0.6)) { if (s < 0) add('box', 'securityFence', e.f + LOCK / 2, s * (h + 0.9), 0, LOCK, 0.1, 2.8); } boom(e.f + LOCK / 2 - 3, 1); boom(e.f + LOCK / 2 + 3, -1); add('box', 'mark', e.f - 1.5, h / 2, 0.1, 0.4, h - 0.6, 0.08); }
   for (const s of [1, -1]) {
     const d = e.f + LOCK / 2, o = s * (h + 5.2); if (!open(d, o, 6.5, 3.6)) continue;
@@ -238,8 +239,8 @@ function drawEntrance(G, add0, e, W) {
 
 // ---- Planting inside the red line -------------------------------------------------------------------------------------------
 
-// Trees stand clear of roads and yards by their crown, 8 m from buildings and 10 m from plant, tanks and pipes (judgement:
-// fire, roots and leaves), and keep off hard exclusions. The first 11 m inside the boundary is a belt of woodland in groups;
+// Trees stand clear of roads and yards by their crown and 10 m from buildings, plant, tanks and pipes, 6 m along an avenue
+// (judgement: fire, roots and leaves), and keep off hard exclusions. The first 11 m inside the boundary is a belt of woodland in groups;
 // open land further in has a few copses in meadow, and single trees on the lawns.
 function plant(G, parts, add, ring, line, entrance) {
   const near = G.far(ROAD | HARD | OUT | KEEP), body = G.far(SOLID), g = 5; let n = 0;
@@ -249,7 +250,7 @@ function plant(G, parts, add, ring, line, entrance) {
   for (let y = G.y0, j = 0; y < Y; y += g, j++) for (let x = G.x0, i = 0; x < X; x += g, i++) {
     const px = x + (hash(i, j) - 0.5) * 4, py = y + (hash(j, i + 9) - 0.5) * 4, clear = near(px, py); if (clear < 2) continue;
     const solid = body(px, py); if (solid < 8 || door(px, py)) continue;
-    const seed = i + j * 613, edge = clear < 34 ? toRing(ring, px, py) : 99, f = edge < 40 ? fenceNear(px, py) : 99; if (f < 2.2) continue;
+    const seed = i + j * 613, edge = clear < 34 ? toRing(ring, px, py) : 99, f = edge < 40 ? fenceNear(px, py) : 99; if (f < 2.2 || edge < 1.6 || (edge < 6 && !inRing(ring, px, py))) continue;
     if (edge < 13 + 14 * noise(px, py, 90, 2)) { // the belt
       const thick = noise(px, py, 38, 1); if (thick < 0.14) { if (hash(seed, 2) < 0.4) shrub(add, px, py, seed); continue; }
       if (clear >= 3 && solid >= 10 && hash(seed, 1) < 0.6 + 0.4 * thick) { tree(add, px, py, seed, { big: 0.85 + 0.45 * thick, fir: 0.2 }); n++; } else if (hash(seed, 6) < 0.5) shrub(add, px, py, seed);
@@ -257,8 +258,8 @@ function plant(G, parts, add, ring, line, entrance) {
     }
     if (solid < 12) continue;
     const c = noise(px, py, 70, 5); // copses
-    if (clear > 5 && c > 0.7 && hash(seed, 1) < 0.55) { tree(add, px, py, seed, { big: 0.95 }); n++; } else if (clear > 3 && c > 0.62 && hash(seed, 1) < 0.25) shrub(add, px, py, seed);
-    else if (clear > 4.5 && hash(seed, 11) < 0.025) { tree(add, px, py, seed, { big: 1.05, fir: 0 }); n++; }
+    if (clear > 5 && c > 0.66 && hash(seed, 1) < 0.62) { tree(add, px, py, seed, { big: 0.95 }); n++; } else if (clear > 3 && c > 0.6 && hash(seed, 1) < 0.25) shrub(add, px, py, seed);
+    else if (clear > 4.5 && hash(seed, 11) < 0.01) { tree(add, px, py, seed, { big: 1.05, fir: 0 }); n++; }
   }
   return n;
 }
@@ -362,9 +363,12 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   const runs = dressRoads(G, add, avenues);
   crossings(scene.parts, runs, add);
   reeds(scene.ponds, green); plant(G, scene.parts, green, ring, line, entrance);
+  // Trees the buildings' own car parks have take the same forms as the rest.
+  const own = parts.filter((q) => (q.m === 'tree' || q.m === 'tree2') && (q.s === 'cyl' || q.s === 'cone'));
+  own.forEach((q, i) => land.push({ ...q, s: 'oak', m: 'leaf', z: 0, dz: q.z + q.dz, a: hash(i, 9) * 6, c: LEAF[i % 3], i: -1 }));
   const apart = [...scene.compounds.filter((q) => q.off).map((q) => q.rect), ...(scene.outside || [])].filter(Boolean);
   const around = surroundings(ring, entrance, apart);
   // The first view looks in from the entrance's side, a little to one side of it.
   const views = entrance ? scene.views.map((v) => (v.key === 'all' ? { ...v, az: (Math.atan2(entrance.t[0], entrance.t[1]) * 180) / Math.PI - 28 } : v)) : scene.views;
-  return { ...scene, parts, land, around, views, notes: [...scene.notes, { level: 'note', text: AROUND_NOTE }] };
+  return { ...scene, parts: own.length ? parts.filter((q) => !['tree', 'tree2', 'trunk'].includes(q.m)) : parts, land, around, views, notes: [...scene.notes, { level: 'note', text: AROUND_NOTE }] };
 }

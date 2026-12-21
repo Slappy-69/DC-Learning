@@ -12,6 +12,8 @@ import { launchStudy, normalizeInputs } from '../src/engine/defaults.js';
 import { buildSiteModel } from '../src/engine/site.js';
 import { geometry as G } from '../src/engine/index.js';
 import { designerModel } from '../src/components/site/designerModel.js';
+import { withRoads } from '../src/components/site/leaderSite.js';
+import { landscape, LAND_MAT } from '../src/components/site/siteLandscape.js';
 import { siteScene, campusForSite, optionCompounds, ARRANGEMENTS, LAYERS_3D, MAT, CAR_MAT, engineYard, tankFarm, roofGrid } from '../src/components/site/siteScene.js';
 
 const CLOUD = { type: 'cloud', values: {} }, AI = { type: 'ai', values: {} };
@@ -144,6 +146,31 @@ export async function site3dTests(test, { runT1, runT3 }) {
         for (const key of ['prime', 'bridge']) if (o.sizing[key] && c.compounds.some((q) => q.key === key)) assert.equal(c.compounds.filter((q) => q.key === key).reduce((s, q) => s + q.units, 0), o.sizing[key].units, `${name} ${o.id}: ${key} units`);
       }
       out.push(`${name}: ${kinds.size} mixes, up to ${parts.toLocaleString('en-GB')} parts`);
+    }
+    return out.join('; ');
+  });
+
+  // 160. The landscape (owner, 2026-12-21): a finishing step that adds only what the ground left over takes.
+  await test('160. The landscape of the site in 3D (owner, 2026-12-21): planting, fences and road furniture stand inside the red line and on no building, plant or road; the fields and roads round it stay outside and clear of what is drawn beside the site; every unit the option has is still drawn, and the picture is the same each time', () => {
+    const inputs = launchStudy({ today: new Date('2026-12-15') }), n0 = normalizeInputs(inputs), site0 = buildSiteModel(n0), out = [];
+    const outlines = [['as entered', null], ['odd', [[-900, -500], [700, -650], [950, 100], [300, 650], [-100, 200], [-650, 600], [-1000, 50]]], ['small', [[-500, -300], [450, -380], [380, 260], [-200, 420]]]];
+    for (const [name, ring] of outlines) for (const layout of name === 'as entered' ? ['each', 'campus'] : ['each']) {
+      const inp = structuredClone(inputs); if (ring) inp.site.boundary = { points: ring.map((q) => site0.toLatLon(q)), source: 'drawn' };
+      const n = normalizeInputs(inp), site = buildSiteModel(n), model = designerModel(n, CLOUD, site.areas.grossM2 / 1e4), bare = siteScene({ site, model, option: LEADER, nInputs: n0, layout }), c = withRoads(bare, site);
+      const count = (q, m) => q.parts.filter((p) => p.m === m).length; for (const m of ['genset', 'engine', 'engine2', 'rented', 'cooler', 'battery', 'fuelTank', 'fan']) assert.equal(count(c, m), count(bare, m), `${name}: ${m}`);
+      assert.deepEqual([c.extent, c.compounds.length, c.placedBuildings], [bare.extent, bare.compounds.length, bare.placedBuildings]);
+      for (const p of [...c.land, ...c.around.parts]) { assert.ok([p.x, p.y, p.z, p.a].every(Number.isFinite) && [p.dx, p.dy, p.dz].every((v) => v > 0) && p.i === -1, `${name}: a bad ${p.m}`); assert.ok(p.m in LAND_MAT || p.m in CAR_MAT || p.m === 'asphalt' || p.m === 'glass', `unknown surface ${p.m}`); }
+      const solid = c.parts.filter((p) => p.z < 6 && p.z + p.dz > 0.6 && p.m !== 'mesh' && p.dx > 1 && p.dy > 1 && !p.a), road = c.parts.filter((p) => p.l === 'roads' && p.m === 'asphalt' && !p.a), over = (p, q, by) => Math.abs(p.x - q.x) < q.dx / 2 + by && Math.abs(p.y - q.y) < q.dy / 2 + by;
+      // Looked up by 40 m squares, so each tree is checked only against what is near it.
+      const squares = (qs) => { const m = new Map(); for (const q of qs) for (let i = Math.floor((q.x - q.dx / 2 - 5) / 40); i <= Math.floor((q.x + q.dx / 2 + 5) / 40); i++) for (let j = Math.floor((q.y - q.dy / 2 - 5) / 40); j <= Math.floor((q.y + q.dy / 2 + 5) / 40); j++) { const k = `${i},${j}`; if (!m.has(k)) m.set(k, []); m.get(k).push(q); } return (p) => m.get(`${Math.floor(p.x / 40)},${Math.floor(p.y / 40)}`) || []; }, solidAt = squares(solid), roadAt = squares(road);
+      const trees = c.land.filter((p) => p.m === 'leaf'), upright = c.land.filter((p) => ['leaf', 'pole', 'booth'].includes(p.m));
+      for (const p of upright) { assert.ok(G.pointInRing([p.x, p.y], c.boundary), `${name} ${layout}: a ${p.m} outside the red line`); const q = solidAt(p).find((k) => over(p, k, 0)); assert.ok(!q, `${name} ${layout}: a ${p.m} on a ${q && q.m}`); }
+      for (const p of trees) { assert.ok(!solidAt(p).some((k) => over(p, k, 4)), `${name} ${layout}: a tree within 4 m of plant or a building`); assert.ok(!roadAt(p).some((k) => over(p, k, 0.5)), `${name} ${layout}: a tree on a road`); }
+      const beside = [...c.compounds.filter((q) => q.off).map((q) => q.rect), ...(c.outside || [])];
+      for (const p of c.around.parts) { if (p.m === 'verge' || (p.m === 'road' && p.dx < 60)) continue; assert.ok(!G.pointInRing([p.x, p.y], c.boundary), `${name} ${layout}: a ${p.m} of the surroundings inside the site`); assert.ok(!beside.some((r) => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1), `${name} ${layout}: a ${p.m} of the surroundings on what is drawn beside the site`); }
+      assert.ok(c.notes.some((q) => /for show/.test(q.text)), 'no note that the surroundings are for show'); assert.equal(landscape(c, c.boundary), c, 'the step runs once');
+      assert.equal(JSON.stringify(withRoads(bare, site).land), JSON.stringify(c.land), 'not the same each time');
+      out.push(`${name} ${layout}: ${trees.length} trees and shrubs, ${c.land.length} parts inside, ${c.around.parts.length} outside`);
     }
     return out.join('; ');
   });
