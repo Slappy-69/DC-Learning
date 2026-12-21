@@ -93,9 +93,10 @@ function summed(nx, ny, a) {
 //  - Several starting points are tried (the POC, then each corner of the buildable area); the one that places the most
 //    buildings, then keeps them closest together, is used.
 //  - A building that finds no room is drawn beside the site and flagged (flag, never enforce).
-// turns: which way round the plots may stand; [0] or [1] keeps them all parallel.
+// turns: which way round the plots may stand; [0] or [1] keeps them all parallel. starts: only the starting points
+// from the first to before the second, and the first that places every building is kept (for counting how many a site takes).
 // Space planning only, as the rest of the Site tab (OPEN-QUESTIONS 296).
-export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1] } = {}) {
+export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1], starts: which = [0, 5] } = {}) {
   if (!site || !site.grid || !model || !model.ok) return null;
   const B = model.block, ex = B.block.extent, C = model.campus, n = C.buildings, gap = gapM != null ? gapM : C.gapM;
   const g = site.grid, cell = g.cell, nx = g.nx, ny = g.ny;
@@ -111,39 +112,48 @@ export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1] } = {
   const centre = (r) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
 
   const attempt = (start) => {
-    const free = new Uint8Array(nx * ny);
+    const free = new Uint8Array(nx * ny), w1 = nx + 1, S = new Int32Array(w1 * (ny + 1)); let dirty = 0;
     for (let q = 0; q < free.length; q++) free[q] = g.env[q] ? 1 : 0;
-    let count = null;
-    const sum = () => { count = summed(nx, ny, free); };
+    const sum = () => { for (let j = dirty, q = dirty * nx; j < ny; j++) { let row = 0, k = (j + 1) * w1; for (let i = 0; i < nx; i++) { row += free[q++]; k++; S[k] = S[k - w1] + row; } } dirty = ny; };
+    const count = (i0, j0, i1, j1) => { i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(nx, i1); j1 = Math.min(ny, j1); return i1 <= i0 || j1 <= j0 ? 0 : S[i1 + j1 * w1] - S[i0 + j1 * w1] - S[i1 + j0 * w1] + S[i0 + j0 * w1]; };
     const take = (r, by) => { // the rectangle and the gap round it are no longer free
       const i0 = Math.max(0, Math.floor((r.x0 - by - g.u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 + by - g.u0) / cell - 1e-6));
       const j0 = Math.max(0, Math.floor((r.y0 - by - g.v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 + by - g.v0) / cell - 1e-6));
       for (let j = j0; j < j1; j++) if (i1 > i0) free.fill(0, i0 + j * nx, i1 + j * nx);
+      dirty = Math.min(dirty, j0);
     };
-    // The best free place for a w × h rectangle (either way round when turns is [0, 1]): the lowest score.
-    const find = (w, h, score, turns = [0, 1]) => {
-      sum(); let best = null;
+    // The best free place for a w × h rectangle (either way round when turns is [0, 1]): the lowest score, the first from
+    // the south-west of two as good. to: the point the score measures from (score(r) is never less than the distance from
+    // it to the rectangle's middle, less slack), so the rows nearest it are looked at first and the hopeless ones not at all.
+    const find = (w, h, score, to, slack = 0, turns = [0, 1]) => {
+      sum(); let best = null, top = Infinity;
       for (const turn of turns) {
-        const W = turn ? h : w, H = turn ? w : h, cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6);
-        const du = (cw * cell - W) / 2, dv = (ch * cell - H) / 2;
-        for (let j = 0; j + ch <= ny; j++) for (let i = 0; i + cw <= nx; i++) {
-          if (!free[i + j * nx] || count(i, j, i + cw, j + ch) !== cw * ch) continue;
-          const r = { x0: g.u0 + i * cell + du, y0: g.v0 + j * cell + dv }; r.x1 = r.x0 + W; r.y1 = r.y0 + H;
-          const at = score(r), hug = 0.35 * Math.max(W, H); if (best && at - hug >= best.s - 1e-9) continue; // cannot be better
-          // Packed: the share of the cells round it that are not free (the edge, or a gap already kept).
-          const ring = 2 * (cw + ch), open = count(i - 1, j, i, j + ch) + count(i + cw, j, i + cw + 1, j + ch) + count(i, j - 1, i + cw, j) + count(i, j + ch, i + cw, j + ch + 1);
-          const s = at - hug * ((ring - open) / ring);
-          if (!best || s < best.s - 1e-9) best = { s, r, turn };
+        const W = turn ? h : w, H = turn ? w : h, cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6), all = cw * ch;
+        const du = (cw * cell - W) / 2, dv = (ch * cell - H) / 2, hug = 0.35 * Math.max(W, H), rows = [];
+        for (let j = 0; j + ch <= ny; j++) rows.push([Math.abs(g.v0 + j * cell + dv + H / 2 - to[1]), j]);
+        rows.sort((a, b) => a[0] - b[0]);
+        for (const [far, j] of rows) {
+          if (far - slack - hug > top + 1e-9) break;
+          const a = j * w1, b = a + ch * w1;
+          for (let i = 0; i + cw <= nx; i++) {
+            if (S[b + i + cw] - S[a + i + cw] - S[b + i] + S[a + i] !== all) continue;
+            const r = { x0: g.u0 + i * cell + du, y0: g.v0 + j * cell + dv }; r.x1 = r.x0 + W; r.y1 = r.y0 + H;
+            const at = score(r); if (at - hug > top + 1e-9) continue; // cannot be better
+            // Packed: the share of the cells round it that are not free (the edge, or a gap already kept).
+            const ring = 2 * (cw + ch), open = count(i - 1, j, i, j + ch) + count(i + cw, j, i + cw + 1, j + ch) + count(i, j - 1, i + cw, j) + count(i, j + ch, i + cw, j + ch + 1);
+            const s = at - hug * ((ring - open) / ring);
+            if (!best || s < top - 1e-9 || (s < top + 1e-9 && turn === best.turn && (j < best.j || (j === best.j && i < best.i)))) { top = s; best = { s, r, turn, i, j }; }
+          }
         }
       }
       return best;
     };
-    const sub = find(subW, subH, (r) => dist(r, start) + (start === poc ? 0 : 0.25 * dist(r, poc)));
+    const sub = find(subW, subH, (r) => dist(r, start) + (start === poc ? 0 : 0.25 * dist(r, poc)), start, Math.max(subW, subH) / 2);
     if (sub) take(sub.r, gap);
     const anchor = sub ? centre(sub.r) : start;
     const w = ex.x1 - ex.x0, h = ex.y1 - ex.y0, plots = [];
     for (let k = 0; k < n; k++) {
-      const hit = find(w, h, (r) => { const c = centre(r); return Math.hypot(c[0] - anchor[0], c[1] - anchor[1]); }, turns);
+      const hit = find(w, h, (r) => { const c = centre(r); return Math.hypot(c[0] - anchor[0], c[1] - anchor[1]); }, anchor, 0, turns);
       if (!hit) break;
       take(hit.r, gap);
       plots.push(hit);
@@ -153,10 +163,10 @@ export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1] } = {
     return { sub, plots, spreadM2: all.length ? (hull.x1 - hull.x0) * (hull.y1 - hull.y0) : 0 };
   };
   let best = null, from = null;
-  for (const [name, q] of starts) {
+  for (const [name, q] of starts.slice(...which)) {
     const a = attempt(q);
     if (!best || a.plots.length > best.plots.length || (a.plots.length === best.plots.length && (!!a.sub > !!best.sub || (!!a.sub === !!best.sub && a.spreadM2 < best.spreadM2 - 1)))) { best = a; from = name; }
-    if (best.plots.length === n && best.sub && name === starts[0][0]) break; // all placed from the POC: keep it
+    if (best.plots.length === n && best.sub && (which[1] - which[0] < 5 || name === starts[0][0])) break; // all placed from the POC: keep it
   }
 
   return placement(site, model, { slots: best.plots.map((p) => ({ r: p.r, face: p.turn ? '+v' : '-u', across: 1 })), sub: best.sub ? best.sub.r : null, subW, subH, gap, from });
@@ -209,6 +219,21 @@ const AVENUE_M = [44, 34, 25, 18], ENTRY_M = [44, 30], MAIN_M = 10, STREET_M = 7
 const FRONT_M = [32, 13]; // from the middle of the way in to the nearest switchyard: a planted strip of 27 m; less when the site is tight
 const SUB_ASPECT = [2, 2.35, 2.8, 3.4]; // the campus substation's length over its depth: the same land, a shallower strip
 
+// The buildable land of a site seen along u and along v: its extent, how many cells and a count of any block of them. Kept
+// with the site's grid, as every arrangement tried reads it.
+const LAND = new WeakMap();
+function turnedLand(G) {
+  if (LAND.has(G)) return LAND.get(G);
+  const out = [0, 1].map((o) => {
+    const na = o ? G.ny : G.nx, nb = o ? G.nx : G.ny, a0 = o ? G.v0 : G.u0, b0 = o ? G.u0 : G.v0, cell = G.cell, env = new Uint8Array(na * nb); let cells = 0;
+    let A0 = Infinity, A1 = -Infinity, B0 = Infinity, B1 = -Infinity;
+    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) if (G.env[o ? j + i * G.nx : i + j * G.nx]) { cells++; env[i + j * na] = 1; A0 = Math.min(A0, a0 + i * cell); A1 = Math.max(A1, a0 + (i + 1) * cell); B0 = Math.min(B0, b0 + j * cell); B1 = Math.max(B1, b0 + (j + 1) * cell); }
+    return { A0, A1, B0, B1, cells, count: summed(na, nb, env) };
+  });
+  LAND.set(G, out); return out;
+}
+export const buildableM2 = (site) => turnedLand(site.grid)[0].cells * site.grid.cell * site.grid.cell;
+
 // quick: only the narrow avenues, for counting how many buildings the site takes.
 export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = false } = {}) {
   if (!site || !site.grid || !model || !model.ok) return;
@@ -228,12 +253,9 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
   const inward = [(-(side.q[1] - side.p[1])) * area, (side.q[0] - side.p[0]) * area];
   const cands = [];
   for (const o of [0, 1]) { // the avenue along u, or along v; a runs along it, b across it
-    const na = o ? G.ny : G.nx, nb = o ? G.nx : G.ny, a0 = o ? G.v0 : G.u0, b0 = o ? G.u0 : G.v0, env = new Uint8Array(na * nb);
-    let A0 = Infinity, A1 = -Infinity, B0 = Infinity, B1 = -Infinity;
-    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) if (G.env[o ? j + i * G.nx : i + j * G.nx]) { env[i + j * na] = 1; A0 = Math.min(A0, a0 + i * cell); A1 = Math.max(A1, a0 + (i + 1) * cell); B0 = Math.min(B0, b0 + j * cell); B1 = Math.max(B1, b0 + (j + 1) * cell); }
-    if (!(A1 > A0)) return;
-    if (n * pa * pb + Asub + needM2 > env.reduce((t, x) => t + x, 0) * cell * cell) return; // not enough land, whatever the arrangement
-    const count = summed(na, nb, env), ab = (q) => (o ? [q[1], q[0]] : q);
+    const na = o ? G.ny : G.nx, nb = o ? G.nx : G.ny, a0 = o ? G.v0 : G.u0, b0 = o ? G.u0 : G.v0, { A0, A1, B0, B1, cells, count } = turnedLand(G)[o];
+    if (!cells || n * pa * pb + Asub + needM2 > cells * cell * cell) return; // not enough land, whatever the arrangement
+    const ab = (q) => (o ? [q[1], q[0]] : q);
     const free = (x0, y0) => { const i0 = Math.floor((x0 - a0) / cell + 1e-6), i1 = Math.ceil((x0 + pa - a0) / cell - 1e-6), j0 = Math.floor((y0 - b0) / cell + 1e-6), j1 = Math.ceil((y0 + pb - b0) / cell - 1e-6); return i0 >= 0 && j0 >= 0 && count(i0, j0, i1, j1) === (i1 - i0) * (j1 - j0); };
     const e = ab(acc), P = ab(poc), into = ab(inward), across = Math.abs(into[1]) >= Math.abs(into[0]), up = into[1] > 0, s0 = ab(side.p), s1 = ab(side.q);
     // The entrance moved along its side to where the way in crosses it (k 0: at a; k 1: at b).
@@ -335,16 +357,19 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
     // The campus substation: the free place nearest the grid connection, g from every plot and clear of the avenue.
     const nx = G.nx, ny = G.ny, open = Uint8Array.from(G.env), shut = (r, by) => { const i0 = Math.max(0, Math.floor((r.x0 - by - G.u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 + by - G.u0) / cell - 1e-6)), j0 = Math.max(0, Math.floor((r.y0 - by - G.v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 + by - G.v0) / cell - 1e-6)); for (let j = j0; j < j1; j++) if (i1 > i0) open.fill(0, i0 + j * nx, i1 + j * nx); };
     for (const r of keep) shut(r, 0); for (const s of slots) shut(s.r, LANE_M);
-    if (open.reduce((t, x) => t + x, 0) * cell * cell < needM2 + Asub) return null;
+    let left = 0; for (let q = 0; q < open.length; q++) left += open[q]; if (left * cell * cell < needM2 + Asub) return null;
     for (const s of slots) shut(s.r, g);
-    const cnt = summed(nx, ny, open); let sub = null;
+    const w1 = nx + 1, S = new Int32Array(w1 * (ny + 1)); let sub = null, top = Infinity;
+    for (let j = 0, q = 0; j < ny; j++) { let row = 0, k = (j + 1) * w1; for (let i = 0; i < nx; i++) { row += open[q++]; k++; S[k] = S[k - w1] + row; } }
     SUB_ASPECT.forEach((asp, rank) => { const W0 = Math.sqrt(Asub * asp), H0 = Asub / W0; for (const [W, H, t] of [[W0, H0, 0], [H0, W0, 1]]) {
-      const cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6);
-      for (let j = 0; j + ch <= ny; j++) for (let i = 0; i + cw <= nx; i++) {
-        if (!open[i + j * nx] || cnt(i, j, i + cw, j + ch) !== cw * ch) continue;
-        const r = { x0: G.u0 + i * cell, y0: G.v0 + j * cell }; r.x1 = r.x0 + W; r.y1 = r.y0 + H;
-        const d = Math.hypot(Math.max(r.x0 - poc[0], 0, poc[0] - r.x1), Math.max(r.y0 - poc[1], 0, poc[1] - r.y1)), s = d + 0.05 * Math.hypot((r.x0 + r.x1) / 2 - poc[0], (r.y0 + r.y1) / 2 - poc[1]) + 14 * rank + 4 * t;
-        if (!sub || s < sub.s) sub = { s, d, r };
+      const cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6), all = cw * ch, base = 14 * rank + 4 * t; if (base >= top) continue;
+      for (let j = 0; j + ch <= ny; j++) {
+        const y0 = G.v0 + j * cell, dy = Math.max(y0 - poc[1], 0, poc[1] - y0 - H), my = y0 + H / 2 - poc[1], a = j * w1, b = a + ch * w1; if (dy + base >= top) continue;
+        for (let i = 0; i + cw <= nx; i++) {
+          if (S[b + i + cw] - S[a + i + cw] - S[b + i] + S[a + i] !== all) continue;
+          const x0 = G.u0 + i * cell, dx = Math.max(x0 - poc[0], 0, poc[0] - x0 - W), mx = x0 + W / 2 - poc[0], d = Math.sqrt(dx * dx + dy * dy), s = d + 0.05 * Math.sqrt(mx * mx + my * my) + base;
+          if (s < top) { top = s; sub = { s, d, r: { x0, y0, x1: x0 + W, y1: y0 + H } }; }
+        }
       }
     } });
     if (!sub) return null;
