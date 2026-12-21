@@ -95,7 +95,7 @@ Verdict: **accept in part**. Nothing changes in the tool.
 | ES | 40 | 4.65 regulated charges; about 25 with system adjustment services (secondary) | none yet: depends on the owner's answer on adjustment services |
 | GB | 115.6 | about 110 (GBP 92): Claude's sum of the rows, capacity charge on 85 MW, plus balancing GBP 13.1 from the tool's own secondary guide | none: difference is mainly the Contracts for Difference forecast |
 
-Verdict: **accept in part**. No third round planned. Nothing changes in the tool. Germany and Denmark remain the two clear proposals (round 1).
+Verdict: **accept in part**. No third round planned. Nothing changes in the tool. For Germany and Denmark, the figures checked in round 1 are close to the tool's (DE about 48.9 against 50; DK about 5.0 against 4.7); it was Perplexity's figures that were wrong. Small proposals at most.
 
 ## Job 2a, round 1 (2026-12-21)
 

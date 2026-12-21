@@ -5,6 +5,7 @@ import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLIC
 import { nearbyRenewables } from '../engine/renewables.js';
 import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS } from '../engine/defaults.js';
 import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge, FX } from '../engine/index.js';
+import LoadCharts from './LoadCharts.jsx';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
 import EquipmentPanel, { equipmentSummary } from './EquipmentPanel.jsx';
@@ -122,6 +123,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           <BuildingsField inputs={inputs} norm={norm} update={update} />
         </div>
         <PhasesEditor inputs={inputs} norm={norm} update={update} />
+        {page === 'load' ? <LoadCharts norm={norm} /> : null}
         <div className="row2">
           <NumberField label="Ramp: share at energisation" unit="%" scale={100} value={inputs.load.rampStart} onCommit={set('load.rampStart')} path="load.rampStart" inputs={inputs} min={0} max={1} />
           <NumberField label="Ramp duration" unit="months" value={inputs.load.rampMonths} onCommit={set('load.rampMonths')} path="load.rampMonths" inputs={inputs} min={0} />

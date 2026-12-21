@@ -2825,3 +2825,13 @@ OPEN-QUESTIONS 311 reading 2 (b) and 355. **The smaller change:** `App.jsx` rend
 OPEN-QUESTIONS 356. `components/site/fitLoad.js`: `fitForSite` searches the building size (0.5 MW steps; bisection on placement only, then the full scene check) and `withFittedLoad` scales `load.itMW` and the phases, recording `site.fitted`. `useFit.js` runs the search in a worker of its own (`worker.js`, message `fit`): on a large site it takes up to about 20 s. `App.jsx` gives the run `runInputs`, so the out-of-date check follows the fitted load; "Run simulation" waits for a fit still being worked out. No engine calculation changed. Browser checks B60 and B61 are new.
 
 **Test runs, 2026-12-21** (Windows, Node 22.23.5): `npm run build`; `npm test` 169/169 (after updating tests 102, 109 and 116 for the fitted load); browser checks B14 to B21, B25, B30, B52, B54, B55 and B57 to B61, all passed (Chromium 141, Playwright 1.56.0, installed with `--no-save`). The other browser checks were **not run** here; GitHub runs them all on push.
+
+## Close-up of the area (2026-12-21, branch feature/site-first; not merged)
+
+OPEN-QUESTIONS 358. `components/site/SiteCloseUp.jsx`, on the Site tab's campus view, before and after a run. Draws the location map's bundled layers (`components/mapdetail.js`) round the pin, the site outline and the site picture (`inputs.siteImage`, centred on its stored latitude and longitude). No tiles, no network. Browser check B63 is new.
+
+Test runs after packages C and D, 2026-12-21: `npm run build`; `npm test` 169/169; browser checks B17 to B21, B30, B58, B60, B61 and B63, all passed. B52 and B62 passed after D, before C. The other browser checks were not run here.
+
+## Load graphs (2026-12-21, branch feature/site-first; not merged)
+
+OPEN-QUESTIONS 357. `components/LoadCharts.jsx`, on the ribbon's Load page only. Numbers from `engine/context.js` `itInstalledByMonth` and `itShape` (seed `project.seed`), IT only. Browser check B62 is new.

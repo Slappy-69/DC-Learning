@@ -9,6 +9,7 @@ import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
 import { cleanSitePicture, scaleByTwoPoints, twoPointScaleProblem, widenExtent, PICTURE_MAX_WIDTH_M } from '../engine/sitepicture.js';
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
+import SiteCloseUp from './site/SiteCloseUp.jsx';
 import { madeLayout } from './site/leaderSite.js';
 import { withFittedLoad } from './site/fitLoad.js';
 import { onRunRelease } from '../runCaches.js';
@@ -364,6 +365,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
             {run ? <><a href="#site-table-h">The plan as a table</a> lists the same blocks. </> : null}Plain plan, no map tiles; flat ground.
           </p>
           <Legend res={res} />
+          <SiteCloseUp inputs={inputs} site={editSite} />
           <SiteEditor inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} />
         </div>
         <div className="site-side">

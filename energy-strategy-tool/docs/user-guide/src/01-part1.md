@@ -245,6 +245,8 @@ The **Results** tab, from top to bottom:
 
 **The site before a run** (21 December 2026, OPEN-QUESTIONS 355; on `feature/site-first`, not merged). The ribbon's **Site** page shows the site screen under the site inputs before any run: draw the outline, set the site picture, design the buildings and see them on the site in plan and 3D. The power plant, the site fit and the table of blocks appear after the run, in Results, **Site plan**.
 
+**Load graphs** (21 December 2026, OPEN-QUESTIONS 357; not merged). The **Load** page draws the IT load by month as the buildings arrive and ramp up, and one year at full build, each with a table. They show IT load only, without cooling or losses.
+
 ## Keyboard and accessibility
 
 The program is built to the WCAG 2.2 AA accessibility standard (the brief's choice): every chart has a table alternative, tabs and charts work with the keyboard (arrow keys, Home and End), status colours always come with an icon and words (since 7 December 2026 the same four marks for every status: ✓ fine, ▲ caution, ✕ problem, i note; neutral labels such as "Step down" are an outline without a mark), and "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" links appear at the top for keyboard users. A full screen-reader walk-through has not been done yet.

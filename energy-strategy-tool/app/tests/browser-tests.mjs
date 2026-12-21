@@ -2897,6 +2897,55 @@ await check("B61. With an outline too small for the typed load, the Site page sa
   return said.slice(0, 140);
 });
 
+// Load graphs (owner, 2026-12-21; OPEN-QUESTIONS 357).
+await check("B63. The Site page has a close-up map of the area round the pin, at three widths, with the site picture drawn on it and a note while its scale is not set, and no network request", async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 1000, siteBeta: true });
+  const outside = [];
+  page.on("request", (r) => { if (!/^(file|data|blob):/.test(r.url())) outside.push(r.url()); });
+  try {
+    await openSite(page);
+    await page.waitForSelector("#close-up-map .map-land");
+    const note = () => page.locator(".close-up .note").innerText();
+    ok(/several hundred metres/.test(await note()), "the accuracy note is missing");
+    ok((await page.locator("#close-up-map image").count()) === 0, "a picture is drawn before one was added");
+    const b64 = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 800; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#5d7a46"; g.fillRect(0, 0, 800, 500); return c.toDataURL("image/png").split(",")[1]; });
+    await page.locator("#pic-campus-file").setInputFiles({ name: "made-up.png", mimeType: "image/png", buffer: Buffer.from(b64, "base64") });
+    await page.waitForSelector("#close-up-map image.cu-picture");
+    ok(/scale of your picture is not set/.test(await note()), "no note about the unset scale");
+    const widths = [];
+    for (const s of [5, 15, 50]) {
+      await page.getByRole("button", { name: `${s} km across`, exact: true }).click();
+      widths.push(Number(await page.locator("#close-up-map image.cu-picture").getAttribute("width")));
+    }
+    ok(widths[0] > widths[1] && widths[1] > widths[2], `picture widths ${widths}`);
+    await page.setViewportSize({ width: 375, height: 800 });
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= 376), "horizontal scroll at 375 px");
+    ok(!outside.length, `network: ${outside.join(" ")}`);
+    ok(!errors.length, errors.join("; "));
+    return `picture widths ${widths.map((w) => w.toFixed(0)).join(", ")} of 640`;
+  } finally { await ctx.close(); }
+});
+
+await check("B62. The Load page draws the load by month and over one year before any run, each with a table, with no horizontal scroll at 375 px", async () => {
+  for (const width of [1400, 375]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+      await showPage(page, "load");
+      await page.waitForSelector("#load-ramp-chart");
+      ok((await page.locator("#load-ramp-chart path").count()) === 2 && (await page.locator("#load-year-chart path").count()) === 2, "a graph has no lines");
+      await page.locator(".load-charts summary").last().click();
+      ok((await page.locator(".load-charts details[open] tbody tr").count()) === 12, "the year table has not twelve months");
+      const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      ok(sw <= cw, `horizontal scroll ${sw}/${cw}`);
+      ok(errors.length === 0, errors.join(" | "));
+    } finally { await ctx.close(); }
+  }
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;
