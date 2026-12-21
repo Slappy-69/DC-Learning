@@ -5685,21 +5685,6 @@
   "accessed": ""
  },
  {
-  "path": "view.site.smallMultiples",
-  "value": 6,
-  "unit": "plans",
-  "low": null,
-  "high": null,
-  "basis": "run setting",
-  "sourceToVerify": "",
-  "note": "Number of top-ranked options drawn as small-multiple plans on the Site tab, all at the same scale (§10.7 \"thumbnails of pinned or top options\"; pinning is not in this slice). 0 hides them.",
-  "briefRef": "§10.7",
-  "label": "indicative — unverified",
-  "year": "",
-  "url": "",
-  "accessed": ""
- },
- {
   "path": "view.table.pageSize",
   "value": 50,
   "unit": "rows per page",

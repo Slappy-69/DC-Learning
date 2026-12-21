@@ -48,7 +48,7 @@ export function sceneOf({ site, model, option, nInputs, engines, layout }) {
 // The scene's roads joined up to the entrance (roadNet.js).
 export function withRoads(scene, site) {
   const acc = site.points.access && site.points.access[0];
-  return connectRoads(scene, site.boundary.uv, acc ? site.toUV(acc.xy) : null);
+  return connectRoads(scene, site.boundary.uv, acc ? site.toUV(acc.xy) : null, (site.exclusions || []).filter((x) => x.hard).map((x) => x.uv));
 }
 
 // The scene the run made, if it is the one asked for; otherwise null (the view makes its own).

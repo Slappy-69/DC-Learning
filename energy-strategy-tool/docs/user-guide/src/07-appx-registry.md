@@ -1,6 +1,6 @@
 # Appendix A. The full defaults register {#appA}
 
-Every default value in the current version: **573 records**. Each entry gives the record's path, its value and unit, its range where one exists, its basis (source, judgement or run setting) and, where the brief names one, the source it should be checked against. **24 records** carry a published source and the label "sourced — not independently checked" (work package 0, batches 1 and 2; the source, year and access date follow the entry). The other 549 are labelled "indicative — unverified" (confidence C, not verified). None is verified. Chapter 50 compares the important values with published sources.
+Every default value in the current version: **572 records**. Each entry gives the record's path, its value and unit, its range where one exists, its basis (source, judgement or run setting) and, where the brief names one, the source it should be checked against. **24 records** carry a published source and the label "sourced — not independently checked" (work package 0, batches 1 and 2; the source, year and access date follow the entry). The other 548 are labelled "indicative — unverified" (confidence C, not verified). None is verified. Chapter 50 compares the important values with published sources.
 
 Abbreviations: **src** = basis "source" (should come from a published source); **judg** = judgement; **run** = run setting.
 
@@ -774,7 +774,6 @@ Check against: ISO 9613-2 (geometric divergence term only).
 - **view.pareto.ttpClasses**: 5 quantile classes; run. Number of colour classes for time-to-power, quantiles over the scoring set.
 - **view.pareto.canvasAbove**: 500 points; run. Points are drawn on Canvas above this count (§4), SVG at or below it.
 - **view.pareto.display**: chart ("chart" | "table"); judg. Chart shown first; the table alternative is one click away and holds the same rows.
-- **view.site.smallMultiples**: 6 plans; run. Number of top-ranked options drawn as small-multiple plans on the Site tab, all at the same scale (§10.7 "thumbnails of pinned or top options"; pinning is not in this slice). 0 hides them.
 - **view.table.pageSize**: 50 rows per page; run. Rows per page in the ranked table and the trade-off table; every page is reachable with the pager.
 - **view.siteTabBeta**: on; judg. Site tab: site layout, building design (space planning), boundary drawing, GeoJSON/KML import and site fit. On by default (owner, 12 December 2026: moved out of Beta). It never affects a score, a rank or the PDF; the site-fit penalty and site-fit ranking inputs stay off by default.
 

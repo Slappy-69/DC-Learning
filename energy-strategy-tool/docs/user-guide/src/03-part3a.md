@@ -66,7 +66,7 @@ This part goes through every input and every results view. For each, it says wha
 
 The net developable area is the land budget for every block of plant and the data halls. It decides whether the plant fits and (with the 20 ha threshold) whether wind is generated. Ground solar has its own input, the ground area for PV, below.
 
-**Boundary and features.** The boundary polygon, setbacks per edge, exclusion zones (hard, such as easements and ecology; soft, such as flood zones), height zones, the grid point of connection (POC), the gas main, access points and noise receptors are edited on the Site tab (chapter 28).
+**Boundary and features.** The boundary polygon, setbacks per edge, exclusion zones (hard, such as easements and ecology; soft, such as flood zones), height zones, the grid point of connection (POC), the gas main, access points and noise receptors are edited on the Site tab, under "Site details" (chapter 28).
 
 ::: {.callout .agreed}
 **Agreed, not built yet.** The site area stays a **single number** in the main flow. The site layout, the planning constraints (setback, height, roads share) and boundary import move out of the main flow, into the Site tab, which becomes a **Beta** feature: hidden by default, turned on in the general settings, labelled Beta, and kept out of the ranking and the PDF export.
@@ -248,7 +248,7 @@ Since 23 October 2026 the economic inputs have their own section, **5 · Economi
 | Search count limit (a setting to be tuned) | 2,000 sizes | The most sizes the search tries in a run (0 to 20,000); shown with the search on. A judgement, to be tuned |
 | Wind default site threshold | 20 ha | Wind not generated on smaller sites |
 | Layout raster cell / large-site cell / threshold | 2 m / 5 m / 50 ha | Resolution of the auto-layout |
-| Site layout in the run (shown with the Site tab on) | Every option, unless the campus is large | A large campus (layout work above 20 million block²) is not laid out option by option unless the site-fit penalty or compliant-first ranking is on; the Site tab lays out what it shows (built 24 October 2026). "Every option, always" forces the full layout |
+| Site layout in the run (shown with the Site tab on) | Every option, unless the campus is large | A large campus (layout work above 20 million block²) is not laid out option by option unless the site-fit penalty or compliant-first ranking is on; only the leader is laid out after the ranking (21 December 2026). "Every option, always" forces the full layout |
 
 
 **Rank requirement-compliant options first.** Off by default (flag, don't enforce). When on, options whose resilience is "Does not meet" or whose site fit is "Does not fit" are ranked after all the others. Their scores do not change. The setting is shown in the header.

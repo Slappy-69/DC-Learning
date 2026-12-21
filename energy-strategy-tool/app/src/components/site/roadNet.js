@@ -31,17 +31,24 @@ const inside = (ring, x, y) => {
   return v;
 };
 
-function gridOf(parts, ring) {
+function gridOf(parts, ring, noGo) {
   const xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
   const g = { x0, y0, nx: Math.ceil((Math.max(...xs) - x0) / CELL), ny: Math.ceil((Math.max(...ys) - y0) / CELL) };
   const n = g.nx * g.ny;
   g.road = new Uint8Array(n); g.shut = new Uint8Array(n); g.cost = new Float32Array(n).fill(1);
-  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) if (!inside(ring, x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL)) g.shut[i + j * g.nx] = 1;
+  g.wide = new Uint8Array(n); // as shut, with the main road's greater width
+  // A road's whole width stays inside the boundary and off hard exclusions.
+  const open = (x, y, h) => [[x - h, y], [x + h, y], [x, y - h], [x, y + h]].every(([a, b]) => inside(ring, a, b) && !noGo.some((r) => inside(r, a, b)));
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+    const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, k = i + j * g.nx;
+    if (!open(x, y, LINK / 2)) g.shut[k] = 1;
+    if (!open(x, y, MAIN / 2)) g.wide[k] = 1;
+  }
   for (const p of parts) {
     if (p.l === 'roads' && p.m === 'asphalt') cellsOf(g, p, 0, (k) => { g.road[k] = 1; });
     else if (TREES.has(p.m) || p.m === 'line' || p.l === 'labels') continue;
     else if (p.m === 'mesh') cellsOf(g, p, 1, (k) => { g.cost[k] = Math.max(g.cost[k], 6); }); // a fence: a gate if it must be crossed
-    else if (WATER.has(p.m) || p.z + p.dz > 0.6) cellsOf(g, p, LINK / 2 - 0.5, (k) => { g.shut[k] = 1; });
+    else if (WATER.has(p.m) || p.z + p.dz > 0.6) { cellsOf(g, p, LINK / 2 - 0.5, (k) => { g.shut[k] = 1; }); cellsOf(g, p, MAIN / 2 - 0.5, (k) => { g.wide[k] = 1; }); }
     else if (p.m === 'gravel' || p.m === 'pad') cellsOf(g, p, 0, (k) => { g.cost[k] = Math.max(g.cost[k], 5); });
     else if (p.m === 'concrete') cellsOf(g, p, 0, (k) => { g.cost[k] = Math.max(g.cost[k], 3); });
   }
@@ -127,12 +134,14 @@ function mainLoop(g, entry, out) {
   }
 }
 
-// scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null.
-export function connectRoads(scene, ring, entry = null) {
+// scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null; noGo: the
+// hard exclusions there.
+export function connectRoads(scene, ring, entry = null, noGo = []) {
   if (!scene || !scene.ok || scene.roads) return scene;
-  const g = gridOf(scene.parts, ring), links = [], done = new Uint8Array(g.road.length);
+  const g = gridOf(scene.parts, ring, noGo), links = [], done = new Uint8Array(g.road.length);
   let left = 0;
-  mainLoop(g, entry, links);
+  const narrow = g.shut;
+  g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow;
   for (;;) {
     const { at, size } = roadPieces(g);
     // The network starts at the entrance's piece, else the largest one.

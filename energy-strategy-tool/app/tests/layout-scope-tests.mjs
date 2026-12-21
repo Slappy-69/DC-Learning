@@ -24,7 +24,7 @@ export async function layoutScopeTests(test, ctxRuns) {
     const ms = Date.now() - t0;
     assert.ok(run.layoutSummary.onDemand && run.layoutSummary.work > 1000);
     const f = run.runFlags.find((x) => x.id === 'site-layout-on-demand');
-    assert.ok(f && f.severity === 'info' && /Site tab lays out each option it shows/.test(f.message));
+    assert.ok(f && f.severity === 'info' && /Only the leader is laid out, after the run/.test(f.message));
     assert.ok(run.options.every((o) => o.siteFit.status === 'Not laid out' && o.siteFit.skipped));
     const byId = new Map(full.options.map((o) => [o.id, o]));
     for (const o of run.options) {

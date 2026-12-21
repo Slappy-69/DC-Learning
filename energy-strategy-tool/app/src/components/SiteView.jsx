@@ -8,6 +8,7 @@ import { cleanSitePicture, scaleByTwoPoints, twoPointScaleProblem, widenExtent, 
 import { normalizeInputs, buildSiteModel, siteKey, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
 import SiteCloseUp from './site/SiteCloseUp.jsx';
+import SiteFacts from './site/SiteFacts.jsx';
 import { withFittedLoad } from './site/fitLoad.js';
 
 // Site tab (owner, 2026-12-21: "Yes remove the old plan / I also want the logic of the site tab in the app to be more like
@@ -104,7 +105,7 @@ function fitOf(run, o) {
 // last notice would be lost. They are kept here and come back with the tab. A drawing and its notice are dropped when
 // the site changed meanwhile ("Load T1 example", "Reset to defaults", another study): their points belong to the
 // plan of the site they were drawn on.
-const kept = { view: 'site3d', edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
+const kept = { view: 'site3d', details: false, edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
 
 // "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). Shown once the site has an outline.
 function FitLoad({ inputs, update, fit, pending }) {
@@ -147,6 +148,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
   const [scaleDist, setScaleDist] = useState(() => (sameSite ? kept.dist : ''));
   const [notice, setNotice] = useState(() => (sameSite ? kept.notice : ''));
   const [view, setView] = useState(() => kept.view);
+  const [detailsOpen, setDetailsOpen] = useState(() => kept.details); // "Site details" stays as the reader left it
   const planRef = useRef(null);
   useEffect(() => { Object.assign(kept, { view, edit, draft, drawError, notice, dist: scaleDist, siteKey: editSite.key }); });
 
@@ -161,6 +163,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
   }, [focusPlan, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const startEdit = (e) => {
     setEdit(e); setDraft([]); setDrawError(''); setNotice(''); setScaleDist('');
+    kept.details = true; setDetailsOpen(true);
     setTimeout(() => { const el = document.getElementById('site-plan'); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); } }, 0);
   };
   const endEdit = (msg) => { setEdit(null); setDraft([]); setDrawError(''); if (msg) setNotice(msg); };
@@ -221,7 +224,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
         {fitBox}
         <p className="small bd-intro">Draw your site outline and each building finds its own place inside it, with the most IT the site holds. Space planning only: it changes no cost, score, rank or PDF page.</p>
         <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} update={update} />
-        <details className="site-details" open={!!edit || undefined}>
+        <details className="site-details" open={detailsOpen || !!edit} onToggle={(e) => { kept.details = e.currentTarget.open; setDetailsOpen(e.currentTarget.open); }}>
           <summary>Site details: picture, map, connection points and exclusions</summary>
           {notice ? <p className="small" role="status">{notice}</p> : null}
           <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-campus" />
@@ -231,6 +234,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
             svgId="site-plan" label={planLabel} describeId="site-plan-desc" />
           <p id="site-plan-desc" className="note">{edit ? 'Drawing mode. ' : ''}Plain plan, no map tiles; flat ground.</p>
           <Legend />
+          <SiteFacts site={editSite} />
           <SiteCloseUp inputs={inputs} site={editSite} />
           <SiteEditor inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} />
         </details>
@@ -243,6 +247,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
       <ViewNav view={view} setView={setView} />
       {fitBox}
       <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run (OPEN-QUESTIONS 296 and 355).</p>
+      {view === 'onsite' && stale ? <p className="site-stale" role="status">The site inputs changed. The drawing follows them now; the results update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
       {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
       {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
       {view === 'onsite' ? banner : null}

@@ -63,6 +63,10 @@ Work package 39 (2026-12-09) is in chapter 22 (the plan check, above the options
 
 Work package 40 (2026-12-09) is in chapter 3 (the inputs column, the Settings button and the full-screen map), chapter 14 (the currency now in Settings), chapter 29 (the PDF in the screens' colours and marks, its new phasing figure), chapter 30 (the Settings panel, renamed from "General settings") and chapter 56, with two new figures, `s31-settings.png` (a screenshot) and `s32-pdf-phasing.png` (page 4 of the T1 report, rendered with pdftoppm at 110 dpi). With it the remaining mock-ups of the visual rework went: the images `m09-pdf.png`, `m10-settings.png` and `m11-tradeoff.png` and the pages `mock/m06-top5.html` to `mock/m11-tradeoff.html`, with their part of `tools/make_mocks.py` (the guide shows screenshots of what is built). `m01` to `m05` stay: they show agreed input screens drawn before the build.
 
+## The Site tab as one page (2026-12-21, branch `feature/site-one-page`, not merged)
+
+In the text of chapters 28 (one page, six views, roads as one network, large campuses), 3a, 4, 4a and 56 (status), and `view.site.smallMultiples` taken out of `data/registry.json` and the registry appendix. Chapter 28 no longer shows `s22-site-plan.png`, `s23-site-fit-a.png`, `s23-site-fit-b.png` or `s24-site-multiples.png` (the removed screens). The files are kept: `tools/screenshots/shot_real.py` and `crop.py` still make them and need changing. No new screenshots of the Site tab yet.
+
 ## Fonts and data
 
 The PDF uses Source Serif 4, Inter and JetBrains Mono, all under the SIL Open Font Licence, fetched from npm into `build/fonts`. The data files are outputs of the tool's own engine; the country data in them are the program's synthetic calibration targets, labelled indicative and unverified.

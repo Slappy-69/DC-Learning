@@ -18,7 +18,7 @@ function FitBadge({ s }) {
   return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
 }
 
-// Site fit (§10.6) summary for the option detail; the full outputs and the plan are on the Site tab.
+// Site fit (§10.6) summary for the option detail; the site in 3D is on the Site tab.
 function SiteFitSummary({ o, onShowSite }) {
   const f = o.siteFit;
   if (!f) return null;
@@ -26,8 +26,8 @@ function SiteFitSummary({ o, onShowSite }) {
     return (
       <div className="detail-site">
         <h4>Site fit <FitBadge s={f.status} /></h4>
-        <p className="small">{o.search ? 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off.' : 'Not laid out in the run: a large campus, and site fit does not change the ranking.'} The Site tab lays this option out when it shows it.</p>
-        {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Lay out this option on the Site tab</button> : null}
+        <p className="small">{o.search ? 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off.' : 'Not laid out in the run: a large campus, and site fit does not change the ranking.'}</p>
+        {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Show this option on the Site tab</button> : null}
       </div>
     );
   }
@@ -47,7 +47,7 @@ function SiteFitSummary({ o, onShowSite }) {
           <tr><th scope="row">Expansion headroom (estimate)</th><td className="num">{sig(f.expansionMW, 2)} MW IT</td></tr>
         </tbody>
       </table>
-      {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Show this option's layout on the Site tab</button> : null}
+      {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Show this option on the Site tab</button> : null}
     </div>
   );
 }

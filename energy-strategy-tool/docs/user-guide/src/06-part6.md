@@ -177,6 +177,7 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Work package 44: the sizing search beside the menu (the best technology mixes sized again; the sizes that rank higher added and marked "sized by search"; the menu kept as the cross-check; the count limit 2,000, a setting to be tuned) | Built and merged 12 Dec 2026 | 20, 21, 22, 23, 29, 31, 34 |
 | Work package 45: the look of the app: tabs along the top (one full-screen page per input section, then Results); the results open on an Overview with the top three strategies and a supply diagram by stage; the number of buildings with automatic phasing (a tick box to edit the phases by hand); plain help text behind every "?" | Built (16 Dec 2026; rebuilt 18 Dec 2026 after that copy was lost), merged with the release of 19 Dec 2026 | 3, 4, 16, 22 |
 | Work package 49: the whole site in 3D on the Site tab (space planning only); fuel cells take 210 m² per MW (was 120) | Built (15 and 16 Dec 2026), merged with the release of 19 Dec 2026 | 28, 36 |
+| The Site tab as one page; the flat "Campus layout" plan, its site-fit panel, block table and small plans removed; one road network (OPEN-QUESTIONS 360) | Built (21 Dec 2026), not merged | 28 |
 
 ## Open points
 
