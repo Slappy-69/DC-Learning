@@ -9,7 +9,7 @@ import { visibleFlags } from '../engine/view.js';
 import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
 import { RealismDetail, allowanceOf, Mk, TierBadge, ItBadge } from './Realism.jsx';
-import { splitOptionName, fullBuildSupply, sourceOf } from './optionParts.js';
+import { splitOptionName, fullBuildSupply, laterWhen, steadyMix } from './optionParts.js';
 import EquipmentSuggestions from './EquipmentSuggestions.jsx';
 
 function FitBadge({ s }) {
@@ -173,15 +173,9 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
 
   // What it is: where a steady year's energy comes from, and the plant at the end of the timeline (as on the cards).
   const fb = fullBuildSupply(o, run);
-  const firmSrc = sz.prime ? sourceOf(sz.prime.tech) : sz.bridge ? sourceOf(sz.bridge.tech) : 'gas';
-  const mix = [
-    { key: 'ppa', label: 'PPA delivered', mwh: ss.ppaDeliveredMWh, src: 'ppa' },
-    { key: 'firm', label: 'Firm plant on site', mwh: ss.firmMWh, src: firmSrc },
-    { key: 'grid', label: 'Grid import', mwh: ss.gridMWh, src: 'grid' },
-    { key: 're', label: 'On-site renewables used', mwh: ss.reUsedMWh, src: sz.windMW > 0 && !(sz.solarMWp > 0) ? 'wind' : 'solar' },
-    { key: 'unmet', label: 'Unmet', mwh: ss.unmetMWh || 0, src: 'unmet' },
-  ].filter((x) => x.mwh > 0.5);
-  const mixTotal = mix.reduce((s, x) => s + x.mwh, 0);
+  const sm = steadyMix(o);
+  const mix = sm ? sm.parts.filter((x) => x.mwh > 0.5) : [];
+  const mixTotal = sm ? sm.total : 0;
   const gwh = (x) => `${sig(x / 1000, 3)} GWh`;
   const weights = run && run.scoring && run.scoring.weights ? run.scoring.weights : null;
 
@@ -255,7 +249,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           <h4>What it is</h4>
           {mixTotal > 0 ? (
             <div className="od-mix">
-              <p className="od-mix-h">Where a steady year’s {gwh(mixTotal)} comes from</p>
+              <p className="od-mix-h">Where a steady year’s {gwh(mixTotal)} of facility demand (net) comes from</p>
               <div className="dv-mix-bar" role="img" aria-label={`Steady year: ${mix.map((x) => `${x.label} ${gwh(x.mwh)}, ${Math.round((100 * x.mwh) / mixTotal)} %`).join('; ')}`}>
                 {mix.map((x) => <span key={x.key} style={{ width: `${(100 * x.mwh) / mixTotal}%`, background: x.src === 'unmet' ? 'var(--bad)' : `var(--src-${x.src})` }} />)}
               </div>
@@ -269,7 +263,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
               <p className="od-mix-h">Plant in the last month of the timeline ({monthLabel(start, fb.month)})</p>
               <ul className="plain od-plant">
                 {fb.supply.map((x) => <li key={x.key}><span className="dv-sw" aria-hidden="true" style={{ background: `var(--src-${x.src})` }} /><span className="od-plant-n">{x.label}</span><span className="od-plant-v">{sig(x.mw, 3)} {x.unit}{x.firm ? '' : ' (not firm)'}</span></li>)}
-                {fb.later.map((x) => <li key={`l-${x.key}`} className="od-later"><span className="mk" aria-hidden="true">▲</span><span className="od-plant-n">{x.label}</span><span className="od-plant-v">{sig(x.mw, 3)} MW, {x.stopped ? `stopped from ${monthLabel(start, x.month)}` : `not yet in place: from ${monthLabel(start, x.month)}`}</span></li>)}
+                {fb.later.map((x) => <li key={`l-${x.key}`} className="od-later"><span className="mk" aria-hidden="true">▲</span><span className="od-plant-n">{x.label}</span><span className="od-plant-v">{sig(x.mw, 3)} MW, {x.stopped || x.noFuel ? '' : 'not yet in place: '}{laterWhen(x, (mm) => monthLabel(start, mm))}</span></li>)}
                 {fb.standby.map((x) => <li key={`s-${x.key}`}><span className="dv-sw" aria-hidden="true" style={{ background: 'var(--src-diesel)' }} /><span className="od-plant-n">{x.label}</span><span className="od-plant-v">{sig(x.mw, 3)} MW, {x.note}</span></li>)}
                 {ppa ? <li><span className="dv-sw" aria-hidden="true" style={{ background: 'var(--src-ppa)' }} /><span className="od-plant-n">Off-site PPA</span><span className="od-plant-v">{ppa.replace(/^PPA /, '')} of yearly use</span></li> : null}
               </ul>
@@ -374,7 +368,8 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
               <tr><th scope="row">On-site renewables used</th><td className="num">{sig(ss.reUsedMWh)}</td></tr>
               <tr><th scope="row">PPA delivered</th><td className="num">{sig(ss.ppaDeliveredMWh)}</td></tr>
               <tr><th scope="row">Firm on-site</th><td className="num">{sig(ss.firmMWh)}</td></tr>
-              <tr><th scope="row">Grid import</th><td className="num">{sig(ss.gridMWh)}</td></tr>
+              {ss.nrUsedMWh > 0.5 ? <tr><th scope="row">Nearby renewable plant used</th><td className="num">{sig(ss.nrUsedMWh)}</td></tr> : null}
+              <tr><th scope="row">Grid import{ss.gridChargeMWh > 0.5 ? ` (${sig(ss.gridChargeMWh)} of it charging the battery)` : ''}</th><td className="num">{sig(ss.gridMWh)}</td></tr>
               <tr><th scope="row">BESS charge / discharge / losses</th><td className="num">{sig(ss.bessChargeMWh)} / {sig(ss.bessDischargeMWh)} / {sig(ss.bessLossMWh)}</td></tr>
               <tr><th scope="row">Curtailment</th><td className="num">{sig(ss.curtailMWh)}</td></tr>
               <tr><th scope="row">Unmet (all dispatched years)</th><td className="num">{sig(o.unmet.mwh)} MWh · {o.unmet.hours} h · peak {sig(o.unmet.peakMW)} MW</td></tr>

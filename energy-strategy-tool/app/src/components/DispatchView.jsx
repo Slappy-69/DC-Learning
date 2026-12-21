@@ -161,6 +161,10 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
   const PeriodName = periodName[0].toUpperCase() + periodName.slice(1);
   const B = Y.balance;
   const E = Y.engine;
+  // "in = out" only when it holds (Opus review of 2026-12-08, finding 4). A nearby renewable plant's energy is taken off
+  // the load but left out of the hourly record and its check (known issue 80): the notes then name it.
+  const balances = Math.abs(B.residual) <= 1e-6 * Math.max(1, B.in);
+  const nrGap = !balances && E.nrUsedMWh > 1e-6 && Math.abs(B.residual + E.nrUsedMWh) <= 1e-3 * Math.max(1, E.nrUsedMWh);
   const yearHasLoad = B.net > 1e-6;
   const hasPPA = !!I.ppa;
   const hasBess = I.bess.mwh > 1e-9;
@@ -471,7 +475,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
       <h3>Energy balance, year {Y.index + 1}</h3>
       {B.in > 1e-6 ? (
         <div className="dv-io">
-          <p className="dv-mix-h">Where {MWh(B.in)} comes from and where it goes: in = out{Math.abs(B.residual) <= 1e-6 * Math.max(1, B.in) ? <span className="badge badge-ok dv-io-ok"><Mk c="✓" />Balances</span> : null}</p>
+          <p className="dv-mix-h">Where {MWh(B.in)} comes from and where it goes: {balances ? <>in = out<span className="badge badge-ok dv-io-ok"><Mk c="✓" />Balances</span></> : <>in and out differ by {MWh(Math.abs(B.residual))}<span className="badge badge-bad dv-io-ok"><Mk c="✕" />Does not balance: see the notes below</span></>}</p>
           <div className="dv-io-row"><span className="dv-io-k">In</span>{ioBar(ioIn, B.in)}</div>
           <div className="dv-io-row"><span className="dv-io-k">Out</span>{ioBar(ioOut, B.out)}</div>
           <ul className="dv-mix-key"><li className="dv-io-k">In:</li>{ioIn.map((x) => <li key={x.key}><span className="dv-sw" style={{ background: x.color }} aria-hidden="true" />{x.label} {shareTxt(x.mwh / B.in)}</li>)}</ul>
@@ -513,7 +517,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
         </table>
       </div>
       <ul className="dv-notes">
-        <li>Balance: in − out = {B.residual.toExponential(1)} MWh over the year; the largest hourly error is {E.maxBalanceError.toExponential(1)} MWh (engine check: every hour must balance).</li>
+        <li>Balance: in − out = {B.residual.toExponential(1)} MWh over the year; the largest hourly error is {E.maxBalanceError.toExponential(1)} MWh (engine check: every hour must balance).{nrGap ? ` The nearby plant's ${MWh(E.nrUsedMWh)} used this year is not in the hourly record, so in and out differ by that much (known issue 80); the engine's yearly figures and costs count it.` : ''}</li>
         <li data-check={check.matches ? 'match' : 'differ'}>{check.matches
           ? `Check against the ranking: every dispatched year, time-to-power, LCOE, NPV, solar size, deliverability and site fit match the figures the ranking used for this option.`
           : `Check against the ranking: ${check.diffs.length} figure${check.diffs.length === 1 ? '' : 's'} differ (largest ${sig(check.worst, 3)}), e.g. ${check.diffs.slice(0, 3).map((d) => d.label).join('; ')}.`}{ms != null ? ` Re-run in ${sig(ms / 1000, 2)} s on this device.` : ''}</li>

@@ -6,7 +6,7 @@ import { axisLabels, isRealismRun } from '../engine/labels.js';
 import { isSiteFlag } from '../engine/view.js';
 import { TierBadge, ItBadge, LateBlock, Mk, allowanceOf } from './Realism.jsx';
 import { monthName } from './PhasingChart.jsx';
-import { splitOptionName, fullBuildSupply, sumMW } from './optionParts.js';
+import { splitOptionName, fullBuildSupply, sumMW, laterWhen } from './optionParts.js';
 
 // Top five cards (BRIEF §12; work package 6; OPEN-QUESTIONS 24): five distinct strategies, the best-ranked option of
 // each, in rank order; pros and cons judged against every option in the run. Visual rework (work package 38, item 4;
@@ -70,7 +70,7 @@ function SupplyBox({ o, run, scale, axis, start, realism }) {
         {f.supply.map((it) => <li key={it.key} data-mw={it.mw} data-firm={it.firm ? 'true' : undefined}><span className="tc-sw" style={{ background: `var(--src-${it.src})` }} aria-hidden="true" />{it.label} {mwText(it.mw)} {it.unit}{!it.firm && it.unit === 'MWp' ? ' (not firm)' : ''}</li>)}
         {f.islanded ? <li>Islanded: the grid is backup only</li> : null}
       </ul>
-      {f.later.length ? <p className="tc-later"><Mk c="▲" />Not in place in {when}: {f.later.map((it) => `${it.label} ${mwText(it.mw)} MW (${it.stopped ? 'stopped' : 'from'} ${monthName(start, it.month)})`).join('; ')}</p> : null}
+      {f.later.length ? <p className="tc-later"><Mk c="▲" />Not in place in {when}: {f.later.map((it) => `${it.label} ${mwText(it.mw)} MW (${laterWhen(it, (mm) => monthName(start, mm))})`).join('; ')}</p> : null}
       {f.standby.map((it) => (
         <div key={it.key} className="tc-standby">
           <span className="tc-sbar" style={{ width: pct(it.mw) }} aria-hidden="true" />

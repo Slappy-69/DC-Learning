@@ -114,6 +114,7 @@ import { review48Tests } from './review-48-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
 import { lookTests } from './look-tests.mjs';
+import { faultTests } from './fault-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -1376,6 +1377,8 @@ await searchTests(test, siteRuns);
 await lookTests(test, siteRuns);
 // 140 to 143. Fixes from the Sonnet review of the work of 14 and 15 December 2026 (tests/review-48-tests.mjs).
 await review48Tests(test, siteRuns);
+// 150. Faults in the words of the screens (tests/fault-tests.mjs).
+await faultTests(test, siteRuns);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

@@ -12,6 +12,9 @@ export const SHORT = { gasRecip: 'Medium-speed gas engines', gasRecipHs: 'High-s
 const STANDBY = { backupHvo: 'HVO', backupDiesel: 'diesel', backupGas: 'gas' };
 export const techShort = (t) => SHORT[t] || (TECH[t] ? TECH[t].name : String(t));
 export const sourceOf = (t) => SOURCE_OF_TECH[t] || 'gas';
+const fuelOf = (t) => (TECH[t] && TECH[t].fuel) || 'fuel';
+// The words for plant not in place at the end of the timeline (the cards and the option detail say it the same way).
+export const laterWhen = (it, name) => (it.noFuel ? `no ${it.fuel} supply at these inputs: does not run` : `${it.stopped ? 'stopped from' : 'from'} ${name(it.month)}`);
 
 // The option's name split into its strategy (the campus's permanent supply: on the grid or islanded, the bridging plant
 // and what is kept of it, a firm top-up, a grid connection taken over) and its variant (standby, solar, wind,
@@ -87,7 +90,11 @@ export function supplyAt(o, run, m) {
     if (inPlace(p, m)) { const mw = mwAt(m); if (mw > 0) supply.push({ key: role, firm: true, src: sourceOf(p.tech), label, mw, unit: 'MW' }); return; }
     if (role === 'bridge' && !(bridgeMWAt(v, m, s.T, p) > 0)) return; // a bridge handed over to the grid is not "later"
     const stopped = m >= (p.endMonth ?? Infinity);
-    later.push({ key: role, label, mw: stopped ? p.mw : mwAt(Math.max(m, p.availMonth ?? 0, p.fuelMonth ?? 0)), month: stopped ? p.endMonth : Math.max(p.availMonth ?? 0, p.fuelMonth ?? 0), stopped });
+    // A fuel that never arrives at these inputs (hydrogen unless its supply is "Yes", gas when its availability is
+    // "No": sizing.js fuelAvailMonth gives Infinity) means the plant never runs (evaluate.js flags it): no date to give.
+    const ready = Math.max(p.availMonth ?? 0, p.fuelMonth ?? 0);
+    const noFuel = !stopped && !Number.isFinite(ready);
+    later.push({ key: role, label, mw: stopped ? p.mw : mwAt(Math.max(m, noFuel ? (p.availMonth ?? 0) : ready)), month: stopped ? p.endMonth : noFuel ? null : ready, stopped, noFuel, fuel: noFuel ? fuelOf(p.tech) : null });
   };
   firm(s.prime, 'prime', (x) => primeMWAt(s.prime, x));
   firm(s.bridge, 'bridge', (x) => bridgeMWAt(v, x, s.T, s.bridge));
@@ -106,3 +113,32 @@ export function supplyAt(o, run, m) {
   return { supply, later, standby, islanded, month: m };
 }
 export const sumMW = (items) => items.reduce((a, x) => a + (x.mw || 0), 0);
+
+// Where a steady year's facility demand comes from (the option detail's "What it is"), read from the dispatch record of
+// the option's last dispatched year (dispatch.js): on-site solar and wind used directly, the PPA delivered, a nearby
+// renewable plant's energy taken, battery discharge, firm plant to the load, grid import to the load, and load not
+// served. Firm plant to the load is its output less its surplus at minimum stable load (curtailed, exported or charging
+// the battery): that surplus is the charging from on-site sources, the curtailment and the export, less the solar and
+// wind not used directly. Grid charging of the battery is left out (the battery's discharge is counted instead). The
+// parts add up to the year's net demand, the Dispatch tab's "Facility demand (net)" (Opus review of 2026-12-08,
+// finding 3: the first version counted the grid's charging and left out the battery and a nearby plant).
+export function steadyMix(o) {
+  const ys = o && o.dispatch && o.dispatch.years;
+  if (!ys || !ys.length) return null;
+  const y = ys[ys.length - 1];
+  const sz = (o && o.sizing) || {};
+  const n = (x) => (Number.isFinite(x) ? x : 0);
+  const firmSurplus = Math.max(0, n(y.bessChargeMWh) - n(y.gridChargeMWh) + n(y.curtailMWh) + n(y.exportMWh) - (n(y.reGenMWh) - n(y.reUsedMWh)));
+  const rp = sz.renewPlant;
+  const firmSrc = sz.prime ? sourceOf(sz.prime.tech) : sz.bridge ? sourceOf(sz.bridge.tech) : 'gas';
+  const parts = [
+    { key: 're', label: 'On-site solar and wind used', mwh: n(y.reUsedMWh), src: sz.windMW > 0 && !(sz.solarMWp > 0) ? 'wind' : 'solar' },
+    { key: 'ppa', label: 'PPA delivered', mwh: n(y.ppaDeliveredMWh), src: 'ppa' },
+    { key: 'nr', label: rp && rp.name ? `Nearby plant ${rp.name}` : 'Nearby renewable plant', mwh: n(y.nrUsedMWh), src: rp && rp.profile === 'solar' ? 'solar' : rp && rp.profile === 'wind' ? 'wind' : 'ppa' },
+    { key: 'bess', label: 'Battery discharge', mwh: n(y.bessDischargeMWh), src: 'bess' },
+    { key: 'firm', label: 'Firm plant on site', mwh: Math.max(0, n(y.firmMWh) - firmSurplus), src: firmSrc },
+    { key: 'grid', label: 'Grid import', mwh: Math.max(0, n(y.gridMWh) - n(y.gridChargeMWh)), src: 'grid' },
+    { key: 'unmet', label: 'Unmet', mwh: n(y.unmetMWh), src: 'unmet' },
+  ];
+  return { parts, total: parts.reduce((s, x) => s + x.mwh, 0), net: n(y.netDemandMWh), firmSurplus };
+}
