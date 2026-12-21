@@ -134,14 +134,38 @@ function mainLoop(g, entry, out) {
   }
 }
 
+// The streets of a planned campus (campusOnSite.js, plannedOnSite): each a straight line in the site's own directions.
+// Every one is laid as planned, except where something solid, the boundary or an exclusion is in its way; the stretches
+// left over there are dropped when they are short, and joined up like any other road when they are not.
+function layStreets(g, plan, out) {
+  const at = (x, y) => { const i = Math.floor((x - g.x0) / CELL), j = Math.floor((y - g.y0) / CELL); return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : i + j * g.nx; };
+  const E = plan.entrance, MIN = 12; // m
+  for (const { from: p, to: q, w } of plan.streets) {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L, shut = w > LINK ? g.wide : g.shut, n = Math.max(1, Math.ceil(L / CELL));
+    const ok = (s) => { const x = p[0] + ux * s, y = p[1] + uy * s, k = at(x, y); return (k >= 0 && !shut[k]) || (E && Math.hypot(x - E[0], y - E[1]) < w + 4); };
+    let a = null;
+    for (let i = 0; i <= n + 1; i++) {
+      const s = Math.min(L, (i * L) / n), good = i <= n && ok(s);
+      if (good && a == null) a = s;
+      if (good || a == null) continue;
+      const b = Math.min(L, ((i - 1) * L) / n), start = a; a = null; if (b - start < Math.min(MIN, L * 0.9)) continue;
+      // A whole end runs on by half the width, so that corners are square; the entrance's end stops at the boundary.
+      const gate = E && Math.hypot(p[0] - E[0], p[1] - E[1]) < 1, s0 = start < 1e-6 && !gate ? -w / 2 : start, s1 = b > L - 1e-6 ? b + w / 2 : b, m = (s0 + s1) / 2, len = s1 - s0, alongU = Math.abs(ux) > Math.abs(uy);
+      const part = { s: 'box', m: 'asphalt', x: p[0] + ux * m, y: p[1] + uy * m, z: 0.05, dx: alongU ? len : w, dy: alongU ? w : len, dz: w > LINK ? 0.11 : 0.09, a: 0, l: 'roads', i: -1, from: null, to: null };
+      out.push(part); cellsOf(g, part, 0, (k) => { g.road[k] = 1; });
+    }
+  }
+}
+
 // scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null; noGo: the
 // hard exclusions there.
 export function connectRoads(scene, ring, entry = null, noGo = []) {
   if (!scene || !scene.ok || scene.roads) return scene;
+  const plan = scene.plan && scene.plan.streets ? scene.plan : null; if (plan) entry = plan.entrance;
   const g = gridOf(scene.parts, ring, noGo), links = [], done = new Uint8Array(g.road.length);
   let left = 0;
   const narrow = g.shut;
-  g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow;
+  if (plan) layStreets(g, plan, links); else { g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow; }
   for (;;) {
     const { at, size } = roadPieces(g);
     // The network starts at the entrance's piece, else the largest one.
