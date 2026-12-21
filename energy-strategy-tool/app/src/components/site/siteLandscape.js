@@ -401,9 +401,9 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   const runs = dressRoads(G, add, avenues);
   crossings(scene.parts, runs, add);
   reeds(scene.ponds, green); patches(G, green, ring, entrance); plant(G, scene.parts, green, ring, line, entrance);
-  // Trees the buildings' own car parks have take the same forms as the rest.
+  // Trees the buildings' own car parks have take the same forms as the rest; one that a road was laid over goes.
   const own = parts.filter((q) => (q.m === 'tree' || q.m === 'tree2') && (q.s === 'cyl' || q.s === 'cone'));
-  own.forEach((q, i) => land.push({ ...q, s: 'oak', m: 'leaf', z: 0, dz: q.z + q.dz, a: hash(i, 9) * 6, c: LEAF[i % 3], i: -1 }));
+  own.forEach((q, i) => ![[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([u, v]) => G.onRoad(q.x + u, q.y + v)) && land.push({ ...q, s: 'oak', m: 'leaf', z: 0, dz: q.z + q.dz, a: hash(i, 9) * 6, c: LEAF[i % 3], i: -1 }));
   const apart = [...scene.compounds.filter((q) => q.off).map((q) => q.rect), ...(scene.outside || [])].filter(Boolean);
   const around = surroundings(ring, entrance, apart);
   // The first view looks in from the entrance's side, a little to one side of it.
