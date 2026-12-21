@@ -12,10 +12,10 @@
 //
 // Pure functions: no page, no three.js. Everything is in the site's layout frame (u, v in metres, z up).
 
+import { drawPond } from './siteLandscape.js';
 import { TECH, SPATIAL } from '../../engine/defaults.js';
 import { computeCampus } from '../../engine/building.js';
 import { placeCampusOnSite, placeEachOnSite } from './campusOnSite.js';
-import { drawPond } from './siteLandscape.js';
 
 // ---- Where each arrangement comes from ---------------------------------------------------------------------------
 // basis: 'measured' (Claude measured the drawing), 'stated' (the document says it), 'judgement' (no drawing found).
@@ -835,7 +835,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   if (acc) {
     const q = [Math.min(entry.x1 - 20, Math.max(entry.x0 + 20, acc[0])), Math.min(entry.y1 - 8, Math.max(entry.y0 + 8, acc[1]))], dx = q[0] - acc[0], dy = q[1] - acc[1], L = Math.hypot(dx, dy);
     const item = pen.thing({ name: 'Site entrance', kind: 'roads', lines: ['Gatehouse and the road to the campus loop road'] });
-    pen.with({ layer: 'roads', item }, () => { pen.add('box', 'asphalt', (acc[0] + q[0]) / 2, (acc[1] + q[1]) / 2, 0.06, L + 4, 8, 0.1, Math.atan2(dy, dx)); if (Math.hypot(acc[0] - poc[0], acc[1] - poc[1]) > 60) pen.label('Entrance', acc[0], acc[1], 9, 'point'); });
+    pen.with({ layer: 'roads', item }, () => { pen.add('box', 'asphalt', (acc[0] + q[0]) / 2, (acc[1] + q[1]) / 2, 0.06, L + 4, 8, 0.1, Math.atan2(dy, dx)); const nx = -dy / (L || 1), ny = dx / (L || 1), gx = acc[0] + (dx / (L || 1)) * 6 + nx * 8, gy = acc[1] + (dy / (L || 1)) * 6 + ny * 8; pen.box(gx - 3, gx + 3, gy - 2, gy + 2, 0, 3.4, 'glass'); pen.box(gx - 3.4, gx + 3.4, gy - 2.4, gy + 2.4, 3.4, 3.8, 'clad'); if (Math.hypot(acc[0] - poc[0], acc[1] - poc[1]) > 60) pen.label('Entrance', acc[0], acc[1], 9, 'point'); });
   }
 
   // The power plant, on the land the campus leaves.

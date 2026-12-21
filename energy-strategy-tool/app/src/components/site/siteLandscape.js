@@ -331,7 +331,7 @@ function surroundings(ring, entrance, apart) {
 // noGo: the hard exclusions there.
 export function landscape(scene, ring, acc = null, noGo = []) {
   if (!scene || !scene.ok || scene.land) return scene;
-  const plan = scene.plan || {}, G = new Ground(scene.parts, ring, noGo), land = [], add = adder(land, 'roads'), green = adder(land, 'land');
+  const plan = scene.plan || {}, way = scene.items.findIndex((q) => q.name === 'Site entrance'), G = new Ground(scene.parts.filter((q) => !(q.i >= 0 && q.i === way && q.m !== 'asphalt')), ring, noGo), land = [], add = adder(land, 'roads'), green = adder(land, 'land');
   const door = plan.entrance || acc; let entrance = null;
   const line = fenceLine(G, ring);
   if (door) {
@@ -340,10 +340,10 @@ export function landscape(scene, ring, acc = null, noGo = []) {
     const p = [side.a[0] + side.t[0] * o, side.a[1] + side.t[1] * o]; let w = 1; while (w < 9 && G.onRoad(p[0] + side.n[0] * 5 + side.t[0] * w, p[1] + side.n[1] * 5 + side.t[1] * w)) w += 0.25;
     const road = G.onRoad(p[0] + side.n[0] * 5, p[1] + side.n[1] * 5); entrance = { p, t: side.n, f: side.off, W: road ? Math.max(6, Math.min(12, 2 * w - 0.25)) : 8, road };
   }
-  // The fence drawn on the boundary gives way to the security fence.
-  const onEdge = (q) => q.m === 'mesh' && q.l === 'roads' && q.dy === 0.12 && toRing(ring, q.x, q.y) < 0.5, edge = scene.layout === 'each', parts = edge ? scene.parts.filter((q) => !onEdge(q)) : scene.parts;
+  // The fence drawn on the boundary gives way to the security fence, and the plain gatehouse to the one below.
+  const onEdge = (q) => q.m === 'mesh' && q.l === 'roads' && q.dy === 0.12 && toRing(ring, q.x, q.y) < 0.5, edge = scene.layout === 'each', hut = entrance && entrance.road, parts = scene.parts.filter((q) => !(edge && onEdge(q)) && !(hut && q.i === way && (q.m === 'glass' || q.m === 'clad')));
   if (edge) drawFence(G, add, line, entrance ? { p: [entrance.p[0] + entrance.t[0] * entrance.f, entrance.p[1] + entrance.t[1] * entrance.f], half: entrance.W / 2 + 0.4 } : null);
-  if (entrance && entrance.road) drawEntrance(G, add, entrance, entrance.W);
+  if (hut) drawEntrance(G, add, entrance, entrance.W);
   const runs = dressRoads(G, add, plan.avenue && plan.avenue.length > 1 ? plan.avenue : null, plan.width || 10);
   crossings(scene.parts, runs, add);
   reeds(scene.ponds, green); plant(G, scene.parts, green, ring, line, entrance);
