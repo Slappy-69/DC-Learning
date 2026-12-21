@@ -4,7 +4,7 @@ Free search, one chat. No default has been changed. Proposals are in `proposals.
 
 ## Worth a decision
 
-1. **Gas price.** The World Bank figure for November 2026 is USD 28.37 per MMBtu (confirmed in the World Bank's own file). On the tool's basis that is about EUR 86.6 per MWh. The tool uses EUR 55.1, from July. This is the largest finding.
+1. **Gas price.** The World Bank figure for November 2026 is USD 28.37 per MMBtu (confirmed in the World Bank's own file). On the tool's basis that is about EUR 86.6 per MWh. The tool uses EUR 55.1, from July. This is the largest finding. **Your decision (21 December 2026): keep July's 55.1.**
 2. **Germany and Denmark grid charges.** The checked figures are close to the tool's (48.9 against 50; 5.0 against 4.7).
 
 ## Confirmed, no change needed
