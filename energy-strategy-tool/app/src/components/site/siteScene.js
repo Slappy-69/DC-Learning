@@ -636,8 +636,9 @@ function roomFinder(site, taken, buildings) {
   for (let q = 0; q < free.length; q++) free[q] = g.env[q] ? 1 : 0;
   const block = (r) => { const i0 = Math.max(0, Math.floor((r.x0 - u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 - u0) / cell - 1e-6)), j0 = Math.max(0, Math.floor((r.y0 - v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 - v0) / cell - 1e-6)); for (let j = j0; j < j1; j++) free.fill(0, i0 + j * nx, Math.max(i0, i1) + j * nx); };
   taken.forEach(block);
-  let S = null;
-  const sum = () => { S = new Int32Array((nx + 1) * (ny + 1)); for (let j = 0; j < ny; j++) { let row = 0; for (let i = 0; i < nx; i++) { row += free[i + j * nx]; S[i + 1 + (j + 1) * (nx + 1)] = S[i + 1 + j * (nx + 1)] + row; } } };
+  let S = null, stale = true; // the sums are made again only when some land has been taken
+  const sum = () => { if (!stale) return; stale = false; S = new Int32Array((nx + 1) * (ny + 1)); for (let j = 0; j < ny; j++) { let row = 0; for (let i = 0; i < nx; i++) { row += free[i + j * nx]; S[i + 1 + (j + 1) * (nx + 1)] = S[i + 1 + j * (nx + 1)] + row; } } };
+  const whole = (i, j, cw, ch) => { const a = i + j * (nx + 1), b = a + ch * (nx + 1); return S[b + cw] - S[a + cw] - S[b] + S[a] === cw * ch; };
   const count = (i0, j0, i1, j1) => { i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(nx, i1); j1 = Math.min(ny, j1); return i1 <= i0 || j1 <= j0 ? 0 : S[i1 + j1 * (nx + 1)] - S[i0 + j1 * (nx + 1)] - S[i1 + j0 * (nx + 1)] + S[i0 + j0 * (nx + 1)]; };
   const gapTo = (r, b) => Math.hypot(Math.max(b.x0 - r.x1, 0, r.x0 - b.x1), Math.max(b.y0 - r.y1, 0, r.y0 - b.y1));
   // The best free place for a w × h compound: the lowest score; tidy corners (touching what is already there) win.
@@ -646,18 +647,19 @@ function roomFinder(site, taken, buildings) {
     for (const turn of turns) {
       const W = (turn ? h : w) + 2 * MARGIN, H = (turn ? w : h) + 2 * MARGIN, cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6);
       for (let j = 0; j + ch <= ny; j++) for (let i = 0; i + cw <= nx; i++) {
-        if (!free[i + j * nx] || count(i, j, i + cw, j + ch) !== cw * ch) continue;
+        if (!free[i + j * nx] || !whole(i, j, cw, ch)) continue;
         const r = { x0: u0 + i * cell + MARGIN, y0: v0 + j * cell + MARGIN }; r.x1 = r.x0 + (turn ? h : w); r.y1 = r.y0 + (turn ? w : h);
         if (clear > 0 && buildings.some((b) => gapTo(r, b) < clear)) continue;
+        const at = score([(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], r); if (best && at - hug >= best.s - 1e-9) continue; // cannot be better
         const touch = (2 * (cw + ch) - (count(i - 1, j, i, j + ch) + count(i + cw, j, i + cw + 1, j + ch) + count(i, j - 1, i + cw, j) + count(i, j + ch, i + cw, j + ch + 1))) / (2 * (cw + ch));
-        const s = score([(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], r) - hug * touch;
+        const s = at - hug * touch;
         if (!best || s < best.s - 1e-9) best = { s, r, turn, out: { x0: u0 + i * cell, y0: v0 + j * cell, x1: u0 + (i + cw) * cell, y1: v0 + (j + ch) * cell } };
       }
     }
-    if (best) block(best.out);
+    if (best) { block(best.out); stale = true; }
     return best;
   };
-  return { free, find, block, g, save: () => free.slice(), load: (f) => free.set(f) };
+  return { free, find, block, g, save: () => free.slice(), load: (f) => { free.set(f); stale = true; } };
 }
 
 // ---- The whole scene ---------------------------------------------------------------------------------------------------
@@ -700,7 +702,10 @@ function eachOn({ site, model, option, nInputs, engines = 'halls', quick = false
     const packed = () => tryOne(placeEachOnSite(site, m));
     if (quick) { const p = packed(); if (p && p.complete) return p; }
     let pick = null;
-    for (const pl of plannedOnSite(site, m)) {
+    // The open land it needs at least: every compound with its road, and the ponds.
+    const needM2 = all.filter((c) => !(by && by.moved.has(c)) && c.to == null).reduce((t, c) => t + (c.shape.w + 2 * MARGIN) * (c.shape.h + 2 * MARGIN), 0) + (m.P.suds / 100) * m.campus.siteM2 - POND_SLACK_M2;
+    for (const pl of plannedOnSite(site, m, { needM2, quick })) {
+      if (pick && pick.bad <= pl.plan.tidy) break; // they come the tidiest first: none after this one is better
       const c = tryOne(pl); if (!c.complete) continue; if (quick) return c;
       // The tidiest arrangement, with the grid substation near the grid connection and little land taken by odd corners.
       c.bad = pl.plan.bad + 0.06 * c.at.gridM; if (!pick || c.bad < pick.bad) pick = c;
