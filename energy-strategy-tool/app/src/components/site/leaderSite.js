@@ -19,6 +19,7 @@ import { rebuildOption } from '../../engine/detail.js';
 import { designerModel, siteDesignOf } from './designerModel.js';
 import { siteScene, campusForSite } from './siteScene.js';
 import { connectRoads } from './roadNet.js';
+import { landscape } from './siteLandscape.js';
 
 // The leader: the option ranked first by the run, as the results show it.
 export function leaderOf(run) {
@@ -45,10 +46,11 @@ export function sceneOf({ site, model, option, nInputs, engines, layout }) {
   const scene = layout === 'each' ? campusForSite({ site, model, option, nInputs, engines }) : siteScene({ site, model, option, nInputs, engines, layout });
   return withRoads(scene, site);
 }
-// The scene's roads joined up to the entrance (roadNet.js).
+// The scene's roads joined up to the entrance (roadNet.js), then its landscape (siteLandscape.js).
 export function withRoads(scene, site) {
   const acc = site.points.access && site.points.access[0];
-  return connectRoads(scene, site.boundary.uv, acc ? site.toUV(acc.xy) : null, (site.exclusions || []).filter((x) => x.hard).map((x) => x.uv));
+  const ring = site.boundary.uv, door = acc ? site.toUV(acc.xy) : null, noGo = (site.exclusions || []).filter((x) => x.hard).map((x) => x.uv);
+  return landscape(connectRoads(scene, ring, door, noGo), ring, door, noGo);
 }
 
 // The scene the run made, if it is the one asked for; otherwise null (the view makes its own).
