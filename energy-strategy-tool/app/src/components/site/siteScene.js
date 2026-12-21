@@ -41,13 +41,13 @@ export const LAYERS_3D = Object.freeze([
 
 // Surface colours (the 3D view's own; one name per material).
 export const MAT = Object.freeze({
-  grass: 0xa9b98c, campus: 0xb9c3a3, concrete: 0xc9c8c1, gravel: 0xc3c2b9, asphalt: 0x6f7377, paving: 0x8b8f92, line: 0xf2f2ee, pad: 0xb7a98d,
-  clad: 0xe6e8e8, clad2: 0xd3d8da, cladMid: 0xb7bfc3, cladAnth: 0x687278, cladDark: 0x9aa3aa, plinth: 0x7d858b, glass: 0x5c7d94, louvre: 0x66717a, door: 0x7b868d, roofing: 0xc9cdce,
-  screen: 0x99a3a8, walk: 0xaab0b0, pipe: 0xdde1e3, sedum: 0x93a578, kerb: 0xd6d4cb, bollard: 0xd8b545, bayBlue: 0x5c85ae, bayGreen: 0x86ac8d,
-  cooler: 0xf4f5f5, fan: 0x3d464d,
-  genset: 0xc3c9c4, tank: 0x4a5157, steel: 0xa9b0b5, silencer: 0xc2c7ca, flue: 0xa3abb0,
-  engine: 0xd9dbd5, engine2: 0xc9cdc8, rented: 0xc4a274, turbine: 0xe4e6e7, hall: 0xb4c0c8, fuelCell: 0xe8eaec, battery: 0xf0f1f1,
-  trafo: 0x6d7c75, wall: 0xa7a39a, insulator: 0x8a4f38, gis: 0xcfd6da, gasPipe: 0xe2b93b, fuelTank: 0xf1f2f0, bund: 0xb5b1a6,
+  grass: 0xa9b98c, campus: 0xb9c3a3, concrete: 0xafaea8, gravel: 0xaaa9a1, asphalt: 0x6f7377, paving: 0x8b8f92, line: 0xf2f2ee, pad: 0xb7a98d,
+  clad: 0xc8caca, clad2: 0xb8bcbe, cladMid: 0xa8b0b3, cladAnth: 0x687278, cladDark: 0x9aa3aa, plinth: 0x7d858b, glass: 0x566067, louvre: 0x66717a, door: 0x7b868d, roofing: 0xafb2b3,
+  screen: 0x8d969b, walk: 0x949999, pipe: 0xc0c4c5, sedum: 0x93a578, kerb: 0xbab8b1, bollard: 0xd8b545, bayBlue: 0x5c85ae, bayGreen: 0x86ac8d,
+  cooler: 0xd4d5d5, fan: 0x3d464d,
+  genset: 0xaaafab, tank: 0x4a5157, steel: 0x9ba2a7, silencer: 0xa9adb0, flue: 0xa3abb0,
+  engine: 0xbdbfb9, engine2: 0xafb2ae, rented: 0xc4a274, turbine: 0xc6c8c9, hall: 0x9da7ae, fuelCell: 0xcacccd, battery: 0xd1d2d2,
+  trafo: 0x6d7c75, wall: 0xa7a39a, insulator: 0x8a4f38, gis: 0xb4babe, gasPipe: 0xe2b93b, fuelTank: 0xd2d3d1, bund: 0x9d9a90,
   fence: 0x3b444a, water: 0x5f8ea8, bank: 0x94a577, tree: 0x5f7d4c, tree2: 0x718f58, trunk: 0x6b5a45, flag: 0xc2362b, gate: 0x2f6f9f, plain: 0xc5bda8, tower: 0xf2f4f5,
 });
 export const CAR_MAT = Object.freeze({ car1: 0xe4e6e7, car2: 0x3a4046, car3: 0x8a949c, car4: 0x3f5f86 });
@@ -442,9 +442,10 @@ function trafo(pen, x, y, w = 2.6, d = 2.6, h = 2.6) { pen.box(x, x + w, y, y + 
 // Four walls round a rectangle (a bund).
 function walls(pen, x0, x1, y0, y1, t, h, m = 'bund') { pen.box(x0, x1, y0, y0 + t, 0, h, m); pen.box(x0, x1, y1 - t, y1, 0, h, m); pen.box(x0, x0 + t, y0, y1, 0, h, m); pen.box(x1 - t, x1, y0, y1, 0, h, m); }
 // A grid transformer of w × d m, centred: tank, radiators either side, oil vessel, three bushings each side.
-function gridTrafo(pen, cx, cy, w, d, h) {
+function gridTrafo(pen, cx, cy, w, d, h, ends = false) { // ends: radiators at the two ends, not at the sides, where the next one is close
   pen.box(cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0.5, h, 'trafo'); pen.tube('x', cx - w * 0.4, cx + w * 0.4, cy - d * 0.2, 1.1, h + 1.3, 'steel'); pen.box(cx - 0.2, cx + 0.2, cy - d * 0.2 - 0.2, cy - d * 0.2 + 0.2, h, h + 0.9, 'steel');
-  for (const q of [-1, 1]) { const a = cx + q * (w / 2 + 0.5), c = cx + q * (w / 2 + 2); pen.box(Math.min(a, c), Math.max(a, c), cy - d * 0.45, cy + d * 0.45, 0.8, h - 0.4, 'screen'); for (const e of [-0.22, 0.22]) pen.cyl((a + c) / 2, cy + e * d, 1.2, h - 0.4, h - 0.15, 'fan'); }
+  if (ends) for (const q of [-1, 1]) { const a = cy + q * (d / 2 + 0.5), c = cy + q * (d / 2 + 2); pen.box(cx - w * 0.45, cx + w * 0.45, Math.min(a, c), Math.max(a, c), 0.8, h - 0.4, 'screen'); for (const e of [-0.22, 0.22]) pen.cyl(cx + e * w, (a + c) / 2, 1.2, h - 0.4, h - 0.15, 'fan'); }
+  else for (const q of [-1, 1]) { const a = cx + q * (w / 2 + 0.5), c = cx + q * (w / 2 + 2); pen.box(Math.min(a, c), Math.max(a, c), cy - d * 0.45, cy + d * 0.45, 0.8, h - 0.4, 'screen'); for (const e of [-0.22, 0.22]) pen.cyl((a + c) / 2, cy + e * d, 1.2, h - 0.4, h - 0.15, 'fan'); }
   for (let k = -1; k <= 1; k++) { pen.cyl(cx + k * w * 0.3, cy + d * 0.34, 0.5, h, h + 2.4, 'insulator'); pen.cyl(cx + k * w * 0.14, cy - d * 0.42, 0.3, h, h + 1, 'insulator'); }
 }
 // A plain service building: base, walls, roof edge, doors on the low side and cooling units on the roof.
@@ -666,12 +667,20 @@ export function tankFarm(m3) {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.fence(0, w, 0, h, 2.4, [w / 2 - 4, w / 2 + 4]); pen.flat(0, w, 1, 21, 'asphalt', 0.14);
     for (let b = 0; b < bunds; b++) {
       const x = 5 + (b % cols) * (bw + 6), y = 24 + Math.floor(b / cols) * (bd + 6);
-      pen.flat(x, x + bw, y, y + bd, 'concrete', 0.15); walls(pen, x, x + bw, y, y + bd, 0.4, wall); pen.tube('x', x + 1, x + bw - 1, y + 1.3, 0.35, 0.7, 'pipe'); pen.tube('y', y - 3, y + 1.3, x + bw / 2, 0.35, wall + 0.4, 'pipe');
-      for (let i = 0; i < per && b * per + i < n; i++) { const cx = x + 2 + cc * (i + 0.5), cy = y + bd / 2; pen.cyl(cx, cy, d, 0.2, th, 'fuelTank'); pen.cyl(cx, cy, d + 0.3, th - 1.2, th - 0.95, 'steel'); pen.cyl(cx, cy, d * 0.86, th, th + 0.3, 'fuelTank'); pen.cyl(cx, cy, d * 0.4, th + 0.3, th + 0.6, 'silencer'); pen.box(cx - 0.5, cx + 0.5, cy - d / 2 - 0.9, cy - d / 2, 0.2, th + 0.6, 'steel'); }
+      pen.flat(x, x + bw, y, y + bd, 'concrete', 0.15); walls(pen, x, x + bw, y, y + bd, 0.4, wall);
+      // In the bund: the fill and draw-off pipes along the front, a low wall between the tanks, a sump; outside it, the pump skid.
+      const here = Math.min(per, n - b * per); for (const [e, z] of [[1.2, 0.6], [1.8, 0.6], [2.4, 0.9]]) pen.tube('x', x + 1, x + bw - 1, y + e, 0.3, z, e > 2 ? 'steel' : 'pipe'); pen.box(x + bw - 2.4, x + bw - 0.9, y + bd - 2.4, y + bd - 0.9, 0.1, 0.3, 'tank');
+      for (let i = 1; i < here; i++) pen.box(x + 2 + cc * i - 0.15, x + 2 + cc * i + 0.15, y + 3, y + bd - 0.4, 0, Math.min(0.5, wall), 'bund');
+      pen.flat(x + bw / 2 - 5, x + bw / 2 + 5, y - 2.8, y - 0.3, 'kerb', 0.2); for (const e of [-3, 0, 3]) { pen.box(x + bw / 2 + e - 0.9, x + bw / 2 + e + 0.3, y - 2, y - 1.2, 0.2, 1.1, 'gate'); pen.tube('y', y - 1.6, y + 1.5, x + bw / 2 + e + 0.7, 0.25, wall + 0.25, 'pipe'); }
+      for (const e of [1.5, bw - 1.5]) { pen.cyl(x + e, y - 1.6, 0.3, 0, 1.1, 'flag'); pen.cyl(x + e + 1, y - 2.4, 0.18, 0, 8, 'steel'); } // hydrants and lights
+      if (here > 1) pen.box(x + 2 + cc * 0.5, x + 2 + cc * (here - 0.5), y + bd / 2 - 0.5, y + bd / 2 + 0.5, th + 0.62, th + 0.75, 'walk'); // the walkway from roof to roof
+      for (let i = 0; i < per && b * per + i < n; i++) { const cx = x + 2 + cc * (i + 0.5), cy = y + bd / 2; pen.cyl(cx, cy, d, 0.2, th, 'fuelTank'); pen.cyl(cx, cy, d + 0.3, th - 1.2, th - 0.95, 'steel'); pen.cyl(cx, cy, d * 0.86, th, th + 0.3, 'fuelTank'); pen.cyl(cx, cy, d * 0.4, th + 0.3, th + 0.6, 'silencer'); pen.cyl(cx, cy, d + 0.12, 0.2, 0.9, 'steel'); pen.cyl(cx, cy, d - 0.3, th + 0.3, th + 1.3, 'mesh');
+        const sn = Math.round(th * 1.3); for (let k = 0; k < sn; k++) { const g = -2.4 + (k * 2.6) / (sn - 1), px = cx + (d / 2 + 0.45) * Math.cos(g), py = cy + (d / 2 + 0.45) * Math.sin(g); pen.box(px - 0.5, px + 0.5, py - 0.5, py + 0.5, 0.2 + ((k + 0.6) * th) / sn, 0.4 + ((k + 0.6) * th) / sn, 'steel'); } // the stair round the shell
+        pen.cyl(cx + d * 0.25, cy + d * 0.2, 0.5, th + 0.3, th + 1.5, 'pipe'); } // the vent
     }
     kiosk(pen, w - 14, w - 3.3, 3, 13.7, 4.5, 'clad2', 1);
     if (w > 45) { pen.box(7, 20, 3, 18, 5.2, 5.7, 'clad'); for (const a of [8, 19]) for (const c of [3.6, 11, 17.4]) pen.cyl(a, c, 0.35, 0, 5.2, 'steel'); for (const c of [10.4, 18.4]) pen.box(12, 15, c, c + 0.8, 0.1, 2, 'screen'); } // a canopy over the stands, and the filling points
-    for (let i = 0; i < 2; i++) { pen.flat(4, 23, 4 + i * 8, 9.6 + i * 8, 'paving', 0.17); if (w > 45) tanker(pen, 5, 5.3 + i * 8); }
+    for (let i = 0; i < 2; i++) { pen.flat(4, 23, 4 + i * 8, 9.6 + i * 8, 'concrete', 0.17); for (const e of [4, 9.4]) pen.flat(4, 23, e + i * 8, e + 0.2 + i * 8, 'bollard', 0.19); for (const a of [3.4, 23.6]) pen.cyl(a, 9.8 + i * 8, 0.25, 0, 1.1, 'bollard'); if (w > 45) tanker(pen, 5, 5.3 + i * 8); }
   };
   return { w, h, draw, topM: th, arr: 'tankFarm', tanks: n, tankM3: vol, bunds, wallM: wall };
 }
@@ -688,6 +697,20 @@ export function gasCompound() {
   return { w, h, draw, topM: 3.2, arr: 'gasCompound' };
 }
 
+// The front of a campus substation: the trench for the medium-voltage cables to the halls, with its draw pits, and the ground kept clear for one more
+// transformer bay, fenced and marked out but empty, so it is never taken for plant the option has.
+function later(pen, x0, x1, y0, y1, hb, my) {
+  const cx = x1 - 3.5; pen.box(cx - 0.9, cx + 0.9, y0 - 8.4, my - 0.2, 0, 0.18, 'kerb'); for (let y = y0 + 2; y < my - 3; y += 18) pen.box(cx - 1.5, cx + 1.5, y, y + 3, 0, 0.4, 'bund');
+  const a = x0 + 2, c = cx - 4, b = Math.max(y0 + 2, y1 - 26), d = y1 - 2; if (c - a < 12 || d - b < 14) return;
+  const item = pen.thing({ name: 'Ground kept for a later transformer bay', kind: 'grid', lines: ['Empty: not part of the option or the building design', 'Judgement'] });
+  pen.with({ item }, () => {
+  for (let x = a, n = Math.ceil((c - a) / 4), i = 0; i <= n; i++, x = a + ((c - a) * i) / n) for (const y of [b, d]) pen.box(x - 0.06, x + 0.06, y - 0.06, y + 0.06, 0, 1.2, 'steel');
+  for (const [p, q, e, f] of [[a, c, b - 0.03, b + 0.03], [a, c, d - 0.03, d + 0.03], [a - 0.03, a + 0.03, b, d], [c - 0.03, c + 0.03, b, d]]) for (const z of [0.55, 1.1]) pen.box(p, q, e, f, z, z + 0.08, 'bollard');
+  const n = c - a >= 2 * (2 * hb + 5) ? 2 : 1, ym = (b + d) / 2;
+  for (let i = 0; i < n; i++) { const x = a + ((c - a) * (i + 0.5)) / n; for (const [p, q, e, f] of [[-hb, hb, -6, -5.8], [-hb, hb, 5.8, 6], [-hb, -hb + 0.2, -6, 6], [hb - 0.2, hb, -6, 6]]) pen.flat(x + p, x + q, ym + e, ym + f, 'line', 0.16); }
+  });
+}
+
 // A substation compound of w × h metres: open-air (AIS) or indoor switchgear (GIS).
 // Transformers stand with open gaps between them, not fire walls (the owner, 2026-12-19, OPEN-QUESTIONS 322 (c)): IEC
 // 61936-1 asks for 10 m between oil transformers of 20,000 to 45,000 L and 15 m above; the oil volume is a judgement
@@ -700,20 +723,22 @@ export function substation(w, h, { gis = false, transformers = 3, ehv = false } 
     for (let y = 20; y < h - 12; y += 28) for (const x of [1.4, w - 1.4]) { pen.cyl(x, y, 0.2, 0, 8, 'steel'); pen.box(x - 0.5, x + 0.5, y - 0.2, y + 0.2, 8, 8.2, 'steel'); } // lighting
     pen.ring({ x0: 2, x1: w - 2, y0: 2, y1: h - 2 }, { x0: 6.5, x1: w - 6.5, y0: 6.5, y1: h - 6.5 }, 'asphalt', 0.14);
     if (gis) {
-      const bl = Math.min(ehv ? 113 : 55, w - 18), bd = ehv ? 28 : 19, bh = ehv ? 14.5 : 12, cx = w / 2, step = Math.min(5.2 + TRAFO_GAP_M(ehv), (w - 18) / transformers), x0 = cx - (transformers * step) / 2;
+      const bl = Math.min(ehv ? 113 : 55, w - 18), bd = ehv ? 28 : 19, bh = ehv ? 14.5 : 12, cx = w / 2, gap = TRAFO_GAP_M(ehv), unit = 9.2, rowP = Math.max(17, 6.6 + gap), gyB = h - 8 - bd - 23.5;
+      // Transformers (9.2 m wide with their radiators) in as many rows as keep the gap; where the compound is too shallow, one row, closer.
+      const fit = Math.max(1, Math.floor((w - 16 + gap) / (unit + gap))), deep = Math.ceil(transformers / fit), rows = gyB - (deep - 1) * rowP >= 34.5 ? deep : 1, per = Math.ceil(transformers / rows), step = Math.min(unit + gap, (w - 18) / per), x0 = cx - (per * step) / 2;
       // The switchgear hall: base, pale walls with dark joints, high louvres, a goods door, vents on the roof.
       const gx0 = cx - bl / 2, gy0 = h - 8 - bd; pen.box(gx0, gx0 + bl, gy0, h - 8, 0, bh, 'gis'); pen.box(gx0 - 0.1, gx0 + bl + 0.1, gy0 - 0.1, h - 7.9, 0, 1.2, 'plinth'); pen.box(gx0 - 0.15, gx0 + bl + 0.15, gy0 - 0.15, h - 7.85, bh - 0.6, bh + 0.5, 'cladAnth'); pen.box(gx0 + 0.4, gx0 + bl - 0.4, gy0 + 0.4, h - 8.4, bh + 0.5, bh + 0.55, 'roofing');
       const nb = Math.max(3, Math.round(bl / 6)); for (let i = 0; i < nb; i++) { const x = gx0 + ((i + 0.5) * bl) / nb; pen.box(x - 1.6, x + 1.6, gy0 - 0.12, h - 7.88, bh - 3.6, bh - 1.6, 'louvre'); if (i) pen.box(gx0 + (i * bl) / nb - 0.15, gx0 + (i * bl) / nb + 0.15, gy0 - 0.12, h - 7.88, 1.2, bh - 0.6, 'cladMid'); if (i % 2) pen.cyl(x, h - 8 - bd / 2, 1.4, bh + 0.55, bh + 1.5, 'screen'); }
       pen.box(gx0 + bl - 0.1, gx0 + bl + 0.15, gy0 + 3, gy0 + 8, 0.1, 5.5, 'door');
       // The transformers stand 12 m from the switchgear hall and the medium-voltage building 8 m from them; what the compound
-      // has beyond that is grass, held for later (judgement: the drawings give the buildings, not the space between).
-      const ty = Math.max(24 + 2, gy0 - 12 - 11.5), my = Math.max(8, ty - 0.5 - 8 - 16), ml = Math.min(54, w - 18); if (my > 26) { pen.flat(6.5, w - 6.5, my - 9, my - 4, 'asphalt', 0.15); pen.flat(8.5, w - 8.5, 8.5, my - 11, 'campus', 0.16); }
+      // has beyond that takes the cables out and is marked out for a later transformer bay (judgement: the drawings give the
+      // buildings, not the space between).
+      const hb = Math.min(5.6, step / 2 - 0.6), ty = Math.max(24 + 2, gy0 - 12 - 11.5), my = Math.max(8, ty - (rows - 1) * rowP - 0.5 - 8 - 16), ml = Math.min(54, w - 18); if (my > 26) { pen.flat(6.5, w - 6.5, my - 9, my - 4, 'asphalt', 0.15); later(pen, 9, w - 9, 9, my - 11.5, hb, my); }
       kiosk(pen, cx - ml / 2, cx + ml / 2, my, my + 16, 6, 'clad2', 1); pen.box(cx - ml / 2 - 0.05, cx + ml / 2 + 0.05, my - 0.05, my + 16.05, 0, 0.7, 'plinth');
-      const hb = Math.min(5.6, step / 2 - 0.6);
       for (let t = 0; t < transformers; t++) {
-        const x = x0 + t * step + step / 2; pen.flat(x - hb, x + hb, ty - 0.5, ty + 11.5, 'concrete', 0.16); walls(pen, x - hb, x + hb, ty - 0.5, ty + 11.5, 0.3, 0.8); gridTrafo(pen, x, ty + 5.5, 5.2, 6.6, 4.6);
-        for (const [a, c] of [[my + 16.2, ty - 0.5], [ty + 11.5, gy0 - 0.2]]) if (c - a > 1) pen.box(x - 0.6, x + 0.6, a, c, 0, 0.18, 'kerb'); // cable trenches
-        for (let k = -1; k <= 1; k++) pen.cyl(x + k * 1.5, gy0 - 1.6, 0.35, 0, 3.6, 'insulator'); // cable ends
+        const q = Math.floor(t / per), x = x0 + (t % per) * step + step / 2, y = ty - q * rowP, last = q === rows - 1; pen.flat(x - hb, x + hb, y - 0.5, y + 11.5, 'concrete', 0.16); walls(pen, x - hb, x + hb, y - 0.5, y + 11.5, 0.3, 0.8); gridTrafo(pen, x, y + 5.5, 5.2, 6.6, 4.6);
+        for (const [a, c, e] of [[my + 16.2, y - 0.5, last ? 0 : -hb - 0.9], [y + 11.5, gy0 - 0.2, q ? hb + 0.9 : 0]]) if (c - a > 1) pen.box(x + e - 0.6, x + e + 0.6, a, c, 0, 0.18, 'kerb'); // cable trenches, past the other row
+        for (let k = -1; k <= 1; k++) pen.cyl(x + (q ? hb + 0.9 : 0) + k * 1.5, gy0 - 1.6, 0.35, 0, 3.6, 'insulator'); // cable ends
       }
       if (gy0 - ty > 20) pen.flat(6.5, w - 6.5, ty + 13, ty + 17, 'asphalt', 0.15); for (const [a, c] of [[7.5, 7.5], [w - 7.5, 7.5], [7.5, h - 7.5], [w - 7.5, h - 7.5]]) { pen.cyl(a, c, 0.3, 0, bh + 6, 'steel'); }
       pen.cyl(w - 9.5, ty + 5, 4, 0, 0.9, 'bund'); // oil separator
@@ -723,7 +748,7 @@ export function substation(w, h, { gis = false, transformers = 3, ehv = false } 
     const y1 = yT + (ehv ? 30 : 22), dep = h - 10 - y1, at = (f) => y1 + dep * f, yA = at(0.36), yB = at(0.52), phase = [-1, 0, 1].map((p) => p * ph * 0.85), busY = (y, p) => y + phase[p] * 0.8;
     const step = Math.min(Math.max(29, 9 + TRAFO_GAP_M(ehv)), (w - cb[0] - 26) / transformers);
     for (let t = 0; t < transformers; t++) {
-      const x = cb[0] + 18 + t * step; pen.flat(x, x + 18.5, yT, yT + 14.4, 'concrete', 0.16); walls(pen, x, x + 18.5, yT, yT + 14.4, 0.3, 0.8); gridTrafo(pen, x + 9.25, yT + 7.2, ehv ? 9 : 7, 6, ehv ? 6 : 5);
+      const x = cb[0] + 18 + t * step; pen.flat(x, x + 18.5, yT, yT + 14.4, 'concrete', 0.16); walls(pen, x, x + 18.5, yT, yT + 14.4, 0.3, 0.8); gridTrafo(pen, x + 9.25, yT + 7.2, ehv ? 9 : 7, 6, ehv ? 6 : 5, true);
       for (let k = -1; k <= 1; k++) pen.tube('y', yT + 9.2, at(0.05), x + 9.25 + k * (ehv ? 2.7 : 2.1), 0.2, ehv ? 8.5 : 7.5, 'steel');
     }
     // Two sets of busbars the length of the yard; in each bay the isolators, breakers and instrument transformers in
@@ -1190,7 +1215,8 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   rows.push({ what: 'Drainage ponds', drawn: `${f1(pondM2 / 1e4)} ha`, option: `${f1(pondWant / 1e4)} ha held by the building design`, basis: `${f1(P.suds)} % of the site needed`, ok: each ? pondsDone : pondM2 >= pondWant * 0.9 });
 
   if (each) {
-    notes.push({ level: 'note', text: `Each building is placed on its own inside the site's buildable area, its plot (the building, the road round it, its yards and its parking end${plan ? ', and the strips of engines beside it' : ''}) at least ${f0(pl.gapM)} m from the next (the building design's gap between blocks, a judgement). The campus substation goes first, nearest the grid connection, and the buildings take the free places nearest it. Each plot is along or across the site's long side. A main loop road from the entrance and link roads off it join every building and compound; the fence runs along the site boundary.` });
+    if (tidy) notes.push({ level: 'note', text: `The campus is laid out as a plan: each building is placed on its own plot, in parallel rows on both sides of an avenue, with its offices and parking facing it${plan ? ' and the strips of engines beside it' : ''}, at least ${f0(pl.gapM)} m from the next (the building design's gap between blocks, a judgement). The campus substation stands as near the grid connection as the rows allow. Service streets run between the yards, and a perimeter road and a fence follow the site boundary. The spacing of the avenue, the streets and the entrance is a judgement.${tidy.moved > 5 ? ` No entrance has been placed, so it is drawn at the end of the avenue, ${f0(tidy.moved)} m along the side from its default place.` : ''}` });
+    else notes.push({ level: 'note', text: `Each building is placed on its own inside the site's buildable area, its plot (the building, the road round it, its yards and its parking end${plan ? ', and the strips of engines beside it' : ''}) at least ${f0(pl.gapM)} m from the next (the building design's gap between blocks, a judgement). The campus substation goes first, nearest the grid connection, and the buildings take the free places nearest it. Each plot is along or across the site's long side. A main loop road from the entrance and link roads off it join every building and compound; the fence runs along the site boundary.` });
     if (pl.unplaced) notes.push({ level: 'flag', text: `${pl.unplaced === n ? 'No building finds room' : `${f0(pl.unplaced)} of the ${n} buildings ${pl.unplaced === 1 ? 'finds' : 'find'} no room`} on the site with ${f0(pl.gapM)} m between the plots: drawn beside it, on red ground.` });
     if (!pl.substationPlaced) notes.push({ level: 'flag', text: 'The campus substation finds no room on the site: drawn beside it.' });
     if (pl.soft.length) notes.push({ level: 'flag', text: `${pl.soft.length === 1 ? `Building ${pl.soft[0]} stands` : `Buildings ${pl.soft.join(', ')} stand`} partly on a soft exclusion.` });
