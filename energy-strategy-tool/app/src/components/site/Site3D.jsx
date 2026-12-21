@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { MAT, CAR_MAT, LAYERS_3D, ARRANGEMENTS } from './siteScene.js';
+import { LAND_MAT, BLOBS } from './siteLandscape.js';
 
 // The whole site in 3D (owner, 2026-12-15). siteScene.js works out every part; this file only draws them, with the
 // three.js already bundled for the building view (0.128.0, MIT), so nothing is loaded from the internet. Parts of one
 // shape, material, layer and period are drawn together (instancing), which keeps tens of thousands of parts light.
 
-const COLOURS = { ...MAT, ...CAR_MAT, mesh: 0x3b444a };
+const COLOURS = { ...MAT, ...CAR_MAT, ...LAND_MAT, mesh: 0x3b444a };
+// The scene's own layers, and the land outside the red line (for show only).
+const LAYERS = [...LAYERS_3D, ['around', 'Surroundings (for show)']];
+const HAZE = 0xd3dee4;
 const pad2 = (n) => String(n).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -17,7 +21,35 @@ export function monthDate(m, first) {
   const t = y * 12 + (mo - 1) + (m - first.month); return `${MONTHS[((t % 12) + 12) % 12]} ${Math.floor(t / 12)}`;
 }
 
+// Joins triangle lists into one shape; each piece gives its shade (0 dark to 1 light) from the height of a corner.
+function joined(pieces) {
+  const pos = [], nor = [], col = [];
+  for (const [g0, shade] of pieces) {
+    const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(...shade(p.getY(i))); }
+    if (g !== g0) g.dispose(); g0.dispose();
+  }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out;
+}
+// A lumpy crown: a ball with its corners pushed in and out, w wide and from y0 to y1 of the tree's height.
+function crown(w, y0, y1, dx = 0, dz = 0, lump = 0.22, seed = 1) {
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 - lump * (0.5 + 0.5 * Math.sin(x * 5.1 + seed) * Math.cos(z * 4.3 - seed) + 0.3 * Math.sin(y * 6 + seed * 2)); p.setXYZ(i, dx + (x * k * w) / 2, (y0 + y1) / 2 + (y * k * (y1 - y0)) / 2, dz + (z * k * w) / 2); }
+  return g;
+}
+const leafy = (y) => { const v = 0.5 + 0.62 * Math.max(0, Math.min(1, y + 0.5)); return [v, v, v]; }, bark = () => [0.32, 0.27, 0.24];
+const trunk = (d, h) => { const g = new THREE.CylinderGeometry(d / 2, d / 2, h, 5, 1, true); g.translate(0, h / 2 - 0.5, 0); return g; };
+const upright = (shape) => { const g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.5, 0); return g; };
+
 function geometryOf(shape) {
+  if (shape === 'oak') return joined([[crown(0.92, -0.28, 0.5, 0, 0, 0.24, 1), leafy], [crown(0.6, -0.24, 0.26, 0.22, 0.12, 0.2, 4), leafy], [trunk(0.07, 0.4), bark]]);
+  if (shape === 'ash') return joined([[crown(1, -0.26, 0.5, 0, 0, 0.26, 2.4), leafy], [trunk(0.06, 0.4), bark]]);
+  if (shape === 'fir') { const cone = (d, y0, y1) => { const g = new THREE.CylinderGeometry(0.02, d / 2, y1 - y0, 7, 1, true); g.translate(0, (y0 + y1) / 2, 0); return g; }; return joined([[cone(1, -0.4, 0.1), leafy], [cone(0.72, -0.12, 0.34), leafy], [cone(0.44, 0.14, 0.5), leafy], [trunk(0.09, 0.15), bark]]); }
+  if (shape === 'shrub') return joined([[crown(1, -0.7, 0.5, 0, 0, 0.25, 3), leafy]]);
+  if (shape === 'reed') return new THREE.CylinderGeometry(0.5, 0.22, 1, 5, 1, true);
+  if (shape.startsWith('blob')) return upright(new THREE.Shape(BLOBS[Number(shape[4])].map(([x, y]) => new THREE.Vector2(x, y))));
+  if (shape === 'fillet') { const s = new THREE.Shape(); s.moveTo(-0.5, -0.5); s.lineTo(0.5, -0.5); s.absarc(0.5, 0.5, 1, -Math.PI / 2, -Math.PI, true); s.lineTo(-0.5, -0.5); return upright(s); }
+  if (shape === 'gable') { const s = new THREE.Shape([[-0.5, -0.5], [0.5, -0.5], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y))), g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); g.rotateY(Math.PI / 2); return g; }
   if (shape === 'box') return new THREE.BoxGeometry(1, 1, 1);
   if (shape === 'cyl') return new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
   if (shape === 'post') return new THREE.CylinderGeometry(0.5, 0.5, 1, 8); // flues, fans, insulators: plain enough at their size
@@ -27,12 +59,51 @@ function geometryOf(shape) {
   return g;
 }
 
+// Large surfaces get a fine grain worked out from the place on the ground, so they are not one flat colour. The grain
+// fades where it would be smaller than a dot on the screen. Nothing is loaded: it is all sums in the drawing program.
+const GRAIN = `
+varying vec3 vPlace;
+float h21(vec2 p) { p = fract(p * vec2(0.1234, 0.3417)); p += dot(p, p + 23.45); return fract(p.x * p.y * 91.7); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+`;
+const SURFACE = {
+  grass: 'float a = vn(q / 46.0), b = vn(q / 9.0 + 7.0), c = vn(q / 1.3); k *= mix(vec3(0.86, 0.93, 0.84), vec3(1.16, 1.06, 0.98), a * 0.65 + b * 0.35); k *= 1.0 + (c - 0.5) * 0.3 * near(1.3);',
+  campus: 'float a = vn(q / 30.0), c = vn(q / 0.9); k *= 0.95 + 0.1 * a + (c - 0.5) * 0.16 * near(0.9); k *= 1.0 + 0.05 * (step(0.5, fract((q.x + q.y * 0.0) / 6.0)) - 0.5) * near(3.0);',
+  field: 'float a = vn(q / 120.0), b = vn(q / 17.0); k *= 0.88 + 0.16 * a + 0.1 * b; float r = fract(vRow.x / 24.0); k *= 1.0 - vRow.y * 0.16 * (smoothstep(0.0, 0.035, r) - smoothstep(0.045, 0.08, r)) * near(1.5); k *= 1.0 - vRow.y * 0.07 * step(0.5, fract(vRow.x / 6.0)) * near(3.0);',
+  asphalt: 'float a = vn(q / 14.0), c = vn(q / 0.35); k *= 0.92 + 0.14 * a + (c - 0.5) * 0.22 * near(0.35);',
+  gravel: 'float a = vn(q / 11.0), c = vn(q / 0.6); k *= 0.92 + 0.13 * a + (c - 0.5) * 0.3 * near(0.6);',
+  concrete: 'float a = vn(q / 8.0); vec2 j = abs(fract(q / 6.0) - 0.5); k *= 0.95 + 0.09 * a; k *= 1.0 - 0.14 * step(0.49, max(j.x, j.y)) * near(0.3);',
+  roofing: 'float a = vn(q / 21.0), b = vn(q / 4.0); k *= 0.95 + 0.07 * a + 0.03 * b;',
+  hedge: 'float a = vn(q / 5.0), b = vn(q / 1.6); k *= 0.72 + 0.35 * a + 0.25 * b * near(1.6);',
+  leaf: 'float a = vn(q * 0.9 + vPlace.y); k *= 1.0 + (a - 0.5) * 0.45 * near(1.0);',
+  dash: 'if (fract((q.x + q.y) / 9.0) > 0.45) discard;',
+  dashS: 'if (fract((q.x + q.y) / 1.5) > 0.6) discard;',
+  fence: 'float p = abs(fract((q.x + q.y) / 3.0) - 0.5); alpha = mix(0.3, 0.95, step(0.475, p) * near(0.2)); alpha = max(alpha, 0.9 * step(2.68, vPlace.y));',
+};
+const SURFACE_OF = { grass: 'grass', meadow: 'grass', verge: 'grass', bank: 'grass', campus: 'campus', asphalt: 'asphalt', road: 'asphalt', paving: 'asphalt', gravel: 'gravel', pad: 'gravel', path: 'gravel', concrete: 'concrete', roofing: 'roofing', hedge: 'hedge', leaf: 'leaf', dash: 'dash', dashS: 'dashS', securityFence: 'fence' };
+function grain(m, kind) {
+  m.extensions = { derivatives: true };
+  m.onBeforeCompile = (sh) => {
+    const row = kind === 'field';
+    sh.vertexShader = `varying vec3 vPlace;\n${row ? 'attribute vec2 row; varying vec2 vRow;\n' : ''}${sh.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 place = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        place = instanceMatrix * place;
+      #endif
+      vPlace = (modelMatrix * place).xyz;${row ? ' vRow = row;' : ''}`);
+    sh.fragmentShader = `${GRAIN}${row ? 'varying vec2 vRow;\n' : ''}float dotM;\nfloat near(float s) { return 1.0 - smoothstep(0.35, 1.1, dotM / s); }\n${sh.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 q = vPlace.xz; dotM = length(fwidth(q)) * 0.75; vec3 k = vec3(1.0); float alpha = diffuseColor.a; ${SURFACE[kind]} diffuseColor.rgb *= k; diffuseColor.a = alpha; }`);
+  };
+  m.customProgramCacheKey = () => `grain-${kind}`;
+  return m;
+}
+
 const shownAt = (o, month) => (o.from == null || month >= o.from) && (o.to == null || month < o.to);
 
 export default function Site3D({ scene, first = null, height = 560, idPrefix = 'site3d' }) {
   const last = scene.months.length ? scene.months[scene.months.length - 1] : 0;
   const [month, setMonth] = useState(last);
-  const [layers, setLayers] = useState(() => Object.fromEntries(LAYERS_3D.map(([k]) => [k, true])));
+  const [layers, setLayers] = useState(() => Object.fromEntries(LAYERS.map(([k]) => [k, true])));
   const [tip, setTip] = useState(null);
   const [noWebGL, setNoWebGL] = useState(false);
   const [viewKey, setViewKey] = useState('all');
@@ -51,43 +122,71 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
     host.insertBefore(renderer.domElement, host.firstChild);
     const world = new THREE.Scene();
-    world.fog = new THREE.Fog(0xdfe8ee, 3200, 9000);
-    world.add(new THREE.HemisphereLight(0xeaf2ff, 0x9a9a86, 0.56));
-    const sun = new THREE.DirectionalLight(0xfff1d8, 0.58); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.35; world.add(sun); world.add(sun.target);
+    // Colours are worked with as light and shown through a film-like curve, so sunlit roofs and shaded walls both read.
+    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.8;
+    const paint = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+    world.fog = new THREE.Fog(HAZE, 3200, 9000);
+    world.add(new THREE.HemisphereLight(paint(0xdbe9f7), paint(0x8d8a6c), 0.62));
+    const small = Math.min(window.screen ? window.screen.width : 1000, window.screen ? window.screen.height : 1000) < 700; // a phone: a smaller shadow picture
+    const sun = new THREE.DirectionalLight(paint(0xfff0d9), 1.02); sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.35; world.add(sun); world.add(sun.target);
     const camera = new THREE.PerspectiveCamera(32, 1, 10, 12000);
     const geos = {}, mats = {}, extra = [], meshes = [];
     const geo = (s) => { if (!geos[s]) geos[s] = geometryOf(s); return geos[s]; };
     const mat = (m) => {
       if (!mats[m]) {
-        const color = COLOURS[m] ?? 0xcccccc;
+        const color = paint(COLOURS[m] ?? 0xcccccc), kind = SURFACE_OF[m];
         mats[m] = m === 'mesh' ? new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.17, depthWrite: false })
+          : m === 'securityFence' ? grain(new THREE.MeshLambertMaterial({ color, transparent: true, depthWrite: false }), 'fence')
+          : m === 'leaf' ? grain(new THREE.MeshLambertMaterial({ color, vertexColors: true }), 'leaf')
+          : m === 'reed' ? new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })
           : m === 'water' || m === 'glass' ? new THREE.MeshPhongMaterial({ color, shininess: 70, specular: 0x55606a }) : new THREE.MeshLambertMaterial({ color });
+        if (kind && !['leaf', 'securityFence'].includes(m)) grain(mats[m], kind);
       }
       return mats[m];
     };
-    const FLAT = new Set(['grass', 'campus', 'concrete', 'gravel', 'asphalt', 'paving', 'line', 'pad', 'water', 'bank']);
+    const FLAT = new Set(['grass', 'campus', 'concrete', 'gravel', 'asphalt', 'paving', 'line', 'pad', 'water', 'bank', 'mark', 'dash', 'dashS', 'kerb', 'path', 'verge', 'road', 'securityFence', 'meadow']);
+    const parts = [...scene.parts, ...(scene.land || []), ...(scene.around ? scene.around.parts : [])];
     const groups = new Map();
-    const shapeOf = (p) => (p.s === 'cyl' && Math.max(p.dx, p.dy) < 2.8 ? 'post' : p.s);
-    scene.parts.forEach((p) => { const k = `${shapeOf(p)}|${p.m}|${p.l}|${p.from}|${p.to}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
+    const shapeOf = (p) => (p.s === 'cyl' && Math.max(p.dx, p.dy) < 2.8 ? 'post' : p.s), tint = new THREE.Color();
+    parts.forEach((p) => { const k = `${shapeOf(p)}|${p.m}|${p.l}|${p.from}|${p.to}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     groups.forEach((ps) => {
       const p0 = ps[0], mesh = new THREE.InstancedMesh(geo(shapeOf(p0)), mat(p0.m), ps.length);
-      ps.forEach((p, i) => { pos.set(p.x, p.z + p.dz / 2, -p.y); Q.setFromAxisAngle(up, p.a || 0); scl.set(Math.max(p.dx, 0.01), Math.max(p.dz, 0.01), Math.max(p.dy, 0.01)); M.compose(pos, Q, scl); mesh.setMatrixAt(i, M); });
+      ps.forEach((p, i) => { pos.set(p.x, p.z + p.dz / 2, -p.y); Q.setFromAxisAngle(up, p.a || 0); scl.set(Math.max(p.dx, 0.01), Math.max(p.dz, 0.01), Math.max(p.dy, 0.01)); M.compose(pos, Q, scl); mesh.setMatrixAt(i, M); if (p.c != null) mesh.setColorAt(i, tint.setHex(p.c).convertSRGBToLinear()); });
       mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false;
       mesh.castShadow = !FLAT.has(p0.m) && p0.m !== 'mesh'; mesh.receiveShadow = p0.m !== 'mesh';
-      mesh.userData = { layer: p0.l, from: p0.from, to: p0.to, items: ps.map((p) => p.i) };
+      mesh.userData = { layer: p0.l, from: p0.from, to: p0.to, items: ps.map((p) => p.i), named: ps.some((p) => p.i >= 0) };
       world.add(mesh); meshes.push(mesh);
     });
     // The ground, the site and its red line.
     const E = scene.extent, span = Math.max(E.x1 - E.x0, E.y1 - E.y0), cx = (E.x0 + E.x1) / 2, cy = (E.y0 + E.y1) / 2;
-    const field = new THREE.PlaneGeometry(span * 12, span * 12); extra.push(field);
-    const fm = new THREE.MeshLambertMaterial({ color: 0xc6cbb4 }); extra.push(fm);
-    const fieldMesh = new THREE.Mesh(field, fm); fieldMesh.rotation.x = -Math.PI / 2; fieldMesh.position.set(cx, -0.6, -cy); fieldMesh.receiveShadow = true; world.add(fieldMesh);
+    const field = new THREE.PlaneGeometry(span * 14, span * 14); extra.push(field);
+    const fm = grain(new THREE.MeshLambertMaterial({ color: paint(0x9dab76) }), 'grass'); extra.push(fm);
+    const fieldMesh = new THREE.Mesh(field, fm); fieldMesh.rotation.x = -Math.PI / 2; fieldMesh.position.set(cx, -1, -cy); fieldMesh.receiveShadow = true; world.add(fieldMesh);
+    // The fields round the site, as one shape: two triangles each, with their colour and the way their rows run.
+    if (scene.around && scene.around.fields.length) {
+      const P = [], N = [], C = [], W = [], fc = new THREE.Color();
+      for (const f of scene.around.fields) { fc.setHex(f.c).convertSRGBToLinear(); for (const i of [0, 1, 2, 0, 2, 3]) { const [x, y] = f.q[i]; P.push(x, -0.6, -y); N.push(0, 1, 0); C.push(fc.r, fc.g, fc.b); W.push(-(x - cx) * Math.sin(f.dir) + (y - cy) * Math.cos(f.dir), f.rows); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('row', new THREE.Float32BufferAttribute(W, 2)); extra.push(g);
+      const m = grain(new THREE.MeshLambertMaterial({ vertexColors: true }), 'field'); extra.push(m);
+      const patch = new THREE.Mesh(g, m); patch.receiveShadow = true; patch.frustumCulled = false; patch.userData = { layer: 'around', from: null, to: null, items: [], named: false }; world.add(patch); meshes.push(patch);
+    }
+    // The sky: a pale horizon, bluer above, always round the camera.
+    const dome = new THREE.SphereGeometry(1, 24, 12), dm = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { low: { value: new THREE.Color(HAZE) }, high: { value: new THREE.Color(0x7fa6c6) } }, vertexShader: 'varying float vUp; void main() { vUp = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 low, high; varying float vUp; void main() { gl_FragColor = vec4(mix(low, high, pow(clamp(vUp * 1.5, 0.0, 1.0), 0.6)), 1.0); }' }); extra.push(dome, dm);
+    const sky = new THREE.Mesh(dome, dm); sky.renderOrder = -10; sky.frustumCulled = false; world.add(sky);
     const shape = new THREE.Shape(scene.boundary.map(([u, v]) => new THREE.Vector2(u, v))), sg = new THREE.ShapeGeometry(shape); extra.push(sg);
     const siteMesh = new THREE.Mesh(sg, mat('grass')); siteMesh.rotation.x = -Math.PI / 2; siteMesh.receiveShadow = true; world.add(siteMesh);
     const rm = new THREE.MeshBasicMaterial({ color: 0xd0342c }); extra.push(rm);
     const red = [];
     scene.boundary.forEach((a, i) => { const b = scene.boundary[(i + 1) % scene.boundary.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), g = new THREE.BoxGeometry(L + 1, 0.5, 1); extra.push(g); const l = new THREE.Mesh(g, rm); l.position.set((a[0] + b[0]) / 2, 0.25, -(a[1] + b[1]) / 2); l.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(l); red.push(l); });
+
+    // Soft shade on the ground close to buildings and tall plant: their outlines, blurred, on one sheet over the site. It is
+    // drawn again when the month changes what stands there.
+    const tall = scene.parts.filter((p) => p.z < 1.5 && p.z + p.dz > 2.4 && p.dx * p.dy > 9 && !p.a && p.m !== 'mesh'), side = 1024, pad = 30, sheet = document.createElement('canvas'), tiny = document.createElement('canvas'); let shade = null;
+    { const k = side / (span + 2 * pad), w = Math.max(1, Math.round((E.x1 - E.x0 + 2 * pad) * k)), h = Math.max(1, Math.round((E.y1 - E.y0 + 2 * pad) * k)); sheet.width = w; sheet.height = h; tiny.width = Math.ceil(w / 5); tiny.height = Math.ceil(h / 5);
+      const tx = new THREE.CanvasTexture(sheet), g = new THREE.PlaneGeometry(E.x1 - E.x0 + 2 * pad, E.y1 - E.y0 + 2 * pad), m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false, fog: false }); extra.push(tx, g, m);
+      const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, 0.24, -cy); mesh.renderOrder = 1; world.add(mesh);
+      shade = (s) => { const a = tiny.getContext('2d'), b = sheet.getContext('2d'); if (!a || !b) return; a.clearRect(0, 0, tiny.width, tiny.height); a.fillStyle = 'rgba(24,30,34,0.62)'; const q = k / 5; for (const p of tall) if (s.layers[p.l] && shownAt(p, s.month)) a.fillRect((p.x - p.dx / 2 - 2.5 - E.x0 + pad) * q, (E.y1 + pad - p.y - p.dy / 2 - 2.5) * q, (p.dx + 5) * q, (p.dy + 5) * q); b.clearRect(0, 0, w, h); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high'; b.globalAlpha = 0.25; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.drawImage(tiny, i * 2.5, j * 2.5, w, h); tx.needsUpdate = true; }; }
 
     const v = { renderer, world, camera, sun, meshes, span, pending: 0 };
     V.current = v;
@@ -112,15 +211,16 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       const fx = Math.sin(th), fy = Math.cos(th); // the way the camera looks, on the ground (0: north)
       camera.position.set(c.x - fx * c.d * Math.cos(el), c.d * Math.sin(el), -(c.y - fy * c.d * Math.cos(el)));
       camera.up.set(0, 1, 0); if (c.el > 88) camera.up.set(fx, 0, -fy);
-      camera.near = Math.max(1, c.d * 0.04); camera.far = c.d + span * 8; camera.updateProjectionMatrix(); camera.lookAt(c.x, 0, -c.y);
-      world.fog.near = c.d + span * 1.2; world.fog.far = c.d + span * 7;
+      camera.near = Math.max(1, c.d * 0.04); camera.far = c.d + span * 9; camera.updateProjectionMatrix(); camera.lookAt(c.x, 0, -c.y);
+      world.fog.near = c.d + span * 0.35; world.fog.far = c.d + span * 5.5; sky.position.copy(camera.position); sky.scale.setScalar(camera.near * 4);
       red.forEach((l) => { l.scale.z = Math.max(0.5, Math.min(5, c.d * 0.0013)); }); // about the same on the screen near and far
       const s = state.current;
       for (const m of meshes) { const u = m.userData; m.visible = !!s.layers[u.layer] && shownAt(u, s.month); }
       // The sun's shadow follows the part of the site in view, so it stays sharp close up.
       const half = Math.min(span * 0.72, c.d * 0.75), key = `${Math.round(c.x)},${Math.round(c.y)},${Math.round(half)},${s.month},${JSON.stringify(s.layers)}`;
       if (key !== v.shadowKey) {
-        v.shadowKey = key; sun.target.position.set(c.x, 0, -c.y); sun.position.set(c.x + half * 1.1, half * 1.7, -c.y + half * 0.9);
+        const built = `${s.month},${JSON.stringify(s.layers)}`; if (built !== v.shadeKey) { v.shadeKey = built; shade(s); }
+        v.shadowKey = key; sun.target.position.set(c.x, 0, -c.y); sun.position.set(c.x + half * 1.15, half * 1.45, -c.y + half * 0.95);
         const o = sun.shadow.camera; o.left = -half * 1.25; o.right = half * 1.25; o.top = half * 1.25; o.bottom = -half * 1.25; o.near = 1; o.far = half * 5; o.updateProjectionMatrix(); sun.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true;
       }
       renderer.render(world, camera);
@@ -180,7 +280,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
   const pick = (e) => {
     const v = V.current; if (!v) return; const r = hostRef.current.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / r.width) * 2 - 1, 1 - (y / r.height) * 2), v.camera);
-    const hits = ray.intersectObjects(v.meshes.filter((m) => m.visible && m.material !== undefined && !m.material.transparent), false), h = hits.find((q) => q.object.userData.items[q.instanceId] >= 0);
+    const hits = ray.intersectObjects(v.meshes.filter((m) => m.visible && m.userData.named && m.material !== undefined && !m.material.transparent), false), h = hits.find((q) => q.object.userData.items[q.instanceId] >= 0);
     if (!h) { setTip(null); return; }
     const it = scene.items[h.object.userData.items[h.instanceId]]; setTip({ x: Math.min(x, r.width - 250), y, it });
   };
@@ -230,7 +330,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
           <div className="s3-months" role="group" aria-label="Months when something changes">{scene.months.map((m) => <button key={m} type="button" className="chip-btn" aria-pressed={m === month} onClick={() => setMonth(m)}>{m}</button>)}</div>
         </div>
       ) : null}
-      <fieldset className="s3-layers"><legend>Show</legend>{LAYERS_3D.map(([k, l]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>)}</fieldset>
+      <fieldset className="s3-layers"><legend>Show</legend>{LAYERS.map(([k, l]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>)}</fieldset>
       <p className="small">Drag to turn. Shift and drag, or the right button, to move. Click the picture, then use the wheel to zoom. On a touch screen, one finger turns it and two fingers zoom and move it. Point at anything, or tap it, to see what it is.</p>
     </div>
   );

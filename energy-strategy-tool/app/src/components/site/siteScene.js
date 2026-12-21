@@ -15,6 +15,7 @@
 import { TECH, SPATIAL } from '../../engine/defaults.js';
 import { computeCampus } from '../../engine/building.js';
 import { placeCampusOnSite, placeEachOnSite } from './campusOnSite.js';
+import { drawPond } from './siteLandscape.js';
 
 // ---- Where each arrangement comes from ---------------------------------------------------------------------------
 // basis: 'measured' (Claude measured the drawing), 'stated' (the document says it), 'judgement' (no drawing found).
@@ -834,7 +835,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   if (acc) {
     const q = [Math.min(entry.x1 - 20, Math.max(entry.x0 + 20, acc[0])), Math.min(entry.y1 - 8, Math.max(entry.y0 + 8, acc[1]))], dx = q[0] - acc[0], dy = q[1] - acc[1], L = Math.hypot(dx, dy);
     const item = pen.thing({ name: 'Site entrance', kind: 'roads', lines: ['Gatehouse and the road to the campus loop road'] });
-    pen.with({ layer: 'roads', item }, () => { pen.add('box', 'asphalt', (acc[0] + q[0]) / 2, (acc[1] + q[1]) / 2, 0.06, L + 4, 8, 0.1, Math.atan2(dy, dx)); const nx = -dy / (L || 1), ny = dx / (L || 1), gx = acc[0] + (dx / (L || 1)) * 6 + nx * 8, gy = acc[1] + (dy / (L || 1)) * 6 + ny * 8; pen.box(gx - 3, gx + 3, gy - 2, gy + 2, 0, 3.4, 'glass'); pen.box(gx - 3.4, gx + 3.4, gy - 2.4, gy + 2.4, 3.4, 3.8, 'clad'); if (Math.hypot(acc[0] - poc[0], acc[1] - poc[1]) > 60) pen.label('Entrance', acc[0], acc[1], 9, 'point'); });
+    pen.with({ layer: 'roads', item }, () => { pen.add('box', 'asphalt', (acc[0] + q[0]) / 2, (acc[1] + q[1]) / 2, 0.06, L + 4, 8, 0.1, Math.atan2(dy, dx)); if (Math.hypot(acc[0] - poc[0], acc[1] - poc[1]) > 60) pen.label('Entrance', acc[0], acc[1], 9, 'point'); });
   }
 
   // The power plant, on the land the campus leaves.
@@ -901,20 +902,10 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
     const hit = room.find(w, h, (q) => -0.4 * l1(q, ref), { hug: 120 }); if (!hit) break;
     const W = hit.r.x1 - hit.r.x0, H = hit.r.y1 - hit.r.y0, c = centre(hit.r); ponds++; pondM2 += w * h; pondRects.push(hit.r);
     const item = pen.thing({ name: `Drainage pond ${ponds}`, kind: 'land', lines: [`About ${f0(W)} × ${f0(H)} m`] });
-    pen.with({ layer: 'land', item }, () => { // three overlapping basins, so the edge is not a plain oval
-      const lng = W >= H, L2 = lng ? W : H, D2 = lng ? H : W, s = hash(ponds, 5) < 0.5 ? 1 : -1;
-      for (const [a, b, l, d] of [[-0.21, 0.07, 0.56, 0.84], [0.06, -0.06, 0.6, 0.88], [0.27, 0.1, 0.45, 0.72]]) { const x = a * L2, y = s * b * D2, px = lng ? x : y, py = lng ? y : x, lx = lng ? l * L2 : d * D2, ly = lng ? d * D2 : l * L2; pen.cyl(c[0] + px, c[1] + py, lx, 0.02, 0.09, 'bank', ly); pen.cyl(c[0] + px, c[1] + py, lx - 7, 0.09, 0.16, 'water', ly - 7); }
-    });
+    pen.with({ layer: 'land', item }, () => drawPond(pen, hit.r));
   }
 
-  // Trees: a double row inside the boundary and a scatter on land nothing else uses.
-  pen.with({ layer: 'land', item: -1 }, () => {
-    const tree = (u, v, s) => { const h = 6 + 5 * s; pen.cyl(u, v, 0.5, 0, h * 0.35, 'trunk'); pen.cone(u, v, 3.6 + 2.2 * s, h * 0.22, h, s > 0.5 ? 'tree' : 'tree2'); };
-    const m = boundary.length; let area = 0; for (let i = 0; i < m; i++) { const a = boundary[i], b = boundary[(i + 1) % m]; area += a[0] * b[1] - b[0] * a[1]; }
-    const cw = area < 0; const step = Math.max(8, Math.hypot(ext.x1 - ext.x0, ext.y1 - ext.y0) / 220);
-    for (let i = 0; i < m; i++) { const a = boundary[i], b = boundary[(i + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = cw ? ty : -ty, ny = cw ? -tx : tx; for (let d = step / 2, k = 0; d < L; d += step, k++) { const off = 2.4 + 3.2 * (k % 2), u = a[0] + tx * d + nx * off, v = a[1] + ty * d + ny * off; if (acc && Math.hypot(u - acc[0], v - acc[1]) < 18) continue; if (hash(k, i) < 0.93) tree(u, v, hash(k + 7, i)); } }
-    const g = site.grid; let t = 0; for (let j = 1; j < g.ny - 1 && t < 900; j++) for (let i = 1; i < g.nx - 1; i++) { const q = i + j * g.nx; if (room.free[q] && room.free[q - 1] && room.free[q + 1] && room.free[q - g.nx] && room.free[q + g.nx] && hash(i, j) < 0.075) { tree(g.u0 + (i + hash(j, i)) * g.cell, g.v0 + (j + hash(i + 3, j)) * g.cell, hash(i, j + 9)); if (++t >= 900) break; } }
-  });
+  // Trees, reeds, fences, road markings and the gatehouse: siteLandscape.js, after the roads are joined.
   pen.with({ layer: 'grid' }, () => pen.label(`${acc && Math.hypot(acc[0] - poc[0], acc[1] - poc[1]) <= 60 ? 'Entrance and grid connection' : 'Grid connection'}${site.points.poc.isDefault ? ' (default place)' : ''}`, poc[0], poc[1], 16, 'point'));
 
   // ---- What was drawn, against the option, and what to know about it ----
