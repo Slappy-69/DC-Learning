@@ -185,13 +185,13 @@ function crossings(parts, runs, add) {
 // get over: each side moves in by the same distance along its length, up to 11 m. Where a road or a yard is close to the
 // boundary, that side stays on the boundary.
 const BELT_MAX = 11, BELT_MIN = 6;
-function fenceLine(G, ring) {
+function fenceLine(G, ring, door) {
   const m = ring.length; let area = 0; ring.forEach((a, i) => { const b = ring[(i + 1) % m]; area += a[0] * b[1] - b[0] * a[1]; });
   const sides = ring.map((a, i) => {
     const b = ring[(i + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)], n = area > 0 ? [-t[1], t[0]] : [t[1], -t[0]];
-    let room = BELT_MAX, crossed = 0;
-    for (let d = 14; d < L - 14; d += 2) for (let o = 1; o <= BELT_MAX + 2; o += 1) { const u = G.at(a[0] + t[0] * d + n[0] * o, a[1] + t[1] * d + n[1] * o); if (u & (ROAD | HARD | SOLID)) { if (u & ROAD && !(u & SOLID) && o <= 2) crossed++; else room = Math.min(room, o - 2); break; } }
-    return { a, t, n, L, off: room >= BELT_MIN ? room : 0.4, crossed };
+    let room = BELT_MAX; const way = door ? (door[0] - a[0]) * t[0] + (door[1] - a[1]) * t[1] : -99; // the way in may cross
+    for (let d = 14; d < L - 14; d += 2) if (Math.abs(d - way) > 14) for (let o = 1; o <= BELT_MAX + 2; o += 1) { const u = G.at(a[0] + t[0] * d + n[0] * o, a[1] + t[1] * d + n[1] * o); if (u & (ROAD | HARD | SOLID)) { room = Math.min(room, o - 2); break; } }
+    return { a, t, n, L, off: room >= BELT_MIN ? room : 0.4 };
   });
   const pts = sides.map((s, i) => { const p = sides[(i + m - 1) % m], det = p.t[0] * s.t[1] - p.t[1] * s.t[0], P = [p.a[0] + p.n[0] * p.off, p.a[1] + p.n[1] * p.off], S = [s.a[0] + s.n[0] * s.off, s.a[1] + s.n[1] * s.off]; if (Math.abs(det) < 0.15) return S; const k = ((S[0] - P[0]) * s.t[1] - (S[1] - P[1]) * s.t[0]) / det; return [P[0] + p.t[0] * k, P[1] + p.t[1] * k]; });
   return { pts, sides };
@@ -218,7 +218,11 @@ function drawEntrance(G, add0, e, W) {
   const h = W / 2, LOCK = 20; // m: the lock holds a 16.5 m articulated lorry
   const gate = (d) => { for (const s of [1, -1]) add('box', 'gateM', d, s * (h + 0.3), 0, 0.35, 0.35, 3); add('box', 'gateM', d, h * 0.5, 0.25, 0.12, h, 2.4); add('box', 'gateM', d, -h * 0.5 - h * 0.92, 0.25, 0.12, h, 2.4); };
   const boom = (d, s) => { add('box', 'gateM', d, s * (h + 0.5), 0, 0.4, 0.4, 1.1); add('box', 'boom', d, s * h * 0.52, 1, 0.12, h * 0.96, 0.12); };
-  gate(e.f + 0.2); const long = G.free(...at(e.f + LOCK / 2, 0), e.t, LOCK / 2 + 1, h - 1, OUT | HARD | SOLID);
+  gate(e.f + 0.2);
+  // Where a road runs close inside the boundary, the check point stands beyond it: the first 22 m with no side road.
+  const f0 = e.f; for (let d = f0; d < f0 + 46; d += 1) { let ok = true; for (let q = 0; ok && q <= LOCK + 1; q += 1.5) ok = G.onRoad(...at(d + q, 0)) && !G.onRoad(...at(d + q, h + 1.5)) && !G.onRoad(...at(d + q, -h - 1.5)); if (ok) { e = { ...e, f: d }; break; } }
+  if (e.f > f0 + 1) gate(e.f + 0.2);
+  const long = G.free(...at(e.f + LOCK / 2, 0), e.t, LOCK / 2 + 1, h - 1, OUT | HARD | SOLID);
   if (long) { gate(e.f + LOCK); for (const s of [1, -1]) if (open(e.f + LOCK / 2, s * (h + 2), LOCK / 2 - 1, 0.6)) { if (s < 0) add('box', 'securityFence', e.f + LOCK / 2, s * (h + 0.9), 0, LOCK, 0.1, 2.8); } boom(e.f + LOCK / 2 - 3, 1); boom(e.f + LOCK / 2 + 3, -1); add('box', 'mark', e.f - 1.5, h / 2, 0.1, 0.4, h - 0.6, 0.08); }
   for (const s of [1, -1]) {
     const d = e.f + LOCK / 2, o = s * (h + 5.2); if (!open(d, o, 6.5, 3.6)) continue;
@@ -296,6 +300,13 @@ function surroundings(ring, entrance, apart) {
       const sg = [p[0] + o[0] * (out - 11) + t[0] * (w / 2 + 11), p[1] + o[1] * (out - 11) + t[1] * (w / 2 + 11)]; if (off(...sg, 1)) add('box', 'booth', sg[0], sg[1], 0, 0.4, 5, 1.7, ang);
     }
   }
+  // A hedge round the site, 7 m outside the red line, with gaps.
+  const toWay = (x, y) => { let d = Infinity; for (let i = 1; i < road.length; i++) d = Math.min(d, toSeg(x, y, road[i - 1], road[i])); return d; };
+  let turn = 0; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; turn += a[0] * b[1] - b[0] * a[1]; });
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)], n = turn > 0 ? [t[1], -t[0]] : [-t[1], t[0]], m = Math.max(1, Math.round(L / 22));
+    for (let z = 0; z < m; z++) { const d = ((z + 0.5) * L) / m, x = a[0] + t[0] * d + n[0] * 7, y = a[1] + t[1] * d + n[1] * 7; if (hash(z, i + 60) < 0.16 || !off(x, y, 5) || toWay(x, y) < 8 || (entrance && Math.hypot(x - entrance.p[0], y - entrance.p[1]) < 34)) continue; add('box', 'hedge', x, y, -0.5, L / m + 0.5, 2.2, 1.9, Math.atan2(t[1], t[0])); }
+  });
   const toRoad = (x, y) => { let d = Infinity; for (let i = 1; i < road.length; i++) d = Math.min(d, toSeg(x, y, road[i - 1], road[i])); if (entrance && road.length) d = Math.min(d, toSeg(x, y, entrance.p, [entrance.p[0] - entrance.t[0] * 40, entrance.p[1] - entrance.t[1] * 40]) - 6); return d; };
   // Fields: a loose patchwork at an angle to the site, with hedges, hedgerow trees and copses.
   const A = Math.max(170, span * 0.2), B = A * 0.68, R = 1.9 * span + 300, th = 0.21, c = Math.cos(th), s = Math.sin(th), NI = Math.ceil(R / A), NJ = Math.ceil(R / B), fields = [];
@@ -334,7 +345,7 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   if (!scene || !scene.ok || scene.land) return scene;
   const plan = scene.plan || {}, way = scene.items.findIndex((q) => q.name === 'Site entrance'), G = new Ground(scene.parts.filter((q) => !(q.i >= 0 && q.i === way && q.m !== 'asphalt')), ring, noGo), land = [], add = adder(land, 'roads'), green = adder(land, 'land');
   const door = plan.entrance || acc; let entrance = null;
-  const line = fenceLine(G, ring);
+  const line = fenceLine(G, ring, door);
   if (door) {
     // The side the way in crosses, straight in from there, and the width of the road there.
     const side = line.sides.reduce((m, q) => { const d = toSeg(door[0], door[1], q.a, [q.a[0] + q.t[0] * q.L, q.a[1] + q.t[1] * q.L]); return !m || d < m.d ? { d, q } : m; }, null).q, o = (door[0] - side.a[0]) * side.t[0] + (door[1] - side.a[1]) * side.t[1];
