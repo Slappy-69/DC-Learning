@@ -28,3 +28,7 @@ One per answer, when it arrives.
 | Consistency | | |
 
 Verdict: accept, accept in part, or reprompt. At most two follow-up rounds per job.
+
+## Notes
+
+- 2026-12-21: tried to send job 1a in the owner's Chrome. Perplexity's Deep Research ("Pesquisa aprofundada") asks for a paid plan; the account is on the free plan. Nothing was sent. Waiting for the owner's choice of route.
