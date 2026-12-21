@@ -40,7 +40,7 @@ function poolSize() {
 // build.mjs defines __INLINE_WORKER_SRC__ in both builds (null in the normal build), so esbuild
 // folds this branch and the single file carries no 'worker.js' reference.
 let inlineWorkerUrl = null;
-function createWorker() {
+export function createWorker() {
   if (__INLINE_WORKER_SRC__ !== null) {
     if (!inlineWorkerUrl) inlineWorkerUrl = URL.createObjectURL(new Blob([__INLINE_WORKER_SRC__], { type: 'text/javascript' }));
     return new Worker(inlineWorkerUrl);

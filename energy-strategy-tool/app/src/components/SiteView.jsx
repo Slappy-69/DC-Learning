@@ -10,6 +10,7 @@ import { cleanSitePicture, scaleByTwoPoints, twoPointScaleProblem, widenExtent, 
 import { normalizeInputs, buildSiteModel, siteKey, layoutForOption, viewSetting, SOURCE_LABEL, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
 import { madeLayout } from './site/leaderSite.js';
+import { withFittedLoad } from './site/fitLoad.js';
 import { onRunRelease } from '../runCaches.js';
 
 // Site tab (BRIEF §10.7, §10.6, §5.2): 2D plan of one option (the leader unless another is chosen) with
@@ -20,8 +21,9 @@ import { onRunRelease } from '../runCaches.js';
 // Work package 43 (OPEN-QUESTIONS 291 to 297): five views; a sixth, "Buildings on the site" (the designed campus on
 // the real site plan; owner, 2026-12-14; OPEN-QUESTIONS 307), sits after "Campus layout". "Campus layout" (the first, as before) and the building
 // designer's four (the building in 3D and plan, the area schedule, the plant and checks, the comparison with today's
-// tool), for space planning only: the designer changes no result and needs no run of its own, though the Site tab
-// itself appears only once a run has finished (OPEN-QUESTIONS 311, reading 2). A seventh, "Site in 3D" (owner,
+// tool), for space planning only: the designer changes no result and needs no run of its own. Before a run (run is null)
+// the same views are shown on the ribbon's "Site" page (owner, 2026-12-19; OPEN-QUESTIONS 355, which changes 311's
+// reading 2): the site, the outline and the buildings, with no option, plant layout, site fit or table. A seventh, "Site in 3D" (owner,
 // 2026-12-15; OPEN-QUESTIONS 317): the designed campus and the power plant of the option shown, after "Buildings on the site".
 const SITE_VIEWS = [['campus', 'Campus layout'], ...DESIGN_VIEWS.filter(([k]) => k === 'onsite'), ['site3d', 'Site in 3D'], ...DESIGN_VIEWS.filter(([k]) => k !== 'onsite')];
 
@@ -174,15 +176,39 @@ function SmallMultiples({ run, site, items, selectedId, onSelect }) {
 // plan of the site they were drawn on.
 const kept = { view: 'campus', layers: null, edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
 
-export default function SiteView({ run, inputs, update, optionId, setOptionId, computing, focusPlan = false, onPlanFocused = null }) {
-  const nRun = useMemo(() => normalizeInputs(run.inputs), [run.inputs]);
-  const runSite = useMemo(() => siteFor(nRun), [nRun]);
-  const nCur = useMemo(() => normalizeInputs(inputs), [inputs]);
-  const editSite = useMemo(() => siteFor(nCur), [nCur]);
-  const stale = editSite.key !== runSite.key;
+// "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). Shown once the site has an outline.
+function FitLoad({ inputs, update, fit, pending }) {
+  if (!inputs.site || !inputs.site.boundary) return null;
+  const on = inputs.site.fitLoad === true;
+  const mw = (v) => v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+  const n = fit ? `${fit.count} building${fit.count === 1 ? '' : 's'}` : '';
+  return (
+    <div className="fit-load">
+      <label><input type="checkbox" id="fit-load" checked={on} onChange={(e) => update('site.fitLoad', e.target.checked ? true : undefined)} /> Run with the IT load that fits</label>
+      <p className="small" role="status" id="fit-load-note">
+        {pending ? 'Working out what fits on this outline…'
+          : !fit ? 'What fits could not be worked out for this outline, so a run uses your typed load.'
+            : fit.fits ? `All ${n} of your ${mw(fit.typedMW)} MW of IT fit on this outline.`
+              : fit.fittedMW > 0 ? <><strong>This outline holds {mw(fit.fittedMW)} MW of IT: {n} of {mw(fit.mwEach)} MW each. You typed {mw(fit.typedMW)} MW</strong> ({mw(fit.typedEach)} MW each). {on ? 'The next run uses the smaller load; your typed load is not changed.' : 'Ticked, the next run uses the smaller load.'}</>
+                : `No building size fits all ${n} on this outline, so a run uses your typed ${mw(fit.typedMW)} MW.`}
+        {fit && !pending ? ' Buildings, campus substation and drainage ponds only: the power plant is checked after the run.' : ''}
+      </p>
+    </div>
+  );
+}
 
-  const ranked = useMemo(() => run.options.slice().sort((a, b) => a.rank - b.rank), [run.options]);
-  const option = (optionId != null && run.options.find((o) => o.id === optionId)) || ranked[0] || null;
+export default function SiteView({ fit = null, fitPending = false, run, inputs, update, optionId, setOptionId, computing, focusPlan = false, onPlanFocused = null }) {
+  // With no run the "run" site is the one being edited: nothing is out of date, and there is no option to show.
+  const nRun = useMemo(() => normalizeInputs(run ? run.inputs : inputs), [run ? run.inputs : inputs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const runSite = useMemo(() => siteFor(nRun), [nRun]);
+  // With the tick box on, the buildings are drawn at the size the next run will use (OPEN-QUESTIONS 356).
+  const nCur = useMemo(() => normalizeInputs(withFittedLoad(inputs, fit)), [inputs, fit]);
+  const fitBox = <FitLoad inputs={inputs} update={update} fit={fit} pending={fitPending} />;
+  const editSite = useMemo(() => siteFor(nCur), [nCur]);
+  const stale = !!run && editSite.key !== runSite.key;
+
+  const ranked = useMemo(() => (run ? run.options.slice().sort((a, b) => a.rank - b.rank) : []), [run && run.options]); // eslint-disable-line react-hooks/exhaustive-deps
+  const option = (optionId != null && ranked.find((o) => o.id === optionId)) || ranked[0] || null;
   const res = option && !stale ? layoutFor(run, runSite, nRun, option) : null;
   // An option the run did not lay out (large campus, work package 13) takes the site fit of its on-demand layout. The
   // option shown gives that status in the list too, so its line there, the closed control's title and the badge agree
@@ -225,7 +251,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
     const zs = Array.isArray(s.heightZones) ? s.heightZones : [];
     const rs = Array.isArray(s.receptors) ? s.receptors : [];
     switch (e.kind) {
-      case 'boundary': update('site.setbackByEdge', null); update('site.boundary', { points: ll, source: e.typed ? 'typed' : 'drawn' }); return 'Site boundary set. All options are re-screened.';
+      case 'boundary': update('site.setbackByEdge', null); update('site.boundary', { points: ll, source: e.typed ? 'typed' : 'drawn' }); return run ? 'Site boundary set. All options are re-screened.' : 'Site boundary set.';
       case 'exclusion': update('site.exclusions', [...ex, { name: `${EXCLUSION_TYPES[e.meta.type].label} ${ex.length + 1}`, type: e.meta.type, points: ll }]); return 'Exclusion added.';
       case 'zone': update('site.heightZones', [...zs, { name: `Height zone ${zs.length + 1}`, limitM: e.meta.limitM, points: ll }]); return 'Height zone added.';
       case 'receptorArea': update('site.receptors', [...rs, { name: `Receptor ${rs.length + 1}`, points: ll }]); return 'Receptor area added.';
@@ -272,6 +298,7 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
       <section className="site" aria-labelledby="site-h">
         <div className="site-head"><h2 id="site-h">Site in 3D</h2></div>
         <ViewNav view={view} setView={setView} />
+        {fitBox}
         <p className="small bd-intro">The buildings of the building design and the power plant of one option, on the site, with the most IT the site holds. Space planning only: it changes no cost, score, rank or PDF page.</p>
         <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} fit={f} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} update={update} />
       </section>
@@ -282,7 +309,8 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
       <section className="site" aria-labelledby="site-h">
         <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
         <ViewNav view={view} setView={setView} />
-        <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run of its own, but the Site tab opens after the first run (OPEN-QUESTIONS 296 and 311).</p>
+        {fitBox}
+        <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run (OPEN-QUESTIONS 296 and 355).</p>
         {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
         {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
         {view === 'onsite' ? banner : null}
@@ -293,24 +321,26 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
       </section>
     );
   }
-  if (!option) return <section className="site"><h2>Site</h2><ViewNav view={view} setView={setView} /><p className="empty">No options to lay out. Site fit needs a site boundary or an area.</p></section>;
+  if (run && !option) return <section className="site"><h2>Site</h2><ViewNav view={view} setView={setView} /><p className="empty">No options to lay out. Site fit needs a site boundary or an area.</p></section>;
   const placedN = res ? res.layout.placed.length : 0;
-  const planLabel = edit ? `Site plan, ${edit.shape === 'polygon' ? 'drawing' : 'placing'} ${edit.label}` : `Site plan of #${option.rank} ${option.name}: ${f ? f.status : ''}${res ? `, ${placedN} blocks placed${res.layout.unplaced.length ? `, ${res.layout.unplaced.length} not placed` : ''}` : ''}`;
+  const planLabel = edit ? `Site plan, ${edit.shape === 'polygon' ? 'drawing' : 'placing'} ${edit.label}` : !option ? 'Site plan, before the run: no plant laid out' : `Site plan of #${option.rank} ${option.name}: ${f ? f.status : ''}${res ? `, ${placedN} blocks placed${res.layout.unplaced.length ? `, ${res.layout.unplaced.length} not placed` : ''}` : ''}`;
 
   return (
     <section className="site" aria-labelledby="site-h">
       <div className="site-head">
         <h2 id="site-h">Site layout</h2>
-        <label className="small site-pick">Option shown{' '}
+        {option ? <label className="small site-pick">Option shown{' '}
           {/* Every screened option, in rank order (none hidden). Names run to 180 characters, so the closed control
               is width-bound with an ellipsis (review O3); the open list and the title show the full name. */}
           <select value={option.id} onChange={(e) => setOptionId(e.target.value)} title={`#${option.rank} ${option.name} · ${f ? f.status : ''}`}>
             {optionList}
           </select>
-        </label>
+        </label> : null}
         {f ? <FitBadge s={f.status} /> : null}
       </div>
       <ViewNav view={view} setView={setView} />
+      {fitBox}
+      {!run ? <p className="note" id="site-noplant">{computing ? 'The run is in progress: the plant layout appears in Results when it finishes.' : 'The plant layout appears after the run. Press "Run simulation" to lay out the power plant and see the site fit.'}</p> : null}
       {stale ? <p className="site-stale" role="status">The site inputs changed. The plan shows the new site; layouts and site-fit statuses update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
       {notice ? <p className="small" role="status">{notice}</p> : null}
 
@@ -330,19 +360,19 @@ export default function SiteView({ run, inputs, update, optionId, setOptionId, c
               svgId="site-plan" label={planLabel} describeId="site-plan-desc" onActiveChange={setActive} />
           </div>
           <p id="site-plan-desc" className="note">
-            {edit ? 'Drawing mode.' : 'Arrow keys move between blocks in placement order (Home, End, Escape); the focused or hovered block shows its dimensions and details.'}{' '}
-            <a href="#site-table-h">The plan as a table</a> lists the same blocks. Plain plan, no map tiles; flat ground.
+            {edit ? 'Drawing mode.' : run ? 'Arrow keys move between blocks in placement order (Home, End, Escape); the focused or hovered block shows its dimensions and details.' : ''}{' '}
+            {run ? <><a href="#site-table-h">The plan as a table</a> lists the same blocks. </> : null}Plain plan, no map tiles; flat ground.
           </p>
           <Legend res={res} />
           <SiteEditor inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} />
         </div>
         <div className="site-side">
-          {res ? <SiteFitPanel res={res} option={option} inputs={nRun} /> : <p className="small">Site fit appears when the run for the current site finishes.</p>}
+          {res ? <SiteFitPanel res={res} option={option} inputs={nRun} /> : <p className="small">{run ? "Site fit appears when the run for the current site finishes." : "Site fit and the table of blocks appear after the run."}</p>}
         </div>
       </div>
 
-      {!stale ? <SmallMultiples run={run} site={runSite} items={multiples} selectedId={option.id} onSelect={setOptionId} /> : null}
-      <BlocksTable site={site} res={res} option={option} activeIndex={active} />
+      {run && !stale ? <SmallMultiples run={run} site={runSite} items={multiples} selectedId={option.id} onSelect={setOptionId} /> : null}
+      {option ? <BlocksTable site={site} res={res} option={option} activeIndex={active} /> : null}
     </section>
   );
 }

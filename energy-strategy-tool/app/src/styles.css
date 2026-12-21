@@ -1685,6 +1685,8 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 @media (max-width: 767px) { .rib { padding: 10px 11px 8px; } .ribbon-tabs { padding: 0 6px; } .rib-results { margin-left: 12px; } }
 .inputs-pages { padding: 14px 20px 28px; }
 .inputs-pages .inputs { padding: 0; max-width: 1680px; margin: 0 auto; }
+/* The Site tab before a run, under the site inputs (OPEN-QUESTIONS 355). */
+.site-on-page { max-width: 1680px; margin: 14px auto 0; }
 .input-page[hidden] { display: none; }
 .ip-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 2px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ip-title { font-size: 18px; margin: 0; }
@@ -1758,3 +1760,7 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 .sd-wind .sd-stripe { fill: var(--src-wind); } .sd-ppa .sd-stripe { fill: var(--src-ppa); } .sd-diesel .sd-stripe { fill: var(--src-diesel); }
 .sd-hydrogen .sd-stripe, .sd-fuelCell .sd-stripe { fill: var(--src-fuelCell); } .sd-nuclear .sd-stripe { fill: var(--src-nuclear); }
 @media (max-width: 767px) { .sd-stage { width: 330px; } }
+
+/* "Run with the IT load that fits" on the Site tab (OPEN-QUESTIONS 356). */
+.fit-load { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.fit-load p { margin: 4px 0 0; }

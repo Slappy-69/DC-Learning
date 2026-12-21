@@ -144,6 +144,7 @@ Everything in this table except the site area belongs to the Site tab, a Beta fe
 | Input | Default | Status | Notes |
 |---|---|---|---|
 | Site area (ha) | none | **R** | The site is one number in the main flow (walkthrough, 2026-10-21). Used for the IT estimate (§5.3) and for the land budget of ground solar and wind (method while the Site tab is off: OPEN-QUESTIONS 25) |
+| Run with the IT load that fits | off | D | Site tab, once an outline exists (owner, 2026-12-21; OPEN-QUESTIONS 356). Ticked: the run uses the largest load at which the same number of buildings, each smaller, fit on the outline. The typed load is kept; results and PDF say which was used. |
 | Site boundary (Beta) | rectangle from the site area and an aspect ratio (default 1.5:1, indicative — unverified, no source) | D | Site tab only: draw a polygon or import GeoJSON/KML; a drawn or imported boundary sets the site area |
 | Underlay | none | D | Optional image (PNG/JPG/PDF page) scaled by two reference points, or online map tiles if enabled |
 | Boundary setback | 10 m | D | Uniform; per-edge override allowed. Indicative — unverified: no source; replace with the local planning requirement |

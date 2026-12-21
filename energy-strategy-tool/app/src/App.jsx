@@ -14,6 +14,8 @@ import RunSummary from './components/RunSummary.jsx';
 import RunProgress from './components/RunProgress.jsx';
 import ParetoView from './components/ParetoView.jsx';
 import SiteView from './components/SiteView.jsx';
+import { useFit } from './useFit.js';
+import { withFittedLoad } from './components/site/fitLoad.js';
 import DispatchView from './components/DispatchView.jsx';
 import CompareView from './components/CompareView.jsx';
 import SensitivityView, { latestSensitivity } from './components/SensitivityView.jsx';
@@ -148,7 +150,14 @@ export default function App() {
   // The Run button (accepted point 7; "Run simulation" since work package 42) runs the model with the inputs as they
   // are. It never changes an input. inputsKey is the inputs as a run sees them: the weights, the scoring settings, the
   // flag comments and the display currency are left out, because changing them re-scores or re-draws without a run.
-  const inputsKey = useMemo(() => computeKeyOf(inputs), [inputs]);
+  // "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356): when the tick box is on, the run is given a
+  // copy of the inputs with the smaller load; the typed load is not changed. runInputs is what a run would be given now.
+  const { fit, pending: fitPending } = useFit(inputs, siteBeta);
+  const fitOn = !!(inputs.site && inputs.site.fitLoad === true && inputs.site.boundary);
+  const fitWait = fitOn && fitPending;
+  const runInputs = useMemo(() => withFittedLoad(inputs, fit), [inputs, fit]);
+  const inputsKey = useMemo(() => computeKeyOf(runInputs), [runInputs]);
+  const [runAsked, setRunAsked] = useState(false); // "Run simulation" pressed while the fit was being worked out
   // Display currency for every figure on screen and in the PDF (work package 1); set before the children render.
   const curCode = displayCurrencyCode(inputs);
   setDisplayCurrency(curCode, FX[curCode]);
@@ -194,6 +203,8 @@ export default function App() {
       setTab((t) => (t === 'site' ? 'options' : t));
       setView((v) => withoutSiteFilters(v));
       if (inputs.deliverability.siteFitPenalty) update('deliverability.siteFitPenalty', false);
+      setRunAsked(false);
+      setInputs((cur) => { if (!cur.site || !cur.site.fitLoad) return cur; const { fitLoad, ...site } = cur.site; void fitLoad; return { ...cur, site }; });
     }
   };
   const setWeights = useCallback((w) => setInputs((cur) => ({ ...cur, weights: { ...w } })), []);
@@ -242,7 +253,7 @@ export default function App() {
   const saveStudy = () => {
     if (!canSave) return;
     try {
-      const hash = hashInputs(normalizeInputs(inputs));
+      const hash = hashInputs(normalizeInputs(runInputs));
       const f = studyFile(inputs, compute.run && compute.run.inputHash === hash ? compute.run : null, { note: summaryNote, report: reportDetails, appVersion: APP_VERSION_LABEL });
       const done = () => setStudyMsg(`Study saved: ${f.name}${f.result ? `, with the result of the last run (leader ${f.result.leader.name})` : ' (inputs only: run it before saving to keep a record of the result)'}.`);
       const saving = saveFile(studyFileName(inputs), JSON.stringify(f, null, 1), 'application/json');
@@ -273,6 +284,11 @@ export default function App() {
       if (!siteBeta && ins.deliverability && ins.deliverability.siteFitPenalty) {
         ins = setIn(ins, 'deliverability.siteFitPenalty', false);
         betaNote = 'The study used the site-fit penalty from the Site tab, which is off, so the penalty was cleared; turn the Site tab on in General settings to use it.';
+      }
+      if (!siteBeta && ins.site && ins.site.fitLoad) {
+        const { fitLoad, ...site } = ins.site; void fitLoad;
+        ins = { ...ins, site };
+        betaNote = `${betaNote} The study ran with the IT load that fits its site outline (Site tab, which is off), so that was switched off.`.trim();
       }
       setInputs(ins);
       // Opening a study no longer runs it (owner, 2026-12-15; it did since work package 42, OPEN-QUESTIONS 300).
@@ -437,7 +453,13 @@ export default function App() {
   // again (OPEN-QUESTIONS 300). A failed run keeps the notice: the results shown are still the earlier run's.
   const { running, runningCurrent, outOfDate } = runState({ status: compute.status, hasRun: !!compute.run, shownKey: compute.tag, requestKey: runReq.key, inputsKey });
   // Work package 45: "Run simulation" also goes to Results, where the run's progress and then its results show.
-  const runNow = () => { requestRun(inputs); setPage('results'); };
+  const startRun = () => {
+    // A study just opened is compared with the run of what it holds, fitted load and all.
+    if (openedStudy && runInputs !== inputs && openedStudy.hash === hashInputs(normalizeInputs(inputs))) setOpenedStudy({ ...openedStudy, hash: hashInputs(normalizeInputs(runInputs)) });
+    requestRun(runInputs);
+  };
+  const runNow = () => { if (fitWait) setRunAsked(true); else startRun(); setPage('results'); };
+  useEffect(() => { if (runAsked && !fitWait) { setRunAsked(false); startRun(); } }, [runAsked, fitWait]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastRunWhen = compute.run && compute.ranAt ? new Date(compute.ranAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const staleText = running ? 'inputs changed since this run started.' : `inputs changed since the last run${lastRunWhen ? ` (${lastRunWhen})` : ''}.`;
   const nWarn = prog ? prog.warnings : 0;
@@ -542,6 +564,15 @@ export default function App() {
       <div className="layout">
         <div id="inputs-panel" className="inputs-pages" hidden={page === 'results'}>
           <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} coords={coords} placeName={placeName} onRun={runNow} running={runningCurrent} />
+          {/* The Site tab before a run (owner, 2026-12-19; OPEN-QUESTIONS 355): the outline, the buildings, the site picture and the
+              plan are on the ribbon's "Site" page. With a run they are in Results, "Site plan", with the plant laid out. */}
+          {page === 'site' && siteBeta ? (
+            <div className="site-on-page">
+              {run
+                ? <p className="note">The site layout, in plan and 3D, is in Results. <button type="button" className="chip-btn" onClick={() => showSite(siteOptionId)}>Open the site plan</button></p>
+                : <SiteView run={null} fit={fit} fitPending={fitPending} inputs={inputs} update={update} optionId={null} setOptionId={setSiteOptionId} computing={compute.status === 'running'} />}
+            </div>
+          ) : null}
         </div>
 
         <main id="results" className="main" tabIndex={-1} role="tabpanel" aria-labelledby="rib-results" hidden={page !== 'results'}>
@@ -567,6 +598,9 @@ export default function App() {
               </p>
             ) : null}
           </div>
+
+          {/* The run used the load that fits the site, not the one typed (OPEN-QUESTIONS 356). */}
+          {run && run.inputs.site.fitted ? <p className="stale-note" id="fitted-note"><strong>Fitted IT load:</strong> these results are for {run.inputs.site.fitted.fittedMW.toLocaleString('en-GB')} MW of IT ({run.inputs.site.fitted.count} × {run.inputs.site.fitted.mwEach.toLocaleString('en-GB')} MW), not the {run.inputs.site.fitted.typedMW.toLocaleString('en-GB')} MW you typed, because that is what fits on the site outline.</p> : null}
 
           <details className="run-details" open={detailsOpen} onToggle={(e) => setDetailsOpen(e.currentTarget.open)}>
             <summary onClick={() => { autoOpen.current = false; }}><span className="section-title">Run details</span>{' '}<span className="rd-line">{detailsLine}</span></summary>
@@ -627,7 +661,7 @@ export default function App() {
                     onShowSensitivity={() => { setSensOptionId(null); setTab('sensitivity'); setTimeout(() => document.getElementById('tab-sensitivity')?.focus(), 0); }} open={summaryShown} onToggle={setSummaryShown} />} />
                   : tab === 'tradeoffs' ? <ParetoView run={run} view={view} setView={setView} start={start} focusChart={focusChart} onChartFocused={() => setFocusChart(false)} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} />
                     : tab === 'compare' ? <CompareView run={run} ids={compareIds} onRemove={toggleCompare} onClear={() => setCompareIds([])} start={start} siteBeta={siteBeta} />
-                    : tab === 'site' && siteBeta ? <SiteView run={run} inputs={inputs} update={update} optionId={siteOptionId} setOptionId={setSiteOptionId} computing={compute.status === 'running'} focusPlan={focusPlan} onPlanFocused={() => setFocusPlan(false)} />
+                    : tab === 'site' && siteBeta ? <SiteView run={run} fit={fit} fitPending={fitPending} inputs={inputs} update={update} optionId={siteOptionId} setOptionId={setSiteOptionId} computing={compute.status === 'running'} focusPlan={focusPlan} onPlanFocused={() => setFocusPlan(false)} />
                       : tab === 'dispatch' ? <DispatchView run={run} optionId={dispatchOptionId} setOptionId={setDispatchOptionId} />
                         : <SensitivityView run={run} optionId={sensOptionId} setOptionId={setSensOptionId} onResult={() => setExtras((x) => x + 1)} />}
               </div>

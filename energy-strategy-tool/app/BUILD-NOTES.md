@@ -2815,3 +2815,13 @@ The owner, 2026-12-19: "Follow your recommendation in all 37" (`docs/DECISIONS-W
 - **Transformers** (row 322 (c)): `substation()` in `siteScene.js` draws open gaps, 10 m at 110 to 150 kV and 15 m at 220 to 400 kV (IEC 61936-1), and no fire walls.
 - **Link road through each yard** (review N-10): `computeBlock` keeps `max(10, road + 2.5)` m clear at the yard's ends (10 m with the 7.5 m road, so no yard holds fewer sets) and gives `block.road.linkM`; `campusPieces` shortens each yard by it and returns `links`, drawn as `.sp-link-road`; the 3D yards draw the road in asphalt and `setPositions` keeps the sets and the sprinkler stand clear of it. Test 116 counts the link roads as yard land.
 - **Entry 20** (checked, nothing changed): OPEN-QUESTIONS 354 (4).
+
+## The Site tab before a run (2026-12-21, branch feature/site-first; not merged)
+
+OPEN-QUESTIONS 311 reading 2 (b) and 355. **The smaller change:** `App.jsx` renders `<SiteView run={null}>` under the inputs on the ribbon's "Site" page while there is no run (also while one is running); with a run, a button there opens Results, "Site plan". `SiteView.jsx` takes the current inputs for the "run" site, has no option, and leaves out the option picker, site fit, thumbnails and blocks table. No engine file changed. Browser check B60 is new.
+
+## Run with the IT load that fits (2026-12-21, branch feature/site-first; not merged)
+
+OPEN-QUESTIONS 356. `components/site/fitLoad.js`: `fitForSite` searches the building size (0.5 MW steps; bisection on placement only, then the full scene check) and `withFittedLoad` scales `load.itMW` and the phases, recording `site.fitted`. `useFit.js` runs the search in a worker of its own (`worker.js`, message `fit`): on a large site it takes up to about 20 s. `App.jsx` gives the run `runInputs`, so the out-of-date check follows the fitted load; "Run simulation" waits for a fit still being worked out. No engine calculation changed. Browser checks B60 and B61 are new.
+
+**Test runs, 2026-12-21** (Windows, Node 22.23.5): `npm run build`; `npm test` 169/169 (after updating tests 102, 109 and 116 for the fitted load); browser checks B14 to B21, B25, B30, B52, B54, B55 and B57 to B61, all passed (Chromium 141, Playwright 1.56.0, installed with `--no-save`). The other browser checks were **not run** here; GitHub runs them all on push.

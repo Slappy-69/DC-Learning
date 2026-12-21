@@ -2813,6 +2813,90 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
   return out.join('\n      ');
 });
 
+// The Site tab before a run (owner, 2026-12-19; OPEN-QUESTIONS 355).
+await check("B60. Before any run the ribbon Site page holds the site plan, the 3D site, the buildings and the building designer, with no option picker, site fit or blocks table and no duplicated ids, and opening them starts no run; after \"Run simulation\" the Site page points to Results, Site plan", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(60000);
+  const errors = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  try {
+    await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+    await page.waitForSelector("#no-run-yet", { state: "attached" });
+    await showPage(page, "site");
+    await page.waitForSelector("#site-plan");
+    ok(await page.locator("#site-noplant").isVisible(), "no note that the plant layout appears after the run");
+    ok((await page.locator(".site-pick, .site-multiples, #site-table-h").count()) === 0, "run-only parts are shown with no run");
+    const dup = () => page.evaluate(() => { const c = {}; document.querySelectorAll("[id]").forEach((e) => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter((k) => c[k] > 1); });
+    for (const v of ["site3d", "onsite", "building", "schedule", "plant", "compare", "campus"]) {
+      await page.locator(`.site-views button[data-view="${v}"]`).click();
+      await page.waitForTimeout(400);
+      const d = await dup();
+      ok(!d.length, `duplicated ids on ${v}: ${d.join(", ")}`);
+    }
+    await page.locator(".site-views button[data-view=\"onsite\"]").click();
+    ok(await page.locator("#bd-onsite-noplant").isVisible(), "buildings on the site: no note about the missing plant");
+    ok((await page.locator("#no-run-yet").count()) === 1, "looking at the Site page started a run");
+    ok(errors.length === 0, errors.join(" | "));
+    await page.locator("#run-now").click();
+    await page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
+    await showPage(page, "site");
+    ok((await page.locator("#site-plan").count()) === 0, "the site plan is still on the Site page after the run");
+    await page.getByRole("button", { name: "Open the site plan" }).click();
+    await page.waitForSelector(".site-views");
+    await page.locator(".site-views button[data-view=\"campus\"]").click();
+    await page.waitForSelector("#site-plan");
+    ok((await siteTab(page).getAttribute("aria-selected")) === "true", "the button did not open Results, Site plan");
+    ok(errors.length === 0, errors.join(" | "));
+  } finally { await ctx.close(); }
+  return "seven views before the run; the Site page points to Results after it";
+});
+
+// "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). A 450 m square at the launch study pin holds
+// its ten buildings only at a smaller size.
+await check("B61. With an outline too small for the typed load, the Site page says what fits before any run; ticked, the run uses the smaller load and the results say so; the typed load is unchanged; unticking makes the results out of date", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(120000);
+  const errors = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  let said = "";
+  try {
+    await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+    await page.waitForSelector("#no-run-yet", { state: "attached" });
+    await showPage(page, "site");
+    await page.waitForSelector("#site-plan");
+    ok((await page.locator("#fit-load").count()) === 0, "the tick box is shown with no outline");
+    const pin = await page.evaluate(() => { const v = (re) => { const l = [...document.querySelectorAll("label")].find((x) => re.test(x.textContent)); const i = l && (l.control || document.getElementById(l.htmlFor)); return i ? Number(i.value) : null; }; return [v(/latitude/i), v(/longitude/i)]; });
+    ok(Number.isFinite(pin[0]) && pin[0] !== null, "no pin latitude found on the page");
+    const d = 450 / 111320, e = 450 / (111320 * Math.cos(pin[0] * Math.PI / 180));
+    const corners = [[pin[0], pin[1]], [pin[0], pin[1] + e], [pin[0] + d, pin[1] + e], [pin[0] + d, pin[1]]].map((q) => q.map((x) => x.toFixed(6)).join(", ")).join("\n");
+    await page.evaluate(() => document.querySelectorAll(".site details").forEach((x) => { x.open = true; }));
+    const button = page.getByRole("button", { name: "Use these corners as the boundary" });
+    await button.locator("xpath=ancestor::div[.//textarea][1]").locator("textarea").fill(corners);
+    await button.click();
+    await page.waitForFunction(() => /This outline holds/.test((document.getElementById("fit-load-note") || {}).textContent || ""), null, { timeout: 120000, polling: 250 });
+    said = (await page.locator("#fit-load-note").innerText()).replace(/\s+/g, " ");
+    ok(!(await page.locator("#fit-load").isChecked()), "the tick box starts ticked");
+    await page.locator("#fit-load").check();
+    await page.locator("#run-now").click();
+    const ran = () => page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
+    await ran();
+    ok(await page.locator("#fitted-note").isVisible(), "the results do not say the load was fitted");
+    ok((await page.locator("#stale-note").count()) === 0, "the fitted run is shown as out of date");
+    await showPage(page, "load");
+    ok(/1250|1,250/.test(await page.locator("#ip-load").innerText() + (await page.locator("#ip-load input").evaluateAll((a) => a.map((x) => x.value).join(" ")))), "the typed load changed");
+    await showPage(page, "results");
+    await page.locator("#tab-site").click();
+    await page.locator("#fit-load").uncheck();
+    await page.waitForSelector("#stale-note");
+    ok(errors.length === 0, errors.join(" | "));
+  } finally { await ctx.close(); }
+  return said.slice(0, 140);
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;

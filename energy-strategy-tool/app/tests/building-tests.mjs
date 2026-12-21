@@ -381,7 +381,7 @@ export async function buildingTests(test) {
 
   // Work package 43 (2026-12-10): the Site tab's building designer reads the module, for space planning only
   // (OPEN-QUESTIONS 296). Before it, nothing imported the module and the built page did not carry it.
-  await test('109. Building block (artifact port): only the Site tab\'s building designer reads it (components/site/); no engine file, report, worker or run does; it imports nothing and makes no network call; the worker that runs the model does not carry it', () => {
+  await test('109. Building block (artifact port): only the Site tab\'s building designer reads it (components/site/); no engine file, report or run does (except the fitted load, OPEN-QUESTIONS 356); it imports nothing and makes no network call; the worker carries it for the fitted load only', () => {
     const srcDir = new URL('../src/', import.meta.url);
     const files = readdirSync(srcDir, { recursive: true }).map(String).filter((f) => /\.(m?js|jsx)$/.test(f));
     const reads = (f, mod) => {
@@ -395,7 +395,11 @@ export async function buildingTests(test) {
     const designerReaders = files.filter((f) => reads(f, 'designerModel') || reads(f, 'BuildingDesigner')).map((f) => f.replace(/\\/g, '/')).sort();
     // The leader's site, laid out on the page's own thread after the ranking for the Site tab (OPEN-QUESTIONS 350), reads
     // the design too; it feeds nothing back (test 146), and the worker that runs the model still does not carry it (below).
-    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/leaderSite.js'], 'only the Site tab shows the designer');
+    assert.deepEqual(designerReaders, ['components/SiteView.jsx', 'components/site/BuildingDesigner.jsx', 'components/site/Site3DPanel.jsx', 'components/site/fitLoad.js', 'components/site/leaderSite.js'], 'only the Site tab and the fitted load read the designer');
+    // The one exception (owner, 2026-12-21; OPEN-QUESTIONS 356): with "Run with the IT load that fits" ticked, the run's
+    // load follows the building design. The worker carries the designer for that search alone.
+    const wsrc = readFileSync(new URL('worker.js', srcDir), 'utf8');
+    assert.equal(wsrc.split('fitForSite(').length, 2, 'the worker uses the fit in one place only');
     const own = readFileSync(new URL('engine/building.js', srcDir), 'utf8');
     assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'building.js imports nothing');
     for (const bad of [/\bfetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /\bimport\s*\(/, /\brequire\s*\(/, /navigator\./, /document\./, /window\./]) {
@@ -405,10 +409,9 @@ export async function buildingTests(test) {
     let built = 'not built';
     if (existsSync(worker)) {
       const w = readFileSync(worker, 'utf8');
-      assert.ok(!w.includes('a6fe145d-6c43-4ee1-a558-a231d83b1cc6') && !w.includes('Data centre building block layout'), 'the worker that runs the model does not carry the module');
       const html = readFileSync(new URL('../dist/energy-tool-single-file.html', import.meta.url), 'utf8');
-      assert.ok(html.includes('Roof plant and screens above the parapet') && !w.includes('Roof plant and screens above the parapet'), 'the page carries the designer; the worker does not');
-      built = 'the page carries it for the Site tab; the worker does not';
+      assert.ok(html.includes('Roof plant and screens above the parapet') && w.includes('Roof plant and screens above the parapet'), 'the page and the worker carry the designer');
+      built = 'the page carries it for the Site tab, the worker for the fitted load';
     }
     return `${files.length} source files checked; read by ${importers.join(' and ')} only; ${built}`;
   });
@@ -493,7 +496,7 @@ export async function buildingTests(test) {
     return out.join('; ') + '; 8 MW: one hall on each floor, one across';
   });
 
-  await test('116. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): the designer\'s campus is placed whole inside the buildable area when it fits, with the substation nearest the grid POC; each block shows its building, generator yards, heat rejection and parking parts with the schedule\'s areas; a site too small draws every building and reports the part outside; nothing in the run reads it', () => {
+  await test('116. The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307): the designer\'s campus is placed whole inside the buildable area when it fits, with the substation nearest the grid POC; each block shows its building, generator yards, heat rejection and parking parts with the schedule\'s areas; a site too small draws every building and reports the part outside; nothing in the run reads it except the fitted load', () => {
     // T1 on 20 ha: with the owner's road round each building its campus needs about 16.2 ha, more than T1's own 15.
     const t0 = referenceT1('2027-01');
     const t1 = { ...t0, site: { ...t0.site, areaHa: 20 } };
@@ -556,13 +559,13 @@ export async function buildingTests(test) {
     const pt = placeCampusOnSite(buildSiteModel(nt), designerModel(nt, siteDesignOf(tight), null));
     assert.ok(pt && !pt.fits && pt.outsideHa > 0 && pt.buildings.length === 4 && pt.flagged.length > 0, 'a 6 ha site should not fit four 25 MW buildings');
     assert.ok(pt.res.layout.placed.some((q) => q.broken.some((r) => /outside the buildable area/.test(r.rule))));
-    // Space planning only: no engine file, report, worker or run imports it, and it imports nothing.
+    // Space planning only, except the fitted load (OPEN-QUESTIONS 356): no engine file, report or run imports it, and it imports nothing.
     const srcDir = new URL('../src/', import.meta.url);
     const own = readFileSync(new URL('components/site/campusOnSite.js', srcDir), 'utf8');
     assert.ok(!/^\s*import\s/m.test(own) && !/\bfrom\s+['"]/.test(own), 'campusOnSite.js imports nothing');
     const readers = readdirSync(srcDir, { recursive: true }).map(String).filter((f) => /\.(m?js|jsx)$/.test(f))
       .filter((f) => /from\s+['"][^'"]*\/campusOnSite(\.js)?['"]/.test(readFileSync(new URL(f.replace(/\\/g, '/'), srcDir), 'utf8'))).map((f) => f.replace(/\\/g, '/'));
-    assert.deepEqual(readers.sort(), ['components/site/BuildingDesigner.jsx', 'components/site/siteScene.js'], 'only the building designer and the 3D site read it');
+    assert.deepEqual(readers.sort(), ['components/site/BuildingDesigner.jsx', 'components/site/fitLoad.js', 'components/site/siteScene.js'], 'only the building designer, the 3D site and the fitted load read it');
     return `T1 on 20 ha: fence ${f0(pl.lengthM)} × ${f0(pl.widthM)} m fits, ${pl.alongLongSide ? 'along' : 'across'} the long side, substation ${f0(pl.subPocM)} m from the POC; POC east/west moves the substation (${f0(east.x)} / ${f0(west.x)} m); 6 ha: ${f2(pt.outsideHa)} ha outside, ${pt.flagged.length} parts flagged, 4 buildings drawn`;
   });
 }

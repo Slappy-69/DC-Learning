@@ -4,7 +4,8 @@
 // Run log: the worker records its own ordered events (source "worker k", own seq from 0) and returns
 // them with the result (run.log). For the live progress panel it also streams copies of the events in
 // batches; the main thread uses the returned log, not the streamed copies, to build the merged log.
-import { runModel, toTransferable, lightPart, detailPart } from './engine/index.js';
+import { runModel, toTransferable, lightPart, detailPart, buildSiteModel, normalizeInputs } from './engine/index.js';
+import { fitForSite } from './components/site/fitLoad.js';
 
 const FLUSH_EVENTS = 200;
 const FLUSH_MS = 120;
@@ -23,6 +24,13 @@ self.onmessage = (e) => {
       self.postMessage({ id, type: 'detail', options: [], error: String(err && err.message ? err.message : err) });
     }
     held = null;
+    return;
+  }
+  // What fits on the drawn site (OPEN-QUESTIONS 356): its own message, its own worker (useFit.js).
+  if (e.data && e.data.type === 'fit') {
+    let fit = null;
+    try { fit = fitForSite(e.data.inputs, buildSiteModel(normalizeInputs(e.data.inputs))); } catch (err) { fit = null; }
+    self.postMessage({ type: 'fit', fit });
     return;
   }
   const { id, inputs, sliceIndex, sliceCount, t0Abs, lightAbove = null } = e.data;

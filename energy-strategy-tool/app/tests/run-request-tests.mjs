@@ -72,12 +72,14 @@ export async function runRequestTests(test, ctxRuns) {
     assert.match(computeHook, /setState\(\(s\) => computeOnRequest\(s, computeKey, \{ runId: id, runMeta, progress: tracker\.snapshot\(\) \}\)\)/, 'the hook does not start a run with computeOnRequest');
     const calls = [...app.matchAll(/requestRun\(([^)]*)\)/g)].map((m) => m[1]).sort();
     // Since 2026-12-15 only "Run simulation" (and the weather station's quiet update of up-to-date results) runs.
-    assert.deepEqual(calls, ['inputs', 'next'], `requestRun called with ${calls.join(', ')}`);
+    assert.deepEqual(calls, ['next', 'runInputs'], `requestRun called with ${calls.join(', ')}`);
     assert.match(app, /onLoadT1=\{\(\) => \{ const t = referenceT1\(\);[^}]*clearRun\(t, /, '"Load T1 example" does not clear the results and wait for a run');
     assert.match(app, /onReset=\{\(\) => \{ const d = buildDefaultInputs\(\);[^}]*clearRun\(d, /, '"Reset to defaults" does not clear the results and wait for a run');
     assert.match(app, /setInputs\(ins\);\s*\/\/[^\n]*\n\s*clearRun\(ins, /, 'opening a study does not clear the results and wait for a run');
     // Work package 45: "Run simulation" also goes to the Results tab of the ribbon.
-    assert.match(app, /const runNow = \(\) => \{ requestRun\(inputs\); setPage\('results'\); \};/, '"Run simulation" does not run the inputs as they are');
+    assert.match(app, /const runNow = \(\) => \{ if \(fitWait\) setRunAsked\(true\); else startRun\(\); setPage\('results'\); \};/, '"Run simulation" does not start the run, or wait for what fits');
+    // runInputs is the inputs as they are, or a copy with the fitted load when that box is ticked (OPEN-QUESTIONS 356).
+    assert.match(app, /const runInputs = useMemo\(\(\) => withFittedLoad\(inputs, fit\), \[inputs, fit\]\);/, 'a run is not given the inputs as they are (or with the fitted load)');
     assert.match(app, /if \(runReqRef\.current\.key === computeKeyOf\(inputs\)\) requestRun\(next\);/, 'the weather station re-runs after an engineer\'s change');
     assert.match(app, /const update = useCallback\(\(path, val\) => setInputs\(\(cur\) => setIn\(cur, path, val\)\), \[\]\);/, 'the input setter changed');
     assert.equal((app.match(/id="run-now"[^>]*onClick=\{runNow\}/g) || []).length, 1, 'the header button does not call runNow');

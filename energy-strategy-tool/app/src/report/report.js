@@ -330,6 +330,9 @@ export function buildReport(run0, view = {}) {
     [`**Basis:** concept-design energy strategy tool${run.engineVersion ? ` (engine ${run.engineVersion}${appVersion ? `, app ${appVersion}` : ''})` : ''}; ${run.options.length.toLocaleString('en-GB')} strategies screened hour by hour`, '**Status:** screening study; indicative figures, not for investment decisions'],
   ]);
   doc.rule({ before: 6, after: 12 });
+  // Run with the IT load that fits (OPEN-QUESTIONS 356): the first page says the load is not the one typed.
+  const fitted = I.site && I.site.fitted;
+  if (fitted) P(`**Fitted IT load.** This run used ${Number(fitted.fittedMW).toLocaleString('en-GB')} MW of IT, not the ${Number(fitted.typedMW).toLocaleString('en-GB')} MW entered: the largest load at which all ${fitted.count} buildings fit on the site outline, each of ${Number(fitted.mwEach).toLocaleString('en-GB')} MW. The fit counts the buildings, the campus substation and the drainage ponds, not the power plant.`);
   if (stale) {
     const at = stale.ranAt ? new Date(stale.ranAt) : null;
     const when = at && !Number.isNaN(at.getTime()) ? ` (the run of ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()} at ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC)` : '';
