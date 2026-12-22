@@ -12,9 +12,9 @@
 // (figures worked out from the run), inputs.js (the list of inputs), words.js and plain.js (texts), pdf.js (the writer).
 
 import { PdfDoc, A4, INK, MUTED, FLAG, HEAD_FILL, STATUS_RGB, wrap } from './pdf.js';
-import { flagHeadline } from './plain.js';
+import { flagHeadline, lower } from './plain.js';
 import { inputRows } from './inputs.js';
-import { monthName, plural, listText, techName, lower, firstPart, resText, adeqText, plantText, noBridgeClause, dispatchPriceNote, mainIssue } from './words.js';
+import { monthName, plural, listText, techName, firstPart, resText, adeqText, plantText, noBridgeClause, dispatchPriceNote, mainIssue } from './words.js';
 import { againstNoBridge, rankingRuleText, programmeLate, bridgeClaim, gapSeries, leaderPhasing, costBuildUp, carbonByYear } from './facts.js';
 import { drawGap, drawAlternatives, drawTornado, drawPhasing, timelineRows, drawTimeline, drawBuildUp, drawMix, drawCarbon } from './figures.js';
 import { appendixInputs, appendixDefaults, appendixRankedList, appendixCompared, appendixEnergyBalance, appendixFlags, appendixMethod } from './appendices.js';

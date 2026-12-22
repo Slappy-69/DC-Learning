@@ -1,7 +1,7 @@
 // Words and small texts used across the sections of the PDF report. Pure: no browser APIs.
 
 import { MARK } from './pdf.js';
-import { flagHeadline } from './plain.js';
+import { flagHeadline, lower } from './plain.js';
 import { TECH } from '../engine/defaults.js';
 import { noDutyRole } from '../engine/generator.js';
 import { isSiteFlag } from '../engine/view.js';
@@ -13,7 +13,6 @@ export const monthName = (ym) => { const [y, m] = String(ym).split('-').map(Numb
 export const plural = (n, w, p = `${w}s`) => `${Number(n).toLocaleString('en-GB')} ${n === 1 ? w : p}`;
 export const listText = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 export const techName = (t) => (TECH[t] ? TECH[t].name : String(t || ''));
-export const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 export const firstPart = (name) => String(name).split(' · ')[0];
 export const resText = (o) => (o.resilience ? o.resilience.status : '—');
 export const adeqText = (o) => (o.adequacy ? o.adequacy.status : '—');
