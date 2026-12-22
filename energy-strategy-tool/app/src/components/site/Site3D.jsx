@@ -11,6 +11,8 @@ const COLOURS = { ...MAT, ...CAR_MAT, ...LAND_MAT, mesh: 0x3b444a, white: 0xffff
 // The scene's own layers, and the land outside the red line (for show only).
 const LAYERS = [...LAYERS_3D, ['around', 'Surroundings (for show)']];
 const HAZE = 0xd3dee4;
+// Drawn greenery, hidden while the engineer's satellite picture is the ground: the picture has its own.
+const GREEN = new Set(['grass', 'campus', 'meadow', 'bed', 'verge', 'leaf', 'reed', 'hedge', 'tree', 'tree2', 'trunk']);
 const pad2 = (n) => String(n).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -102,10 +104,12 @@ function grain(m, kind) {
 
 const shownAt = (o, month) => (o.from == null || month >= o.from) && (o.to == null || month < o.to);
 
-export default function Site3D({ scene, first = null, height = 560, idPrefix = 'site3d' }) {
+// picture: the site picture as the ground, { src, opacity, uv: its NW, NE, SE and SW corners in the scene's frame }, or null.
+export default function Site3D({ scene, first = null, height = 560, idPrefix = 'site3d', picture = null }) {
+  const picKey = picture ? `${picture.src.length}|${picture.src.slice(-64)}|${picture.opacity}|${picture.uv.flat().map((q) => q.toFixed(1)).join()}` : '';
   const last = scene.months.length ? scene.months[scene.months.length - 1] : 0;
   const [month, setMonth] = useState(last);
-  const [layers, setLayers] = useState(() => Object.fromEntries(LAYERS.map(([k]) => [k, true])));
+  const [layers, setLayers] = useState(() => Object.fromEntries([...LAYERS, ['picture']].map(([k]) => [k, true])));
   const [tip, setTip] = useState(null);
   const [noWebGL, setNoWebGL] = useState(false);
   const [viewKey, setViewKey] = useState('all');
@@ -152,16 +156,17 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     const plain = (m) => !(SURFACE_OF[m] || ['mesh', 'water', 'glass', 'reed'].includes(m)), stuff = (m) => (plain(m) ? (FLAT.has(m) ? 'whiteFlat' : 'white') : m);
     const groups = new Map();
     const shapeOf = (p) => (p.s === 'cyl' && Math.max(p.dx, p.dy) < 2.8 ? 'post' : p.s), tint = new THREE.Color();
-    parts.forEach((p) => { const k = `${shapeOf(p)}|${stuff(p.m)}|${p.l}|${p.from}|${p.to}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
+    parts.forEach((p) => { const k = `${shapeOf(p)}|${stuff(p.m)}|${p.l}|${p.from}|${p.to}|${GREEN.has(p.m) ? 'g' : ''}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     groups.forEach((ps) => {
       const p0 = ps[0], mesh = new THREE.InstancedMesh(geo(shapeOf(p0)), mat(stuff(p0.m)), ps.length);
       ps.forEach((p, i) => { pos.set(p.x, p.z + p.dz / 2, -p.y); Q.setFromAxisAngle(up, p.a || 0); scl.set(Math.max(p.dx, 0.01), Math.max(p.dz, 0.01), Math.max(p.dy, 0.01)); M.compose(pos, Q, scl); mesh.setMatrixAt(i, M); const c = p.c ?? (plain(p.m) ? COLOURS[p.m] ?? 0xcccccc : null); if (c != null) mesh.setColorAt(i, tint.setHex(c).convertSRGBToLinear()); });
       mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false;
       mesh.castShadow = !FLAT.has(p0.m) && p0.m !== 'mesh' && p0.m !== 'reed' && !(small && p0.l === 'around'); mesh.receiveShadow = p0.m !== 'mesh';
-      mesh.userData = { layer: p0.l, from: p0.from, to: p0.to, items: ps.map((p) => p.i), named: ps.some((p) => p.i >= 0) };
+      mesh.userData = { layer: p0.l, veg: GREEN.has(p0.m), from: p0.from, to: p0.to, items: ps.map((p) => p.i), named: ps.some((p) => p.i >= 0) };
       world.add(mesh); meshes.push(mesh);
     });
+    const v = { renderer, world, camera, sun, meshes, span: 0, pending: 0 };
     // The ground, the site and its red line.
     const E = scene.extent, span = Math.max(E.x1 - E.x0, E.y1 - E.y0), cx = (E.x0 + E.x1) / 2, cy = (E.y0 + E.y1) / 2;
     const field = new THREE.PlaneGeometry(span * 14, span * 14); extra.push(field);
@@ -184,6 +189,27 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     const red = [];
     scene.boundary.forEach((a, i) => { const b = scene.boundary[(i + 1) % scene.boundary.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), g = new THREE.BoxGeometry(L + 1, 0.5, 1); extra.push(g); const l = new THREE.Mesh(g, rm); l.position.set((a[0] + b[0]) / 2, 0.25, -(a[1] + b[1]) / 2); l.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); world.add(l); red.push(l); });
 
+    // The engineer's picture as the ground (owner, 2026-12-22): shown unlit, so its colours stay as uploaded, with the
+    // buildings' shadows on a clear sheet just above it. A plain dark ground runs on past its edges.
+    const onPicture = [], offPicture = [fieldMesh, siteMesh];
+    if (picture) {
+      const [nw, ne, se, sw] = picture.uv, at = (q) => [q[0], -0.12, -q[1]], g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([nw, sw, ne, ne, sw, se].flatMap(at), 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0], 2));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([0, 1, 0]).flat(), 3));
+      const tx = new THREE.Texture(), img = new Image();
+      tx.encoding = THREE.sRGBEncoding; tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      img.onload = () => { if (V.current !== v) return; tx.image = img; tx.needsUpdate = true; v.draw(); };
+      const pm = new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, transparent: picture.opacity < 1, opacity: picture.opacity, toneMapped: false, fog: false });
+      const under = new THREE.MeshBasicMaterial({ color: paint(0x2c332c), toneMapped: false }), sm = new THREE.ShadowMaterial({ opacity: 0.38, depthWrite: false });
+      extra.push(g, tx, pm, under, sm);
+      const flat = new THREE.Mesh(g, pm), shadows = new THREE.Mesh(g, sm), base = new THREE.Mesh(field, under);
+      shadows.position.y = 0.05; shadows.receiveShadow = true; base.rotation.x = -Math.PI / 2; base.position.set(cx, -1, -cy);
+      onPicture.push(base, flat, shadows); onPicture.forEach((m) => world.add(m));
+      v.load = () => { img.src = picture.src; };
+    }
+    v.onPicture = onPicture; v.offPicture = offPicture;
+
     // Soft shade on the ground close to buildings and tall plant: their outlines, blurred, on one sheet over the site. It is
     // drawn again when the month changes what stands there.
     const tall = scene.parts.filter((p) => p.z < 1.5 && p.z + p.dz > 2.4 && p.dx * p.dy > 9 && !p.a && p.m !== 'mesh'), side = 1024, pad = 30, sheet = document.createElement('canvas'), tiny = document.createElement('canvas'); let shade = null;
@@ -192,8 +218,9 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(cx, 0.24, -cy); mesh.renderOrder = 1; world.add(mesh);
       shade = (s) => { const a = tiny.getContext('2d'), b = sheet.getContext('2d'); if (!a || !b) return; a.clearRect(0, 0, tiny.width, tiny.height); a.fillStyle = 'rgba(24,30,34,0.62)'; const q = k / 5; for (const p of tall) if (s.layers[p.l] && shownAt(p, s.month)) a.fillRect((p.x - p.dx / 2 - 2.5 - E.x0 + pad) * q, (E.y1 + pad - p.y - p.dy / 2 - 2.5) * q, (p.dx + 5) * q, (p.dy + 5) * q); b.clearRect(0, 0, w, h); b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high'; b.globalAlpha = 0.25; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.drawImage(tiny, i * 2.5, j * 2.5, w, h); tx.needsUpdate = true; }; }
 
-    const v = { renderer, world, camera, sun, meshes, span, pending: 0 };
+    v.span = span;
     V.current = v;
+    if (v.load) v.load();
     if (!cam.current) { const a = scene.views[0]; cam.current = { az: a.az, el: a.el, x: (a.rect.x0 + a.rect.x1) / 2, y: (a.rect.y0 + a.rect.y1) / 2, d: null, rect: a.rect }; }
     // The camera that shows a rectangle whole and centred (its corners, and 25 m above them), for this shape of window.
     const fit = (rect, elDeg, azDeg) => {
@@ -219,7 +246,9 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       world.fog.near = c.d + span * 0.35; world.fog.far = c.d + span * 5.5; sky.position.copy(camera.position); sky.scale.setScalar(camera.near * 4);
       red.forEach((l) => { l.scale.z = Math.max(0.5, Math.min(6, c.d * 0.0017)); }); // about the same on the screen near and far
       const s = state.current;
-      for (const m of meshes) { const u = m.userData; m.visible = !!s.layers[u.layer] && shownAt(u, s.month); }
+      const onPic = v.onPicture.length > 0 && s.layers.picture;
+      v.onPicture.forEach((m) => { m.visible = onPic; }); v.offPicture.forEach((m) => { m.visible = !onPic; });
+      for (const m of meshes) { const u = m.userData; m.visible = !!s.layers[u.layer] && shownAt(u, s.month) && !(onPic && (u.veg || u.layer === 'around')); }
       // The sun's shadow follows the part of the site in view, so it stays sharp close up.
       const half = Math.min(span * 0.72, c.d * 0.75), key = `${Math.round(c.x)},${Math.round(c.y)},${Math.round(half)},${s.month},${JSON.stringify(s.layers)}`;
       if (key !== v.shadowKey) {
@@ -258,7 +287,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       // only about 16 contexts, dropping the oldest with a warning.
       renderer.dispose(); renderer.forceContextLoss(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement); V.current = null;
     };
-  }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scene, picKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (V.current) V.current.draw(); }, [month, layers]);
 
@@ -335,7 +364,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
           <div className="s3-months" role="group" aria-label="Months when something changes">{scene.months.map((m) => <button key={m} type="button" className="chip-btn" aria-pressed={m === month} onClick={() => setMonth(m)}>{m}</button>)}</div>
         </div>
       ) : null}
-      <fieldset className="s3-layers"><legend>Show</legend>{LAYERS.map(([k, l]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>)}</fieldset>
+      <fieldset className="s3-layers"><legend>Show</legend>{(picture ? [['picture', 'Satellite picture'], ...LAYERS.filter(([k]) => !(layers.picture && k === 'around'))] : LAYERS).map(([k, l]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>)}</fieldset>
       <p className="small">Drag to turn. Shift and drag, or the right button, to move. Click the picture, then use the wheel to zoom. On a touch screen, one finger turns it and two fingers zoom and move it. Point at anything, or tap it, to see what it is.</p>
     </div>
   );

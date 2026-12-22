@@ -22,7 +22,7 @@ export function ITLimit({ limit, mwEach, id }) {
   );
 }
 
-export default function CampusPlan({ scene, toXY, boundary, poc = null, base, drawing = null, onAdd = null, label, testId = 'site-plan', grid = 100 }) {
+export default function CampusPlan({ scene, toXY, boundary, poc = null, base, drawing = null, onAdd = null, picture = null, label, testId = 'site-plan', grid = 100 }) {
   const svg = useRef(null);
   const pts = (ring) => ring.map(([x, y]) => `${x.toFixed(1)},${(-y).toFixed(1)}`).join(' ');
   const rect = (r) => pts([[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map(toXY));
@@ -46,9 +46,9 @@ export default function CampusPlan({ scene, toXY, boundary, poc = null, base, dr
   const text = (cls, size) => ({ className: cls, style: { fontSize: size * k, strokeWidth: cls === 'pl-label' || cls === 'pl-label pl-label-off' ? 8 * k : undefined } });
   const bar = Math.pow(10, Math.floor(Math.log10(side / 5))), barM = side / 5 / bar >= 5 ? 5 * bar : side / 5 / bar >= 2 ? 2 * bar : bar;
   return (
-    <svg ref={svg} className={`pl-svg${drawing ? ' pl-drawing' : ''}`} viewBox={`${vx} ${vy} ${side} ${side}`} role="img" aria-label={label} onClick={click} data-testid={testId}>
+    <svg ref={svg} className={`pl-svg${drawing ? ' pl-drawing' : ''}${picture ? ' pl-on-picture' : ''}`} viewBox={`${vx} ${vy} ${side} ${side}`} role="img" aria-label={label} onClick={click} data-testid={testId}>
       <rect x={vx} y={vy} width={side} height={side} className="pl-bg" />
-      {lines}
+      {picture ? <image href={picture.src} x={-picture.wM / 2} y={-picture.hM / 2} width={picture.wM} height={picture.hM} preserveAspectRatio="none" opacity={picture.opacity} transform={`translate(${picture.centre[0]} ${-picture.centre[1]}) rotate(${picture.rotDeg})`} /> : lines}
       <polygon points={pts(boundary)} className={drawing ? 'pl-site pl-old' : 'pl-site'} style={{ strokeWidth: 6 * k }} />
       {!drawing && ok ? (
         <g>

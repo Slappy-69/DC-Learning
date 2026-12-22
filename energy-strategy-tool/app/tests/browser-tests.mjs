@@ -14,7 +14,7 @@
 // Exit code 1 if any check fails.
 
 import { createRequire } from 'node:module';
-import { existsSync, readdirSync, writeFileSync, unlinkSync, readFileSync as readFileBytes } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync, unlinkSync, readFileSync as readFileBytes, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
@@ -130,6 +130,15 @@ async function openPage({ width = 1400, height = 900, colorScheme = 'light', isM
   if (siteBeta) await enableSiteBeta(page);
   if (tab) await showView(page, tab);
   return { ctx, page, errors, loadS: (Date.now() - t0) / 1000, status };
+}
+// The pin's latitude as the map names it (the latitude and longitude fields went on 2026-12-22, owner).
+const pinLat = async (page) => { const m = /Pin at ([\d.]+)° ([NS])/.exec(await page.locator('#map-picker').getAttribute('aria-label')); return (m[2] === 'S' ? -1 : 1) * Number(m[1]); };
+// Places the pin exactly, through a saved study with the new position opened again.
+async function setPin(page, lat, lon) {
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save', exact: true }).click()]);
+  const study = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+  study.inputs.project.lat = lat; study.inputs.project.lon = lon; study.result = null;
+  await page.locator('#open-study-file').setInputFiles({ name: 'pin.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(study)) });
 }
 const tradeoffsTab = (page) => page.getByRole('tab', { name: 'Trade-offs', exact: true });
 // Work package 45: the ribbon (tabs along the top) shows one page at a time: an input section, or Results.
@@ -837,7 +846,7 @@ await check('B35. Dispatch for any period (work package 8, AC 25): a start day a
   return `days 100–102: ${rows} hourly rows; back to the week view.`;
 });
 
-await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1° and the latitude field follows; the results are out of date while the pin is moved and up to date again when it is back, with no run (work package 42); the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
+await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1°; the results are out of date while the pin is moved and up to date again when it is back, with no run (work package 42); the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
   const { page, errors } = main;
   // Work package 45: the map is on the Project page of the ribbon (it was beside the verdict on the results).
   await showPage(page, 'project');
@@ -845,12 +854,11 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   ok(await map.count() === 1 && (await map.getAttribute('role')) === 'application', 'no map');
   ok((await page.locator('#map-picker path').count()) > 30, 'map outlines missing');
   ok(/United Kingdom/.test(await page.locator('.map-picker [aria-live]').innerText()), 'pin country not named');
-  const lat = page.getByLabel(/^Latitude/);
-  const before = Number(await lat.inputValue());
+  const before = await pinLat(page);
   await map.focus();
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(200);
-  const after = Number(await lat.inputValue());
+  const after = await pinLat(page);
   ok(Math.abs(after - before - 0.1) < 1e-9, `latitude ${before} → ${after}`);
   // Work package 42: the moved pin makes the results out of date and starts no run; moved back, the notice goes.
   const pillOut = await page.locator('.run-pill.pill-stale').count();
@@ -859,7 +867,7 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   await page.waitForTimeout(500);
   ok(!/Screening options/.test(await page.locator('.status').innerText()), 'a pin move started a run');
   ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the notice stayed with the pin back where the run had it');
-  ok(Number(await lat.inputValue()) === before, 'pin did not return');
+  ok(await pinLat(page) === before, 'pin did not return');
   await showView(page, 'options');
   const lcoe = await page.locator('.top5 dd').first().innerText();
   ok(/^£[\d.,]+\/MWh$/.test(lcoe), `card LCOE "${lcoe}"`);
@@ -1598,7 +1606,7 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   // Work package 42: each change makes the results out of date; "Run simulation" runs it.
   const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' }); await runNow(page); };
-  for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await reveal(f); await f.fill(v); await f.press('Tab'); }
+  await setPin(page, 53.425, 6.875);
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
   await ran();
   await page.locator('.nearby-plants > summary').click();
@@ -1757,6 +1765,13 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       const map = page.locator('#map-picker');
       await map.scrollIntoViewIfNeeded();
       const vb0 = await map.getAttribute('viewBox');
+      // Every layer starts off (owner, 2026-12-22): turn them all on for the checks below.
+      await page.getByRole('button', { name: 'Zoom to the site' }).click();
+      await page.waitForTimeout(150);
+      ok(await page.locator('#map-picker path.map-road').count() === 0 && await page.locator('#map-picker .map-label-town').count() === 0, 'a layer is on at first');
+      await page.getByRole('button', { name: 'Layers and key' }).click();
+      await page.locator('.map-panel-body').getByRole('button', { name: 'All on' }).click();
+      await page.getByRole('button', { name: 'Hide layers and key' }).click();
       // Zoom to the site: the grid, roads and towns are drawn.
       await page.getByRole('button', { name: 'Zoom to the site' }).click();
       await page.waitForTimeout(150);
@@ -1765,15 +1780,14 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       const near = await page.locator('.map-near').innerText();
       ok(/Nearest town in the map data: .+ km\. Nearest substation of 220 kV or more: .+ km/.test(near), near);
       // Drag: the view moves, the pin stays.
-      const lat = page.getByLabel(/^Latitude/);
-      const lat0 = await lat.inputValue();
+      const lat0 = await pinLat(page);
       const vb1 = await map.getAttribute('viewBox');
       const b = await map.boundingBox();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
       for (let i = 1; i <= 8; i++) await page.mouse.move(b.x + b.width / 2 - i * 10, b.y + b.height / 2 - i * 6);
       await page.mouse.up();
       const vb2 = await map.getAttribute('viewBox');
-      ok(vb2 !== vb1 && (await lat.inputValue()) === lat0, `drag: ${vb1} → ${vb2}, latitude ${lat0} → ${await lat.inputValue()}`);
+      ok(vb2 !== vb1 && (await pinLat(page)) === lat0, `drag: ${vb1} → ${vb2}, latitude ${lat0} → ${await pinLat(page)}`);
       // Ctrl + scroll zooms; scroll alone does not (a hint says how).
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.wheel(0, 200);
@@ -1790,7 +1804,7 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       const bc = await map.boundingBox();
       await page.mouse.click(bc.x + bc.width * 0.3, bc.y + bc.height * 0.3);
       await page.waitForTimeout(200);
-      ok((await lat.inputValue()) !== lat0, 'the click did not move the pin');
+      ok((await pinLat(page)) !== lat0, 'the click did not move the pin');
       // Full screen: over the whole page; Escape closes.
       await page.getByRole('button', { name: 'Full-screen map' }).click();
       const full = page.locator('.map-picker.map-full');
@@ -1823,7 +1837,7 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       ok(await n('path.map-grid-v380') >= 1, 'the 380 kV lines did not come back');
       await panel.getByRole('button', { name: 'All off' }).click();
       ok(await n('path.map-grid') === 0 && await n('path.map-road') === 0 && await n('.map-label') === 0 && await n('.map-marker') === 0, 'All off left layers on');
-      await panel.getByRole('button', { name: 'As first shown' }).click();
+      await panel.getByRole('button', { name: 'All on' }).click();
       ok(await n('path.map-grid') >= 1 && await n('path.map-road') >= 1, 'the layers did not come back');
       // Inline, the panel starts folded and opens with its button.
       await page.keyboard.press('Escape');
@@ -2872,7 +2886,7 @@ await check("B63. The Site page has a close-up map of the area round the pin, at
   } finally { await ctx.close(); }
 });
 
-await check("B62. The Load page draws the load by month and over one year before any run, each with a table, with no horizontal scroll at 375 px", async () => {
+await check("B62. The Load page draws the load by month beside the first inputs and a day at full build (IT load, facility demand, PUE, temperature) before any run, each with a table, with no horizontal scroll at 375 px", async () => {
   for (const width of [1400, 375]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await ctx.newPage();
@@ -2882,11 +2896,38 @@ await check("B62. The Load page draws the load by month and over one year before
       await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
       await showPage(page, "load");
       await page.waitForSelector("#load-ramp-chart");
-      ok((await page.locator("#load-ramp-chart path").count()) === 2 && (await page.locator("#load-year-chart path").count()) === 2, "a graph has no lines");
-      await page.locator(".load-charts summary").last().click();
-      ok((await page.locator(".load-charts details[open] tbody tr").count()) === 12, "the year table has not twelve months");
+      ok((await page.locator("#load-ramp-chart path").count()) === 2, "the ramp graph has no lines");
+      for (const id of ["day-it", "day-demand", "day-pue", "day-temp"]) ok((await page.locator(`#${id} svg path`).count()) >= 2, `${id} has no lines`);
+      await page.locator("#day-it summary").click();
+      ok((await page.locator("#day-it details[open] tbody tr").count()) === 24, "the day table has not 24 hours");
+      ok((await page.getByText("Demand flexibility", { exact: false }).locator("visible=true").count()) === 0, "demand flexibility shows while it is off");
       const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       ok(sw <= cw, `horizontal scroll ${sw}/${cw}`);
+      ok(errors.length === 0, errors.join(" | "));
+    } finally { await ctx.close(); }
+  }
+});
+
+await check("B63. The Grid page shows real past prices for the site's country, says the simulation does not use them, has no serious or critical axe violation and no horizontal scroll at 375 px", async () => {
+  for (const width of [1400, 375]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+      await showPage(page, "grid");
+      await page.waitForSelector("#grid-prices");
+      ok(/does not use these prices/.test(await page.locator("#grid-prices").innerText()), "no note that the run does not use them");
+      for (const id of ["gp-months", "gp-day", "gp-duration"]) ok((await page.locator(`#${id} svg path`).count()) >= 1, `${id} has no line`);
+      ok((await page.locator("#gp-heat tbody tr").count()) === 12 && (await page.locator("#gp-rank li.on").count()) === 1, "heat map or ranking");
+      const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      ok(sw <= cw, `horizontal scroll ${sw}/${cw}`);
+      if (AXE && width > 400) {
+        const r = await runAxe(page, "Grid page");
+        const bad = serious(r).map((v) => `${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`);
+        ok(bad.length === 0, bad.join(" | "));
+      }
       ok(errors.length === 0, errors.join(" | "));
     } finally { await ctx.close(); }
   }

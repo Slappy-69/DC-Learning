@@ -2862,3 +2862,11 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 **Defaults, all judgement:** plant size left blank = IT × the building design's overhead factor, less the grid connection, with one spare unit in ten; extra buildings beyond the study's phases follow at the last step between phases (6 months when there is none). "The load that fits" is found by bisection in 0.5 MW steps per building, plant and batteries scaled with it.
 
 **Test runs:** full Node suite 172/172. Opening study: fits, 1.7 s; 14 buildings of 125 MW: 11 fit (1,375 MW), or 14 of 99 MW (1,386 MW); 0.1 to 6 s for the designs tried. Browser checks B14 to B21, B25, B30, B55, B57 to B61 and B63 were rewritten for the new page and pass here (17 of 17; B55 after a fix to the check itself). The other browser checks were not run here before the merge: GitHub runs them all.
+
+## The owner's walkthrough (2026-12-22, branch feature/owner-walkthrough-2026-12-22; OPEN-QUESTIONS 366 to 371)
+
+- Dark: `data-theme="dark"` set in `index.html` and `main.jsx`. Map layers all off; storage key `estool.mapLayers2`.
+- Site picture as the 3D ground: `Site3D` `picture` prop (unlit textured quad, shadows on a clear sheet above it); also drawn in `CampusPlan`. `PICTURE_MAX_PX` 4096.
+- `engine/study.js`: `siteDesign` is kept whole on opening a study (its `plan` was dropped as unknown).
+- Graphs: `components/charts.jsx`, `LoadCharts.jsx` (day profiles), `GridPrices.jsx`; data `src/data/grid-prices.js` made by `tools/make-grid-prices.py` (Ember, CC BY 4.0, accessed 2026-12-22). Display only.
+- Solar tick default false. Test 63 changed to match; the other Node tests run unchanged. Browser checks B36, B45 and B62 changed, B63 added.

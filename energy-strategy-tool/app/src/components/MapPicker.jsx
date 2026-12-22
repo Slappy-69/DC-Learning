@@ -21,19 +21,19 @@ const RINGS = [5, 10, 25];
 // Layers, each with its own switch and its symbol (owner, 2026-11-12: "I want legend and being able to turn off
 // layers"). [key, label, on at first, group, swatch].
 const LAYERS = [
-  ['towns', 'Towns and cities', true, 'Places', 'town'], ['countries', 'Country names', true, 'Places', 'country'],
-  ['g380', 'Grid 380–750 kV', true, 'Power grid (2022, schematic)', 'v380'], ['g220', 'Grid 220–330 kV', true, 'Power grid (2022, schematic)', 'v220'],
-  ['g132', 'Grid 110–150 kV (from close in)', true, 'Power grid (2022, schematic)', 'v132'], ['gdc', 'HVDC links', true, 'Power grid (2022, schematic)', 'dc'],
-  ['guc', 'Lines under construction in 2022 (dashed)', true, 'Power grid (2022, schematic)', 'uc'], ['subs', 'Substations (from close in)', true, 'Power grid (2022, schematic)', 'sub'],
-  ['gas', 'Gas plants (filled: in the search)', true, 'Nearby plants', 'gas'], ['wind', 'Wind farms', true, 'Nearby plants', 'wind'],
-  ['solar', 'Solar farms', true, 'Nearby plants', 'solar'], ['hydro', 'Hydro plants', true, 'Nearby plants', 'hydro'],
-  ['roadsMain', 'Motorways and main roads', true, 'Land', 'road0'], ['roadsMinor', 'Other roads', true, 'Land', 'road2'],
-  ['rail', 'Railways', false, 'Land', 'rail'], ['water', 'Rivers and lakes', true, 'Land', 'water'],
-  ['urban', 'Built-up areas', true, 'Land', 'urban'], ['regions', 'Regions', true, 'Land', 'region'],
-  ['rings', 'Distance rings (5, 10, 25 km)', true, 'Site', 'ring'],
+  ['towns', 'Towns and cities', false, 'Places', 'town'], ['countries', 'Country names', false, 'Places', 'country'],
+  ['g380', 'Grid 380–750 kV', false, 'Power grid (2022, schematic)', 'v380'], ['g220', 'Grid 220–330 kV', false, 'Power grid (2022, schematic)', 'v220'],
+  ['g132', 'Grid 110–150 kV (from close in)', false, 'Power grid (2022, schematic)', 'v132'], ['gdc', 'HVDC links', false, 'Power grid (2022, schematic)', 'dc'],
+  ['guc', 'Lines under construction in 2022 (dashed)', false, 'Power grid (2022, schematic)', 'uc'], ['subs', 'Substations (from close in)', false, 'Power grid (2022, schematic)', 'sub'],
+  ['gas', 'Gas plants (filled: in the search)', false, 'Nearby plants', 'gas'], ['wind', 'Wind farms', false, 'Nearby plants', 'wind'],
+  ['solar', 'Solar farms', false, 'Nearby plants', 'solar'], ['hydro', 'Hydro plants', false, 'Nearby plants', 'hydro'],
+  ['roadsMain', 'Motorways and main roads', false, 'Land', 'road0'], ['roadsMinor', 'Other roads', false, 'Land', 'road2'],
+  ['rail', 'Railways', false, 'Land', 'rail'], ['water', 'Rivers and lakes', false, 'Land', 'water'],
+  ['urban', 'Built-up areas', false, 'Land', 'urban'], ['regions', 'Regions', false, 'Land', 'region'],
+  ['rings', 'Distance rings (5, 10, 25 km)', false, 'Site', 'ring'],
 ];
 const GROUPS = [...new Set(LAYERS.map((l) => l[3]))];
-const KEY = 'estool.mapLayers';
+const KEY = 'estool.mapLayers2'; // 2: every layer starts off (owner, 2026-12-22)
 function initialLayers() {
   const on = Object.fromEntries(LAYERS.map(([k, , v]) => [k, v]));
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') for (const k of Object.keys(on)) if (typeof s[k] === 'boolean') on[k] = s[k]; } catch { /* storage unavailable */ }
@@ -237,7 +237,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
     drag.current = null;
     if (!d || d.moved) return;
     const [la, lo] = toLL(e.clientX, e.clientY);
-    onPick(Math.round(clamp(la, -90, 90) * 100) / 100, Math.round(clamp(lo, -180, 180) * 100) / 100);
+    onPick(Math.round(clamp(la, -90, 90) * 10000) / 10000, Math.round(clamp(lo, -180, 180) * 10000) / 10000);
   };
 
   const pick = (la, lo) => {
@@ -321,7 +321,6 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
               <div className="btn-row map-panel-all">
                 <button type="button" className="chip-btn" onClick={() => setOn(Object.fromEntries(LAYERS.map(([k]) => [k, true])))}>All on</button>
                 <button type="button" className="chip-btn" onClick={() => setOn(Object.fromEntries(LAYERS.map(([k]) => [k, false])))}>All off</button>
-                <button type="button" className="chip-btn" onClick={() => setOn(Object.fromEntries(LAYERS.map(([k, , v]) => [k, v])))}>As first shown</button>
               </div>
               {GROUPS.map((gname) => (
                 <fieldset key={gname} className="map-panel-group">
