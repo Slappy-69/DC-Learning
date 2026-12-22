@@ -17,9 +17,12 @@
 import { normalizeInputs, buildSiteModel, layoutForOption } from '../../engine/index.js';
 import { rebuildOption } from '../../engine/detail.js';
 import { designerModel, siteDesignOf } from './designerModel.js';
-import { siteScene, campusForSite } from './siteScene.js';
+import { siteScene, campusForSite, releaseCampuses } from './siteScene.js';
+import { onRunRelease } from '../../runCaches.js';
 import { connectRoads } from './roadNet.js';
 import { landscape } from './siteLandscape.js';
+
+onRunRelease('site campuses', releaseCampuses); // known issue 78
 
 // The leader: the option ranked first by the run, as the results show it.
 export function leaderOf(run) {

@@ -36,6 +36,12 @@ export const BLOBS = Object.freeze([[0.16, 0.4, 0.1, 2.1, 0.05, 1], [0.2, 2.9, 0
 const blobOf = (r) => Math.floor(hash(Math.round(r.x0), Math.round(r.y0)) * 4) % 4;
 const BANK = 5; // m: the grass bank round the water
 
+// The water a pond holds on its land, m².
+export function pondWaterM2(r) {
+  const b = BLOBS[blobOf(r)]; let a = 0; b.forEach(([x, y], i) => { const [u, v] = b[(i + 1) % b.length]; a += x * v - u * y; });
+  return (Math.abs(a) / 2) * (r.x1 - r.x0 - 2 * BANK) * (r.y1 - r.y0 - 2 * BANK);
+}
+
 // One pond on its w × h land with its middle at (x, y), drawn by siteScene.js: a bank and the water, one natural outline.
 export function drawPond(pen, [x, y], w, h) {
   const s = `blob${blobOf({ x0: x - w / 2, y0: y - h / 2 })}`;
@@ -208,7 +214,14 @@ function drawFence(G, add, line, gate) {
   const H = 2.8, m = line.pts.length;
   line.pts.forEach((a, i) => {
     const b = line.pts[(i + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2) return; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = line.sides[i].n, ang = Math.atan2(t[1], t[0]);
-    const piece = (p, q) => { if (q - p > 0.5) add('box', 'securityFence', a[0] + (t[0] * (p + q)) / 2, a[1] + (t[1] * (p + q)) / 2, 0, q - p, 0.1, H, ang, null, 'roads'); };
+    const run = (p, q) => { if (q - p > 0.5) add('box', 'securityFence', a[0] + (t[0] * (p + q)) / 2, a[1] + (t[1] * (p + q)) / 2, 0, q - p, 0.1, H, ang, null, 'roads'); };
+    // Where the line crosses a road there is a sliding gate between two posts, not a fence across it.
+    const way = (d) => G.onRoad(a[0] + t[0] * d, a[1] + t[1] * d) && [2.5, -2.5].every((o) => G.onRoad(a[0] + t[0] * d + n[0] * o, a[1] + t[1] * d + n[1] * o));
+    const piece = (p, q) => {
+      let s = p, on = false;
+      for (let d = p; d <= q; d += 0.5) { const w = way(d); if (w === on) continue; if (w) run(s, d); else if (d - s > 14) run(s, d); /* a road along the line keeps its fence */ else { for (const e of [s, d]) add('box', 'gateM', a[0] + t[0] * e, a[1] + t[1] * e, 0, 0.3, 0.3, 3, ang, null, 'roads'); add('box', 'gateM', a[0] + (t[0] * (s + d)) / 2, a[1] + (t[1] * (s + d)) / 2, 0.2, d - s, 0.12, 2.4, ang, null, 'roads'); } s = d; on = w; }
+      run(s, q);
+    };
     let from = 0;
     if (gate) { const d = (gate.p[0] - a[0]) * t[0] + (gate.p[1] - a[1]) * t[1], off = Math.abs((gate.p[0] - a[0]) * t[1] - (gate.p[1] - a[1]) * t[0]); if (off < 1.5 && d > 0 && d < L) { piece(0, d - gate.half); from = d + gate.half; } }
     piece(from, L);
@@ -222,6 +235,7 @@ function drawFence(G, add, line, gate) {
 function drawEntrance(G, add0, e, W) {
   const add = (s, m, d, o, z, dx, dy, dz) => add0(s, m, e.p[0] + e.t[0] * d - e.t[1] * o, e.p[1] + e.t[1] * d + e.t[0] * o, z, dx, dy, dz, Math.atan2(e.t[1], e.t[0]), null, 'roads');
   const at = (d, o) => [e.p[0] + e.t[0] * d - e.t[1] * o, e.p[1] + e.t[1] * d + e.t[0] * o], open = (d, o, hl, hw) => G.free(...at(d, o), e.t, hl, hw), keep = (d, o, dx, dy) => { const p = at(d, o); G.mark({ x: p[0], y: p[1], dx, dy, a: Math.atan2(e.t[1], e.t[0]) }, HARD); };
+  let hut = false;
   const h = W / 2, LOCK = 20; // m: the lock holds a 16.5 m articulated lorry
   const gate = (d) => { for (const s of [1, -1]) add('box', 'gateM', d, s * (h + 0.3), 0, 0.35, 0.35, 3); add('box', 'gateM', d, h * 0.5, 0.25, 0.12, h, 2.4); add('box', 'gateM', d, -h * 0.5 - h * 0.92, 0.25, 0.12, h, 2.4); };
   const boom = (d, s) => { add('box', 'gateM', d, s * (h + 0.5), 0, 0.4, 0.4, 1.1); add('box', 'boom', d, s * h * 0.52, 1, 0.12, h * 0.96, 0.12); };
@@ -236,11 +250,12 @@ function drawEntrance(G, add0, e, W) {
     add('box', 'path', d, o, 0.02, 15, 8.4, 0.1); add('box', 'booth', d, o, 0.1, 9, 5, 0.9); add('box', 'boothGlass', d, o, 1, 8.9, 4.9, 1.7); add('box', 'booth', d + 2.4, o, 1, 4.3, 5.02, 2.2); add('box', 'booth', d, o - s * 0.8, 3.2, 10.6, 7.6, 0.35);
     // The turnstile, in the fence line on the footpath side.
     add('box', 'gateM', e.f + 0.2, s * (h + 3), 0.1, 1.7, 0.12, 2.5); add('box', 'gateM', e.f + 0.2, s * (h + 4.7), 0.1, 1.7, 0.12, 2.5); add('post', 'pole', e.f + 0.2, s * (h + 3.85), 0.1, 1.4, 1.4, 2.3); add('box', 'gateM', e.f + 0.2, s * (h + 3.85), 2.5, 1.8, 1.9, 0.15);
-    keep(d, o, 16, 9); break;
+    keep(d, o, 16, 9); hut = true; break;
   }
   // The visitor lay-by with six bays, just inside the lock (outside it when there is room before the fence).
   let bays = false;
   for (const d of [e.f + LOCK + 14, e.f + LOCK + 24, e.f + LOCK + 36]) { if (bays) break; for (const s of [-1, 1]) if (open(d, s * (h + 3.8), 9, 2.6) && G.onRoad(...at(d - 9, 0)) && G.onRoad(...at(d + 9, 0))) { add('box', 'road', d, s * (h + 2.9), 0.03, 19, 5.8, 0.09); for (let i = 0; i <= 6; i++) add('box', 'mark', d - 8.4 + i * 2.8, s * (h + 3.2), 0.1, 0.12, 4.8, 0.05); for (let i = 0; i < 6; i++) if (hash(i, 77) < 0.6) { const x = d - 7 + i * 2.8, m = ['car1', 'car2', 'car3', 'car4'][Math.floor(hash(i, 5) * 4)]; add('box', m, x, s * (h + 3.2), 0.35, 1.8, 4.3, 0.6); add('box', 'glass', x, s * (h + 3.1), 0.95, 1.5, 2.3, 0.55); } keep(d, s * (h + 3.4), 20, 7); bays = true; break; } }
+  return hut;
 }
 
 // ---- Planting inside the red line -------------------------------------------------------------------------------------------
@@ -397,7 +412,9 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   // The fence drawn on the boundary gives way to the security fence, and the plain gatehouse to the one below.
   const onEdge = (q) => q.m === 'mesh' && q.l === 'roads' && q.dy === 0.12 && toRing(ring, q.x, q.y) < 0.5, edge = scene.layout === 'each', hut = entrance && entrance.road, parts = scene.parts.filter((q) => !(edge && onEdge(q)) && !(hut && q.i === way && (q.m === 'glass' || q.m === 'clad')));
   if (edge) drawFence(G, add, line, entrance ? { p: [entrance.p[0] + entrance.t[0] * entrance.f, entrance.p[1] + entrance.t[1] * entrance.f], half: entrance.W / 2 + 0.4 } : null);
-  if (hut) drawEntrance(G, add, entrance, entrance.W);
+  // No free ground for the new gatehouse: the plain one stays, if its own ground is free.
+  let items = scene.items;
+  if (hut && !drawEntrance(G, add, entrance, entrance.W)) { const old = scene.parts.filter((q) => q.i === way && (q.m === 'glass' || q.m === 'clad')); if (old.length && old.every((q) => G.free(q.x, q.y, [1, 0], q.dx / 2, q.dy / 2))) parts.push(...old); else items = scene.items.map((it, i) => (i !== way ? it : { ...it, lines: it.lines.map((l) => l.replace('Gatehouse, a lay-by', 'A lay-by').replace('Gatehouse and the road', 'The road')).concat('No clear ground for a gatehouse here: not drawn') })); }
   // The avenues the layout names: every row's own, and the way in where it is not one of them.
   const W = plan.width || 10, avenues = (plan.avenues || []).map((q) => [q.from, q.to, q.width || W]);
   (plan.avenue || []).slice(1).forEach((b, i) => { const a = plan.avenue[i], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!avenues.some((q) => toSeg(m[0], m[1], q[0], q[1]) < 2)) avenues.push([a, b, W]); });
@@ -408,9 +425,14 @@ export function landscape(scene, ring, acc = null, noGo = []) {
   // and so do those of a building drawn beside the site.
   const own = parts.filter((q) => (q.m === 'tree' || q.m === 'tree2') && (q.s === 'cyl' || q.s === 'cone'));
   own.forEach((q, i) => { const h = q.z + q.dz; if (inRing(ring, q.x, q.y)) green('oak', 'leaf', q.x, q.y, 0, h * 0.78, h * 0.74, h, hash(i, 9) * 6, LEAF[i % 3]); });
+  // What stands on the plot of a building that starts later comes with that building.
+  const later = (scene.plots || []).filter((q) => q.placed && q.from != null && q.from > Math.min(...scene.plots.map((x) => x.from ?? 0)));
+  const comes = (p) => { if (p.z + p.dz <= 0.6 || p.from != null) return null; const q = later.find((x) => p.x > x.rect.x0 && p.x < x.rect.x1 && p.y > x.rect.y0 && p.y < x.rect.y1); return q ? q.from : null; };
+  for (const p of land) { const m = comes(p); if (m != null) p.from = m; }
+  const kept = parts.map((p) => { const m = p.l === 'roads' && p.m !== 'mesh' ? comes(p) : null; return m == null ? p : { ...p, from: m }; });
   const apart = [...scene.compounds.filter((q) => q.off).map((q) => q.rect), ...(scene.outside || [])].filter(Boolean);
   const around = surroundings(ring, entrance, apart);
   // The first view looks in from the entrance's side, a little to one side of it.
   const views = entrance ? scene.views.map((v) => (v.key === 'all' ? { ...v, az: (Math.atan2(entrance.t[0], entrance.t[1]) * 180) / Math.PI - 28 } : v)) : scene.views;
-  return { ...scene, parts: own.length ? parts.filter((q) => !['tree', 'tree2', 'trunk'].includes(q.m)) : parts, land, around, views, notes: [...scene.notes, { level: 'note', text: AROUND_NOTE }] };
+  return { ...scene, items, parts: own.length ? kept.filter((q) => !['tree', 'tree2', 'trunk'].includes(q.m)) : kept, land, around, views, notes: [...scene.notes, { level: 'note', text: AROUND_NOTE, only3D: true }] };
 }

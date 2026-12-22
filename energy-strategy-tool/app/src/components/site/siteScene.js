@@ -12,7 +12,7 @@
 //
 // Pure functions: no page, no three.js. Everything is in the site's layout frame (u, v in metres, z up).
 
-import { drawPond } from './siteLandscape.js';
+import { drawPond, pondWaterM2 } from './siteLandscape.js';
 import { TECH, SPATIAL } from '../../engine/defaults.js';
 import { computeCampus } from '../../engine/building.js';
 import { placeCampusOnSite, placeEachOnSite, plannedOnSite, buildableM2 } from './campusOnSite.js';
@@ -95,6 +95,8 @@ export function roofGrid(P, b) {
 
 // ---- Drawing helper ------------------------------------------------------------------------------------------------
 // Collects parts in the site frame. A frame is { pt([x, y]) -> [u, v], swap }: swap when the frame is turned a quarter.
+const inRing = (ring, [x, y]) => { let v = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) v = !v; } return v; };
+
 class Pen {
   constructor() { this.parts = []; this.items = []; this.labels = []; this.fr = { pt: (q) => q, swap: false }; this.layer = 'roads'; this.item = -1; this.from = null; this.to = null; }
 
@@ -1024,6 +1026,7 @@ export function optionFor(option, N, want) {
 // The last few campuses are kept, so that going back to an option or a setting needs no new search. The key holds all the
 // campus is made from: the site, the building design, the campus and its phases, the option and the grid connection.
 const MADE = [];
+export const releaseCampuses = () => { const n = MADE.length; MADE.length = 0; return n; };
 export function campusForSite(q) {
   const { site, model, option = null, nInputs, engines = 'halls' } = q, m = model.main || {};
   const key = JSON.stringify([site.key, model.P, model.type, model.campus, m.campusMW, m.buildings, nInputs.grid, engines, option && [option.id, option.v]]);
@@ -1200,11 +1203,16 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   const poc = site.toUV(site.points.poc.xy), gasAt = site.points.gasMain ? site.toUV(site.points.gasMain.xy || site.points.gasMain) : null;
   const tidy = each && pl.plan ? pl.plan : null, at = acc ? { x0: acc[0], x1: acc[0], y0: acc[1], y1: acc[1] } : null;
   const entry = each && acc && plots.length ? plots.reduce((m, r) => (gapL1(at, r) < gapL1(at, m) ? r : m)) : fenceUV; // each on its own: the nearest plot
+  let layby = false;
   if (tidy) { // a planned campus: the way in is one of its streets (roadNet.js); here only the gatehouse beside it
-    const [ex, ey] = tidy.entrance, [ix, iy] = tidy.inward, at = (s, d) => [ex + ix * s - iy * d, ey + iy * s + ix * d], [gx, gy] = at(52, 9.5), [lx, ly] = at(25, 7);
+    const [ex, ey] = tidy.entrance, [ix, iy] = tidy.inward, at = (s, d) => [ex + ix * s - iy * d, ey + iy * s + ix * d], [gx, gy] = at(52, 9.5);
+    // The lay-by goes on whichever side of the road is clear of plots, plant, ponds and hard exclusions; on neither, there is none.
+    const taken = [...plots, ...(pl.substationPlaced ? [sub] : []), ...where.placed.map((c) => c.rect), ...where.pondRects], noGo = (site.exclusions || []).filter((x) => x.hard).map((x) => x.uv);
+    const clear = (s) => { const r = [at(5, s * 5), at(45, s * 9)], q = { x0: Math.min(r[0][0], r[1][0]), x1: Math.max(r[0][0], r[1][0]), y0: Math.min(r[0][1], r[1][1]), y1: Math.max(r[0][1], r[1][1]) }; if (taken.some((t) => t.x0 < q.x1 && q.x0 < t.x1 && t.y0 < q.y1 && q.y0 < t.y1)) return false; for (let d = 5; d <= 45; d += 2) for (const o of [5, 7, 9]) { const p = at(d, s * o); if (!inRing(boundary, p) || noGo.some((g) => inRing(g, p))) return false; } return true; };
+    const side = [1, -1].find(clear), [lx, ly] = at(25, 7 * (side || 1)); layby = !!side;
     // The gatehouse 52 m in, and before it a lay-by 40 × 4 m where lorries wait off the public road (judgement).
-    const item = pen.thing({ name: 'Site entrance', kind: 'roads', lines: ['Gatehouse, a lay-by for waiting lorries and the main avenue'] });
-    pen.with({ layer: 'roads', item }, () => { pen.add('box', 'asphalt', lx, ly, 0.05, ix ? 40 : 4, ix ? 4 : 40, 0.1); pen.box(gx - 3, gx + 3, gy - 2, gy + 2, 0, 3.4, 'glass'); pen.box(gx - 3.4, gx + 3.4, gy - 2.4, gy + 2.4, 3.4, 3.8, 'clad'); if (Math.hypot(ex - poc[0], ey - poc[1]) > 60) pen.label('Entrance', ex, ey, 9, 'point'); });
+    const item = pen.thing({ name: 'Site entrance', kind: 'roads', lines: [layby ? 'Gatehouse, a lay-by for waiting lorries and the main avenue' : 'The main avenue; no clear ground for a lorry lay-by'] });
+    pen.with({ layer: 'roads', item }, () => { if (layby) pen.add('box', 'asphalt', lx, ly, 0.05, ix ? 40 : 4, ix ? 4 : 40, 0.1); pen.box(gx - 3, gx + 3, gy - 2, gy + 2, 0, 3.4, 'glass'); pen.box(gx - 3.4, gx + 3.4, gy - 2.4, gy + 2.4, 3.4, 3.8, 'clad'); if (Math.hypot(ex - poc[0], ey - poc[1]) > 60) pen.label('Entrance', ex, ey, 9, 'point'); });
   } else if (acc) {
     const q = [Math.min(entry.x1 - 20, Math.max(entry.x0 + 20, acc[0])), Math.min(entry.y1 - 8, Math.max(entry.y0 + 8, acc[1]))], dx = q[0] - acc[0], dy = q[1] - acc[1], L = Math.hypot(dx, dy);
     const item = pen.thing({ name: 'Site entrance', kind: 'roads', lines: ['Gatehouse and the road to the campus loop road'] });
@@ -1263,10 +1271,10 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
     const gsub = list.find((c) => c.key === 'gridSub'); if (gsub) rows.push({ what: gsub.title, drawn: gsub.off ? 'no room on the site' : `${f0(gsub.shape.w)} × ${f0(gsub.shape.h)} m`, option: `${f0(nInputs.grid.fullMW)} MW`, basis: ARRANGEMENTS[gsub.shape.arr].title, arr: gsub.shape.arr, ok: !gsub.off });
     const fu = list.find((c) => c.key === 'fuel'); if (fu) rows.push({ what: fu.title, drawn: fu.off ? 'no room on the site' : `${plural(fu.shape.tanks, 'tank')} in ${plural(fu.shape.bunds, 'bund')}, ${f1((fu.shape.w * fu.shape.h) / 1e4)} ha`, option: `${f0(sz.backup.fuelM3)} m³; the run allows ${f1(fu.runM2 / 1e4)} ha`, basis: ARRANGEMENTS.tankFarm.title, arr: 'tankFarm', ok: !fu.off });
   }
-  rows.push({ what: 'Drainage ponds', drawn: `${f1(pondM2 / 1e4)} ha`, option: `${f1(pondWant / 1e4)} ha held by the building design`, basis: `${f1(P.suds)} % of the site needed`, ok: each ? pondsDone : pondM2 >= pondWant * 0.9 });
+  rows.push({ what: 'Drainage ponds', drawn: `${f1(pondM2 / 1e4)} ha of land, ${f1(pondRects.reduce((s, r) => s + pondWaterM2(r), 0) / 1e4)} ha of it water`, option: `${f1(pondWant / 1e4)} ha held by the building design`, basis: `${f1(P.suds)} % of the site needed`, ok: each ? pondsDone : pondM2 >= pondWant * 0.9 });
 
   if (each) {
-    if (tidy) notes.push({ level: 'note', text: `The campus is laid out as a plan: each building is placed on its own plot, in parallel rows on both sides of an avenue, with its offices and parking facing it${plan ? ' and the strips of engines beside it' : ''}, at least ${f0(pl.gapM)} m from the next (the building design's gap between blocks, a judgement). The campus substation stands as near the grid connection as the rows allow. Service streets run between the yards, and a perimeter road and a fence follow the site boundary. The spacing of the avenue, the streets and the entrance is a judgement.${tidy.moved > 5 ? ` No entrance has been placed, so it is drawn at the end of the avenue, ${f0(tidy.moved)} m along the side from its default place.` : ''}` });
+    if (tidy) notes.push({ level: 'note', text: `The campus is laid out as a plan: each building is placed on its own plot, ${n > 2 ? 'in parallel rows along an avenue, with its offices and parking facing it' : 'along the road in from the entrance'}${plan ? ' and the strips of engines beside it' : ''}, at least ${f0(pl.gapM)} m from the next (the building design's gap between blocks, a judgement). The campus substation stands as near the grid connection as the rows allow. Service streets run between the yards, and a perimeter road and a fence follow the site boundary. The spacing of the avenue, the streets and the entrance is a judgement.${tidy.moved > 5 ? ` No entrance has been placed, so it is drawn at the end of the avenue, ${f0(tidy.moved)} m along the side from its default place.` : ''}` });
     else notes.push({ level: 'note', text: `Each building is placed on its own inside the site's buildable area, its plot (the building, the road round it, its yards and its parking end${plan ? ', and the strips of engines beside it' : ''}) at least ${f0(pl.gapM)} m from the next (the building design's gap between blocks, a judgement). The campus substation goes first, nearest the grid connection, and the buildings take the free places nearest it. Each plot is along or across the site's long side. A main loop road from the entrance and link roads off it join every building and compound; the fence runs along the site boundary.` });
     if (pl.unplaced) notes.push({ level: 'flag', text: `${pl.unplaced === n ? 'No building finds room' : `${f0(pl.unplaced)} of the ${n} buildings ${pl.unplaced === 1 ? 'finds' : 'find'} no room`} on the site with ${f0(pl.gapM)} m between the plots: drawn beside it, on red ground.` });
     if (!pl.substationPlaced) notes.push({ level: 'flag', text: 'The campus substation finds no room on the site: drawn beside it.' });
@@ -1311,7 +1319,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   const tmp = placed.find((c) => c.to != null); if (tmp) views.push({ key: 'temp', label: 'Rented plant', rect: tmp.rect, el: 27, az: -35, month: tmp.from });
   const hired = !tmp && beside.filter((c) => c.arr === 'rentedYard'); if (hired && hired.length) views.push({ key: 'temp', label: 'Rented plant', rect: hull(hired.filter((c) => c.building === hired[0].building).map((c) => c.rect)), el: 40, az: -35, month: hired[0].from });
   return {
-    ok: true, layout: each ? 'each' : 'campus', placedBuildings: each ? pl.placed : n, substationOnSite: each ? pl.substationPlaced : true, outside, campusSub: each ? sub : null, plots: each ? pl.buildings.map((b) => ({ building: b.building, rect: b.plot, placed: b.placed })) : null, beyond: extra, enclosed: pl.fits, plant: all.filter((c) => c.key === 'prime' || c.key === 'bridge').map(({ from, to, mw }) => ({ from, to, mw })), enginesBeside: !!beside.length, enginesChoice: all.some((c) => c.shape.arr === 'engineYard'), parts: pen.parts, items: pen.items, labels: pen.labels, compounds: [...placed, ...none].map(({ shape, sharesWith, ...c }) => ({ ...c, w: shape.w, h: shape.h, arr: shape.arr, shares: !!sharesWith })).concat(beside.map((c) => ({ ...c, group: c.key, kind: 'plant', beside: c.building, w: STRIP_M, h: model.block.building.lengthM, shares: false }))), notes, rows, months, views,
+    ok: true, layout: each ? 'each' : 'campus', placedBuildings: each ? pl.placed : n, substationOnSite: each ? pl.substationPlaced : true, outside, campusSub: each ? sub : null, plots: each ? pl.buildings.map((b) => ({ building: b.building, rect: b.plot, placed: b.placed, from: starts ? starts[pl.buildings.indexOf(b)] ?? null : null })) : null, beyond: extra, enclosed: pl.fits, plant: all.filter((c) => c.key === 'prime' || c.key === 'bridge').map(({ from, to, mw }) => ({ from, to, mw })), enginesBeside: !!beside.length, enginesChoice: all.some((c) => c.shape.arr === 'engineYard'), parts: pen.parts, items: pen.items, labels: pen.labels, compounds: [...placed, ...none].map(({ shape, sharesWith, ...c }) => ({ ...c, w: shape.w, h: shape.h, arr: shape.arr, shares: !!sharesWith })).concat(beside.map((c) => ({ ...c, group: c.key, kind: 'plant', beside: c.building, w: STRIP_M, h: model.block.building.lengthM, shares: false }))), notes, rows, months, views,
     boundary, extent: ext, fence: fenceUV, buildings: bUV, frameAngle: site.frameAngle || 0, fits: pl.fits && !none.length, optionId: option ? option.id : null, pondM2, pondWantM2: pondWant, pondsDone, ponds: pondRects,
     // For the roads (roadNet.js) and the landscape: the avenue's middle line, the entrance and the way in, all in (u, v).
     plan: !each ? null : tidy || { kind: pl.buildings.every((b) => !b.placed || b.turned === pl.buildings[0].turned) ? 'parallel' : 'packed', avenue: null, avenues: [], width: 8, entrance: acc, inward: null, streets: null },

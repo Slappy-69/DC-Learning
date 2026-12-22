@@ -346,7 +346,7 @@ export function Site3DNotes({ scene, tableId = 's3-table', caption = 'What is dr
   const arrs = [...new Set((scene.enginesBeside ? ['engineStrip'] : []).concat(scene.compounds.map((c) => c.arr).concat(scene.items.filter((i) => i.arr).map((i) => i.arr))))].filter((k) => ARRANGEMENTS[k]);
   return (
     <div className="s3-notes">
-      <ul className="s3-list">{scene.notes.map((n, i) => <li key={i} className={n.level === 'flag' ? 's3-flagged' : ''}><span aria-hidden="true">{n.level === 'flag' ? '▲ ' : '· '}</span>{n.text}</li>)}</ul>
+      <ul className="s3-list">{scene.notes.filter((n) => !(plan && n.only3D)).map((n, i) => <li key={i} className={n.level === 'flag' ? 's3-flagged' : ''}><span aria-hidden="true">{n.level === 'flag' ? '▲ ' : '· '}</span>{n.text}</li>)}</ul>
       <table className="bd-table" id={tableId}>
         <caption>{caption}</caption>
         <thead><tr><th scope="col">Item</th><th scope="col">Drawn</th><th scope="col">The option</th><th scope="col">Arranged as</th></tr></thead>

@@ -2807,6 +2807,8 @@ await check("B60. Before any run the ribbon Site page holds the site plan, the 3
     ok((await page.locator("#site-plan").count()) === 0, "the site plan is still on the Site page after the run");
     await page.getByRole("button", { name: "Open the site plan" }).click();
     await page.waitForSelector(".site-views");
+    await page.locator('.site-views button[data-view="site3d"]').click(); // the view chosen before the run is kept
+    await page.waitForSelector(".site-details");
     await openDetails(page);
     await page.waitForSelector("#site-plan", { state: "visible" });
     ok((await siteTab(page).getAttribute("aria-selected")) === "true", "the button did not open Results, Site plan");
