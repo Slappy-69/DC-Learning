@@ -3,7 +3,7 @@
 
 import { readFileSync as readFileBytes } from 'node:fs';
 import {
-  check, ok, AXE, openPage, showPage, selectView, showView, openSite, runNow, reveal, active, runAxe, axeLine,
+  check, ok, AXE, openPage, showPage, selectView, showView, openSite, runPlan, runNow, reveal, active, runAxe, axeLine,
   serious, chartReadout, waitRunAfter,
 } from './harness.mjs';
 
@@ -715,6 +715,7 @@ await check('B55. The Site tab\'s building designer (work package 43): the Site 
       const rows = await page.locator('#bd-compare-t tbody tr').count();
       ok(rows === 4 && /changes no result/.test(await page.locator('.bd-compare').innerText()), `compare rows ${rows}`);
       await page.locator('.site-views button[data-view="site3d"]').click();
+      await runPlan(page); // the 3D view comes with the site plan (OPEN-QUESTIONS 365)
       await page.waitForSelector('#site3d');
       const bad = [axB, axS].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
       ok(bad.length === 0, bad.join(' | '));

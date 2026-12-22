@@ -35,7 +35,7 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
     const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
     ok(!/Run failed/.test(status), `run failed: ${status}`);
     // Work package 45: the results views are a tab list of their own under the tabs along the top: seven, with Overview.
-    ok(await page.locator('[role=tablist][aria-label="Results views"] [role=tab]').count() === 7, 'results views missing (seven since work package 45 added Overview; the Site plan view is shown by default)');
+    ok(await page.locator('[role=tablist][aria-label="Results views"] [role=tab]').count() === 6, 'results views missing (six since the site plan moved to the Site page)');
     ok(await page.locator('#save-pdf').count() === 0, 'the hosted page offers a PDF download');
     // Work package 37: the run progress sits inside the "Run details" fold, closed after a run.
     await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress']) { const d = document.querySelector(q); if (d) d.open = true; } });
@@ -96,7 +96,7 @@ await check('B29. Loading message and startup errors: with scripts off the singl
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'late test error' })); });
   await page.waitForTimeout(200);
   const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tablist][aria-label="Results views"] [role=tab]').length }));
-  ok(!late.box && !late.boot && late.tabs === 7, `after the app runs (seven results views since work package 45 added Overview; the Site plan view is shown by default): ${JSON.stringify(late)}`);
+  ok(!late.box && !late.boot && late.tabs === 6, `after the app runs (six results views since the site plan moved to the Site page): ${JSON.stringify(late)}`);
   await ctx.close();
   out.push('running app: a later error event leaves the page as it is (no startup box, loading message gone)');
   return out.join('; ') + '.';
@@ -117,23 +117,23 @@ await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default wit
     if (on) await page.locator('#gs-site-beta').check(); else await page.locator('#gs-site-beta').uncheck();
     await page.getByRole('button', { name: 'Close settings' }).click();
   };
+  const siteOn = async () => { await showPage(page, 'site'); const n = await page.locator('#run-site-plan').count(); await showPage(page, 'results'); return n === 1; };
   const on1 = await snap();
-  ok(on1.tabs.some((t) => /^Site plan$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
+  ok(await siteOn(), 'the site plan is not on the Site page by default');
   ok(!on1.tabs.some((t) => /Beta/.test(t)), `the Site tab is labelled Beta: ${on1.tabs.join(', ')}`);
   ok(/Site fit/i.test(on1.strip), 'the verdict or Run details show no site fit with the tab on');
   const status = await page.locator('.status').innerText();
   await toggleSite(false);
   const off = await snap();
   ok(!/Screening options/.test(await page.locator('.status').innerText()) && !/Screening options/.test(status), 'turning the Site tab off started a re-run');
-  ok(!off.tabs.some((t) => /^Site/.test(t)), `Site tab hidden when turned off: ${off.tabs.join(', ')}`);
+  ok(!(await siteOn()), 'the site plan is on the Site page when turned off');
   ok(!/Site fit/i.test(off.strip), 'the verdict or Run details shows site fit with the tab off');
   ok(!off.heads.some((h) => /Site fit|Land take/.test(h)), `options table shows site columns with the tab off: ${off.heads.join(', ')}`);
   ok(!(await page.locator('a.skip', { hasText: 'Skip to site plan' }).count()), '"Skip to site plan" shown with the tab off');
   ok(JSON.stringify(off.rows) === JSON.stringify(on1.rows) && off.leader === on1.leader, 'the ranking changed with the Site tab off');
   await toggleSite(true);
-  await page.waitForSelector('#tab-site');
   const on2 = await snap();
-  ok(on2.tabs.some((t) => /^Site plan$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
+  ok(await siteOn(), 'the site plan is not back after turning it on');
   ok(JSON.stringify(on2.rows) === JSON.stringify(on1.rows) && on2.leader === on1.leader, 'the ranking changed after turning the Site tab back on');
   ok(errors.length === 0, errors.join('; '));
   await ctx.close();

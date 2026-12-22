@@ -7,14 +7,14 @@
 // entered); by private wire or through the grid. The campus takes its output after its own on-site solar and wind;
 // the rest stays with the plant, which keeps selling it (the campus keeps the share entered, blank = 0 %).
 
-export const RENEW_HYDRO_CF = 0.5; // judgement: a flat run-of-river or reservoir output at half its capacity
+const RENEW_HYDRO_CF = 0.5; // judgement: a flat run-of-river or reservoir output at half its capacity
 const num0 = (x) => (x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
-export const renewValue = { contract: (id) => `rc:${id}`, buy: (id) => `rb:${id}`, lease: (id) => `rl:${id}` };
+const renewValue = { contract: (id) => `rc:${id}`, buy: (id) => `rb:${id}`, lease: (id) => `rl:${id}` };
 export function parseRenewValue(val) {
   const m = /^(rc|rb|rl):(.+)$/.exec(String(val || ''));
   return m ? { id: m[2], mode: m[1] === 'rc' ? 'contract' : m[1] === 'rb' ? 'buy' : 'lease' } : null;
 }
-export const profileOf = (type) => (type === 'solar' ? 'solar' : type === 'wind' || type === 'windOff' ? 'wind' : 'flat');
+const profileOf = (type) => (type === 'solar' ? 'solar' : type === 'wind' || type === 'windOff' ? 'wind' : 'flat');
 
 // The ticked plants with their uses (from inputs.plants.renewEdits[id]); techCost: { solar, wind } €/kW new-build.
 export function renewCandidates(inputs, techCost) {

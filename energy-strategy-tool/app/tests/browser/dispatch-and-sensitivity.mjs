@@ -92,24 +92,24 @@ await check('B23. Phone width (375 px, touch): the Sensitivity tab runs the torn
   return `tornado (15 re-runs) in ${(ms / 1000).toFixed(1)} s; ${w[0]}/${w[1]} px; readout "${r.live.slice(0, 80)}…"; End → "${r2.live.slice(0, 30)}…"; ${rows} drivers; base re-run matches the ranking.`;
 });
 
-await check('B24. Results views at 375 px (seven since work package 45 added Overview): the tab list scrolls sideways, the page does not; arrow keys wrap through all seven tabs (ARIA tabs pattern), Home/End go to the first and last, and the selected tab is scrolled into view inside the list', async () => {
+await check('B24. Results views at 375 px (six since the site plan moved to the Site page, 2026-12-22): the tab list scrolls sideways, the page does not; arrow keys wrap through all six tabs (ARIA tabs pattern), Home/End go to the first and last, and the selected tab is scrolled into view inside the list', async () => {
   const { page, errors } = phonePort;
   await selectView(page, 'options');
   const m = await page.evaluate(() => { const t = document.querySelector('.tabs'); return { sw: t.scrollWidth, cw: t.clientWidth, n: t.querySelectorAll('[role=tab]').length, labels: [...t.querySelectorAll('[role=tab]')].map((x) => x.textContent) }; });
-  ok(m.n === 7 && m.sw > m.cw, `tab list ${m.n} tabs, scrollWidth ${m.sw} vs clientWidth ${m.cw}`);
+  ok(m.n === 6 && m.sw > m.cw, `tab list ${m.n} tabs, scrollWidth ${m.sw} vs clientWidth ${m.cw}`);
   const w = await pageWidths(page);
   ok(w[0] <= w[1], `page scrollWidth ${w[0]} > ${w[1]}`);
   await page.focus('#tab-options');
   const seq = [];
   const inView = () => page.evaluate(() => { const a = document.activeElement; const t = document.querySelector('.tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { id: a.id, sel: a.getAttribute('aria-selected'), tabindex: a.getAttribute('tabindex'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200);
     const a = await inView();
     seq.push(a.id.replace('tab-', ''));
     ok(a.sel === 'true' && a.tabindex === '0' && a.inside, `after ${i + 1} ArrowRight: ${JSON.stringify(a)}`);
   }
-  ok(seq.join(',') === 'tradeoffs,compare,site,dispatch,sensitivity,overview,options', `ArrowRight order: ${seq.join(',')}`);
+  ok(seq.join(',') === 'tradeoffs,compare,dispatch,sensitivity,overview,options', `ArrowRight order: ${seq.join(',')}`);
   await page.keyboard.press('End'); await page.waitForTimeout(200);
   const e = await inView();
   await page.keyboard.press('Home'); await page.waitForTimeout(200);
@@ -123,14 +123,14 @@ await check('B24. Results views at 375 px (seven since work package 45 added Ove
 });
 await phonePort.ctx.close();
 
-await check('B25. Skip links with seven results views at 375 px: "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" are still the first three Tab stops, and "Skip to site plan" selects the Site tab (scrolled into view in the tab list) and focuses the plan', async () => {
+await check('B25. Skip links with six results views at 375 px: "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" are still the first three Tab stops, and "Skip to site plan" selects the Site tab (scrolled into view in the tab list) and focuses the plan', async () => {
   const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true, hasTouch: true, siteBeta: true });
   const stops = [];
   for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); stops.push(await active(page)); }
   ok(/Skip to results/.test(stops[0].text) && /Skip to trade-offs chart/.test(stops[1].text) && /Skip to site plan/.test(stops[2].text), `first three Tab stops: ${stops.map((a) => a.text).join(' | ')}`);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'site-plan', null, { timeout: 30000 });
-  const sel = await page.evaluate(() => { const a = document.getElementById('tab-site'); const t = document.querySelector('.tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { sel: a.getAttribute('aria-selected'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
+  const sel = await page.evaluate(() => { const a = document.getElementById('rib-site'); const t = document.querySelector('.ribbon-tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { sel: a.getAttribute('aria-selected'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
   ok(sel.sel === 'true' && sel.inside, `Site tab ${JSON.stringify(sel)}`);
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));

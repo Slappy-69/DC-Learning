@@ -305,9 +305,10 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     if (f) { e.preventDefault(); f(); }
   };
 
+  const nItems = scene.items.filter((i) => i.kind === 'building').length;
   const buildingsOn = scene.items.filter((i) => i.kind === 'building' && shownAt(i, month)).length, mw = scene.plant.filter((c) => shownAt(c, month)).reduce((s, c) => s + (c.mw || 0), 0);
   const date = monthDate(month, first), n = scene.buildings.length;
-  const label = `3D picture of the whole site in month ${month}: ${buildingsOn} of ${n} buildings${mw ? `, ${Math.round(mw).toLocaleString('en-GB')} MW of plant on site` : ''}. Arrow keys turn it, Shift with the arrow keys moves it, plus and minus zoom, Home shows the whole site. The table below lists what is drawn.`;
+  const label = `3D picture of the whole site in month ${month}: ${buildingsOn} of ${nItems} buildings${mw ? `, ${Math.round(mw).toLocaleString('en-GB')} MW of plant on site` : ''}. Arrow keys turn it, Shift with the arrow keys moves it, plus and minus zoom, Home shows the whole site. The table below lists what is drawn.`;
   return (
     <div className="s3">
       <div className="s3-bar" role="group" aria-label="3D views">
@@ -328,7 +329,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       )}
       {scene.months.length ? (
         <div className="s3-time">
-          <label htmlFor={`${idPrefix}-month`}>Month {month}{date ? ` (${date})` : ''}: {buildingsOn} of {n} buildings{mw ? `, ${Math.round(mw).toLocaleString('en-GB')} MW of engines and other plant` : ''}</label>
+          <label htmlFor={`${idPrefix}-month`}>Month {month}{date ? ` (${date})` : ''}: {buildingsOn} of {nItems} buildings{mw ? `, ${Math.round(mw).toLocaleString('en-GB')} MW of engines and other plant` : ''}</label>
           <input id={`${idPrefix}-month`} type="range" min={0} max={last} step={1} value={month} onChange={(e) => setMonth(Number(e.target.value))} list={`${idPrefix}-marks`} />
           <datalist id={`${idPrefix}-marks`}>{scene.months.map((m) => <option key={m} value={m} />)}</datalist>
           <div className="s3-months" role="group" aria-label="Months when something changes">{scene.months.map((m) => <button key={m} type="button" className="chip-btn" aria-pressed={m === month} onClick={() => setMonth(m)}>{m}</button>)}</div>
@@ -342,20 +343,20 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
 
 // What is drawn against the option, what to know about it, and where each arrangement comes from.
 // tableId, caption: the table's id and caption; plan: on the "Buildings on the site" plan (OPEN-QUESTIONS 350), not the picture.
-export function Site3DNotes({ scene, tableId = 's3-table', caption = 'What is drawn, against the option', plan = false }) {
+export function Site3DNotes({ scene, tableId = 's3-table', caption = 'What is drawn, against the option', plan = false, own = false }) {
   const arrs = [...new Set((scene.enginesBeside ? ['engineStrip'] : []).concat(scene.compounds.map((c) => c.arr).concat(scene.items.filter((i) => i.arr).map((i) => i.arr))))].filter((k) => ARRANGEMENTS[k]);
   return (
     <div className="s3-notes">
       <ul className="s3-list">{scene.notes.filter((n) => !(plan && n.only3D)).map((n, i) => <li key={i} className={n.level === 'flag' ? 's3-flagged' : ''}><span aria-hidden="true">{n.level === 'flag' ? '▲ ' : '· '}</span>{n.text}</li>)}</ul>
       <table className="bd-table" id={tableId}>
         <caption>{caption}</caption>
-        <thead><tr><th scope="col">Item</th><th scope="col">Drawn</th><th scope="col">The option</th><th scope="col">Arranged as</th></tr></thead>
+        <thead><tr><th scope="col">Item</th><th scope="col">Drawn</th><th scope="col">{own ? 'The design' : 'The option'}</th><th scope="col">Arranged as</th></tr></thead>
         <tbody>{scene.rows.map((r) => <tr key={r.what}><th scope="row">{r.what}</th><td><span aria-hidden="true">{r.ok ? '✓ ' : '▲ '}</span>{r.drawn}{r.ok ? '' : ' (short)'}</td><td>{r.option}</td><td>{r.basis}</td></tr>)}</tbody>
       </table>
       <details className="bd-src"><summary>Where the arrangements come from ({arrs.length})</summary>
         {arrs.map((k) => { const a = ARRANGEMENTS[k]; return <p key={k}><strong>{a.title}</strong> · {a.basis === 'measured' ? 'measured by Claude from the planning drawing, 2026-12-15; not independently checked' : a.basis === 'stated' ? 'stated in the document, read 2026-12-15; not independently checked' : 'judgement'}. {a.text}{a.doc ? ` ${a.doc}.` : ''}</p>; })}
       </details>
-      {plan ? null : <p className="small">Space planning only: this picture changes no cost, score, rank or PDF page. The buildings are the building design's; the plant is the option's. Sizes of single items (a silencer, a window) are for show.</p>}
+      {plan ? null : <p className="small">Space planning only: this picture changes no cost, score, rank or PDF page. The buildings are the building design's; the plant is {own ? 'the site plan’s own' : 'the option’s'}. Sizes of single items (a silencer, a window) are for show.</p>}
     </div>
   );
 }

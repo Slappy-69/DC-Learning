@@ -15,17 +15,14 @@
 import { TECH, SPATIAL, choiceLabel } from './defaults.js';
 
 // Energy-source colour keys (§16 signature colour system; tokens --src-* in styles.css).
-export const SOURCE_KEYS = ['building', 'grid', 'diesel', 'gas', 'fuel', 'bess', 'fuelCell', 'hydrogen', 'cooling', 'solar', 'wind', 'nuclear'];
 export const SOURCE_LABEL = {
   building: 'Data hall building', grid: 'Grid / substation', diesel: 'Diesel / HVO gensets', gas: 'Gas plant and gas gensets', fuel: 'Fuel storage',
   bess: 'Battery storage (BESS)', fuelCell: 'Fuel cells', hydrogen: 'Hydrogen', cooling: 'Heat rejection', solar: 'Solar PV', wind: 'Wind', nuclear: 'Nuclear (SMR)',
 };
-// §10.4 step 2 priority order.
-export const PRIORITY = { building: 1, substation: 2, genset: 3, fuel: 3, firm: 4, bess: 5, heatRejection: 6, wind: 7, solar: 8 };
-export const PRIORITY_LABEL = {
-  1: 'Building', 2: 'Substation (nearest to the POC)', 3: 'Backup gensets and fuel storage (adjacent to the building)',
-  4: 'Firm generation (near the gas main, away from receptors)', 5: 'BESS (near the substation)', 6: 'Heat rejection (ground)', 7: 'Wind turbines', 8: 'Ground solar (fills the remaining area)',
-};
+// §10.4 step 2 priority order: 1 building; 2 substation (nearest to the POC); 3 backup gensets and fuel storage (next to
+// the building); 4 firm generation (near the gas main, away from receptors); 5 BESS (near the substation); 6 heat
+// rejection (ground); 7 wind turbines; 8 ground solar (fills the remaining area).
+const PRIORITY = { building: 1, substation: 2, genset: 3, fuel: 3, firm: 4, bess: 5, heatRejection: 6, wind: 7, solar: 8 };
 
 const S = (id) => SPATIAL[id].p;
 const lw = (area, ratio) => { const L = Math.sqrt(area * ratio); return [L, area / L]; };
@@ -87,7 +84,6 @@ function plantBlocks(plant, roleLabel, sp, push) {
 // Block set for one option. `ctx` needs inputs and phases (the run context or a light stand-in).
 export function buildBlocks(ctx, v, sz) {
   const inputs = ctx.inputs;
-  const L = inputs.load;
   const sp = S('unitArrays');
   const ground = [];
   const roof = [];

@@ -3,7 +3,7 @@
 
 import { pathToFileURL } from 'node:url';
 import {
-  FILE, check, ok, browser, watchErrors, openPage, showPage, selectView, siteTab, openSite, openDetails, runAxe, serious,
+  FILE, check, ok, browser, openPage, showPage, selectView, openSite, openDetails, runPlan, runAxe, serious,
   waitRunAfter,
 } from './harness.mjs';
 
@@ -62,6 +62,7 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
     try {
       await openSite(page);
+      await runPlan(page); // its power plant is drawn round the campus
       await page.locator('.site-views button[data-view="onsite"]').click();
       await page.waitForSelector('#bd-site-plan');
       const fit = (await page.locator('#bd-onsite-fit').innerText()).replace(/\s+/g, ' ');
@@ -70,11 +71,10 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
       for (let i = 1; i <= 10; i++) ok(labels.includes(`B${i}`), `no B${i} on the plan: ${labels.join(',')}`);
       ok(labels.includes('Sub'), 'no substation label');
-      // The leader's supporting infrastructure, laid out by the run (OPEN-QUESTIONS 350): its plant round the campus.
-      ok(await page.locator('.bd-onsite').getAttribute('data-from-run') === 'yes', 'the leader\'s plant was not laid out by the run');
+      // The site plan's power plant round the campus (OPEN-QUESTIONS 350 and 365).
       const plantLine = (await page.locator('#bd-onsite-plant').innerText()).replace(/\s+/g, ' ');
-      ok(/^✓ The leader's supporting infrastructure: \d+ compounds round the campus, all on the site/.test(plantLine) && labels.includes('Grid substation') && labels.includes('Engines'), `plant: ${plantLine}; labels ${labels.join(',')}`);
-      ok(await page.locator('#bd-onsite-plant-t tbody tr').count() >= 5 && await page.locator('#onsite-option').inputValue() === await page.locator('#onsite-option option').first().getAttribute('value'), 'no plant table, or the list does not start on the leader');
+      ok(/^✓ Power plant: \d+ compounds round the campus, all on the site/.test(plantLine) && labels.includes('Grid substation') && labels.includes('Engines'), `plant: ${plantLine}; labels ${labels.join(',')}`);
+      ok(await page.locator('#bd-onsite-plant-t tbody tr').count() >= 5, 'no plant table');
       ok(await page.locator('#bd-site-plan .sp-fence').count() === 1 && await page.locator('#bd-site-plan .sp-loop-road').count() === 1, 'no fence or loop road');
       // The owner's rule (OPEN-QUESTIONS 308): a 7.5 m road round every face of each building, 3 m clear of it.
       ok(await page.locator('#bd-site-plan .sp-road-ring').count() === 10 && /A 7\.5 m road runs round every face of each building, 3\.0 m clear of it/.test(await page.locator('#bd-onsite-road').innerText()), 'no road round each building');
@@ -90,12 +90,9 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const ax = await runAxe(page, `Site tab, buildings on the site (${colorScheme})`);
       // A site too small: every building drawn, a flag, not a limit.
       await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-      // Work package 45: the site area is on the Site tab of the inputs; the plan stays on Results, Site plan.
-      await showPage(page, 'site');
       const area = page.locator('#ip-site').getByRole('spinbutton', { name: /^Site area/ }).first();
       await area.fill('60');
       await area.press('Enter');
-      await showPage(page, 'results');
       await page.waitForFunction(() => /does not fit inside the site's buildable area/.test((document.querySelector('#bd-onsite-fit') || {}).textContent || ''), null, { timeout: 20000 });
       const flags = await page.locator('.bd-onsite-flags li').count();
       const drawn = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
@@ -158,7 +155,7 @@ await check('B58. The site picture (owner, 2026-12-14; OPEN-QUESTIONS 310): on "
     const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
     ok(Array.from({ length: 10 }, (_, i) => `B${i + 1}`).every((b) => labels.includes(b)), `labels ${labels.join(',')}`);
     ok(await page.locator('#bd-site-plan image.sp-picture').count() === 1 && await page.locator('#bd-site-plan .sp-boundary-line').count() === 1, 'the picture or the outline is not on the plan');
-    ok(await page.locator('.site-stale').count() === 1, 'the results should be out of date after the boundary changed');
+    ok(await page.locator('#stale-note').count() === 1, 'the results should be out of date after the boundary changed');
     const ax = await runAxe(page, 'Site tab, buildings on the site with a site picture (light)');
     // The site page's plan shows the picture too.
     await page.locator('.site-views button[data-view="site3d"]').click();
@@ -178,9 +175,9 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
     try {
       await openSite(page);
       await page.locator('.site-views button[data-view="site3d"]').click();
+      await runPlan(page);
       await page.waitForSelector('#site3d canvas', { timeout: 30000 });
-      // The leader's site came with the run (OPEN-QUESTIONS 350).
-      ok(await page.locator('.s3-panel').getAttribute('data-from-run') === 'yes', 'the leader\'s 3D site was not laid out by the run');
+      ok(await page.locator('#site-verdict').getAttribute('data-fits') === 'yes', 'the opening study does not fit');
       const lab = () => page.locator('#site3d').getAttribute('aria-label');
       ok(/^3D picture of the whole site in month \d+: 10 of 10 buildings/.test(await lab()), `label: ${await lab()}`);
       // The picture itself: not one flat colour (read back from a screenshot of the canvas).
@@ -200,11 +197,11 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
       await page.waitForFunction(() => [...document.querySelectorAll('.s3-lab')].every((l) => l.style.display === 'none'), null, { timeout: 10000 });
       // The engines stand beside the halls they serve; the switch puts them together in yards and back (OPEN-QUESTIONS 324).
       const said = () => page.locator('#s3-table').innerText(), b0 = await said(); ok(/413 units beside th/.test(b0) && await page.locator('#site3d-engines').inputValue() === 'halls', `engines: ${b0.slice(0, 400)}`);
-      await page.locator('#site3d-engines').selectOption('yards'); await page.waitForFunction(() => !/units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
-      await page.locator('#site3d-engines').selectOption('halls'); await page.waitForFunction(() => /413 units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
+      await page.locator('.spl-more').evaluate((d) => { d.open = true; }); await page.locator('#site3d-engines').selectOption('yards'); ok(/Out of date/.test(await page.locator('#site-plan-status').innerText()), 'a changed design is not said to be out of date'); await runPlan(page); await page.waitForFunction(() => !/units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
+      await page.locator('#site3d-engines').selectOption('halls'); await runPlan(page); await page.waitForFunction(() => /413 units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
       const t0 = await page.locator('#s3-table').innerText();
-      const other = await page.locator('#site3d-option option').evaluateAll((os) => (os.find((o) => /battery|turbine|Fuel cell/i.test(o.textContent)) || os[Math.min(os.length - 1, 40)]).value);
-      await page.locator('#site3d-option').selectOption(other);
+      const other = await page.locator('#spl-plant optgroup option').evaluateAll((os) => (os.find((o) => /battery|turbine|Fuel cell/i.test(o.textContent)) || os[Math.min(os.length - 1, 40)]).value);
+      await page.locator('#spl-plant').selectOption(other); await runPlan(page);
       await page.waitForFunction((t) => document.querySelector('#s3-table') && document.querySelector('#s3-table').innerText !== t, t0, { timeout: 30000 });
       ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the picture made the results out of date or started a run');
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); ok(wide <= 0, `the page is ${wide} px too wide`);
@@ -216,86 +213,75 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
   return out.join('\n      ');
 });
 
-// The Site tab before a run (owner, 2026-12-19; OPEN-QUESTIONS 355).
-await check("B60. Before any run the ribbon Site page holds the site plan, the 3D site, the buildings and the building designer, with no option picker and no duplicated ids, and opening them starts no run; after \"Run simulation\" the Site page points to Results, Site plan", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(60000);
-  const errors = watchErrors(page);
+// The Site page on its own (owner, 2026-12-22; OPEN-QUESTIONS 365).
+const freshPage = async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(120000);
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+  await page.waitForSelector("#no-run-yet", { state: "attached" });
+  await showPage(page, "site");
+  await page.waitForSelector("#run-site-plan");
+  return { ctx, page, errors };
+};
+await check("B60. The Site page needs no simulation: \"Run site plan\" draws the campus in 3D and says everything fits, starts no simulation and is there after a look at another page; the six views have no duplicated ids; a changed design makes the plan out of date and closes its load buttons", async () => {
+  const { ctx, page, errors } = await freshPage();
+  let ms = "";
   try {
-    await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
-    await page.waitForSelector("#no-run-yet", { state: "attached" });
-    await showPage(page, "site");
-    await page.waitForSelector("#site-plan", { state: "attached" });
-    ok(/No option to show yet/.test(await page.locator(".site").innerText()), "no note that the plant layout appears after the run");
-    ok((await page.locator("#site3d-option, #onsite-option").count()) === 0, "run-only parts are shown with no run");
+    ok((await page.locator("#site-verdict").count()) === 0 && (await page.locator("#site3d").count()) === 0, "a plan is shown before one was run");
+    ok((await page.locator("#spl-plant optgroup").count()) === 0, "options are listed with no simulation");
+    await runPlan(page);
+    ms = await page.locator(".spl").getAttribute("data-ms");
+    ok(await page.locator("#site-verdict").getAttribute("data-fits") === "yes" && /Everything fits/.test(await page.locator(".sv-title").innerText()), "the opening study is not said to fit");
+    await page.waitForSelector("#site3d canvas");
+    ok((await page.locator("#run-full").count()) === 1 && (await page.locator("#run-smaller, #run-fewer").count()) === 0, "a smaller load is offered when everything fits");
+    ok((await page.locator("#no-run-yet").count()) === 1, "the site plan started a simulation");
+    await showPage(page, "load"); await showPage(page, "site");
+    ok((await page.locator("#site-verdict").count()) === 1, "the plan is lost after a look at another page");
     const dup = () => page.evaluate(() => { const c = {}; document.querySelectorAll("[id]").forEach((e) => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter((k) => c[k] > 1); });
-    for (const v of ["site3d", "onsite", "building", "schedule", "plant", "compare"]) {
+    for (const v of ["onsite", "building", "schedule", "plant", "compare", "site3d"]) {
       await page.locator(`.site-views button[data-view="${v}"]`).click();
       await page.waitForTimeout(400);
       const d = await dup();
       ok(!d.length, `duplicated ids on ${v}: ${d.join(", ")}`);
     }
-    await page.locator(".site-views button[data-view=\"onsite\"]").click();
-    ok(await page.locator("#bd-onsite-noplant").isVisible(), "buildings on the site: no note about the missing plant");
-    ok((await page.locator("#no-run-yet").count()) === 1, "looking at the Site page started a run");
-    ok(errors.length === 0, errors.join(" | "));
-    await page.locator("#run-now").click();
-    await page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
-    await showPage(page, "site");
-    ok((await page.locator("#site-plan").count()) === 0, "the site plan is still on the Site page after the run");
-    await page.getByRole("button", { name: "Open the site plan" }).click();
-    await page.waitForSelector(".site-views");
-    await page.locator('.site-views button[data-view="site3d"]').click(); // the view chosen before the run is kept
-    await page.waitForSelector(".site-details");
-    await openDetails(page);
-    await page.waitForSelector("#site-plan", { state: "visible" });
-    ok((await siteTab(page).getAttribute("aria-selected")) === "true", "the button did not open Results, Site plan");
+    await page.locator("#spl-mweach").fill("100"); await page.locator("#spl-mweach").press("Enter");
+    ok(/Out of date/.test(await page.locator("#site-plan-status").innerText()) && await page.locator("#run-full").isDisabled(), "an old plan can still be run");
     ok(errors.length === 0, errors.join(" | "));
   } finally { await ctx.close(); }
-  return "six views before the run; the Site page points to Results after it";
+  return `plan made in ${ms} ms, no simulation started`;
 });
 
-// "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). A 450 m square at the launch study pin holds
-// its ten buildings only at a smaller size.
-await check("B61. With an outline too small for the typed load, the Site page says what fits before any run; ticked, the run uses the smaller load and the results say so; the typed load is unchanged; unticking makes the results out of date", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(120000);
-  const errors = watchErrors(page);
+await check("B61. Fourteen buildings do not fit: the page says so and offers the full load, the load that fits and fewer buildings; the load that fits becomes the study's load and starts the simulation; the design and its plan stay as they were; an option of the results can lend its plant", async () => {
+  const { ctx, page, errors } = await freshPage();
   let said = "";
   try {
-    await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
-    await page.waitForSelector("#no-run-yet", { state: "attached" });
-    await showPage(page, "site");
-    await page.waitForSelector("#site-plan", { state: "attached" });
-    ok((await page.locator("#fit-load").count()) === 0, "the tick box is shown with no outline");
-    const pin = await page.evaluate(() => { const v = (re) => { const l = [...document.querySelectorAll("label")].find((x) => re.test(x.textContent)); const i = l && (l.control || document.getElementById(l.htmlFor)); return i ? Number(i.value) : null; }; return [v(/latitude/i), v(/longitude/i)]; });
-    ok(Number.isFinite(pin[0]) && pin[0] !== null, "no pin latitude found on the page");
-    const d = 450 / 111320, e = 450 / (111320 * Math.cos(pin[0] * Math.PI / 180));
-    const corners = [[pin[0], pin[1]], [pin[0], pin[1] + e], [pin[0] + d, pin[1] + e], [pin[0] + d, pin[1]]].map((q) => q.map((x) => x.toFixed(6)).join(", ")).join("\n");
-    await page.evaluate(() => document.querySelectorAll(".site details").forEach((x) => { x.open = true; }));
-    const button = page.getByRole("button", { name: "Use these corners as the boundary" });
-    await button.locator("xpath=ancestor::div[.//textarea][1]").locator("textarea").fill(corners);
-    await button.click();
-    await page.waitForFunction(() => /This outline holds/.test((document.getElementById("fit-load-note") || {}).textContent || ""), null, { timeout: 120000, polling: 250 });
-    said = (await page.locator("#fit-load-note").innerText()).replace(/\s+/g, " ");
-    ok(!(await page.locator("#fit-load").isChecked()), "the tick box starts ticked");
-    await page.locator("#fit-load").check();
-    await page.locator("#run-now").click();
-    const ran = () => page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
-    await ran();
-    ok(await page.locator("#fitted-note").isVisible(), "the results do not say the load was fitted");
-    ok((await page.locator("#stale-note").count()) === 0, "the fitted run is shown as out of date");
+    await page.locator("#spl-buildings").fill("14"); await page.locator("#spl-buildings").press("Enter");
+    await runPlan(page);
+    ok(await page.locator("#site-verdict").getAttribute("data-fits") === "no" && /It does not all fit/.test(await page.locator(".sv-title").innerText()), "fourteen buildings are said to fit");
+    const btn = (id) => page.locator(id).innerText();
+    ok(/1,750 MW/.test(await btn("#run-full")), await btn("#run-full"));
+    said = `${await btn("#run-smaller")}; ${await btn("#run-fewer")}`.replace(/\s+/g, " ");
+    const mw = Number(/([\d,.]+) MW/.exec(await btn("#run-smaller"))[1].replace(/,/g, ""));
+    ok(mw > 0 && mw < 1750, said);
+    await page.locator("#run-smaller").click();
+    await page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
+    ok((await page.locator("#stale-note").count()) === 0, "the results are out of date after the run");
+    ok(await page.locator("#rib-results").getAttribute("aria-selected") === "true", "the results are not shown");
     await showPage(page, "load");
-    ok(/1250|1,250/.test(await page.locator("#ip-load").innerText() + (await page.locator("#ip-load input").evaluateAll((a) => a.map((x) => x.value).join(" ")))), "the typed load changed");
-    await showPage(page, "results");
-    await page.locator("#tab-site").click();
-    await page.locator("#fit-load").uncheck();
-    await page.waitForSelector("#stale-note");
+    const vals = await page.locator("#ip-load input").evaluateAll((a) => a.map((x) => x.value));
+    ok(vals.some((v) => Number(v) === mw) && vals.includes("14"), `the Load page does not hold ${mw} MW and 14 buildings: ${vals.slice(0, 6).join(", ")}`);
+    await showPage(page, "site");
+    ok(await page.locator("#spl-buildings").inputValue() === "14" && await page.locator("#spl-mweach").inputValue() === "125" && /Up to date/.test(await page.locator("#site-plan-status").innerText()), "the design changed with the load");
+    const opt = await page.locator("#spl-plant optgroup option").first().getAttribute("value");
+    await page.locator("#spl-plant").selectOption(opt);
+    await runPlan(page);
+    ok(/The option/.test(await page.locator("#s3-table thead").innerText()), "the option's plant is not drawn");
+    ok((await page.locator("#stale-note").count()) === 0, "the site plan made the results out of date");
     ok(errors.length === 0, errors.join(" | "));
   } finally { await ctx.close(); }
-  return said.slice(0, 140);
+  return said;
 });
 
 // Load graphs (owner, 2026-12-21; OPEN-QUESTIONS 357).

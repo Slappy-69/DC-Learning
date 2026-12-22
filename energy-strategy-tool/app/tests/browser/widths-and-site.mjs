@@ -5,7 +5,7 @@ import { writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  check, ok, AXE, openPage, selectView, siteTab, openSite, openDetails, openAllSiteDetails, runNow, waitSiteRerun,
+  check, ok, AXE, openPage, showPage, selectView, siteTab, openSite, openDetails, openAllSiteDetails, runPlan, runNow, waitSiteRerun,
   pageWidths, reveal, active, runAxe, axeLine, serious, verifyNeedsReviewContrast, reviewLine, report,
 } from './harness.mjs';
 
@@ -145,13 +145,12 @@ await check('B14. Phone width (375 px, touch): the Site tab causes no horizontal
 
 await check('B15. Keyboard on the Site tab: Tab reaches the plan; a boundary can be drawn with the keyboard alone', async () => {
   const { ctx, page, errors } = await openPage({ siteBeta: true });
-  await page.locator('#tab-options').focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
+  await showPage(page, 'project');
+  await page.locator('#rib-project').focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForSelector('.site-views');
   await openDetails(page);
-  ok((await active(page)).id === 'tab-site', 'ArrowRight × 3 from Options (Trade-offs, Compare, Site) did not focus the Site tab');
+  ok((await active(page)).id === 'rib-site', 'ArrowRight from Project did not focus the Site tab');
   let presses = 0, onPlan = false;
   const stops = [];
   while (presses < 120 && !onPlan) {
@@ -224,9 +223,12 @@ await check('B16. GeoJSON import on the Site tab: each feature gets a "use as" c
 async function siteAxe(colorScheme) {
   const { ctx, page, errors } = await openPage({ colorScheme, siteBeta: true });
   await openSite(page);
+  await page.locator('#spl-buildings').fill('14'); // more than the site holds: the verdict with every load button
+  await page.locator('#spl-buildings').press('Enter');
+  await runPlan(page);
   await openAllSiteDetails(page);
   const out = [];
-  out.push(await runAxe(page, `Site tab, leader (${colorScheme})`));
+  out.push(await runAxe(page, `Site page, plan that does not fit (${colorScheme})`));
   const review = await verifyNeedsReviewContrast(page);
   await page.getByRole('button', { name: 'Draw boundary on the plan' }).click();
   await page.waitForSelector('.draw-banner');
@@ -323,7 +325,7 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   return `verdict ${m.header.top}–${m.header.bottom} px, status line ${m.statusH} px ("${m.status.slice(0, 60)}…"), "Run details" (closed) at ${m.det.top} px: "${m.det.summary}"; tab bar ${m.tabs.top}–${m.tabs.bottom} px, first content of the active tab (${m.first.tag} "${m.first.text}") at ${m.first.top} px (was about 5,400 px); one tap opens the progress panel (${opened.done}/${opened.stages} stages done); during a new run "Run details" opens by itself with the panel (${during.h} px), and closes again when it finishes (tab bar at ${after.tabsBottom} px)${axeClosed.skipped ? '' : `\n      ${axeLine(axeClosed)}\n      ${axeLine(axeOpen)}`}.`;
 });
 
-await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll with the option selector listing every screened option (the best 2,000 when more were screened, work package 23); the closed selector shows its full name as the title', async () => {
+await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll with the power plant list holding every screened option of the simulation (the best 2,000 when more were screened, work package 23)', async () => {
   const { ctx, page, errors } = await openPage({ width: 1400, height: 900, siteBeta: true });
   await openSite(page);
   const screened = Number(((await page.locator('.run-facts').textContent()).match(/([\d,]+) screened/) || [])[1].replace(/,/g, ''));
@@ -333,19 +335,18 @@ await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll w
     await page.setViewportSize({ width: w, height: w < 768 ? 812 : 900 });
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
-      const s = document.querySelector('#site3d-option'); const b = s.getBoundingClientRect();
-      return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: Math.round(b.left), right: Math.round(b.right), n: s.options.length, title: s.title, text: s.options[s.selectedIndex].textContent.replace(/\s+/g, ' ').trim(), longest: Math.max(...[...s.options].map((o) => o.textContent.length)) };
+      const s = document.querySelector('#spl-plant'); const b = s.getBoundingClientRect();
+      return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: Math.round(b.left), right: Math.round(b.right), n: s.querySelectorAll('optgroup option').length, text: s.options[s.selectedIndex].textContent.replace(/\s+/g, ' ').trim(), longest: Math.max(...[...s.options].map((o) => o.textContent.length)) };
     });
     ok(r.sw <= r.cw, `${w} px: scrollWidth ${r.sw} > clientWidth ${r.cw}`);
     ok(r.right <= r.cw, `${w} px: the selector ends at ${r.right} px`);
     ok(r.n === Math.min(screened, 2000), `${w} px: the selector lists ${r.n} options, ${screened} screened`);
-    ok(r.title.replace(/\s+/g, ' ').trim() === r.text, `${w} px: title "${r.title}" ≠ selected "${r.text}"`);
     if (!first) first = r;
     out.push(`${w} px: ${r.sw}/${r.cw}, selector ${r.left}–${r.right} px`);
   }
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));
-  return `scrollWidth/clientWidth ${out.join('; ')}; ${first.n} options listed of ${screened.toLocaleString('en-GB')} screened, longest label ${first.longest} characters; the title holds the full selected name.`;
+  return `scrollWidth/clientWidth ${out.join('; ')}; ${first.n} options listed of ${screened.toLocaleString('en-GB')} screened, longest label ${first.longest} characters.`;
 });
 
 await check('B21. "Skip to site plan" is the third Tab stop: Enter selects the Site tab and focuses the plan', async () => {

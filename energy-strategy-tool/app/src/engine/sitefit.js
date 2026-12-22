@@ -11,8 +11,7 @@ import { SPATIAL, LABEL } from './defaults.js';
 import { SOURCE_LABEL } from './blocks.js';
 import { pointInRing, distPointRing, distBoxRing, nearestPointOnRing } from './geometry.js';
 
-export const SITE_FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
-export const NOISE_LABEL = 'screening proxy, not an acoustic assessment';
+const NOISE_LABEL = 'screening proxy, not an acoustic assessment';
 const TYPE_LABEL = {
   building: 'Data hall', substation: 'Substation', genset: 'Gensets', fuel: 'Fuel storage', bess: 'BESS', gasEngine: 'Engine plant', turbine: 'Gas turbines',
   fuelCell: 'Fuel cells', hydrogen: 'Hydrogen plant', heatRejection: 'Heat rejection', wind: 'Wind turbine', smr: 'SMR', solarGround: 'Ground solar',
@@ -248,7 +247,6 @@ export function siteFitOf(ctx, site, bs, L, facts, v, sz) {
   if (loud.length) f('site-noise', 'minor', `Noise proxy above ${thr} dB(A) night at ${loud.map((x) => `${x.name} (${x.normalDbA} dB(A))`).join(', ')} (${NOISE_LABEL}). Screening flag, not a permitting determination.`, { category: 'Permitting', permitting: false, siteDerived: true });
 
   // Roof use (this option's rooftop PV and roof plant)
-  const hallsPlaced = L.placed.filter((p) => blocks[p.index].type === 'building');
   const roofM2 = blocks.filter((b) => b.type === 'building').reduce((a, b) => a + b.areaM2, 0);
   const edge = SPATIAL.solarRoof.p.edgeSetbackM;
   const edgeM2 = blocks.filter((b) => b.type === 'building').reduce((a, b) => a + Math.max(0, b.w * b.h - Math.max(0, b.w - 2 * edge) * Math.max(0, b.h - 2 * edge)), 0);
@@ -308,12 +306,9 @@ export function siteFitOf(ctx, site, bs, L, facts, v, sz) {
   };
 }
 
-// Plain text for a status badge (status colours are always paired with an icon and text, §16).
-export function siteFitIcon(status) { return status === 'Fits' ? '✓' : status === 'Fits with flags' ? '!' : '✗'; }
-
 // Site fit of an option the run did not lay out (work package 13): the Site tab lays it out when it shows it.
 export function notLaidOut(netM2) {
-  return { status: 'Not laid out', skipped: true, reasons: ['Not laid out in the run: a large campus whose site fit cannot change the ranking. The Site tab lays the option out when it shows it.'],
+  return { status: 'Not laid out', skipped: true, reasons: ['Not laid out in the run: a large campus whose site fit cannot change the ranking. The Site page can draw its plant.'],
     flags: [], unplaced: [], unplacedM2: 0, relaxed: [], landTakeM2: null, landTakeHa: null, placedM2: 0, fillM2: 0, fillMWp: 0, netM2, budgetShortfallM2: 0, residualM2: null,
     offsite: [], offsiteHa: 0, roof: { roofM2: 0, plantM2: 0, pvM2: 0, edgeM2: 0, freeM2: 0, overAllocated: false }, expansionMW: 0, heightsExceeded: 0, blocks: 0, placedBlocks: 0 };
 }

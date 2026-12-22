@@ -147,16 +147,17 @@ async function enableSiteBeta(page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('#gs-site-beta').check();
   await page.getByRole('button', { name: 'Close settings' }).click();
-  await page.waitForSelector('#tab-site');
+  await page.waitForSelector('a.skip[href="#site-plan"]', { state: 'attached' });
   // Put the sequential focus starting point back at the top of the page, as on a fresh load.
   await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
 }
-// The results view of the site ("Site plan" since work package 45: "Site" is now the site inputs' tab in the ribbon).
-export const siteTab = (page) => page.getByRole('tab', { name: 'Site plan', exact: true });
+// The Site page: designed, run and read on the ribbon's "Site" tab, before or after a simulation (OPEN-QUESTIONS 365).
+export const siteTab = (page) => page.locator('#rib-site');
+const planDone = (page) => page.waitForFunction(() => { const d = document.querySelector('.spl'); return d && d.dataset.plan === 'done'; }, null, { timeout: 180000, polling: 100 });
+export async function runPlan(page) { await page.locator('#run-site-plan').click(); await planDone(page); }
 // Site tab helpers: wait for the thumbnails, open every collapsible section, wait for a re-run after a site edit.
 export async function openSite(page) {
-  await showPage(page, 'results');
-  await siteTab(page).click();
+  await showPage(page, 'site');
   await page.waitForSelector('.site-views');
   await openDetails(page);
   await page.waitForSelector('#site-plan', { state: 'visible' });
@@ -173,14 +174,11 @@ export async function runNow(page) {
 export async function waitSiteRerun(page, editorText) {
   // The edit shows on the plan at once; the results are out of date until "Run simulation" (work package 42).
   await page.waitForFunction((t) => { const ed = document.querySelector('.site-editor'); return ed && ed.textContent.includes(t); }, editorText, { timeout: 30000, polling: 100 });
-  await page.waitForSelector('.site-stale', { timeout: 10000 });
-  ok(/press Run simulation/.test(await page.locator('.site-stale').innerText()), 'the site notice does not ask for a run');
+  await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
   await runNow(page);
-  await page.waitForFunction((t) => {
-    const ed = document.querySelector('.site-editor');
-    const st = document.querySelector('.status');
-    return ed && ed.textContent.includes(t) && !document.querySelector('.site-stale') && st && /Last run/.test(st.textContent) && !/Screening options/.test(st.textContent);
-  }, editorText, { timeout: 420000, polling: 250 });
+  ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
+  await showPage(page, 'site');
+  await page.waitForFunction((t) => { const ed = document.querySelector('.site-editor'); return ed && ed.textContent.includes(t); }, editorText, { timeout: 30000, polling: 100 });
 }
 export const pageWidths = (page) => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
 // Work package 45: each input section is a page of the ribbon; show the page a field is on (and open any fold around

@@ -1,22 +1,24 @@
-// 145 to 149. The leader's site, made by the run (owner, 2026-12-19: "Make the site tab support infrastructure adapt to
-// what the best option rank is and automatically create it during the run"; OPEN-QUESTIONS 350 to 354):
-// src/components/site/leaderSite.js, called at the end of each run by src/useCompute.js.
-// Space planning only: it is made after the ranking and feeds nothing back.
+// 145 to 148. The Site page's own plan (owner, 2026-12-22; OPEN-QUESTIONS 365): src/components/site/sitePlan.js, made when
+// "Run site plan" is pressed. Before, every simulation laid out its leader (OPEN-QUESTIONS 350 to 354). Space planning only.
 
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchStudy, normalizeInputs } from '../src/engine/defaults.js';
-import { buildSiteModel, layoutForOption, geometry as G } from '../src/engine/index.js';
+import { buildSiteModel, geometry as G } from '../src/engine/index.js';
 import { designerModel, siteDesignOf } from '../src/components/site/designerModel.js';
 import { placeCampusOnSite } from '../src/components/site/campusOnSite.js';
 import { standbyOf } from '../src/components/site/siteScene.js';
-import { makeLeaderSite, leaderOf, sceneKey, sceneOf, madeScene, madeLayout, plantOnPlan, LEADER_VIEWS } from '../src/components/site/leaderSite.js';
+import { sceneOf, plantOnPlan } from '../src/components/site/leaderSite.js';
+import { makeSitePlan, planKeyOf, planSpecOf, studyWithLoad, PLAN_PLANTS } from '../src/components/site/sitePlan.js';
+import { computeKeyOf } from '../src/runState.js';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (p) => readFileSync(join(SRC, p), 'utf8');
 const json = (x) => JSON.stringify(x);
+const leaderOf = (run) => run.options.reduce((a, b) => (b.rank < a.rank ? b : a));
+const LEADER_VIEWS = [{ view: 'site3d', engines: 'halls', layout: 'each' }, { view: 'onsite', engines: 'yards', layout: 'campus' }];
 // The run as the screens read it, without the leader's site.
 const figures = (run) => json({ options: run.options.map((o) => [o.id, o.rank, o.score, o.lcoe, o.npv, o.capex, o.siteFit, o.flags && o.flags.length]), scoring: run.scoring || null });
 
@@ -24,81 +26,66 @@ export async function leaderSiteTests(test, { runT1, runT3 }) {
   // The building design as the app opens with it (no values of the engineer's).
   const RAW = (run) => ({ ...run.inputs, siteDesign: { type: 'cloud', values: {} } });
 
-  await test('145. At the end of a run the leader (the option ranked first) is laid out once: the run\'s own layout when the run skipped it, "Site in 3D" (each building on its own, the engines beside the halls) and "Buildings on the site" (the campus as one block, the plant round it); each is the scene the view would make itself, so the Site tab opens on it at once', () => {
-    const out = [];
-    for (const [name, run] of [['T1', runT1], ['T3', runT3]]) {
-      const lead = leaderOf(run);
-      assert.equal(lead.rank, 1, `${name}: the leader is not rank 1`);
-      assert.equal(lead, run.options.slice().sort((a, b) => a.rank - b.rank)[0]);
-      const L = makeLeaderSite(run, RAW(run));
-      assert.equal(L.optionId, lead.id); assert.equal(L.rank, 1);
-      assert.ok(Number.isFinite(L.ms) && L.ms >= 0, 'no time recorded');
-      const n = normalizeInputs(run.inputs), site = buildSiteModel(n), design = siteDesignOf(RAW(run)), model = designerModel(n, design, site.areas.grossM2 / 1e4);
-      assert.equal(L.siteKey, site.key);
-      // The run's own layout: made here only when the run did not lay the leader out itself.
-      if (lead.siteFit && lead.siteFit.skipped) assert.equal(json(L.layout.siteFit), json(layoutForOption(site, n, lead).siteFit)); else assert.equal(L.layout, null);
-      const fit = L.layout ? L.layout.siteFit : lead.siteFit, option = fit && lead.siteFit !== fit ? { ...lead, siteFit: fit } : lead;
-      assert.equal(Object.keys(L.scenes).length, LEADER_VIEWS.length);
-      for (const v of LEADER_VIEWS) {
-        const key = sceneKey({ site, nInputs: n, design, optionId: lead.id, fitStatus: fit ? fit.status : '', engines: v.engines, layout: v.layout });
-        const made = madeScene({ siteLeader: L }, key);
-        assert.ok(made && made.ok, `${name} ${v.view}: no scene kept`);
-        assert.equal(json(made), json(sceneOf({ site, model, option, nInputs: n, engines: v.engines, layout: v.layout })), `${name} ${v.view}: the kept scene differs from the view's own`);
-        assert.equal(made.optionId, lead.id);
-      }
-      out.push(`${name}: ${lead.id} laid out in ${L.ms} ms (${Object.entries(L.times).map(([k, t]) => `${k} ${t} ms`).join(', ')})${L.layout ? '; the run\'s own layout made too' : ''}`);
-    }
-    // No options, no leader: nothing made.
-    assert.equal(makeLeaderSite({ options: [], inputs: runT1.inputs }, RAW(runT1)), null);
-    return out.join('; ');
+  await test('145. "Run site plan" (owner, 2026-12-22; OPEN-QUESTIONS 365): the opening study needs no simulation and all fits, with the plant the grid does not cover; too many buildings do not fit, the plan says so, and both loads it offers do fit when planned; it is plain data a worker can hand over', () => {
+    const base = launchStudy({ today: new Date('2026-12-22') }), was = json(base);
+    const plan = (over, area = null) => makeSitePlan({ ...base, ...(area ? { site: { ...base.site, areaHa: area } } : {}), siteDesign: { type: 'cloud', values: {}, plan: over } });
+    const a = plan(undefined);
+    assert.ok(a.ok && a.fits && !a.pending, 'the opening study does not fit');
+    assert.deepEqual(a.loads, { full: { count: 10, mwEach: 125, mw: 1250 } });
+    assert.ok(a.checks.length >= 3 && a.checks.every((c) => c.ok), json(a.checks));
+    assert.equal(a.option.sizing.prime.units, 413, 'the plant is not the 1,125 MW the grid leaves, plus one unit in ten');
+    assert.equal(a.scene.compounds.concat([]).length > 0 && a.scene.rows.every((r) => r.ok), true);
+    structuredClone(a);
+    const seen = [], b = makeSitePlan({ ...base, siteDesign: { type: 'cloud', values: {}, plan: { buildings: 14 } } }, { onScene: (q) => seen.push(q.pending) });
+    assert.ok(b.ok && !b.fits && b.checks.some((c) => !c.ok), 'fourteen buildings are said to fit');
+    assert.deepEqual(seen, [true], 'the drawing is not shown before the load that fits is known');
+    assert.equal(b.loads.full.mw, 1750); assert.equal(b.scene.limit.wanted, 14); assert.equal(b.loads.fewer.count, b.scene.limit.buildings);
+    assert.ok(b.loads.smaller.count === 14 && b.loads.smaller.mwEach < 125 && b.loads.fewer.mwEach === 125);
+    for (const q of [b.loads.smaller, b.loads.fewer]) assert.ok(plan({ buildings: q.count, mwEach: q.mwEach }).fits, `the load offered (${q.count} × ${q.mwEach} MW) does not fit when planned`);
+    const none = plan({ buildings: 4, plant: 'none' }, 3);
+    assert.ok(none.ok && !none.fits && !none.loads.smaller && !none.loads.fewer, 'a 3 ha site is offered a load');
+    const grid = plan({ buildings: 6, plant: 'none', gridMW: 1200 });
+    assert.ok(grid.fits && grid.option.sizing.prime === null);
+    for (const [k] of PLAN_PLANTS.slice(1)) { const q = plan({ buildings: 4, gridMW: 300, plant: k, batteryMWh: 200 }); assert.ok(q.ok && q.scene.compounds.some((c) => c.key === 'bess') && q.scene.compounds.some((c) => c.key === 'prime' || c.beside), `${k}: not drawn`); }
+    const wrong = makeSitePlan({ ...base, siteDesign: { type: 'cloud', values: { storeys: 99 }, plan: undefined } });
+    assert.ok(!wrong.ok && wrong.errors.storeys, 'a wrong building input is not reported');
+    assert.equal(json(base), was, 'the inputs changed');
+    return `10 × 125 MW fits; 14 × 125 MW does not: ${b.loads.smaller.count} × ${b.loads.smaller.mwEach} MW or ${b.loads.fewer.count} × 125 MW`;
   });
 
-  await test('146. Space planning only: laying out the leader changes no option, rank, score, cost, site fit or flag of the run; no engine or report file reads it; the run keeps it as one field (run.siteLeader), so it goes with the run', () => {
-    for (const run of [runT1, runT3]) {
-      const before = figures(run), keys = Object.keys(run).sort().join(',');
-      const lead = leaderOf(run), was = json(lead);
-      makeLeaderSite(run, RAW(run));
-      assert.equal(figures(run), before, 'the run changed');
-      assert.equal(json(lead), was, 'the leader changed');
-      assert.equal(Object.keys(run).sort().join(','), keys, 'makeLeaderSite wrote to the run (useCompute keeps it)');
-    }
+  await test('146. The site plan and the simulation are apart: the design changes no run input and starts none; no engine or report file reads the plan; the simulation lays nothing out for the Site page; an option of a run can lend its plant, scaled with the load', () => {
+    const base = launchStudy({ today: new Date('2026-12-22') }), other = { ...base, siteDesign: { type: 'cloud', values: {}, plan: { buildings: 3, mwEach: 40, gridMW: 10, plant: 'gasTurbine' } } };
+    assert.equal(computeKeyOf(other), computeKeyOf(base), 'the design makes the results out of date');
+    assert.equal(json(normalizeInputs(other)), json(normalizeInputs(base)), 'the design reaches the run');
     const walk = (dir) => readdirSync(join(SRC, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
-    for (const f of [...walk('engine'), ...walk('report')]) assert.ok(!/leaderSite|siteLeader/.test(read(f)), `${f} reads the leader's site`);
-    // Kept on the run, not in a cache of its own (a cache would need joining to runCaches.js on feature/review-fixes-48).
-    assert.ok(!/^(const|let|var) \w+ = new (Weak)?(Map|Set)\(/m.test(read('components/site/leaderSite.js')), 'leaderSite.js keeps a cache');
-    return 'the figures of T1 and T3 the same before and after; no engine or report file names it; no cache of its own';
+    for (const f of [...walk('engine'), ...walk('report')]) assert.ok(!/leaderSite|siteLeader|sitePlan\.js|makeSitePlan/.test(read(f)), `${f} reads the site plan`);
+    assert.ok(!/leaderSite|sitePlan|siteLeader/.test(read('useCompute.js')), 'a run still makes the site');
+    const before = figures(runT1), lead = runT1.options.reduce((x, y) => (y.rank < x.rank ? y : x)), it = lead.sizing.itMW;
+    const raw = { ...RAW(runT1), site: { ...runT1.inputs.site, boundary: null, areaHa: 120 } }, one = makeSitePlan(raw, { option: lead, optionIT: it, optionId: lead.id });
+    assert.equal(one.option, lead); assert.equal(figures(runT1), before, 'the run changed');
+    const s = planSpecOf(raw), two = makeSitePlan({ ...raw, siteDesign: { ...raw.siteDesign, plan: { buildings: s.buildings * 2 } } }, { option: lead, optionIT: it, optionId: lead.id });
+    assert.ok(Math.abs(two.option.sizing.backup.units - 2 * lead.sizing.backup.units) <= 1, 'the option\'s plant is not scaled with the load');
+    return 'no run input, engine file or run reads it';
   });
 
-  await test('147. The kept scene is used only when it is the one asked for: another option, another building design, other view settings, another site or other phases are made by the view as before; new weights or scoring settings (the app re-scores without a run) keep it; the kept layout is the leader\'s on its own site only', () => {
-    const run = runT1, n = normalizeInputs(run.inputs), site = buildSiteModel(n), design = siteDesignOf(RAW(run)), lead = leaderOf(run);
-    const L = makeLeaderSite(run, RAW(run)), holder = { siteLeader: L };
-    const fit = L.layout ? L.layout.siteFit.status : lead.siteFit ? lead.siteFit.status : '';
-    const base = { site, nInputs: n, design, optionId: lead.id, fitStatus: fit, engines: 'halls', layout: 'each' };
-    assert.ok(madeScene(holder, sceneKey(base)), 'the leader\'s own key is not found');
-    const other = run.options.find((o) => o.rank === 2);
-    const misses = [
-      ['another option', { optionId: other.id }],
-      ['another building design', { design: { type: 'cloud', values: { storeys: 3 } } }],
-      ['the AI building type', { design: { type: 'ai', values: {} } }],
-      ['engines in yards', { engines: 'yards' }],
-      ['one block', { layout: 'campus' }],
-      ['another site fit', { fitStatus: 'Fits' === fit ? 'Does not fit' : 'Fits' }],
-    ];
-    for (const [what, change] of misses) assert.equal(madeScene(holder, sceneKey({ ...base, ...change })), null, `${what} found the leader's scene`);
-    const bigger = normalizeInputs({ ...run.inputs, site: { ...run.inputs.site, areaHa: (Number(run.inputs.site.areaHa) || 15) * 2, boundary: null } });
-    assert.equal(madeScene(holder, sceneKey({ ...base, site: buildSiteModel(bigger), nInputs: bigger })), null, 'another site found the leader\'s scene');
-    const phases = normalizeInputs({ ...run.inputs, load: { ...run.inputs.load, phases: run.inputs.load.phases.map((p, i) => (i === 0 ? { ...p, itMW: Number(p.itMW) + 5 } : p)) } });
-    assert.equal(madeScene(holder, sceneKey({ ...base, nInputs: phases })), null, 'other phases found the leader\'s scene');
-    // The app's re-scored run: other weights and scoring settings; the site and the campus are the same.
-    const rescored = normalizeInputs({ ...run.inputs, weights: { ...run.inputs.weights, cost: (run.inputs.weights.cost || 1) * 3 }, settings: { ...run.inputs.settings, rankCompliantFirst: !run.inputs.settings.rankCompliantFirst } });
-    const site2 = buildSiteModel(rescored);
-    assert.equal(site2.key, site.key);
-    assert.ok(madeScene(holder, sceneKey({ ...base, site: site2, nInputs: rescored })), 'new weights lost the leader\'s scene');
-    // The kept layout: the leader's, on its own site.
-    const lay = madeLayout(holder, site2, lead);
-    if (L.layout) { assert.equal(lay, L.layout); assert.equal(madeLayout(holder, site2, other), null); assert.equal(madeLayout(holder, buildSiteModel(bigger), lead), null); } else assert.equal(lay, null);
-    assert.equal(madeScene(null, 'x'), null); assert.equal(madeScene({}, sceneKey(base)), null); assert.equal(madeLayout({}, site, lead), null);
-    return `${misses.length + 2} changes made on demand; new weights keep it`;
+  await test('147. A plan is out of date when anything it is made from changes, and not otherwise; a load sent to the simulation keeps the dates it has and leaves the inputs alone when it is already the study\'s', () => {
+    const base = launchStudy({ today: new Date('2026-12-22') }), key = planKeyOf(base), P = (q) => ({ ...base, siteDesign: { ...base.siteDesign, plan: q } });
+    const changes = { buildings: P({ buildings: 9 }), load: P({ mwEach: 100 }), grid: P({ gridMW: 900 }), plant: P({ plant: 'fuelCell' }), size: P({ plantMW: 500 }), battery: P({ batteryMWh: 100 }), engines: P({ engines: 'yards' }), layout: P({ layout: 'campus' }), area: { ...base, site: { ...base.site, areaHa: 99 } }, building: { ...base, siteDesign: { type: 'ai', values: {} } } };
+    for (const [k, v] of Object.entries(changes)) assert.notEqual(planKeyOf(v), key, `${k} leaves the plan as if up to date`);
+    assert.notEqual(planKeyOf(base, 'an option'), key);
+    assert.equal(planKeyOf({ ...base, weights: { ...base.weights, cost: 9 }, economics: { ...base.economics, wacc: 0.2 } }), key, 'a simulation input makes the plan out of date');
+    assert.equal(studyWithLoad(base, 10, 125), base, 'the study\'s own load is rewritten');
+    const n = (x) => normalizeInputs(x).load.phases, less = n(studyWithLoad(base, 8, 125)), small = n(studyWithLoad(base, 10, 99));
+    assert.deepEqual(less.map((p) => p.date), n(base).slice(0, 8).map((p) => p.date)); assert.ok(small.length === 10 && small.every((p) => Math.abs(p.itMW - 99) < 1e-9));
+    // The table edited by hand: the first phases keep their dates, more follow at the last step.
+    const hand = { ...base, load: { ...base.load, phasesByHand: true, phases: [{ itMW: 20, date: '2028-01' }, { itMW: 30, date: '2028-10' }] } };
+    assert.deepEqual(n(studyWithLoad(hand, 4, 25)).map((p) => [p.date, p.itMW]), [['2028-01', 25], ['2028-10', 25], ['2029-07', 25], ['2030-04', 25]]);
+    assert.deepEqual(n(studyWithLoad(hand, 1, 50)).map((p) => [p.date, p.itMW]), [['2028-01', 50]]);
+    // The app: sent only by the plan's own buttons.
+    const app = read('App.jsx'), panel = read('components/site/SitePlanPanel.jsx');
+    assert.equal((app.match(/studyWithLoad\(/g) || []).length, 1); assert.ok(/const runWithSiteLoad = /.test(app));
+    for (const id of ['run-site-plan', 'run-full', 'run-smaller', 'run-fewer']) assert.ok(panel.includes(`id="${id}"`), `no ${id} button`);
+    return `${Object.keys(changes).length + 1} changes make it out of date`;
   });
 
   await test('148. "Buildings on the site" with the option\'s supporting infrastructure: every compound of the option (grid substation, gas reception, engines, turbines or fuel cells, batteries, fuel store, rented plant) is one block on the plan, round the fenced campus and clear of it; the generator yards name the option\'s standby sets; the drainage ponds are drawn; on a small site what finds no room is drawn beside it and flagged, never resized; the placement itself is not changed', () => {
@@ -142,23 +129,6 @@ export async function leaderSiteTests(test, { runT1, runT3 }) {
       out.push(`${name}: ${picks.length} options, ${blocks} compounds drawn, ${offs} beside the site`);
     }
     return out.join('; ');
-  });
-
-  await test('149. The run lays out its leader after the ranking and before it says it is done, in the workers\' run and on the main thread, only while the Site tab is on, with a notice; a layout that fails leaves the run as it is; each new run sends the Site tab back to its leader; "Site in 3D" and "Buildings on the site" take the kept scene', () => {
-    const uc = read('useCompute.js');
-    const lighten = uc.indexOf('lightenRun(run); // work package 23'), attach = uc.indexOf('attachLeaderSite(run, inputs);', lighten), done = uc.indexOf("setState({ status: 'done'", lighten);
-    assert.ok(lighten > 0 && attach > lighten && done > attach, 'workers: not laid out after the ranking and before done');
-    const light = uc.indexOf('const run = lightTransferable(r.value);'), attach2 = uc.indexOf('attachLeaderSite(run, inputs);', light), done2 = uc.indexOf("setState({ status: 'done'", light);
-    assert.ok(light > 0 && attach2 > light && done2 > attach2 && attach2 < lighten, 'main thread: not laid out after the run and before done');
-    assert.ok(/function attachLeaderSite[\s\S]{0,200}viewSetting\('siteTabBeta'\) !== true\) return;/.test(uc), 'not skipped with the Site tab off');
-    assert.ok(/try \{ run\.siteLeader = makeLeaderSite\(run, inputs\); \} catch/.test(uc), 'a failing layout would fail the run');
-    assert.equal((uc.match(/notice: LEADER_SITE_NOTICE/g) || []).length, 2, 'no notice while laying out');
-    assert.ok(/useEffect\(\(\) => \{ setSiteOptionId\(null\); \}, \[compute\.run\]\);/.test(read('App.jsx')), 'a new run does not go back to the leader');
-    assert.ok(/madeScene\(run, key\) \|\| sceneOf\(/.test(read('components/site/Site3DPanel.jsx')), '"Site in 3D" does not take the kept scene');
-    assert.ok(/madeScene\(run, key\) \|\| sceneOf\(/.test(read('components/site/BuildingDesigner.jsx')), '"Buildings on the site" does not take the kept scene');
-    // The option pickers stay: each starts on the leader (the Site tab's shared option) and can show another.
-    assert.ok(/id="site3d-option"/.test(read('components/site/Site3DPanel.jsx')) && /id="onsite-option"/.test(read('components/site/BuildingDesigner.jsx')), 'a picker is missing');
-    return 'after the ranking, before done, on both paths; Site tab off: skipped; failure kept out of the run; pickers kept';
   });
 
   await test('151. Roads are one network (OPEN-QUESTIONS 361): in each arrangement, on a rectangular and an odd-shaped outline, every piece of road joins the entrance, and no added road runs through a building, plant or pond', () => {

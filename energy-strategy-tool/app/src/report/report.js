@@ -181,12 +181,9 @@ function titleBlock(R) {
   doc.rule({ before: 6, after: 12 });
 }
 
-// What the reader must know before the answer: a fitted IT load, results out of date.
+// What the reader must know before the answer: results out of date.
 function runNotices(R) {
-  const { P, I, stale } = R;
-  // Run with the IT load that fits (OPEN-QUESTIONS 356): the first page says the load is not the one typed.
-  const fitted = I.site && I.site.fitted;
-  if (fitted) P(`**Fitted IT load.** This run used ${Number(fitted.fittedMW).toLocaleString('en-GB')} MW of IT, not the ${Number(fitted.typedMW).toLocaleString('en-GB')} MW entered: the largest load at which all ${fitted.count} buildings fit on the site outline, each of ${Number(fitted.mwEach).toLocaleString('en-GB')} MW. The fit counts the buildings, the campus substation and the drainage ponds, not the power plant.`);
+  const { P, stale } = R;
   if (stale) {
     const at = stale.ranAt ? new Date(stale.ranAt) : null;
     const when = at && !Number.isNaN(at.getTime()) ? ` (the run of ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()} at ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC)` : '';
