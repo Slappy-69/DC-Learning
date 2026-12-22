@@ -541,9 +541,7 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
     const k = p.building == null ? 'Campus substation' : `Building ${p.building}`;
     const list = byBuilding.get(k) || new Set();
     const placedRule = p.outsideShare > 0 ? 'partly outside the buildable area' : null;
-    if (placedRule) {
-      list.add(`${p.kind === 'building' ? 'the building' : p.kind === 'yard' ? 'a generator yard' : p.kind === 'hr' ? 'the heat rejection yard' : p.kind === 'west' ? 'the parking, fuel and extras zone' : 'the substation'} ${placedRule}`);
-    }
+    if (placedRule) list.add(`${p.kind === 'building' ? 'the building' : p.kind === 'yard' ? 'a generator yard' : p.kind === 'hr' ? 'the heat rejection yard' : p.kind === 'west' ? 'the parking, fuel and extras zone' : 'the substation'} ${placedRule}`);
     if (p.soft) list.add(`${p.kind === 'building' ? 'the building' : 'a part'} on a soft exclusion`);
     if (p.overHeight) list.add(`the building above the ${p.heightLimitM} m height limit`);
     byBuilding.set(k, list);

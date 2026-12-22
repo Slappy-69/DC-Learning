@@ -114,12 +114,7 @@ export function plantOnPlan(pl, scene, site, { model = null, option = null, stan
     pl.pieces.forEach((p, k) => {
       if (p.kind !== 'yard') return;
       const n = standby.setsAt(p.building - 1), two = pl.pieces.filter((q) => q.kind === 'yard' && q.building === p.building).length > 1;
-      ground[k] = {
-        ...ground[k],
-        name: n > 0
-          ? `${p.name}: ${two ? 'part of ' : ''}this building's ${n} standby sets of ${standby.unitMW.toLocaleString('en-GB', { maximumFractionDigits: 1 })} MW (${standby.name}, ${tag})`
-          : `${p.name} (the building design's land; ${tag} has no standby sets here)`,
-      };
+      ground[k] = { ...ground[k], name: n > 0 ? `${p.name}: ${two ? 'part of ' : ''}this building's ${n} standby sets of ${standby.unitMW.toLocaleString('en-GB', { maximumFractionDigits: 1 })} MW (${standby.name}, ${tag})` : `${p.name} (the building design's land; ${tag} has no standby sets here)` };
     });
   }
   const groups = new Map();
@@ -133,10 +128,7 @@ export function plantOnPlan(pl, scene, site, { model = null, option = null, stan
       const name = `${c.title}${g.length > 1 ? `, ${i + 1} of ${g.length}` : ''}${what ? `: ${what}` : ''}${when ? `, ${when}` : ''}${c.sharesWith ? '; on land a later yard takes' : ''} (${tag})${c.off ? '. No room on the site: drawn beside it' : ''}`;
       placed.push({ index: ground.length, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, broken: c.off ? [{ rule: 'no room on the site: drawn beside it' }] : [] });
       // One label for each kind of plant (the first yard), none on rented plant standing on a later yard's land.
-      ground.push({
-        name, label: i === 0 && !c.sharesWith ? c.short || '' : '', source, type: 'plant', areaM2: w * h,
-        heightM: c.shape && c.shape.heightM != null ? c.shape.heightM : null, stackM: null, clearanceM: 0,
-      });
+      ground.push({ name, label: i === 0 && !c.sharesWith ? c.short || '' : '', source, type: 'plant', areaM2: w * h, heightM: c.shape && c.shape.heightM != null ? c.shape.heightM : null, stackM: null, clearanceM: 0 });
       plant.push({ key: c.key, title: c.title, source, off: !!c.off, areaM2: w * h, from: c.from ?? null, to: c.to ?? null });
       if (c.off) extraXY.push(...[[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map((q) => site.toXYfromUV(q)));
     });
@@ -144,14 +136,7 @@ export function plantOnPlan(pl, scene, site, { model = null, option = null, stan
   const ring = (r) => [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map((q) => site.toXYfromUV(q));
   const ponds = (scene.ponds || []).map((r, i) => ({ key: `pond${i}`, className: 'sp-pond', rings: [ring({ x0: r.x0 + 6, y0: r.y0 + 6, x1: r.x1 - 6, y1: r.y1 - 6 })], title: 'Drainage pond' }));
   // The plan has no month slider: the 3D view's word for rented plant on later land is said for the plan.
-  const notes = scene.notes.map((q) => (/month slider/.test(q.text)
-    ? {
-      ...q,
-      text: q.text.replace(
-        / Move the month slider to see it\./, ' On this plan it is drawn over that yard; "Site in 3D" shows it month by month.'
-      ),
-    }
-    : q));
+  const notes = scene.notes.map((q) => (/month slider/.test(q.text) ? { ...q, text: q.text.replace(/ Move the month slider to see it\./, ' On this plan it is drawn over that yard; "Site in 3D" shows it month by month.') } : q));
   return {
     ...pl, res: { ...pl.res, layout: { ...pl.res.layout, placed }, bs: { ...pl.res.bs, ground } },
     roadShapes: [...ponds, ...pl.roadShapes], plant, plantOff: plant.filter((q) => q.off).length, extraXY,

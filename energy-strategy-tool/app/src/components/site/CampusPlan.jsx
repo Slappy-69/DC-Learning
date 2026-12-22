@@ -39,12 +39,8 @@ export default function CampusPlan({ scene, toXY, boundary, poc = null, base, dr
     onAdd([Math.round(q.x), Math.round(-q.y)]);
   };
   const lines = [], g0 = Math.floor(vx / grid) * grid, h0 = Math.floor(vy / grid) * grid;
-  for (let v = g0; v <= vx + side; v += grid) {
-    lines.push(<line key={`x${v}`} x1={v} y1={vy} x2={v} y2={vy + side} className={Math.round(v) % (grid * 5) ? 'pl-grid' : 'pl-grid pl-grid5'} style={{ strokeWidth: (Math.round(v) % (grid * 5) ? 2 : 4) * k }} />);
-  }
-  for (let v = h0; v <= vy + side; v += grid) {
-    lines.push(<line key={`y${v}`} x1={vx} y1={v} x2={vx + side} y2={v} className={Math.round(v) % (grid * 5) ? 'pl-grid' : 'pl-grid pl-grid5'} style={{ strokeWidth: (Math.round(v) % (grid * 5) ? 2 : 4) * k }} />);
-  }
+  for (let v = g0; v <= vx + side; v += grid) lines.push(<line key={`x${v}`} x1={v} y1={vy} x2={v} y2={vy + side} className={Math.round(v) % (grid * 5) ? 'pl-grid' : 'pl-grid pl-grid5'} style={{ strokeWidth: (Math.round(v) % (grid * 5) ? 2 : 4) * k }} />);
+  for (let v = h0; v <= vy + side; v += grid) lines.push(<line key={`y${v}`} x1={vx} y1={v} x2={vx + side} y2={v} className={Math.round(v) % (grid * 5) ? 'pl-grid' : 'pl-grid pl-grid5'} style={{ strokeWidth: (Math.round(v) % (grid * 5) ? 2 : 4) * k }} />);
   const placed = ok ? scene.compounds.filter((c) => !c.beside && c.rect) : [];
   const beside = ok ? scene.compounds.filter((c) => c.beside && c.rect) : [];
   const text = (cls, size) => ({ className: cls, style: { fontSize: size * k, strokeWidth: cls === 'pl-label' || cls === 'pl-label pl-label-off' ? 8 * k : undefined } });

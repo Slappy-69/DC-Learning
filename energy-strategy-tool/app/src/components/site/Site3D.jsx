@@ -201,10 +201,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       </div>
       {noWebGL ? <p className="s3-none">This computer cannot draw the 3D picture (WebGL is off or missing). The table below lists what it would show; "Buildings on the site" shows the plan.</p> : (
         <div className="s3-frame" style={{ height }}>
-          <div id={idPrefix} ref={hostRef} className="s3-gl" role="application" aria-label={label} tabIndex={0} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={(e) => ptr.current.delete(e.pointerId)} onPointerLeave={() => {
-            clearTimeout(hoverT.current);
-            setTip(null);
-          }} onContextMenu={(e) => e.preventDefault()} onKeyDown={onKey}>
+          <div id={idPrefix} ref={hostRef} className="s3-gl" role="application" aria-label={label} tabIndex={0} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={(e) => ptr.current.delete(e.pointerId)} onPointerLeave={() => { clearTimeout(hoverT.current); setTip(null); }} onContextMenu={(e) => e.preventDefault()} onKeyDown={onKey}>
             <div ref={labelRef} className="s3-labels" aria-hidden="true">{scene.labels.map((l, i) => <span key={i} className={`s3-lab s3-${l.kind}`} style={{ display: 'none' }}>{l.text}</span>)}</div>
             <div className="s3-north" aria-hidden="true"><svg ref={northRef} width="34" height="34" viewBox="-17 -17 34 34"><circle r="16" fill="#fff" fillOpacity="0.85" stroke="#39424a" /><path d="M0,-12 L5,8 L0,4 L-5,8 Z" fill="#39424a" /><text y="-4" /></svg><span>N</span></div>
             {tip ? <div className="s3-tip" style={{ left: tip.x + 12, top: Math.max(6, tip.y - 12) }}><strong>{tip.it.name}</strong>{tip.it.lines.map((l, i) => <span key={i}>{l}</span>)}</div> : null}

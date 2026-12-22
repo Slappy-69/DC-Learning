@@ -118,9 +118,7 @@ function SetbackInput({ edge, value, uniform, onCommit }) {
 function TextCell({ value, label, onCommit }) {
   const [draft, setDraft] = useState(value || '');
   useEffect(() => setDraft(value || ''), [value]);
-  return <input type="text" value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={() => {
-    if (draft !== (value || '')) onCommit(draft);
-  }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+  return <input type="text" value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== (value || '')) onCommit(draft); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 function NumCell({ value, label, onCommit, min = 0 }) {
   const shown = value == null ? '' : String(value);
@@ -281,10 +279,7 @@ export default function SiteEditor({ inputs, site, update, startEdit, editing })
         ) : null}
         <div className="btn-row">
           <button type="button" className="chip-btn" disabled={dis} onClick={() => draw({ kind: 'boundary', shape: 'polygon', label: 'the site boundary', initial: site.boundary.llUser.map(fmtLL).join('\n') })}>Draw boundary on the plan</button>
-          {!site.boundary.fromArea ? <button type="button" className="chip-btn" disabled={dis} onClick={() => {
-            update('site.setbackByEdge', null);
-            update('site.boundary', null);
-          }}>Use an area rectangle instead</button> : null}
+          {!site.boundary.fromArea ? <button type="button" className="chip-btn" disabled={dis} onClick={() => { update('site.setbackByEdge', null); update('site.boundary', null); }}>Use an area rectangle instead</button> : null}
         </div>
         <TypedCoords shape="polygon" initial={site.boundary.llUser.map(fmtLL).join('\n')} buttonText="Use these corners as the boundary"
           label="Boundary corners, one &quot;lat, lon&quot; per line (decimal degrees); edit and apply"
