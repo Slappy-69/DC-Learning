@@ -742,3 +742,11 @@ export function toKML({ polygons = [], points = [], name = 'Site' }) {
   for (const p of points) pm.push(`<Placemark>${p.name != null ? `<name>${xmlEsc(p.name)}</name>` : ''}<Point><coordinates>${p.point[1]},${p.point[0]}</coordinates></Point></Placemark>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xmlEsc(name)}</name>${pm.join('')}</Document></kml>\n`;
 }
+
+// Great-circle distance in km (haversine, Earth radius 6,371 km), for the lists of plants and utilities near the site.
+// weather.js distanceKm uses a slightly different radius; the two are kept apart so no shown distance moves.
+export function greatCircleKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, dLat = ((lat2 - lat1) * Math.PI) / 180, dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}

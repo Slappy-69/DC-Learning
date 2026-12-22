@@ -14,10 +14,9 @@
 //    engine now reads (context.js); the other line scaled them on the built context because the engine did not.
 // Pure: no UI, no browser APIs. Only the chosen option is re-evaluated; the run is never changed.
 
-import { buildContext } from './context.js';
+import { buildContext, resolveCountry } from './context.js';
 import { normalizeInputs, getRegistry, registryValue, COUNTRIES, LABEL } from './defaults.js';
 import { buildSiteModel, siteKey } from './site.js';
-import { resolveCountry } from './context.js';
 import { evaluateOption } from './option.js';
 import { axisMetrics, axisScore, SCORE_KEYS } from './scoring.js';
 import { addMonths } from './dates.js';

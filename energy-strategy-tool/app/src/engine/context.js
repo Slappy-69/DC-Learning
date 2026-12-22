@@ -1,10 +1,9 @@
 // Run context: everything shared by all options in one run (BRIEF §4 incremental recompute:
 // these arrays depend only on inputs, not on the option's choices).
 
-import { LEGACY_ADDERS } from './defaults.js';
 import { CONDITIONAL_RATE, researchedAdder, gridChargeData, GB_RESIDUAL, FLAT_LOAD_MWH_PER_MW, DE_DISCOUNT } from './countryrules.js';
 import { applyWeather } from './weather.js';
-import { COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf } from './defaults.js';
+import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf } from './defaults.js';
 import { parsePlantValue, isTakeover } from './plants.js';
 import { getProfiles, pueProfile, nearestCountry, H } from './profiles.js';
 import { monthsBetween, yearOf, parseYM } from './dates.js';

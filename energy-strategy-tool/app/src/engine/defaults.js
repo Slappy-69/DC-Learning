@@ -9,9 +9,8 @@
 // confidence "B", verified false and label "sourced — not independently checked". No record is
 // verified until a person responsible for the data has checked it.
 
-import { defaultAnalysisStart, addMonths } from './dates.js';
+import { defaultAnalysisStart, addMonths, monthsBetween } from './dates.js';
 import { makeProjection, meanLatLon, validateRing } from './geometry.js';
-import { monthsBetween } from './dates.js';
 import { nearbyPlants, mergeDuplicates, plantValue, parsePlantValue, PLANT_SOURCE } from './plants.js';
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
 import { RESEARCH_NOTE } from './countryrules.js';

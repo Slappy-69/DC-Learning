@@ -263,7 +263,7 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
   const pIsSmr = plants.map((pl) => pl.tech === 'smr');
   const pHourMask = plants.map((pl) => pl.hourMask || null);
   const copArr = ctx.cooling[cfg.coolingId].cop;
-  const cleanRatio = cleanFirm(cfg, 1);
+  const cleanRatio = cleanFirmShare(cfg);
   // 'shortfall' (C12 = Sized to the permanent shortfall, OPEN-QUESTIONS 60): a security battery that covers only the
   // grid shortfall, takes no arbitrage and recharges from grid headroom in any hour.
   const roleShort = role === 'peakShave' || role === 'bridgingSupport' || role === 'shortfall';
@@ -583,12 +583,12 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
   return out;
 }
 
-function cleanFirm(cfg, firm) {
-  // SMR output counts as carbon-free for CFE; hydrogen counts as carbon-free (Scope 1 basis).
+// The share of firm output that counts as carbon-free for CFE: SMR, and hydrogen (Scope 1 basis).
+function cleanFirmShare(cfg) {
   let cleanMW = 0;
   let total = 0;
   for (const p of cfg.plants) { total += p.mw; if (p.tech === 'smr' || p.tech === 'hydrogen') cleanMW += p.mw; }
-  return total > 0 ? firm * (cleanMW / total) : 0;
+  return total > 0 ? cleanMW / total : 0;
 }
 
 function indexOfMax(a) {

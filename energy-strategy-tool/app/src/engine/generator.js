@@ -14,11 +14,10 @@
 //    cap-sampling in the run event log. Switching sampling off screens them all.
 
 import { parseRenewValue } from './renewplants.js';
-import { CHOICES, CHOICE_BY_ID, defaultChoiceState, choiceLabel, existingEntered, plantPowerValues, plantTakeoverValues, plantCandidates, registryValue, renewPlants, realismOn, plantTwin } from './defaults.js';
+import { CHOICES, CHOICE_BY_ID, defaultChoiceState, choiceLabel, existingEntered, plantPowerValues, plantTakeoverValues, plantCandidates, registryValue, renewPlants, realismOn, plantTwin, COOLING_ID } from './defaults.js';
 import { parsePlantValue, isPlantPower, isTakeover } from './plants.js';
 import { mulberry32, subSeed, shuffle, hashString } from './prng.js';
 import { permanentShortfallCoolings } from './adequacy.js';
-import { COOLING_ID } from './defaults.js';
 import { buildContext } from './context.js';
 import { triggerSet } from './triggers.js';
 import { bessOf, MENU_BESS } from './sizeparts.js';
