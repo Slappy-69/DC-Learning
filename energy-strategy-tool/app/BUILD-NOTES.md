@@ -2862,3 +2862,17 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 **Defaults, all judgement:** plant size left blank = IT × the building design's overhead factor, less the grid connection, with one spare unit in ten; extra buildings beyond the study's phases follow at the last step between phases (6 months when there is none). "The load that fits" is found by bisection in 0.5 MW steps per building, plant and batteries scaled with it.
 
 **Test runs:** full Node suite 172/172. Opening study: fits, 1.7 s; 14 buildings of 125 MW: 11 fit (1,375 MW), or 14 of 99 MW (1,386 MW); 0.1 to 6 s for the designs tried. Browser checks B14 to B21, B25, B30, B55, B57 to B61 and B63 were rewritten for the new page and pass here (17 of 17; B55 after a fix to the check itself). The other browser checks were not run here before the merge: GitHub runs them all.
+
+## Code clean-up (2026-12-22, branch feature/code-cleanup; not merged)
+
+A clean-up only: unused code removed, copied code shared, very long functions and files split. No figure, rank, flag, text, default or saved-file format is meant to change.
+
+- **Engine:** long functions in `option.js`, `sizing.js`, `run.js` and `summary.js` split; unused names and exports removed. The hourly loop in `dispatch.js` and the records in `defaults.js` were left alone on purpose.
+- **Site:** `siteScene.js` is now eight files (`sceneData`, `sceneKit`, `sceneBuilding`, `scenePlant`, `sceneCompounds`, `sceneReport`, `sceneRoom` beside it); `Site3D.jsx` is three (`site3dShapes`, `site3dWorld`); `siteGeometry.js` holds the shared geometry.
+- **Screens:** shared parts in `components/`: `stepChart.jsx`, `useSteppedRun.js`, `RunStatus.jsx`, `Pager.jsx`, `statusBadge.jsx`, `useMediaQuery.js`. About 45 unused style classes removed.
+- **Report:** `report.js` split into `appendices`, `facts`, `figures`, `inputs` and `words`.
+- **Tests:** `core-tests.mjs`, `runlog-tests.mjs` and `pareto-tests.mjs` taken out of `run-tests.mjs`; the browser checks are in `tests/browser/`, run by `browser-tests.mjs`. All 2,646 assertions were kept, with the same text. Two tests were changed because of the clean-up or this computer: 115 reads `appendices.js` (the text moved there), 102 accepts Windows line endings.
+
+**Checked (Windows 10, 2 cores):** fingerprints of the options, ranking, run log, PDF bytes, site plan and most screens for three studies, 112 in all, are the same as on `main` at 6fa7752. They do not see styling, 3D drawing or live behaviour. Full Node suite on c3e46fe: 171/172 (115 failed on the moved text; corrected since, the full suite not run again). Browser checks on c3e46fe: 61/63 (B9 at 304 ms and B38 at 312 ms against 300 ms; known issue 81). Packaging, user guide, weather and video scripts: syntax only.
+
+"Worker stopped responding" was seen once during the work, with the computer fully loaded; not seen in 10 later runs before the clean-up or 12 after. Cause not found.

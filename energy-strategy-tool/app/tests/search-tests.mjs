@@ -179,7 +179,7 @@ export async function searchTests(test, { runT1, START }) {
     assert.ok(panel.includes('label="How options are sized"') && panel.includes('Search count limit (a setting to be tuned)') && panel.includes("['menu', 'Menu sizes only (the cross-check)']"));
     assert.ok(src('../src/components/RankedList.jsx').includes('sized by search'));
     assert.ok(src('../src/components/OptionDetail.jsx').includes('Sized by the search.'));
-    assert.ok(src('../src/report/report.js').includes('options sized by the sizing search') && src('../src/report/report.js').includes("o.search ? ' (sized by the search)' : ''"));
+    assert.ok(src('../src/report/appendices.js').includes('options sized by the sizing search') && src('../src/report/appendices.js').includes("o.search ? ' (sized by the search)' : ''"));
     // "Site layout in the run" set to every option: the sizes are tried without a layout, and the options added are laid out.
     assert.ok(rs, 'test 113 ran');
     const bestFound = rs.options.filter((o) => o.search).sort((p, q) => p.rank - q.rank)[0];
