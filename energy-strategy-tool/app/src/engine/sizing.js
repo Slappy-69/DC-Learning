@@ -70,7 +70,7 @@ function plantEndMonth(ctx, t) {
 }
 const BACKUP_TECH = { diesel: 'backupDiesel', hvo: 'backupHvo', gas: 'backupGas', bessUps: 'backupHvo' };
 
-function voltageBand(ctx, mw) {
+export function voltageBand(ctx, mw) {
   const s = TECH.substation.p;
   if (mw < s.bandMvMaxMW) return 'mv';
   if (mw <= s.bandHvMaxMW) return 'hv';
