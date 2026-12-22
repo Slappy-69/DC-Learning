@@ -1875,8 +1875,8 @@ input[type=checkbox], input[type=radio], input[type=range], progress { accent-co
 .field-name { font-weight: 500; }
 .field-hint { line-height: 1.4; }
 /* Two fields side by side: their boxes line up, however long the text above each is. */
-.row2 > .field:not(.field-toggle)::before { content: ""; order: 1; flex: 1 1 0; max-height: 40px; margin-top: -3px; }
-.row2 > .field:not(.field-toggle) > :not(.field-top) { order: 2; }
+.row2 > .field:has(> .field-top)::before { content: ""; order: 1; flex: 1 1 0; max-height: 40px; margin-top: -3px; }
+.row2 > .field:has(> .field-top) > :not(.field-top) { order: 2; }
 .phases, .weights, .choice-row, .ip-body fieldset { border: 1px solid var(--line); border-radius: var(--card-radius); padding: 8px 14px 10px; margin-inline: 0; }
 .ip-body legend { padding: 0 6px; margin-left: -6px; font-weight: 600; }
 .ip-body legend .legend-note { font-weight: 400; }
@@ -1918,10 +1918,10 @@ select:not([multiple]):not([size]) { appearance: none; cursor: pointer; padding-
 .sc-wrap, .tor { border-color: transparent; }
 
 /* Open and closed: one drawn chevron for every fold, in place of the solid triangles. */
-.section > summary::before, .run-details > summary::before, .run-progress > summary::before, .run-summary > summary::before, details.vd-fold > summary::before, details.map-card > summary::before, details.od-sec > summary::before {
+.section > summary::before, .run-details > summary::before, .run-progress > summary::before, .run-summary > summary::before, details.vd-fold > summary::before, details.map-card > summary::before, details.od-sec > summary::before, .report-details > summary::before, .plant-edit > summary::before {
   content: "" !important; flex: 0 0 auto; display: inline-block; width: 7px; height: 7px; margin: 0 7px 0 2px; border: solid var(--ink-3); border-width: 0 2px 2px 0; border-radius: 1px; transform: rotate(-45deg); vertical-align: 2px; align-self: center; transition: transform .12s;
 }
-.section[open] > summary::before, .run-details[open] > summary::before, .run-progress[open] > summary::before, .run-summary[open] > summary::before, details.vd-fold[open] > summary::before, details.map-card[open] > summary::before, details.od-sec[open] > summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.section[open] > summary::before, .run-details[open] > summary::before, .run-progress[open] > summary::before, .run-summary[open] > summary::before, details.vd-fold[open] > summary::before, details.map-card[open] > summary::before, details.od-sec[open] > summary::before, .report-details[open] > summary::before, .plant-edit[open] > summary::before { transform: rotate(45deg) translate(-1px, -1px); }
 summary::marker { color: var(--ink-3); font-size: .85em; }
 summary:hover { color: var(--accent); }
 .run-details > summary { min-height: 40px; }
