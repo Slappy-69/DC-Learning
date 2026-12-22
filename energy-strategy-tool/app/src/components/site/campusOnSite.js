@@ -107,6 +107,31 @@ function summed(nx, ny, a) {
   };
 }
 
+// The raster cells a rectangle touches.
+const cellsUnder = (g, r) => ({
+  i0: Math.floor((r.x0 - g.u0) / g.cell + 1e-9), j0: Math.floor((r.y0 - g.v0) / g.cell + 1e-9),
+  i1: Math.ceil((r.x1 - g.u0) / g.cell - 1e-9), j1: Math.ceil((r.y1 - g.v0) / g.cell - 1e-9),
+});
+
+// The lowest height limit on the buildable cells of a block (Infinity when there is none).
+function lowestLimit(g, c) {
+  let m = Infinity;
+  for (let j = Math.max(0, c.j0); j < Math.min(g.ny, c.j1); j++) for (let i = Math.max(0, c.i0); i < Math.min(g.nx, c.i1); i++) {
+    const q = i + j * g.nx;
+    if (g.env[q] && g.hlim[q] < m) m = g.hlim[q];
+  }
+  return m;
+}
+
+// Takes a rectangle, and `by` metres round it, out of the free cells. Returns the first row that changed.
+function takeCells(g, free, r, by) {
+  const { nx, ny, cell } = g;
+  const i0 = Math.max(0, Math.floor((r.x0 - by - g.u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 + by - g.u0) / cell - 1e-6));
+  const j0 = Math.max(0, Math.floor((r.y0 - by - g.v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 + by - g.v0) / cell - 1e-6));
+  for (let j = j0; j < j1; j++) if (i1 > i0) free.fill(0, i0 + j * nx, i1 + j * nx);
+  return j0;
+}
+
 // ---- Each building placed on its own (owner, 2026-12-16: "a feature where an irregular area is drawn and the artifact
 // automatically repositions the buildings in the campus to fit"; draft work package 46, item 6) ----------------------------
 //
@@ -128,7 +153,6 @@ export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1], star
   if (!site || !site.grid || !model || !model.ok) return null;
   const B = model.block, ex = B.block.extent, C = model.campus, n = C.buildings, gap = gapM != null ? gapM : C.gapM;
   const g = site.grid, cell = g.cell, nx = g.nx, ny = g.ny;
-  const Lb = B.building.lengthM, D = B.building.depthM;
   const poc = site.toUV(site.points.poc.xy);
   const Asub = Math.max(1, C.substation.ha * 1e4), subW = Math.sqrt(Asub * 2), subH = Asub / subW;
   let ext = null;
@@ -175,10 +199,7 @@ export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1], star
       return i1 <= i0 || j1 <= j0 ? 0 : S[i1 + j1 * w1] - S[i0 + j1 * w1] - S[i1 + j0 * w1] + S[i0 + j0 * w1];
     };
     const take = (r, by) => { // the rectangle and the gap round it are no longer free
-      const i0 = Math.max(0, Math.floor((r.x0 - by - g.u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 + by - g.u0) / cell - 1e-6));
-      const j0 = Math.max(0, Math.floor((r.y0 - by - g.v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 + by - g.v0) / cell - 1e-6));
-      for (let j = j0; j < j1; j++) if (i1 > i0) free.fill(0, i0 + j * nx, i1 + j * nx);
-      dirty = Math.min(dirty, j0);
+      dirty = Math.min(dirty, takeCells(g, free, r, by));
     };
     // The best free place for a w × h rectangle (either way round when turns is [0, 1]): the lowest score, the first from
     // the south-west of two as good. to: the point the score measures from (score(r) is never less than the distance from
@@ -251,7 +272,7 @@ export function placeEachOnSite(site, model, { gapM = null, turns = [0, 1], star
 // end looks ('+u', '-u', '+v' or '-v'), across: 1 or -1, the way the building's own y runs }. A building with no slot is
 // set beside the site. Local x runs along the building from its office end, y across it, (0, 0) at the building's centre.
 function placement(site, model, { slots, sub, subW, subH, gap, from, plan = null }) {
-  const B = model.block, ex = B.block.extent, n = model.campus.buildings, g = site.grid, cell = g.cell, nx = g.nx, ny = g.ny;
+  const B = model.block, ex = B.block.extent, n = model.campus.buildings, g = site.grid;
   const Lb = B.building.lengthM, D = B.building.depthM;
   const frameOf = ({ r, face, across }) => {
     const alongU = face[1] === 'u', way = face[0] === '-' ? 1 : -1, x0 = alongU ? r.x0 : r.y0, y0 = alongU ? r.y0 : r.x0;
@@ -274,32 +295,20 @@ function placement(site, model, { slots, sub, subW, subH, gap, from, plan = null
       uv: rectOf(fr, { x0: -Lb / 2, y0: -D / 2, x1: Lb / 2, y1: D / 2 }),
     });
   }
-  const offset = (r) => ({
-    i0: Math.floor((r.x0 - g.u0) / cell + 1e-9), j0: Math.floor((r.y0 - g.v0) / cell + 1e-9),
-    i1: Math.ceil((r.x1 - g.u0) / cell - 1e-9), j1: Math.ceil((r.y1 - g.v0) / cell - 1e-9),
-  });
-  const softCount = summed(nx, ny, g.soft),
-    soft = buildings.filter((b) => { if (!b.placed) return false; const c = offset(b.plot); return softCount(c.i0, c.j0, c.i1, c.j1) > 0; }).map((b) => b.building);
-  const hlim = (r) => {
-    const c = offset(r);
-    let m = Infinity;
-    for (let j = Math.max(0, c.j0); j < Math.min(ny, c.j1); j++) for (let i = Math.max(0, c.i0); i < Math.min(nx, c.i1); i++) {
-      const q = i + j * nx;
-      if (g.env[q] && g.hlim[q] < m) m = g.hlim[q];
-    }
-    return m;
-  };
-  const tall = buildings.filter((b) => b.placed && B.building.topOfRoofPlantM > hlim(b.uv) + 1e-9).map((b) => b.building);
-  const placedN = buildings.filter((b) => b.placed).length;
+  const placed = buildings.filter((b) => b.placed), placedN = placed.length, softCount = summed(g.nx, g.ny, g.soft);
+  const soft = placed.filter((b) => {
+    const c = cellsUnder(g, b.plot);
+    return softCount(c.i0, c.j0, c.i1, c.j1) > 0;
+  }).map((b) => b.building);
+  const tall = placed.filter((b) => B.building.topOfRoofPlantM > lowestLimit(g, cellsUnder(g, b.uv)) + 1e-9).map((b) => b.building);
+  const [x0, y0, x1, y1] = placed.reduce(
+    (m, b) => [Math.min(m[0], b.plot.x0), Math.min(m[1], b.plot.y0), Math.max(m[2], b.plot.x1), Math.max(m[3], b.plot.y1)],
+    [Infinity, Infinity, -Infinity, -Infinity]
+  );
   return {
     mode: 'each', fits: placedN === n && !!sub, placed: placedN, unplaced: n - placedN, gapM: gap, from,
     buildings, substation: sub || { x0: edge.x1 + 60, y0: edge.y0 - subH - gap, x1: edge.x1 + 60 + subW, y1: edge.y0 - gap }, substationPlaced: !!sub,
-    soft, tall, cellM: cell, plan, spreadM2: buildings.filter((b) => b.placed).reduce(
-      (m, b) => [Math.min(m[0], b.plot.x0), Math.min(m[1], b.plot.y0), Math.max(m[2], b.plot.x1), Math.max(m[3], b.plot.y1)],
-      [Infinity, Infinity, -Infinity, -Infinity]
-    ).reduce(
-      (s, v, i, m) => (i === 2 ? (m[2] - m[0]) * (m[3] - m[1]) : s), 0
-    ),
+    soft, tall, cellM: g.cell, plan, spreadM2: (x1 - x0) * (y1 - y0),
   };
 }
 
@@ -345,6 +354,35 @@ function turnedLand(G) {
 }
 export const buildableM2 = (site) => turnedLand(site.grid)[0].cells * site.grid.cell * site.grid.cell;
 
+// The campus substation's place on the open cells: the lowest score, which is its distance from the grid connection (poc)
+// plus a little for a middle further off, a shallower strip (rank) and a turned one. Returns { d: the distance, r }.
+function substationPlace(G, open, areaM2, poc) {
+  const { nx, ny, cell } = G, w1 = nx + 1, S = new Int32Array(w1 * (ny + 1));
+  for (let j = 0, q = 0; j < ny; j++) {
+    let row = 0, k = (j + 1) * w1;
+    for (let i = 0; i < nx; i++) { row += open[q++]; k++; S[k] = S[k - w1] + row; }
+  }
+  let sub = null, top = Infinity;
+  SUB_ASPECT.forEach((aspect, rank) => {
+    const W0 = Math.sqrt(areaM2 * aspect), H0 = areaM2 / W0;
+    for (const [W, H, turned] of [[W0, H0, 0], [H0, W0, 1]]) {
+      const cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6), all = cw * ch, base = 14 * rank + 4 * turned;
+      if (base >= top) continue;
+      for (let j = 0; j + ch <= ny; j++) {
+        const y0 = G.v0 + j * cell, dy = Math.max(y0 - poc[1], 0, poc[1] - y0 - H), my = y0 + H / 2 - poc[1], a = j * w1, b = a + ch * w1;
+        if (dy + base >= top) continue;
+        for (let i = 0; i + cw <= nx; i++) {
+          if (S[b + i + cw] - S[a + i + cw] - S[b + i] + S[a + i] !== all) continue;
+          const x0 = G.u0 + i * cell, dx = Math.max(x0 - poc[0], 0, poc[0] - x0 - W), mx = x0 + W / 2 - poc[0];
+          const d = Math.sqrt(dx * dx + dy * dy), s = d + 0.05 * Math.sqrt(mx * mx + my * my) + base;
+          if (s < top) { top = s; sub = { d, r: { x0, y0, x1: x0 + W, y1: y0 + H } }; }
+        }
+      }
+    }
+  });
+  return sub;
+}
+
 // quick: only the narrow avenues, for counting how many buildings the site takes.
 export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = false } = {}) {
   if (!site || !site.grid || !model || !model.ok) return;
@@ -381,8 +419,7 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
   };
   const cands = [];
   for (const o of [0, 1]) { // the avenue along u, or along v; a runs along it, b across it
-    const na = o ? G.ny : G.nx, nb = o ? G.nx : G.ny, a0 = o ? G.v0 : G.u0, b0 = o ? G.u0 : G.v0,
-      { A0, A1, B0, B1, cells, count } = turnedLand(G)[o];
+    const a0 = o ? G.v0 : G.u0, b0 = o ? G.u0 : G.v0, { A0, A1, B0, B1, cells, count } = turnedLand(G)[o];
     if (!cells || n * pa * pb + Asub + needM2 > cells * cell * cell) return; // not enough land, whatever the arrangement
     const ab = (q) => (o ? [q[1], q[0]] : q);
     const free = (x0, y0) => {
@@ -437,7 +474,7 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
             }
           });
           if (slots.length < n) continue;
-          const near = across ? c : e[0], rowGap = (q) => Math.abs(rows[q.k].b + pb / 2 - (across ? e[1] : e[1])),
+          const near = across ? c : e[0], rowGap = (q) => Math.abs(rows[q.k].b + pb / 2 - e[1]),
             col = (q) => Math.abs(q.a + pa / 2 - near);
           const keys = slots.length === n
             ? [col]
@@ -478,7 +515,7 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
   cands.sort((x, y) => x.bad - y.bad);
   // A spread of them: the best two of each kind (which way round, how wide, how much land is left at the grid connection), then the campus substation in the land left.
   // Those that differ most come first: the tidiest for each amount of land left at the grid connection, then the next.
-  const seen = new Set(), tally = new Map(), kinds = new Map(), list = []; let given = 0;
+  const seen = new Set(), tally = new Map(), kinds = new Map(), list = [];
   for (const q of cands) {
     const id = q.use.map((s) => `${Math.round(s.a / 8)},${Math.round(q.rows[s.k].b / 8)}`).sort().join(' ') + q.o;
     if (seen.has(id)) continue;
@@ -487,14 +524,22 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
     const kind = `${q.o}|${q.group.split('|').pop()}`; q.turn = kinds.get(kind) || 0; kinds.set(kind, q.turn + 1); list.push(q);
   }
   list.sort((x, y) => x.turn - y.turn || x.bad - y.bad);
-  for (const front of quick ? FRONT_M.slice(-1) : FRONT_M) { tally.clear(); given = 0; for (const q of list) {
-    const k = tally.get(q.group) || 0; if (k >= 2) continue;
-    const pl = finish(q, front); if (!pl) continue;
-    tally.set(q.group, k + 1); yield pl; if (++given >= most) break;
-  } }
+  for (const front of quick ? FRONT_M.slice(-1) : FRONT_M) {
+    tally.clear();
+    let given = 0;
+    for (const q of list) {
+      const k = tally.get(q.group) || 0;
+      if (k >= 2) continue;
+      const pl = finish(q, front);
+      if (!pl) continue;
+      tally.set(q.group, k + 1);
+      yield pl;
+      if (++given >= most) break;
+    }
+  }
 
   function finish(q, front) {
-    const { o, rows, use, c, E, A } = q, uv = ([a, b]) => (o ? [b, a] : [a, b]),
+    const { o, rows, use, c, A } = q, uv = ([a, b]) => (o ? [b, a] : [a, b]),
       box = (x0, y0, x1, y1) => { const p = uv([x0, y0]), r = uv([x1, y1]); return { x0: Math.min(p[0], r[0]), y0: Math.min(p[1], r[1]), x1: Math.max(p[0], r[0]), y1: Math.max(p[1], r[1]) }; };
     const used = [...new Set(use.map((s) => s.k))].sort((x, y) => x - y).map((k) => ({
       ...rows[k], cols: use.filter((s) => s.k === k).map((s) => s.a).sort((x, y) => x - y),
@@ -599,40 +644,26 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
       });
     }
     // The campus substation: the free place nearest the grid connection, g from every plot and clear of the avenue.
-    const nx = G.nx, ny = G.ny, open = Uint8Array.from(G.env),
-      shut = (r, by) => {
-        const i0 = Math.max(0, Math.floor((r.x0 - by - G.u0) / cell + 1e-6)),
-          i1 = Math.min(nx, Math.ceil((r.x1 + by - G.u0) / cell - 1e-6)),
-          j0 = Math.max(0, Math.floor((r.y0 - by - G.v0) / cell + 1e-6)),
-          j1 = Math.min(ny, Math.ceil((r.y1 + by - G.v0) / cell - 1e-6));
-        for (let j = j0; j < j1; j++) if (i1 > i0) open.fill(0, i0 + j * nx, i1 + j * nx);
-      };
-    for (const r of keep) shut(r, 0); for (const s of slots) shut(s.r, LANE_M);
-    let left = 0; for (let q = 0; q < open.length; q++) left += open[q]; if (left * cell * cell < needM2 + Asub) return null;
-    for (const s of slots) shut(s.r, g);
-    const w1 = nx + 1, S = new Int32Array(w1 * (ny + 1)); let sub = null, top = Infinity;
-    for (let j = 0, q = 0; j < ny; j++) { let row = 0, k = (j + 1) * w1; for (let i = 0; i < nx; i++) { row += open[q++]; k++; S[k] = S[k - w1] + row; } }
-    SUB_ASPECT.forEach((asp, rank) => { const W0 = Math.sqrt(Asub * asp), H0 = Asub / W0; for (const [W, H, t] of [[W0, H0, 0], [H0, W0, 1]]) {
-      const cw = Math.ceil(W / cell - 1e-6), ch = Math.ceil(H / cell - 1e-6), all = cw * ch, base = 14 * rank + 4 * t; if (base >= top) continue;
-      for (let j = 0; j + ch <= ny; j++) {
-        const y0 = G.v0 + j * cell, dy = Math.max(y0 - poc[1], 0, poc[1] - y0 - H), my = y0 + H / 2 - poc[1], a = j * w1, b = a + ch * w1; if (dy + base >= top) continue;
-        for (let i = 0; i + cw <= nx; i++) {
-          if (S[b + i + cw] - S[a + i + cw] - S[b + i] + S[a + i] !== all) continue;
-          const x0 = G.u0 + i * cell, dx = Math.max(x0 - poc[0], 0, poc[0] - x0 - W), mx = x0 + W / 2 - poc[0], d = Math.sqrt(dx * dx + dy * dy), s = d + 0.05 * Math.sqrt(mx * mx + my * my) + base;
-          if (s < top) { top = s; sub = { s, d, r: { x0, y0, x1: x0 + W, y1: y0 + H } }; }
-        }
-      }
-    } });
+    const open = Uint8Array.from(G.env);
+    for (const r of keep) takeCells(G, open, r, 0);
+    for (const s of slots) takeCells(G, open, s.r, LANE_M);
+    let left = 0;
+    for (let k = 0; k < open.length; k++) left += open[k];
+    if (left * cell * cell < needM2 + Asub) return null;
+    for (const s of slots) takeCells(G, open, s.r, g);
+    const sub = substationPlace(G, open, Asub, poc);
     if (!sub) return null;
     // Building 1 is the one nearest the entrance, and so on: the order they are built in.
-    const e = uv(q.door), dist = (r) => Math.abs((r.x0 + r.x1) / 2 - e[0]) + Math.abs((r.y0 + r.y1) / 2 - e[1]); slots.sort((x, y) => dist(x.r) - dist(y.r) || x.r.x0 - y.r.x0);
+    const e = uv(q.door), dist = (r) => Math.abs((r.x0 + r.x1) / 2 - e[0]) + Math.abs((r.y0 + r.y1) / 2 - e[1]);
+    slots.sort((x, y) => dist(x.r) - dist(y.r) || x.r.x0 - y.r.x0);
     const R = sub.r, l = LANE_M, rim = [[R.x0 - l, R.y0 - l], [R.x1 + l, R.y0 - l], [R.x1 + l, R.y1 + l], [R.x0 - l, R.y1 + l]];
     rim.forEach((p, i) => streets.push({ from: p, to: rim[(i + 1) % 4], w: STREET_M }));
     const start = uv(legs[0][0]), next = uv(legs[0][1]), len = Math.hypot(next[0] - start[0], next[1] - start[1]) || 1;
     return placement(site, model, { slots, sub: R, subW: 0, subH: 0, gap: g, from: 'the avenue', plan: {
-      kind: 'planned', avenue: way.map(uv), avenues, width: MAIN_M, entrance: start, inward: [(next[0] - start[0]) / len, (next[1] - start[1]) / len], entry: legs.map((x) => x.map(uv)), streets, keep, moved: slides
-        ? Math.hypot(start[0] - acc[0], start[1] - acc[1])
-        : 0, tidy: q.bad, setBackM: front, bad: q.bad + 0.08 * sub.d, laneM: LANE_M,
+      kind: 'planned', avenue: way.map(uv), avenues, width: MAIN_M, entrance: start,
+      inward: [(next[0] - start[0]) / len, (next[1] - start[1]) / len], entry: legs.map((x) => x.map(uv)), streets, keep,
+      moved: slides ? Math.hypot(start[0] - acc[0], start[1] - acc[1]) : 0,
+      tidy: q.bad, setBackM: front, bad: q.bad + 0.08 * sub.d, laneM: LANE_M,
     } });
   }
 }
@@ -704,27 +735,15 @@ export function placeCampusOnSite(site, model, { corner = false } = {}) {
   }
   const pick = best || most;
   const T = mapper(L, W, pick.rot, pick.fx, pick.fy, pick.U0, pick.V0);
-  const cellsOf = (r) => ({
-    i0: Math.floor((r.x0 - g.u0) / cell + 1e-9), j0: Math.floor((r.y0 - g.v0) / cell + 1e-9),
-    i1: Math.ceil((r.x1 - g.u0) / cell - 1e-9), j1: Math.ceil((r.y1 - g.v0) / cell - 1e-9),
-  });
-  const minHeight = (c) => {
-    let m = Infinity;
-    for (let j = Math.max(0, c.j0); j < Math.min(ny, c.j1); j++) for (let i = Math.max(0, c.i0); i < Math.min(nx, c.i1); i++) {
-      const q = i + j * nx;
-      if (g.env[q] && g.hlim[q] < m) m = g.hlim[q];
-    }
-    return m;
-  };
   const placed = [], ground = [], pieces = [];
   cp.pieces.forEach((p, index) => {
     const r = mapRect(T, p.rect);
-    const c = cellsOf(r), n = Math.max(1, (c.i1 - c.i0) * (c.j1 - c.j0));
+    const c = cellsUnder(g, r), n = Math.max(1, (c.i1 - c.i0) * (c.j1 - c.j0));
     const onEnv = envCount(c.i0, c.j0, c.i1, c.j1), onSoft = softCount(c.i0, c.j0, c.i1, c.j1);
     const broken = [];
     if (onEnv < n) broken.push({ rule: 'partly outside the buildable area' });
     if (onSoft > 0) broken.push({ rule: 'on a soft exclusion' });
-    const lim = p.heightM != null ? minHeight(c) : Infinity;
+    const lim = p.heightM != null ? lowestLimit(g, c) : Infinity;
     if (p.heightM != null && Number.isFinite(lim) && p.heightM > lim + 1e-9) broken.push({ rule: `above the ${lim} m height limit` });
     placed.push({ index, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, broken });
     const areaM2 = (p.rect.x1 - p.rect.x0) * (p.rect.y1 - p.rect.y0);

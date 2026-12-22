@@ -11,7 +11,7 @@ const f0 = (n) => Math.round(n).toLocaleString('en-GB');
 
 // The upload: read the file, shrink it so its longer side is at most PICTURE_MAX_PX, and keep it as a JPEG held in the
 // study (no link: the Windows program makes no outside request).
-export async function readPictureFile(file) {
+async function readPictureFile(file) {
   if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Choose a PNG, JPEG or WebP picture.');
   const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('The file could not be read.')); r.readAsDataURL(file); });
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('The file is not a picture this program can show.')); i.src = url; });

@@ -12,7 +12,7 @@ const n0 = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-GB') : 
 export const fmtLL = (p) => (Array.isArray(p) ? `${f6(p[0])}, ${f6(p[1])}` : '—');
 
 // "lat, lon" per line, decimal point, separated by a comma, semicolon, tab or spaces; "#" starts a comment.
-export function parseLatLonText(text) {
+function parseLatLonText(text) {
   const points = [], errors = [];
   String(text || '').split(/\r?\n/).forEach((line, i) => {
     const t = line.replace(/#.*$/, '').trim();
@@ -28,7 +28,7 @@ export function parseLatLonText(text) {
 }
 
 // Polygon check in a local projection about the points' mean (same rules as the site model).
-export function checkPolygonLL(points) {
+function checkPolygonLL(points) {
   if (!Array.isArray(points) || points.length < 3) return { ok: false, errors: ['needs at least 3 points'], areaHa: 0 };
   const o = G.meanLatLon(points);
   const P = G.makeProjection(o[0], o[1]);
@@ -131,6 +131,15 @@ function NumCell({ value, label, onCommit, min = 0 }) {
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 
+// The last cells of the tables of exclusions, height zones and receptors.
+function AreaCell({ model }) {
+  return <td className="num">{model ? `${(model.areaM2 / 10000).toFixed(2)} ha` : <span className="flag-text">not used</span>}</td>;
+}
+
+function RemoveCell({ label, onClick }) {
+  return <td><button type="button" className="link-btn" onClick={onClick} aria-label={label}>Remove</button></td>;
+}
+
 function ImportGeo({ inputs, update }) {
   const id = useId();
   const [imp, setImp] = useState(null);
@@ -139,7 +148,7 @@ function ImportGeo({ inputs, update }) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     setMsg('');
-    let text = '';
+    let text;
     try { text = await f.text(); } catch (err) { setImp(null); setMsg(`Could not read the file: ${err.message}`); return; }
     const r = G.parseGeoFile(text, f.name);
     const items = [
@@ -329,8 +338,8 @@ export default function SiteEditor({ inputs, site, update, startEdit, editing })
                     }}>
                       <option value="default">Type default ({(EXCLUSION_TYPES[e.type] || EXCLUSION_TYPES.other).hard ? 'hard' : 'soft'})</option><option value="true">Hard</option><option value="false">Soft</option>
                     </select></td>
-                    <td className="num">{m ? `${(m.areaM2 / 10000).toFixed(2)} ha` : <span className="flag-text">not used</span>}</td>
-                    <td><button type="button" className="link-btn" onClick={() => removeAt('site.exclusions', exList, i)} aria-label={`Remove exclusion ${e.name || i + 1}`}>Remove</button></td>
+                    <AreaCell model={m} />
+                    <RemoveCell label={`Remove exclusion ${e.name || i + 1}`} onClick={() => removeAt('site.exclusions', exList, i)} />
                   </tr>
                 );
               })}
@@ -352,8 +361,8 @@ export default function SiteEditor({ inputs, site, update, startEdit, editing })
                   <tr key={i}>
                     <td><TextCell value={z.name} label={`Name of height zone ${i + 1}`} onCommit={(v) => setAt('site.heightZones', zList, i, { name: v })} /></td>
                     <td><NumCell value={z.limitM} min={1} label={`Height limit of zone ${i + 1}, metres`} onCommit={(v) => setAt('site.heightZones', zList, i, { limitM: v })} /></td>
-                    <td className="num">{m ? `${(m.areaM2 / 10000).toFixed(2)} ha` : <span className="flag-text">not used</span>}</td>
-                    <td><button type="button" className="link-btn" onClick={() => removeAt('site.heightZones', zList, i)} aria-label={`Remove height zone ${z.name || i + 1}`}>Remove</button></td>
+                    <AreaCell model={m} />
+                    <RemoveCell label={`Remove height zone ${z.name || i + 1}`} onClick={() => removeAt('site.heightZones', zList, i)} />
                   </tr>
                 );
               })}
@@ -384,7 +393,7 @@ export default function SiteEditor({ inputs, site, update, startEdit, editing })
                 <tr key={i}>
                   <td><TextCell value={r.name} label={`Name of receptor ${i + 1}`} onCommit={(v) => setAt('site.receptors', rList, i, { name: v })} /></td>
                   <td className="small">{Array.isArray(r.point) ? fmtLL(r.point) : `area, ${Array.isArray(r.points) ? r.points.length : 0} corners`}</td>
-                  <td><button type="button" className="link-btn" onClick={() => removeAt('site.receptors', rList, i)} aria-label={`Remove receptor ${r.name || i + 1}`}>Remove</button></td>
+                  <RemoveCell label={`Remove receptor ${r.name || i + 1}`} onClick={() => removeAt('site.receptors', rList, i)} />
                 </tr>
               ))}
             </tbody>

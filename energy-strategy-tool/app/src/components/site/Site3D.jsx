@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { MAT, CAR_MAT, LAYERS_3D, ARRANGEMENTS } from './siteScene.js';
 import { LAND_MAT, BLOBS } from './siteLandscape.js';
@@ -11,11 +11,10 @@ const COLOURS = { ...MAT, ...CAR_MAT, ...LAND_MAT, mesh: 0x3b444a, white: 0xffff
 // The scene's own layers, and the land outside the red line (for show only).
 const LAYERS = [...LAYERS_3D, ['around', 'Surroundings (for show)']];
 const HAZE = 0xd3dee4;
-const pad2 = (n) => String(n).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Calendar month of a programme month: worked out from the first phase's date and its planned month.
-export function monthDate(m, first) {
+function monthDate(m, first) {
   if (!first || !first.date || first.month == null) return null;
   const [y, mo] = String(first.date).split('-').map(Number); if (!y || !mo) return null;
   const t = y * 12 + (mo - 1) + (m - first.month); return `${MONTHS[((t % 12) + 12) % 12]} ${Math.floor(t / 12)}`;
@@ -149,7 +148,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
   useEffect(() => {
     const host = hostRef.current; if (!host) return undefined;
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (err) { setNoWebGL(true); return undefined; }
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { setNoWebGL(true); return undefined; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
     host.insertBefore(renderer.domElement, host.firstChild);

@@ -181,23 +181,39 @@ function blockParts(P, b) {
 }
 
 const FILL = { road: 'var(--plan-road)', building: 'var(--src-building)', cooling: 'var(--src-cooling)', set: 'var(--src-diesel)', flue: 'var(--ink-3)', ground: 'var(--plan-ground)', west: 'var(--surface-2)', yard: 'var(--surface-2)', hrYard: 'var(--surface-2)' };
-const PART_NAME = { road: 'Road round the building', building: 'Building', cooling: 'Heat rejection', set: 'Standby generator sets', flue: 'Flues', yard: 'Generator yard', west: 'Parking, fuel and extras', hrYard: 'Heat rejection yard' };
 
 // ---- 3D view (three.js, the same parts as the plan) ---------------------------------------------------------------
 
 const HEX3 = { road: 0x9da2a8, building: 0xcdbfac, cooling: 0x7d97ad, set: 0x8a9099, flue: 0x50555c, ground: 0xe1e7da, west: 0xd9dcd7, yard: 0xd9dcd7, hrYard: 0xd9dcd7 };
 
+// The view starts from the north-west, so the generator yard on the north face is in front.
+const START_AZ = 145;
+
+// The start of both drawings' description: how far it is turned, the size and the standby sets.
+const turnedText = (az, b) => `3D view of one building, turned ${((az % 360) + 360) % 360} degrees: ${f0(b.building.lengthM)} m long, ${f0(b.building.depthM)} m deep, ${f1(b.building.topOfRoofPlantM)} m to the top of the roof plant; ${b.generators.sets} generator sets in ${b.generators.twoYards ? 'two yards' : 'one yard'};`;
+
+function TurnAndZoom({ zoom, setAz, setZoom }) {
+  return (
+    <div className="btn-row bd-3d-ctl" role="group" aria-label="Turn and zoom the 3D view">
+      <button type="button" className="chip-btn" onClick={() => setAz((a) => a - 30)}>Turn left</button>
+      <button type="button" className="chip-btn" onClick={() => setAz((a) => a + 30)}>Turn right</button>
+      <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.min(4, z * 1.4))}>Zoom in</button>
+      <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.max(1, z / 1.4))} disabled={zoom <= 1}>Zoom out</button>
+      <button type="button" className="chip-btn" onClick={() => { setAz(START_AZ); setZoom(1); }}>Reset view</button>
+    </div>
+  );
+}
+
 function Building3D({ model }) {
-  // Turned to start from the north-west, so the generator yard on the north face is in front (as the SVG drawing).
-  const [az, setAz] = useState(145);
+  const [az, setAz] = useState(START_AZ);
   const [zoom, setZoom] = useState(1);
   const [noWebGL, setNoWebGL] = useState(false);
   const parts = useMemo(() => blockParts(model.P, model.block), [model.P, model.block]);
   const hostRef = useRef(null);
   const view = useRef(null);
   const drag = useRef(null);
-  const b = model.block, g = b.generators, hr = b.heatRejection;
-  const label = `3D view of one building, turned ${((az % 360) + 360) % 360} degrees: ${f0(b.building.lengthM)} m long, ${f0(b.building.depthM)} m deep, ${f1(b.building.topOfRoofPlantM)} m to the top of the roof plant; ${g.sets} generator sets in ${g.twoYards ? 'two yards' : 'one yard'}; ${hr.units} heat rejection units.`;
+  const b = model.block, hr = b.heatRejection;
+  const label = `${turnedText(az, b)} ${hr.units} heat rejection units.`;
 
   // Scene: built once per block (re-built only when the parts change). The site's x (east), y (north) and z (up)
   // become three.js X, -Z and Y.
@@ -205,7 +221,7 @@ function Building3D({ model }) {
     const host = hostRef.current;
     if (!host) return undefined;
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (err) { setNoWebGL(true); return undefined; }
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { setNoWebGL(true); return undefined; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     host.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
@@ -266,13 +282,7 @@ function Building3D({ model }) {
   const onUp = () => { drag.current = null; };
   return (
     <figure className="bd-3d">
-      <div className="btn-row bd-3d-ctl" role="group" aria-label="Turn and zoom the 3D view">
-        <button type="button" className="chip-btn" onClick={() => setAz((a) => a - 30)}>Turn left</button>
-        <button type="button" className="chip-btn" onClick={() => setAz((a) => a + 30)}>Turn right</button>
-        <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.min(4, z * 1.4))}>Zoom in</button>
-        <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.max(1, z / 1.4))} disabled={zoom <= 1}>Zoom out</button>
-        <button type="button" className="chip-btn" onClick={() => { setAz(145); setZoom(1); }}>Reset view</button>
-      </div>
+      <TurnAndZoom zoom={zoom} setAz={setAz} setZoom={setZoom} />
       <div id="bd-3d" ref={hostRef} className="bd-gl" role="img" aria-label={label} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
       <figcaption className="small">Drawn to scale from the figures; drag or use the buttons to turn it. Sets, flues and units are placed by rule, not designed.</figcaption>
     </figure>
@@ -281,8 +291,7 @@ function Building3D({ model }) {
 
 // The SVG drawing (orthographic, turned about the vertical), used when the computer cannot draw WebGL.
 function Building3DSvg({ model }) {
-  // Seen from the north-east at first, so the generator yard on the north face is in front.
-  const [az, setAz] = useState(145);
+  const [az, setAz] = useState(START_AZ);
   const [zoom, setZoom] = useState(1);
   const parts = useMemo(() => blockParts(model.P, model.block), [model.P, model.block]);
   const el = (30 * Math.PI) / 180, th = (az * Math.PI) / 180;
@@ -317,16 +326,10 @@ function Building3DSvg({ model }) {
   const w = (x1 - x0) / zoom, h = (y1 - y0) / zoom, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, pad = 0.04 * Math.max(w, h);
   const vb = `${mx - w / 2 - pad} ${my - h / 2 - pad} ${w + 2 * pad} ${h + 2 * pad}`;
   const b = model.block, g = b.generators, hr = b.heatRejection;
-  const label = `3D view of one building, turned ${((az % 360) + 360) % 360} degrees: ${f0(b.building.lengthM)} m long, ${f0(b.building.depthM)} m deep, ${f1(b.building.topOfRoofPlantM)} m to the top of the roof plant; ${g.sets} generator sets in ${g.twoYards ? 'two yards' : 'one yard'}; ${hr.onRoof} heat rejection units on the roof${hr.onGround ? ` and ${hr.onGround} on the ground` : ''}; flues ${f1(g.flueHeightM)} m.`;
+  const label = `${turnedText(az, b)} ${hr.onRoof} heat rejection units on the roof${hr.onGround ? ` and ${hr.onGround} on the ground` : ''}; flues ${f1(g.flueHeightM)} m.`;
   return (
     <figure className="bd-3d">
-      <div className="btn-row bd-3d-ctl" role="group" aria-label="Turn and zoom the 3D view">
-        <button type="button" className="chip-btn" onClick={() => setAz((a) => a - 30)}>Turn left</button>
-        <button type="button" className="chip-btn" onClick={() => setAz((a) => a + 30)}>Turn right</button>
-        <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.min(4, z * 1.4))}>Zoom in</button>
-        <button type="button" className="chip-btn" onClick={() => setZoom((z) => Math.max(1, z / 1.4))} disabled={zoom <= 1}>Zoom out</button>
-        <button type="button" className="chip-btn" onClick={() => { setAz(145); setZoom(1); }}>Reset view</button>
-      </div>
+      <TurnAndZoom zoom={zoom} setAz={setAz} setZoom={setZoom} />
       <svg id="bd-3d" className="bd-svg" viewBox={vb} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
         {polys.map((p, i) => (
           <polygon key={i} points={p.pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')} fill={p.fill} fillOpacity={p.op ?? 1}

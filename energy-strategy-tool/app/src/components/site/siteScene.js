@@ -13,6 +13,7 @@
 // Pure functions: no page, no three.js. Everything is in the site's layout frame (u, v in metres, z up).
 
 import { drawPond, pondWaterM2 } from './siteLandscape.js';
+import { hash, hullOf, inRing, rectOf } from './siteGeometry.js';
 import { TECH, SPATIAL } from '../../engine/defaults.js';
 import { computeCampus } from '../../engine/building.js';
 import { placeCampusOnSite, placeEachOnSite, plannedOnSite, buildableM2 } from './campusOnSite.js';
@@ -102,8 +103,6 @@ export const CAR_MAT = Object.freeze({ car1: 0xe4e6e7, car2: 0x3a4046, car3: 0x8
 const f0 = (n) => Math.round(n).toLocaleString('en-GB');
 const f1 = (n) => (Math.round(n * 10) / 10).toLocaleString('en-GB', { maximumFractionDigits: 1 });
 const plural = (n, s, p = `${s}s`) => `${f0(n)} ${n === 1 ? s : p}`;
-// A repeatable number from 0 to 1 for each place (trees, parked cars): the same site always looks the same.
-const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // The roof coolers: every unit computeBlock puts on the roof. With two halls across, a group over each hall, shared
 // evenly, when the groups fit; otherwise computeBlock's own close grid (the orientation that holds more units). Also
@@ -149,15 +148,6 @@ export function roofGrid(P, b) {
 
 // ---- Drawing helper ------------------------------------------------------------------------------------------------
 // Collects parts in the site frame. A frame is { pt([x, y]) -> [u, v], swap }: swap when the frame is turned a quarter.
-const inRing = (ring, [x, y]) => {
-  let v = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i], [bx, by] = ring[j];
-    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) v = !v;
-  }
-  return v;
-};
-
 class Pen {
   constructor() {
     this.parts = [];
@@ -510,7 +500,7 @@ function drawParking(pen, r, spaces, no, from, { doorY = 0, apron = null }) {
     pen.cone(x, y, w * 0.92, h * 0.68, h, m);
   });
   for (let y = r.y0 + 4, j = 0; y < r.y1 - 2; y += 10, j++) crown(r.x0 + 0.4, y, j);
-  let left = spaces; const disabled = new Set(dis.map(([q, i]) => id(q, i))), ev = new Set();
+  let left = spaces; const disabled = new Set(dis.map(([q, i]) => id(q, i)));
   for (let q = 0; q < rowsN && left > 0; q++) {
     const y = rowY(q); let evN = 0;
     for (let i = 0; i < per; i++) {
@@ -526,7 +516,7 @@ function drawParking(pen, r, spaces, no, from, { doorY = 0, apron = null }) {
       if (kind !== 'bay' || left <= 0) continue;
       left--; pen.box(x - 0.05, x + 0.05, y, y + bl, 0.11, 0.14, 'line');
       if (disabled.has(id(q, i))) pen.flat(x + 0.1, x + bw - 0.1, y + 0.1, y + bl - 0.1, 'bayBlue', 0.13);
-      else if (nearRows.includes(q) && i < per - 6 && evN < 8) { evN++; ev.add(id(q, i)); }
+      else if (nearRows.includes(q) && i < per - 6 && evN < 8) evN++;
       const near = 1 - Math.min(1, Math.abs(y - doorY) / H), full = disabled.has(id(q, i)) ? 0.25 : 0.3 + 0.55 * near * near; // fuller by the door, about half in all
       if (hash(i + q * 37, no) < full) pen.with({ from }, () => {
         const c = hash(i + 11, q + no), m = c < 0.38 ? 'car1' : c < 0.66 ? 'car2' : c < 0.92 ? 'car3' : 'car4', a = x + 0.36,
@@ -1004,7 +994,7 @@ function drawEngines(pen, tag, b, plan, i) {
       });
     }
     group(own, ENGINE); group(hired, RENTED);
-    const p = host.pt([W, y0]), q = host.pt([-W, y0 + side * STRIP_M]), rect = { x0: Math.min(p[0], q[0]), y0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), y1: Math.max(p[1], q[1]) };
+    const p = host.pt([W, y0]), q = host.pt([-W, y0 + side * STRIP_M]), rect = rectOf(p, q);
     for (const e of tally.values()) out.push({ ...e, mw: e.units * e.unitMW, rect, side });
   }
   if (own.length) {
@@ -1019,7 +1009,7 @@ function drawEngines(pen, tag, b, plan, i) {
   return out;
 }
 
-export function engineHall(units, { stackM = 25 } = {}) {
+function engineHall(units, { stackM = 25 } = {}) {
   const pitch = 7, hallW = 24.5, ann = 4.3, L = units * pitch + 2 * ann, ex = 16.2, rad = 13.8, w = L + 10, h = 5 + rad + 4 + hallW + ex + 5;
   const draw = (pen) => {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.ring({ x0: 0, x1: w, y0: 0, y1: h }, { x0: 5, x1: w - 5, y0: 5, y1: h - 5 }, 'asphalt', 0.14);
@@ -1043,7 +1033,7 @@ export function engineHall(units, { stackM = 25 } = {}) {
 }
 
 // Aero-derivative gas turbines side by side (Shannonbridge); a combined cycle adds a boiler behind each.
-export function turbineYard(units, { stackM = 30, combined = false } = {}) {
+function turbineYard(units, { stackM = 30, combined = false } = {}) {
   const pitch = 30, deep = combined ? 70 : 48, w = units * pitch + 10, h = deep + 12;
   const draw = (pen) => {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.flat(0, w, 0, 6, 'asphalt', 0.14); pen.flat(0, w, h - 5, h, 'asphalt', 0.14); pen.fence(0, w, 0, h, 2.4, [w / 2 - 4, w / 2 + 4]);
@@ -1067,7 +1057,7 @@ export function turbineYard(units, { stackM = 30, combined = false } = {}) {
 }
 
 // Fuel cells: compounds of eight double rows with the electrical pads between (Colchester).
-export function fuelCellYard(units, unitMW) {
+function fuelCellYard(units, unitMW) {
   const perC = Math.max(1, Math.round(4.99 / unitMW)), nC = Math.ceil(units / perC), cols = Math.min(3, nC),
     rows = Math.ceil(nC / cols), cw = 31.8, ch = 35.7, w = cols * (cw + 5) + 3, h = rows * (ch + 5) + 3;
   const draw = (pen) => {
@@ -1090,7 +1080,7 @@ export function fuelCellYard(units, unitMW) {
 }
 
 // Battery containers: two rows, then their inverters, then a track (Old Wood Energy Park).
-export function bessYard(units) {
+function bessYard(units) {
   const cols = Math.min(12, Math.max(4, Math.ceil(Math.sqrt(units * 0.9)))), rows = Math.ceil(units / cols), blocks = Math.ceil(rows / 2), bh = 3 * 5.4 + 4.5, w = cols * 9 + 8, h = blocks * bh + 9;
   const draw = (pen) => {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.fence(0, w, 0, h, 2.4, [1, 5.5]); pen.flat(0.5, 5, 0, h, 'asphalt', 0.14);
@@ -1171,7 +1161,7 @@ export function tankFarm(m3) {
 }
 
 // Where the gas arrives: filters, meters and pressure reduction in a fenced compound.
-export function gasCompound() {
+function gasCompound() {
   const w = 38, h = 28;
   const draw = (pen) => {
     pen.flat(0, w, 0, h, 'gravel', 0.12); pen.fence(0, w, 0, h, 2.4, [2, 8]); pen.flat(2, 8, 0, h - 2, 'asphalt', 0.14);
@@ -1489,7 +1479,8 @@ function roomFinder(site, taken, buildings) {
   const g = site.grid, { nx, ny, cell, u0, v0 } = g, w1 = nx + 1, free = new Uint8Array(nx * ny);
   for (let q = 0; q < free.length; q++) free[q] = g.env[q] ? 1 : 0;
   // The summed-area table of the free land; made again from the first row that changed.
-  let S = new Int32Array(w1 * (ny + 1)), dirty = 0;
+  const S = new Int32Array(w1 * (ny + 1));
+  let dirty = 0;
   const block = (r) => {
     const i0 = Math.max(0, Math.floor((r.x0 - u0) / cell + 1e-6)), i1 = Math.min(nx, Math.ceil((r.x1 - u0) / cell - 1e-6)),
       j0 = Math.max(0, Math.floor((r.y0 - v0) / cell + 1e-6)), j1 = Math.min(ny, Math.ceil((r.y1 - v0) / cell - 1e-6));
@@ -1574,15 +1565,19 @@ function roomFinder(site, taken, buildings) {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (edge[i + j * nx] && (off(i - c, j) || off(i + c, j) || off(i, j - c) || off(i, j + c))) free[i + j * nx] = 0;
     dirty = 0;
   };
-  return { free, find, block, inset, open: () => {
+  // The open land left, m².
+  const open = () => {
     sum();
     return S[S.length - 1] * cell * cell;
-  }, g, save: () => ({ free: free.slice(), S: S.slice(), dirty }), load: (f) => {
+  };
+  const save = () => ({ free: free.slice(), S: S.slice(), dirty });
+  const load = (f) => {
     free.set(f.free);
     S.set(f.S);
     dirty = f.dirty;
     coarse = null;
-  } };
+  };
+  return { find, block, inset, open, save, load };
 }
 
 // ---- The whole scene ---------------------------------------------------------------------------------------------------
@@ -1702,12 +1697,12 @@ const POND_SLACK_M2 = 60 * 40;
 //  - The study's other buildings are drawn beside the site, on red ground, and flagged (flag, never enforce).
 // Returns the scene of the suggested campus with limit: { buildings (drawn), most (the site's limit), atLeast (the limit is
 // at least that: the search stopped at twice the study), mwEach, mwIT (the limit in MW of IT), wanted, wantedMW, complete, option }.
-export function campusOf(model, N) {
+function campusOf(model, N) {
   if (N === model.campus.buildings) return model;
   const P = { ...model.P, campusMW: N * model.campus.mwEach };
   return { ...model, P, campus: computeCampus(P, model.block, N), main: { ...model.main, campusMW: P.campusMW, buildings: (model.main.buildings || []).slice(0, N) } };
 }
-export function optionFor(option, N, want) {
+function optionFor(option, N, want) {
   if (!option || !option.sizing || N === want) return option;
   const z = option.sizing, k = N / want, r = (x) => Math.round((x || 0) * k);
   const steps = (list, total) => {
@@ -1796,10 +1791,6 @@ function setsAt(model, sz) {
 // The land the buildings and the campus substation take: their plots, or the fenced campus.
 function groundOf(site, pl, each) {
   const boundary = site.boundary.uv, cp = each ? null : pl.frame;
-  const hullOf = (rs) => rs.reduce(
-    (m, r) => ({ x0: Math.min(m.x0, r.x0), y0: Math.min(m.y0, r.y0), x1: Math.max(m.x1, r.x1), y1: Math.max(m.y1, r.y1) }),
-    { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
-  );
   const gapL1 = (r, f) => Math.max(f.x0 - r.x1, 0, r.x0 - f.x1) + Math.max(f.y0 - r.y1, 0, r.y0 - f.y1);
   const plots = each ? pl.buildings.filter((b) => b.placed).map((b) => b.plot) : null, inSite = each ? [...plots, ...(pl.substationPlaced ? [pl.substation] : [])] : null;
   const fenceUV = each
@@ -1807,7 +1798,7 @@ function groundOf(site, pl, each) {
       x0: Math.min(...boundary.map((q) => q[0])), y0: Math.min(...boundary.map((q) => q[1])),
       x1: Math.max(...boundary.map((q) => q[0])), y1: Math.max(...boundary.map((q) => q[1])),
     }]))
-    : (() => { const a = pl.toUV([0, 0]), b = pl.toUV([cp.lengthM, cp.widthM]); return { x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) }; })();
+    : rectOf(pl.toUV([0, 0]), pl.toUV([cp.lengthM, cp.widthM]));
   return { plots, inSite, fenceUV, gapL1 };
 }
 
@@ -1897,7 +1888,7 @@ function whereAll({ site, model, option, nInputs, plan, pl, each, quick = false,
   }
   const gs = spot('gridSub');
   // Each building on its own: the ponds count as required (OPEN-QUESTIONS 327), to within the smallest pond drawn.
-  return { bUV, room, all, list, placed, none, pondRects, pondM2, pondWant, pondsDone: pondM2 >= pondWant - POND_SLACK_M2, gridM: gs ? Math.hypot(gs[0] - poc[0], gs[1] - poc[1]) : 0 };
+  return { bUV, all, list, placed, none, pondRects, pondM2, pondWant, pondsDone: pondM2 >= pondWant - POND_SLACK_M2, gridM: gs ? Math.hypot(gs[0] - poc[0], gs[1] - poc[1]) : 0 };
 }
 
 function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'campus', beyond = 0, pl = null, at: where = null }) {
@@ -1910,7 +1901,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
     sz = (option && option.sizing) || null;
   const starts = sz && sz.energise && sz.energise.starts ? sz.energise.starts : null;
   const boundary = site.boundary.uv;
-  const { plots, inSite, fenceUV, gapL1 } = groundOf(site, pl, each);
+  const { plots, fenceUV, gapL1 } = groundOf(site, pl, each);
   const outside = each ? [...pl.buildings.filter((b) => !b.placed).map((b) => b.plot), ...(pl.substationPlaced ? [] : [pl.substation])] : [];
 
   if (each) {
@@ -1997,8 +1988,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
 
   // The way in: from the access point straight to the campus fence, with a gatehouse.
   const acc = site.points.access && site.points.access[0] ? site.toUV(site.points.access[0].xy) : null;
-  const poc = site.toUV(site.points.poc.xy), gasAt = site.points.gasMain ? site.toUV(site.points.gasMain.xy || site.points.gasMain) : null;
-  const tidy = each && pl.plan ? pl.plan : null, at = acc ? { x0: acc[0], x1: acc[0], y0: acc[1], y1: acc[1] } : null;
+  const poc = site.toUV(site.points.poc.xy), tidy = each && pl.plan ? pl.plan : null, at = acc ? { x0: acc[0], x1: acc[0], y0: acc[1], y1: acc[1] } : null;
   const entry = each && acc && plots.length ? plots.reduce((m, r) => (gapL1(at, r) < gapL1(at, m) ? r : m)) : fenceUV; // each on its own: the nearest plot
   let layby = false;
   if (tidy) { // a planned campus: the way in is one of its streets (roadNet.js); here only the gatehouse beside it
@@ -2011,7 +2001,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
       if (taken.some((t) => t.x0 < q.x1 && q.x0 < t.x1 && t.y0 < q.y1 && q.y0 < t.y1)) return false;
       for (let d = 5; d <= 45; d += 2) for (const o of [5, 7, 9]) {
         const p = at(d, s * o);
-        if (!inRing(boundary, p) || noGo.some((g) => inRing(g, p))) return false;
+        if (!inRing(boundary, ...p) || noGo.some((g) => inRing(g, ...p))) return false;
       }
       return true;
     };
@@ -2042,7 +2032,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   }
 
   // The power plant, on the land the campus leaves, and the drainage ponds on what is left after that (whereAll).
-  const { bUV, room, all, list, placed, none, pondRects, pondM2, pondWant, pondsDone } = where, centre = (r) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+  const { bUV, all, list, placed, none, pondRects, pondM2, pondWant, pondsDone } = where, centre = (r) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
   // No room: drawn beside the site, flagged.
   const xs = boundary.map((q) => q[0]), ys = boundary.map((q) => q[1]), ext = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   let ou = Math.max(ext.x1, ...outside.map((r) => r.x1)) + 40, ov = ext.y0, colW = 0;
@@ -2274,12 +2264,8 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   }
 
   const months = [...new Set([...(starts || []), ...all.flatMap((c) => [c.from, c.to])].filter((m) => m != null && Number.isFinite(m)))].sort((a, b) => a - b);
-  const yards = placed.filter((c) => c.key === 'prime'),
-    hull = (rs) => rs.reduce(
-      (m, r) => ({ x0: Math.min(m.x0, r.x0), y0: Math.min(m.y0, r.y0), x1: Math.max(m.x1, r.x1), y1: Math.max(m.y1, r.y1) }),
-      { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
-    );
-  const away = [...none.map((c) => c.rect), ...outside], whole = away.length ? hull([ext, ...away]) : ext;
+  const yards = placed.filter((c) => c.key === 'prime');
+  const away = [...none.map((c) => c.rect), ...outside], whole = away.length ? hullOf([ext, ...away]) : ext;
   const views = [{ key: 'all', label: 'Whole site', rect: whole, el: 33, az: -28 }, { key: 'above', label: 'From above', rect: whole, el: 89, az: 0 }];
   // One building: its office end and the first halls, seen from the generator yard's side.
   // In the building's own frame: (0, 0) at its centre, x along it.
@@ -2288,12 +2274,11 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   if (b0) {
     const p = T0([R.x0 - 45, R.y0 - 8]), q = T0([Math.min(R.x1, R.x0 + 150), R.y1 + 34]), o = T0([0, 0]), from = T0([-0.75, 1]);
     views.push({
-      key: 'building', label: 'One building',
-      rect: { x0: Math.min(p[0], q[0]), y0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), y1: Math.max(p[1], q[1]) }, el: 24,
+      key: 'building', label: 'One building', rect: rectOf(p, q), el: 24,
       az: (Math.atan2(o[0] - from[0], o[1] - from[1]) * 180) / Math.PI,
     });
   }
-  if (yards.length) views.push({ key: 'plant', label: /^engine/.test(yards[0].shape.arr) ? 'Engine yards' : 'Power plant', rect: hull(yards.slice(0, 4).map((c) => c.rect)), el: 27, az: -35 });
+  if (yards.length) views.push({ key: 'plant', label: /^engine/.test(yards[0].shape.arr) ? 'Engine yards' : 'Power plant', rect: hullOf(yards.slice(0, 4).map((c) => c.rect)), el: 27, az: -35 });
   // Engines beside the halls: three groups at the first building, seen from outside the strip.
   const near = beside.length && b0 ? beside.find((c) => c.building === b0.no && c.side > 0) || beside[0] : null;
   if (near) {
@@ -2301,8 +2286,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
       q = T0([Math.min(R.x1, R.x0 + s + 110), R.y1 + model.block.block.road.ringM + plan.yardM[1] + STRIP_M + 4]),
       o = T0([0, 0]), from = T0([-0.5, 1]);
     views.push({
-      key: 'plant', label: 'Engines',
-      rect: { x0: Math.min(p[0], q[0]), y0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), y1: Math.max(p[1], q[1]) }, el: 30,
+      key: 'plant', label: 'Engines', rect: rectOf(p, q), el: 30,
       az: (Math.atan2(o[0] - from[0], o[1] - from[1]) * 180) / Math.PI,
     });
   }
@@ -2312,7 +2296,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   const hired = !tmp && beside.filter((c) => c.arr === 'rentedYard');
   if (hired && hired.length) {
     views.push({
-      key: 'temp', label: 'Rented plant', rect: hull(hired.filter((c) => c.building === hired[0].building).map((c) => c.rect)),
+      key: 'temp', label: 'Rented plant', rect: hullOf(hired.filter((c) => c.building === hired[0].building).map((c) => c.rect)),
       el: 40, az: -35, month: hired[0].from,
     });
   }

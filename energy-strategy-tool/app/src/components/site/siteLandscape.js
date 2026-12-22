@@ -6,28 +6,21 @@
 // adds is kept apart from them: scene.land (inside the red line) and scene.around (outside it, for show only: not the real
 // surroundings). Pure: no page, no three.js. Every dimension here is a judgement unless it says otherwise.
 
+import { hash, inRing, ringCuts } from './siteGeometry.js';
+
 // Surface colours of the landscape's own parts. Trees carry a tint each (part.c).
 export const LAND_MAT = Object.freeze({
   grass: 0x93a27a, campus: 0x9ba982, bank: 0x8b9a70, water: 0x566d70, asphalt: 0x6c7074, concrete: 0xacacaa, gravel: 0xa5a5a1, kerb: 0xb9bab5, // the scene's own ground, a little deeper than on the plan
   leaf: 0xffffff, reed: 0x93a062, shore: 0xa39a78, path: 0xb7b1a2, dash: 0xf0f0ea, dashS: 0xf0f0ea, mark: 0xecece6, pole: 0x6d757a, lamp: 0xe9ecec,
   verge: 0x9db07a, hedge: 0x64774d, road: 0x74777a, barn: 0x8f9a93, barnRoof: 0x6e7672, house: 0xcbbda4, tile: 0x8c5f4b, boom: 0xc8452f, gateM: 0x55606a, booth: 0xdde1e2, boothGlass: 0x4b6577, meadow: 0x8f9a6c, bed: 0x7b7a64, securityFence: 0x3b444a,
 });
-export const AROUND_NOTE = 'The fields, hedges, farms and public road outside the red line are for show. They are not the real surroundings, and nothing is worked out from them. Planting, lamps, fences and the gatehouse are drawn as an example only.';
+const AROUND_NOTE = 'The fields, hedges, farms and public road outside the red line are for show. They are not the real surroundings, and nothing is worked out from them. Planting, lamps, fences and the gatehouse are drawn as an example only.';
 
-const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const smooth = (t) => t * t * (3 - 2 * t);
 // Smooth noise from 0 to 1, about one hill for each `size` metres.
 const noise = (x, y, size, seed = 0) => {
   const u = x / size + seed * 17.3, v = y / size - seed * 9.1, i = Math.floor(u), j = Math.floor(v), a = smooth(u - i), b = smooth(v - j);
   return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b;
-};
-const inRing = (ring, x, y) => {
-  let v = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i], [bx, by] = ring[j];
-    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) v = !v;
-  }
-  return v;
 };
 const toSeg = (x, y, a, b) => {
   const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
@@ -74,10 +67,12 @@ class Ground {
     this.use = new Uint8Array(this.nx * this.ny); this.roads = []; this.bins = new Map();
     // Outside the ring: row by row, between the crossings.
     for (let j = 0; j < this.ny; j++) {
-      const y = this.y0 + (j + 0.5) * CELL, xs2 = [];
-      for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) { const [ax, ay] = ring[i], [bx, by] = ring[k]; if ((ay > y) !== (by > y)) xs2.push(((bx - ax) * (y - ay)) / (by - ay) + ax); }
-      xs2.sort((a, b) => a - b);
-      for (let i = 0, k = 0; i < this.nx; i++) { const x = this.x0 + (i + 0.5) * CELL; while (k < xs2.length && xs2[k] <= x) k++; if (k % 2 === 0) this.use[i + j * this.nx] = OUT; }
+      const cuts = ringCuts(ring, this.y0 + (j + 0.5) * CELL);
+      for (let i = 0, k = 0; i < this.nx; i++) {
+        const x = this.x0 + (i + 0.5) * CELL;
+        while (k < cuts.length && cuts[k] <= x) k++;
+        if (k % 2 === 0) this.use[i + j * this.nx] = OUT;
+      }
     }
     for (const r of noGo) for (let j = 0; j < this.ny; j++) for (let i = 0; i < this.nx; i++) if (inRing(r, this.x0 + (i + 0.5) * CELL, this.y0 + (j + 0.5) * CELL)) this.use[i + j * this.nx] |= KEEP;
     for (const p of parts) {
