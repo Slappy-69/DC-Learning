@@ -933,7 +933,7 @@ function eachOn({ site, model, option, nInputs, engines = 'halls', quick = false
   if (quick) { // the arrangements most likely to be complete come first; the first that is will do
     const ways = [...(plan && !plan.why ? [wayOf(stripModel(model, plan), plan)] : []), wayOf(model, null)].filter((w) => w.enough);
     for (const w of ways) { const c = w.tryOne(placeEachOnSite(site, w.m, { starts: [0, 1] })); if (c && c.complete) return c; }
-    for (const w of ways) for (const pl of plannedOnSite(site, w.m, { needM2: w.needM2, quick, most: 10 })) { const c = w.tryOne(pl); if (c.complete) return c; }
+    for (const w of ways) for (const pl of plannedOnSite(site, w.m, { needM2: w.needM2, quick, most: 6 })) { const c = w.tryOne(pl); if (c.complete) return c; }
     for (const w of ways) { const c = w.tryOne(placeEachOnSite(site, w.m, { starts: [1, 5] })); if (c && c.complete) return c; }
     return none({ site, model, option, nInputs, plan: null }, null);
   }
