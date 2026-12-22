@@ -2,6 +2,7 @@
 // the agreed order, each a warning only. The nearest mapped feature and its straight-line distance are shown, flagged
 // "mapped, straight line"; planned features are marked "planned" with their year. No mapped distance changes a cost.
 import { UTILITY_DATA } from '../data/utilities/index.js';
+import { greatCircleKm } from './geometry.js';
 
 export const UTILITIES = [
   { id: 'electricity', label: 'Electricity, 220 kV and above', none: 'no open electricity network data bundled in this release (PyPSA-Eur\'s OpenStreetMap network, ODbL, to be bundled at release)' },
@@ -13,12 +14,6 @@ export const UTILITIES = [
   { id: 'hydrogen', label: 'Hydrogen pipelines', none: 'no open hydrogen pipeline data bundled (the Hydrogen Infrastructure Map states no licence; further research list, item 5)' },
 ];
 
-const km = (lat1, lon1, lat2, lon2) => {
-  const R = 6371, dLat = ((lat2 - lat1) * Math.PI) / 180, dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const s = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(s));
-};
-
 // The nearest feature of each utility: built and planned separately, so a planned pipeline nearer than a built one is
 // shown as well (OPEN-QUESTIONS 235). data: an object like UTILITY_DATA (tests pass their own).
 export function utilitiesNear(lat, lon, data = UTILITY_DATA) {
@@ -28,7 +23,7 @@ export function utilitiesNear(lat, lon, data = UTILITY_DATA) {
     let built = null, planned = null;
     for (const f of d.features) {
       const [la, lo, name, size, status, year] = f;
-      const dist = km(lat, lon, la, lo);
+      const dist = greatCircleKm(lat, lon, la, lo);
       const rec = { km: dist, name, size, status: status || 'built', year: year || null };
       if (rec.status === 'planned') { if (!planned || dist < planned.km) planned = rec; } else if (!built || dist < built.km) built = rec;
     }

@@ -17,10 +17,8 @@ export function bessOf(c12) {
   return pct > 0 && pct <= 100 ? { h: Number(m[1]), pct } : null;
 }
 
-// The menu's own battery sizes (defaults.js CHOICES C12) and PPA coverages (C14): a size off this list was found by the
-// sizing search.
+// The menu's own battery sizes (defaults.js CHOICES C12): a size off this list was found by the sizing search.
 export const MENU_BESS = ['1h25', '1h50', '2h25', '2h50', '4h25', '4h50'];
-export const MENU_PPA = ['25', '50', '75', '80', '100'];
 
 // Solar and wind shares (per cent of what the menu would fit), 100 when absent.
 export function sharesOf(v) {

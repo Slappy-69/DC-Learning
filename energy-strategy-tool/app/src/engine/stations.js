@@ -12,7 +12,6 @@ export const stationsLoaded = () => !!(STATIONS && STATIONS.length);
 let MISSING = false;
 export const setStationsMissing = () => { MISSING = true; };
 export const stationsMissing = () => MISSING;
-export const stationCount = () => (STATIONS ? STATIONS.length : 0);
 
 // Accepts the merged bundle ({ stations: [...] }) or a plain list; keeps only complete records.
 export function setStations(bundle) {

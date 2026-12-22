@@ -116,6 +116,3 @@ export function notBuiltText(en) {
   const first = en.powered + 1, many = en.buildings - en.powered > 1;
   return `building${many ? 's' : ''} ${first}${many ? ` to ${en.buildings}` : ''} ${many ? 'are' : 'is'} not built: ${en.reasons[en.powered] ? en.reasons[en.powered].text : 'the supply cannot carry them'}`;
 }
-export function lateText(en, ym) {
-  return [...lateBits(en, ym), notBuiltText(en)].filter(Boolean).join('; ');
-}

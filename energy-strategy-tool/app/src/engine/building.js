@@ -24,19 +24,10 @@
 // and the project's label (`buildingRecord`). None is presented as verified.
 // The arithmetic follows the artifact line for line, in the same order, so the rounding comes out the same.
 
-export const BUILDING_REPORT = 'Research report "Data centre building block layout" (15 November 2026)';
-export const BUILDING_ARTIFACT = { title: 'Data centre building block', slug: 'a6fe145d-6c43-4ee1-a558-a231d83b1cc6', version: '1794776593-970a' };
-
-// The artifact's labels. "Engineer's value" marks an input changed from its preset.
+// The artifact's labels. Sourced: read in a document it cites; Calculated: worked from sourced figures; Inference:
+// reasoned from evidence but stated nowhere; Judgement: no source found yet; Your input: an example value for the
+// engineer to replace; Engineer's value: an input changed from its preset.
 export const BUILDING_KIND = { S: 'Sourced', C: 'Calculated', I: 'Inference', J: 'Judgement', U: 'Your input', E: "Engineer's value" };
-export const BUILDING_KIND_MEANING = {
-  S: 'read in a cited document',
-  C: 'worked from sourced figures',
-  I: 'reasoned from evidence but stated nowhere',
-  J: 'no source found yet',
-  U: 'an example value for the engineer to replace',
-  E: 'changed by the engineer',
-};
 export const BUILDING_NOT_VERIFIED = 'Not independently checked. The source check is a later, separate step.';
 
 const LINK = {
@@ -231,8 +222,8 @@ const SOURCES_AI = {
 // 'not reachable' (the link failed on the day), 'not checked' (no link and no search made), 'main inputs' (the Site
 // tab takes the value from the main inputs, OPEN-QUESTIONS 292 and 297). Inference and judgement records keep their
 // label; the check's note is shown beside them where a link was opened.
-export const BUILDING_CHECK_DATE = '2026-12-10';
-export const BUILDING_CHECK_REPORT = 'verification/site-tab-43/H1-source-check.md';
+const BUILDING_CHECK_DATE = '2026-12-10';
+const BUILDING_CHECK_REPORT = 'verification/site-tab-43/H1-source-check.md';
 const CHECK = {
   itMW: ['main inputs', 'Each building takes the IT load of its phase in the main inputs. RICS: "A mid-sized 30MW centre" is a worked example; the 20 to 72 MW range was not found.'],
   hallMW: ['different', 'Herbata: no figure per hall; 180 MW over at most 44 halls is 4.1 MW or more per hall, not 3.75. CyrusOne LON6: "ten 9 MW data halls" (found).'],

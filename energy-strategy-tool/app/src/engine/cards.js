@@ -7,7 +7,7 @@
 // same as a better-ranked option's is marked "same results as #k" and never takes a card.
 import { perMWh, money } from '../format.js';
 
-export const STRATEGY_KEYS = ['C1', 'C2', 'C4', 'C5'];
+const STRATEGY_KEYS = ['C1', 'C2', 'C4', 'C5'];
 // Realism rebuild (2026-11-11, OPEN-QUESTIONS 251): a strategy is the campus's permanent supply: islanded or on the grid,
 // the firm plant and how it is sized, the bridging plant that keeps running after the grid arrives, and a grid
 // connection taken over. How the first buildings are bridged, the standby fuel, solar, batteries and PPAs are variants

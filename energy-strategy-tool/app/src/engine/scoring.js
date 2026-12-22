@@ -117,7 +117,7 @@ export function rankKeys(o, inputs) {
   };
 }
 // One number per group, higher is better (the keys in order).
-export function groupValue(k) {
+function groupValue(k) {
   return (k.adequate ? 4e9 : 0) + (k.likely ? 2e9 : 0) + (k.resilient ? 1e9 : 0) + Math.min(9.9e7, Math.round(k.poweredIT * 100)) * 10 + (k.onTime ? 1 : 0);
 }
 // The group of an option or of a re-run option (option.js evaluateOption), for the modules that rebuild the order
@@ -158,7 +158,7 @@ export const isAdequate = (o) => adequacyRank(o) === 1;
 // changes a score or rank. Site fit is no longer part of it: the Site tab is a Beta feature kept out of the main
 // flow and the ranking (walkthrough, 2026-10-21; BRIEF §2 principle 3, §11, AC 27), so no main-flow result may
 // depend on it (interpretation recorded in BUILD-NOTES, "Slice: Site tab as Beta").
-export function markDominance(options) {
+function markDominance(options) {
   const n = options.length;
   const m = options.map((o) => [o.metrics.cost, o.metrics.carbon, o.metrics.ttp, -o.metrics.deliverability]);
   const sr = options.map(statusRank);
@@ -195,7 +195,7 @@ export function isRequirementCompliant(o) {
 // Ranking: power adequacy first, always (owner's decision of 2026-10-22, OPEN-QUESTIONS 38; an exception to
 // principle 5): every option that serves its load in every hour ranks above every option that does not. Within each
 // group, "Rank requirement-compliant options first" (if on) and then the weighted score. Scores never change.
-export function rankOptions(options, compliantFirst) {
+function rankOptions(options, compliantFirst) {
   const sorted = options.slice().sort((a, b) => {
     const aa = adequacyRank(a), ab = adequacyRank(b);
     if (aa !== ab) return ab - aa;

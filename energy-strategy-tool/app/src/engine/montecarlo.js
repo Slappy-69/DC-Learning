@@ -33,8 +33,8 @@ export const mcCorrelations = () => {
 const num = (path, lo, hi, dflt) => { const x = Number(registryValue(path)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt; };
 export const mcSamples = () => Math.round(num('uncertainty.samples', 20, 2000, 300));
 export const mcOptions = () => Math.round(num('uncertainty.options', 2, 50, 20));
-export const mcRobustBand = () => num('uncertainty.robustBand', 0, 0.5, 0.01);
-export const mcSeed = () => Math.round(num('uncertainty.seed', 0, 2 ** 31, 20261025));
+const mcRobustBand = () => num('uncertainty.robustBand', 0, 0.5, 0.01);
+const mcSeed = () => Math.round(num('uncertainty.seed', 0, 2 ** 31, 20261025));
 export const mcScreening = () => registryValue('uncertainty.screening') !== false;
 
 // Inverse normal CDF (Acklam's approximation, relative error below 1.2e-9) and the normal CDF (Abramowitz–Stegun 7.1.26
@@ -93,7 +93,6 @@ const band = (xs) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b
 export function* monteCarloSteps(run, { site = null, samples = mcSamples(), nOptions = mcOptions(), seed = mcSeed(), screening = mcScreening(), every = 10 } = {}) {
   const inputs = normalizeInputs(run.inputs);
   const weights = run.scoring.weights, ranges = run.scoring.ranges, settings = inputs.settings;
-  const compliantFirst = !!(run.inputs.settings && run.inputs.settings.rankCompliantFirst);
   const opts = run.options.slice().sort((a, b) => a.rank - b.rank).filter((o, i) => i < nOptions || o.pinned);
   const drivers = TORNADO_DRIVERS.filter((d) => MC_DRIVER_IDS.includes(d.id));
   const U = latinHypercube(samples, drivers.map((d) => d.id), seed);

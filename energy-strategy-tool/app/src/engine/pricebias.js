@@ -14,7 +14,7 @@ import { gasPathFactor, carbonPathFactor } from './countryrules.js';
 
 // A move of the plant's running cost against the grid's of more than this share counts (judgement: smaller moves are
 // within the screening model's other approximations).
-export const PRICE_BIAS_TOL = 0.05;
+const PRICE_BIAS_TOL = 0.05;
 
 // ctx: the run's context (inputs, base year, gas and carbon prices). tech: a TECH id.
 // Returns null when the plant does not burn gas on site, or no year moves by more than the tolerance; otherwise
