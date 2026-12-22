@@ -2,6 +2,8 @@
 
 Checkpoint, updated after every completed step so any session can resume from here. New sessions: read `../CLAUDE.md` first.
 
+**2026-12-22, merged into `main`** (owner: "Merge all into main"): `feature/client-visuals` (with `feature/owner-walkthrough-2026-12-22`), `feature/faster-weights` and `feature/researched-prices`. Older, archive and work-in-progress branches were left out. Lines below that say these are not merged are older than this.
+
 **Last updated: 2026-12-22** (`feature/client-visuals`, from `feature/owner-walkthrough-2026-12-22`; pushed, **not merged**): street packs for the location map (a file loaded from the computer; no internet; OPEN-QUESTIONS 372) and a picture at the top of each input page (373). Checks: Node suite 174/174; browser checks B64 and B65 (new), B2, B26, B41, B45, B52, B53 and both B63 pass here; the full browser run is on GitHub. No separate review. The two browser checks that failed on GitHub for the parent branch (B43, B63) are fixed here. **Waiting for the owner:** where street packs are kept for download, whether one goes inside the Windows program, which countries next (372). "Street packs" can be started on GitHub only once its workflow file is in `main`. **Not done:** the United Kingdom pack itself (size known from the index), the user guide's pictures, a test in the packaged Windows program (the page was tested under its security policy).
 
 **Before that,** 2026-12-22 (`feature/owner-walkthrough-2026-12-22`, from `main` at 6fa7752; pushed, **not merged**): the owner's walkthrough of the app, tab by tab (OPEN-QUESTIONS 366 to 371): dark throughout, a tidier Project page with map layers off, the 3D site over the uploaded picture, daily load graphs, real grid prices for reference, solar off by default. Node suite 172/172; the browser checks run on GitHub. No separate review. **Not done:** the user guide's text and pictures for these changes; the Windows program.
@@ -373,7 +375,7 @@ npm run test:browser   # Playwright and axe (needs Chromium)
 
 The full list is in `../CLAUDE.md`. In short: work on a `feature/` branch and push as you go; nothing goes into `main` without the owner's written yes; one question per message, in plain British English, never assuming an answer; say before an expensive step; update this file after every completed step.
 
-## Researched prices, December 2026 (branch feature/researched-prices, not merged)
+## Researched prices, December 2026 (merged into main 2026-12-22)
 
 Owner, 2026-12-22: plant costs follow European prices; "Adopt the new research prices". Applied from
 `app/src/engine/prices-2026-12-data.js` (prices and costs only; lead times, lives, grid wait and other figures are not
