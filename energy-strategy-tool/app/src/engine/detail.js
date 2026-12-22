@@ -8,7 +8,8 @@
 // per-option chain (option.js), so its figures equal the run's (test 55). Pure: no browser APIs.
 
 import { buildContext } from './context.js';
-import { normalizeInputs } from './defaults.js';
+import { normalizeInputs, PRESETS, realismOn } from './defaults.js';
+import { scoreOptions } from './scoring.js';
 import { evaluateOption } from './option.js';
 import { optionName } from './generator.js';
 import { slimOption, toTransferable } from './run.js';
@@ -57,13 +58,14 @@ export function partOwners(parts) {
 }
 // Once the run is ranked (and verified): which options to ask each of `n` workers for in full: light ones among the
 // best `keep`, and pinned or custom ones.
-export function detailAsks(run, owner, n, keep = DETAIL_KEEP) {
+// also: a set of further options to ask for (presetIdSteps).
+export function detailAsks(run, owner, n, keep = DETAIL_KEEP, also = null) {
   const asks = Array.from({ length: n }, () => []);
-  for (const o of run.options) if (o.light && owner.has(o.id) && (o.rank <= keep || o.pinned || o.custom)) asks[owner.get(o.id)].push(o.id);
+  for (const o of run.options) if (o.light && owner.has(o.id) && (o.rank <= keep || o.pinned || o.custom || (also && also.has(o.id)))) asks[owner.get(o.id)].push(o.id);
   return asks;
 }
 // Puts a worker's detail records into the merged run (in place), keeping this run's scoring and rank.
-const SCORED = ['metrics', 'axisScores', 'score', 'rank', 'dominatedBy'];
+const SCORED = ['metrics', 'axisScores', 'score', 'orderScore', 'rank', 'dominatedBy', 'rankKeys', 'groupRank', 'rankNote'];
 export function applyDetail(run, details) {
   if (!details || !details.length) return 0;
   const byIdx = new Map(run.options.map((o, k) => [o.id, k]));
@@ -83,9 +85,9 @@ export function applyDetail(run, details) {
 
 // A scored run made ready for the page with light records below `keep` (the main-thread run), without first copying
 // every option in full.
-export function lightTransferable(run, keep = DETAIL_KEEP) {
+export function lightTransferable(run, keep = DETAIL_KEEP, also = null) {
   const many = run.options.length > keep;
-  return lightenRun(toTransferable(run, (o) => (many && o.rank > keep && !o.pinned && !o.custom ? lightOption(slimOption(o)) : slimOption(o))), keep);
+  return lightenRun(toTransferable(run, (o) => (many && o.rank > keep && !o.pinned && !o.custom && !(also && also.has(o.id)) ? lightOption(slimOption(o)) : slimOption(o))), keep, also);
 }
 // The full (slim) records of the options `ids` from a worker's run.
 export function detailPart(run, ids) {
@@ -95,7 +97,7 @@ export function detailPart(run, ids) {
 
 // After a run is scored: options ranked below `keep` become light (none when the run holds no more than `keep`).
 // Changes run.options in place and returns the run.
-export function lightenRun(run, keep = DETAIL_KEEP) {
+export function lightenRun(run, keep = DETAIL_KEEP, also = null) {
   if (!run || !Array.isArray(run.options) || (run.options.length <= keep && !run.options.some((o) => o.light))) return run;
   let n = 0;
   // Identical flags (the same data flag, the same assumed default, the same permit threshold…) are shared between light
@@ -104,7 +106,7 @@ export function lightenRun(run, keep = DETAIL_KEEP) {
   const share = (f) => { const k = JSON.stringify(f); let x = shared.get(k); if (!x) { x = f; shared.set(k, x); } return x; };
   run.options = run.options.map((o) => {
     if (o.light) { o.flags = (o.flags || []).map(share); return o; } // light from a worker: its flags shared too
-    if (o.pinned || o.custom || !(o.rank > keep)) return o;
+    if (o.pinned || o.custom || !(o.rank > keep) || (also && also.has(o.id))) return o;
     n++;
     const l = lightOption(o);
     l.flags = (l.flags || []).map(share);
@@ -194,14 +196,39 @@ export function detailIds(run, { topN = 50, extra = [] } = {}) {
   return [...ids];
 }
 
+// Every option the results screens read in full, for the ranking the run has now.
+function shownIds(run, extra = []) {
+  const want = new Set(detailIds(run, { topN: 50, extra }));
+  for (const c of cardOptions(run.options, 10)) want.add(c.o.id);
+  return want;
+}
+// The rank keys and measures of a run's options hold for `inputs` too: a re-score then needs new scores only.
+export function sameRankRules(a, b) {
+  const late = (x) => (x.requirements && x.requirements.lateAllowanceM) ?? 24;
+  return a.settings.costMetric === b.settings.costMetric && a.settings.carbonMetric === b.settings.carbonMetric && late(a) === late(b) && realismOn(a) === realismOn(b);
+}
+// The options the screens will read in full under each weight preset, and with all the weight on one axis (known issue 81,
+// 2026-12-22). The run asks its workers for them before it ends; otherwise the first press of "Lowest cost" rebuilt some
+// fifty of them on the page's own thread and held it for about three seconds. Yields after each ranking.
+export function* presetIdSteps(run, inputs) {
+  const I = normalizeInputs(inputs), out = new Set(), axes = ['cost', 'carbon', 'ttp', 'deliverability'];
+  for (const weights of [...Object.values(PRESETS), ...axes.map((k) => Object.fromEntries(axes.map((x) => [x, x === k ? 100 : 0])))]) {
+    if (axes.every((k) => weights[k] === I.weights[k])) continue;
+    const options = run.options.map((o) => ({ ...o }));
+    scoreOptions(options, { ...I, weights }, { keepDominance: true, keepRanks: true });
+    for (const id of shownIds({ options })) out.add(id);
+    yield out.size;
+  }
+  return out;
+}
+
 // The run the screens show: when options they read in full are light (the top 50, the strategy cards, the options on
 // the Dispatch, Site, Sensitivity and Compare tabs: `extra`), a copy of the run with those rebuilt; otherwise the same run.
 // `base`: the unscored run the app re-scores on each weight change (the run it was copied from, same order); the
 // rebuilt options are put back there too, so the next re-score starts from them and returns the same run here.
 export function withDetail(run, extra = [], base = null) {
   if (!run || !Array.isArray(run.options) || !run.options.some((o) => o.light)) return run;
-  const want = new Set(detailIds(run, { topN: 50, extra }));
-  for (const c of cardOptions(run.options, 10)) want.add(c.o.id);
+  const want = shownIds(run, extra);
   if (!run.options.some((o) => o.light && want.has(o.id))) return run;
   const r = { ...run };
   ensureDetail(r, [...want]);

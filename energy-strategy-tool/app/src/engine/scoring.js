@@ -41,19 +41,22 @@ export function axisScore(key, x, lo, hi) {
 // opts.keepDominance: the options already carry dominatedBy for the same cost and carbon measures (a re-score after a
 // weight change, work package 23): dominance does not depend on the weights, and with every combination screened it is
 // the slowest step (an all-pairs check over 17,344 options on T1).
+// opts.keepRanks: the options also carry their measures, rank keys, groups and notes for the same settings (another weight
+// change of the same run, known issue 81): none of them depends on the weights, so only the scores and the order are new.
 export function scoreOptions(options, inputs, opts = {}) {
   const { w, equal } = effectiveWeights(inputs.weights);
   const keys = SCORE_KEYS;
-  for (const o of options) o.metrics = axisMetrics(o, inputs.settings);
+  const kept = !!opts.keepRanks && options.every((o) => o.metrics && o.rankKeys && Number.isFinite(o.groupRank) && o.rankNote !== undefined);
+  if (!kept) for (const o of options) o.metrics = axisMetrics(o, inputs.settings);
   // Realism rebuild (OPEN-QUESTIONS 251): the rank keys of every option, and the axis scales taken over the options
   // that can lead (the best group), so that an option that could never lead no longer stretches a scale.
   const R = realismOn(inputs) && options.some((o) => o.deliv && o.deliv.buildability);
   let scaleSet = options;
   if (R) {
     let best = -Infinity;
-    for (const o of options) { o.rankKeys = rankKeys(o, inputs); o.groupRank = groupValue(o.rankKeys); if (o.groupRank > best) best = o.groupRank; }
+    for (const o of options) { if (!kept) { o.rankKeys = rankKeys(o, inputs); o.groupRank = groupValue(o.rankKeys); } if (o.groupRank > best) best = o.groupRank; }
     scaleSet = options.filter((o) => o.groupRank === best);
-    for (const o of options) o.rankNote = o.groupRank === best ? null : rankNote(o.rankKeys, scaleSet[0].rankKeys, inputs);
+    if (!kept) for (const o of options) o.rankNote = o.groupRank === best ? null : rankNote(o.rankKeys, scaleSet[0].rankKeys, inputs);
   }
   const range = {};
   for (const k of keys) {

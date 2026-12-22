@@ -10,7 +10,7 @@ export { bessOf, sharesOf, MENU_BESS, MENU_PPA } from './sizeparts.js';
 export { verifySteps, verifyTop, FULL_MODEL } from './verify.js';
 export { representativeHours } from './dispatch.js';
 export * from './runlog.js';
-export { DETAIL_KEEP, isLight, lightOption, lightenRun, rebuildOption, ensureDetail, detailIds, withDetail, lightPart, detailPart, lightTransferable, partOwners, detailAsks, applyDetail } from './detail.js';
+export { DETAIL_KEEP, isLight, lightOption, lightenRun, rebuildOption, ensureDetail, detailIds, withDetail, lightPart, detailPart, lightTransferable, partOwners, detailAsks, applyDetail, presetIdSteps, sameRankRules } from './detail.js';
 export { getProfiles, PROFILE_LABEL, nearestCountry, H } from './profiles.js';
 export { buildContext, demandYear, gridCapByMonth, contractedCap, contractLimit, countryFromPin, pinCountryInfo, displayCurrencyCode, resolveCountry } from './context.js';
 export { sizeOption, techAvailMonth, bridgeActive } from './sizing.js';

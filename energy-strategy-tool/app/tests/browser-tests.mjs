@@ -609,6 +609,9 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   report.weightMs = med;
   await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
+  // The first change after a run once took 2.7 s, hidden by the median (known issue 81): it has a bound of its own,
+  // clear of the browser's own memory clean-up (0.6 s about once in 14 changes, measured on this sandbox).
+  ok(Math.max(...samples) <= 2000, `one change took ${Math.max(...samples).toFixed(0)} ms (samples ${samples.map((x) => x.toFixed(0)).join(', ')} ms)`);
   ok(med <= B9_BOUND_MS, `median repaint ${med.toFixed(0)} ms is above the ${B9_BOUND_MS} ms regression bound (samples ${samples.map((x) => x.toFixed(0)).join(', ')} ms)`);
   return `"${preset}": pick "${before.slice(0, 40)}…" → "${after.slice(0, 40)}…"; click to repaint of the pick line ${samples.map((x) => x.toFixed(0)).join(', ')} ms, median ${med.toFixed(0)} ms ≤ ${B9_BOUND_MS} ms (asserted); §17 target ≤ 100 ms on the 4-core reference machine: ${med <= 100 ? 'also met on this sandbox' : `not met on this 2-core sandbox (median ${(med - 100).toFixed(0)} ms over; open performance item)`}; no re-run; verdict leader (on Options) = pick after (yes).`;
 });

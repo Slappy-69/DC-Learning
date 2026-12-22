@@ -2889,3 +2889,8 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 **Checks:** Node suite 174/174 (new tests 162 and 163). Browser checks B64 and B65 are new; they, B2, B26, B41, B45, B52, B53 and both B63 pass. Screens looked at: every input page at 1400 and 390 px, the phone width again with DejaVu Sans, and the map over Pego, Abrantes, Lisbon and London.
 
 **GitHub's checks on the parent branch** (`feature/owner-walkthrough-2026-12-22`, run 51081993469): 62 of 64 browser checks passed. The two that failed are put right on this branch: B63 (the axe finding above), and B43, whose own steps were out of date (it looked for a "Save" button by a name it does not have, and opening a study now clears the results). B43 passes here.
+GitHub run 51050084037 on 6fa7752 (2026-12-22): Node suite, build and installable web app passed; 62 of 63 browser checks passed. B9 (speed of a weight change) failed: see the next section. "Desktop builds" run 51050083900 passed and made the Windows program.
+
+## Quicker weight changes (2026-12-22, branch feature/faster-weights, not merged)
+
+Known issue 81. `engine/detail.js` `presetIdSteps`: after the ranking, the options the results screens would read in full under each preset and with all the weight on one axis; `useCompute.js` asks the workers for them with the best 2,000 (`detailAsks`, `also`), one ranking per time slice; the main-thread run keeps them too. `scoreOptions` `keepRanks` (with `sameRankRules`): measures, rank keys, groups and notes are kept when only the weights changed. `applyFlagNotes` passes over options with no comment. No figure, rank or word changes: test 162 compares a quick re-score with a full one, field by field, for every preset.
