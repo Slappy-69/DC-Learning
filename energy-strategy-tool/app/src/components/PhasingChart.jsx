@@ -64,59 +64,36 @@ function placeRows(items, maxRows = 4) {
   return Math.max(1, rows.length);
 }
 
-export default function PhasingChart({
-  id, tl, blocks, start, range, en = null, allowance = null, readout, ariaLabel, initialWidth = null, gapMonths = 0,
-}) {
-  const wrapRef = useRef(null);
-  const W = useWidth(wrapRef, initialWidth);
-  const [lo, hi] = range;
-  const n = Math.max(1, hi - lo);
-  const narrow = W < 560;
-  const M = { l: 44, r: narrow ? 10 : 128, t: 24, b: 22 };
-  const plotW = Math.max(60, W - M.l - M.r);
-  const height = narrow ? 210 : 260;
-  const x = (i) => M.l + (i / n) * plotW;
-  const bw = plotW / n;
-  const { hover, kbd, chartProps, plotProps } = useCrosshair({ n, left: M.l, plotW, viewKey: `${lo}|${hi}` });
+// The supply blocks stacked over the months in view (lo to lo + n - 1), each with the part of it in use under the design
+// load; the load, the power gap under it and the axis ticks.
+function stackBlocks({ blocks, tl, lo, n, nTicks }) {
+  let base = new Float64Array(n);
+  const out = blocks.map((b) => {
+    const top = new Float64Array(n), used = new Float64Array(n);
+    let any = false;
+    for (let i = 0; i < n; i++) {
+      const m = lo + i;
+      const v = Math.max(0, b.values[m] || 0);
+      const d = Math.max(0, tl.design[m] || 0);
+      top[i] = base[i] + v;
+      used[i] = base[i] + Math.min(v, Math.max(0, d - base[i]));
+      if (v > 1e-9) any = true;
+    }
+    const r = { ...b, base, top, used, any };
+    base = top;
+    return r;
+  });
+  const design = Float64Array.from({ length: n }, (_, i) => Math.max(0, tl.design[lo + i] || 0));
+  const gapBase = Float64Array.from({ length: n }, (_, i) => design[i] - Math.max(0, tl.gap[lo + i] || 0));
+  let ymax = 0;
+  for (let i = 0; i < n; i++) ymax = Math.max(ymax, base[i], design[i]);
+  return { blocks: out, total: base, design, gapBase, anyGap: gapBase.some((v, i) => v < design[i] - 1e-9), ticks: niceTicks(0, ymax > 0 ? ymax * 1.05 : 1, nTicks) };
+}
 
-  const geom = useMemo(() => {
-    let base = new Float64Array(n);
-    const out = blocks.map((b) => {
-      const top = new Float64Array(n), used = new Float64Array(n);
-      let any = false;
-      for (let i = 0; i < n; i++) {
-        const m = lo + i;
-        const v = Math.max(0, b.values[m] || 0);
-        const d = Math.max(0, tl.design[m] || 0);
-        top[i] = base[i] + v;
-        used[i] = base[i] + Math.min(v, Math.max(0, d - base[i]));
-        if (v > 1e-9) any = true;
-      }
-      const r = { ...b, base, top, used, any };
-      base = top;
-      return r;
-    });
-    const design = Float64Array.from({ length: n }, (_, i) => Math.max(0, tl.design[lo + i] || 0));
-    const gapBase = Float64Array.from({ length: n }, (_, i) => design[i] - Math.max(0, tl.gap[lo + i] || 0));
-    let ymax = 0;
-    for (let i = 0; i < n; i++) ymax = Math.max(ymax, base[i], design[i]);
-    return { blocks: out, total: base, design, gapBase, anyGap: gapBase.some((v, i) => v < design[i] - 1e-9), ticks: niceTicks(0, ymax > 0 ? ymax * 1.05 : 1, narrow ? 4 : 5) };
-  }, [blocks, tl, lo, n, narrow]);
-
-  const { lo: ylo, hi: yhi, ticks } = geom.ticks;
-  const y = (v) => M.t + (1 - (v - ylo) / (yhi - ylo)) * height;
-  const plotBottom = M.t + height;
-
-  // Year ticks (January of each year in view), thinned so that labels never overlap.
-  const xTicks = [];
-  for (let i = 0; i < n; i++) if (monthName(start, lo + i).startsWith('Jan')) xTicks.push({ i, label: String(yearOf(start, lo + i)) });
-  const every = xTicks.length > 1 ? x(xTicks[1].i) - x(xTicks[0].i) : plotW;
-  const skip = Math.max(1, Math.ceil(40 / Math.max(1, every)));
-  const tickLabels = xTicks.filter((t, k) => k % skip === 0);
-
-  // Block labels: on each plateau of a block, in its larger part (in use or spare) when the label fits.
+// Block labels: on each plateau of a block, in its larger part (in use or spare) when the label fits.
+function blockLabels({ blocks, n, x, y }) {
   const labels = [];
-  for (const b of geom.blocks) {
+  for (const b of blocks) {
     if (!b.any) continue;
     let a = 0;
     for (let i = 1; i <= n; i++) {
@@ -138,22 +115,159 @@ export default function PhasingChart({
       a = i;
     }
   }
+  return labels;
+}
 
-  // The tightest month (over the whole study, as the table), called out when it is in view.
-  const tight = tightestMonth(tl);
-  let callout = null;
-  if (tight && tight.m >= lo && tight.m < hi) {
-    const i = tight.m - lo;
-    const px = x(i) + bw / 2, py = y(tl.design[tight.m]);
-    const l1 = tight.spare >= 0 ? `Tightest month: ${monthName(start, tight.m)}` : `Largest gap: ${monthName(start, tight.m)}`;
-    const l2 = tight.spare >= 0 ? `${sig(tight.spare, 3)} MW spare` : `${sig(-tight.spare, 3)} MW short`;
-    const bwid = Math.max(textW(l1), textW(l2)) + 12;
-    let left = px - 14 - bwid;
-    if (left < M.l + 2) left = Math.min(px + 14, M.l + plotW - bwid);
-    let top = py - 58;
-    if (top < M.t + 2) top = Math.min(py + 16, plotBottom - 40);
-    callout = { px, py, left, top, w: bwid, l1, l2, bad: tight.spare < 0 };
+// The tightest month (over the whole study, as the table), called out when it is in view (null otherwise).
+function tightCallout({ tight, tl, lo, hi, start, x, y, bw, left0, right0, top0, bottom0 }) {
+  if (!tight || tight.m < lo || tight.m >= hi) return null;
+  const i = tight.m - lo;
+  const px = x(i) + bw / 2, py = y(tl.design[tight.m]);
+  const l1 = tight.spare >= 0 ? `Tightest month: ${monthName(start, tight.m)}` : `Largest gap: ${monthName(start, tight.m)}`;
+  const l2 = tight.spare >= 0 ? `${sig(tight.spare, 3)} MW spare` : `${sig(-tight.spare, 3)} MW short`;
+  const bwid = Math.max(textW(l1), textW(l2)) + 12;
+  let left = px - 14 - bwid;
+  if (left < left0 + 2) left = Math.min(px + 14, right0 - bwid);
+  let top = py - 58;
+  if (top < top0 + 2) top = Math.min(py + 16, bottom0 - 40);
+  return { px, py, left, top, w: bwid, l1, l2, bad: tight.spare < 0 };
+}
+
+// The items of the buildings lane: each start (on plan, late or beyond the latest acceptable start), each building not
+// built, and the month the design load is reached (fullM).
+function buildingItems({ en, allowance, start, lo, hi, x, fullM, tl }) {
+  const items = [];
+  if (!en) return items;
+  (en.starts || []).forEach((s, k) => {
+    const p = en.planned[k];
+    if (s == null) {
+      if (p == null || p < lo || p >= hi) return;
+      const px = x(p - lo);
+      const text = `B${k + 1} not built`;
+      items.push({ k, kind: 'none', px, text, sub: `planned ${monthName(start, p)}`, left: px - 9, right: px + 14 + textW(text) });
+      return;
+    }
+    if (s < lo || s >= hi) return;
+    const px = x(s - lo);
+    const late = en.late[k] || 0;
+    const pp = late > 0 && p != null ? x(Math.max(0, p - lo)) : null;
+    const beyond = allowance != null && late > allowance;
+    const text = `${monthName(start, s)} · +${sig(en.it[k], 3)} MW IT`;
+    items.push({ k, kind: late > 0 ? (beyond ? 'beyond' : 'late') : 'on', px, pp, late, text, planned: p != null ? monthName(start, p) : '', left: (pp ?? px) - 9, right: px + 14 + textW(text) });
+  });
+  if (fullM != null) {
+    const m = fullM, dm = tl.design[m];
+    if (m >= lo && m < hi) {
+      const px = x(m - lo);
+      const text = 'Design load reached';
+      items.push({ k: 'full', kind: 'full', px, text, sub: `${monthName(start, m)} · ${sig(dm, 3)} MW`, left: px - 7, right: px + 14 + Math.max(textW(text), textW(`${monthName(start, m)} · ${sig(dm, 3)} MW`)) });
+    }
   }
+  return items;
+}
+
+const LANE_X = 4; // the lanes' names, in the left margin
+const ROW = 34; // height of a row of a lane
+
+function SupplyLane({ events, start, top, height, left, width, narrow }) {
+  return (
+    <g className="ph-lane">
+      <rect x={left} y={top} width={width} height={height} rx={4} className="ph-lane-bg" />
+      {!narrow ? <text x={LANE_X} y={top + 14} className="ph-lane-k">Supply</text> : null}
+      {events.map((e) => {
+        const ty = top + 6 + e.row * ROW;
+        return (
+          <g key={`se${e.m}${e.text}`}>
+            <path d={e.up ? `M${e.px},${ty + 3}l5,9h-10z` : `M${e.px},${ty + 12}l5,-9h-10z`} className="ph-ev-mark" />
+            <text x={e.px + 9} y={ty + 11} className="ph-ev-t">{e.text}</text>
+            <text x={e.px + 9} y={ty + 25} className="ph-ev-s">{monthName(start, e.m)}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function BuildingLane({ items, top, height, left, width, narrow }) {
+  return (
+    <g className="ph-lane">
+      <rect x={left} y={top} width={width} height={height} rx={4} className="ph-lane-bg" />
+      {!narrow ? <text x={LANE_X} y={top + 14} className="ph-lane-k">Buildings</text> : null}
+      {items.map((b) => {
+        const cy = top + 6 + b.row * ROW + 9;
+        if (b.kind === 'full') {
+          return (
+            <g key="full">
+              <path d={`M${b.px},${cy - 6}l6,6l-6,6l-6,-6z`} className="ph-full-mark" />
+              <text x={b.px + 10} y={cy + 1} className="ph-ev-t">{b.text}</text>
+              <text x={b.px + 10} y={cy + 15} className="ph-ev-s">{b.sub}</text>
+            </g>
+          );
+        }
+        if (b.kind === 'none') {
+          return (
+            <g key={`b${b.k}`} className="ph-b-none">
+              <circle cx={b.px} cy={cy} r={10} className="ph-b-none-c" />
+              <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-none-x">✕</text>
+              <text x={b.px + 12} y={cy + 1} className="ph-ev-t">{b.text}</text>
+              <text x={b.px + 12} y={cy + 15} className="ph-ev-s">{b.sub}</text>
+            </g>
+          );
+        }
+        const lateCls = b.kind === 'beyond' ? 'ph-late-bad' : 'ph-late';
+        return (
+          <g key={`b${b.k}`}>
+            {b.pp != null ? (
+              <g className={lateCls}>
+                <circle cx={b.pp} cy={cy} r={7} className="ph-planned" />
+                <line x1={b.pp + 8} y1={cy} x2={b.px - 12} y2={cy} className="ph-arrow" />
+                <path d={`M${b.px - 10},${cy - 4}l6,4l-6,4z`} className="ph-arrow-head" />
+                {b.px - b.pp > 70 ? <text x={(b.pp + b.px) / 2} y={cy - 10} textAnchor="middle" className="ph-late-t">{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}
+                <text x={b.pp - 8} y={cy + 19} className="ph-ev-s">B{b.k + 1} planned {b.planned}</text>
+              </g>
+            ) : null}
+            <circle cx={b.px} cy={cy} r={11} className="ph-b" />
+            <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-t">B{b.k + 1}</text>
+            <text x={b.px + 13} y={cy + 1} className="ph-ev-t">{b.text}</text>
+            {b.pp != null && b.px - b.pp <= 70 ? <text x={b.px + 13} y={cy + 15} className={`ph-ev-s ${lateCls}-s`}>{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+export default function PhasingChart({
+  id, tl, blocks, start, range, en = null, allowance = null, readout, ariaLabel, initialWidth = null, gapMonths = 0,
+}) {
+  const wrapRef = useRef(null);
+  const W = useWidth(wrapRef, initialWidth);
+  const [lo, hi] = range;
+  const n = Math.max(1, hi - lo);
+  const narrow = W < 560;
+  const M = { l: 44, r: narrow ? 10 : 128, t: 24, b: 22 };
+  const plotW = Math.max(60, W - M.l - M.r);
+  const height = narrow ? 210 : 260;
+  const x = (i) => M.l + (i / n) * plotW;
+  const bw = plotW / n;
+  const { hover, kbd, chartProps, plotProps } = useCrosshair({ n, left: M.l, plotW, viewKey: `${lo}|${hi}` });
+
+  const geom = useMemo(() => stackBlocks({ blocks, tl, lo, n, nTicks: narrow ? 4 : 5 }), [blocks, tl, lo, n, narrow]);
+
+  const { lo: ylo, hi: yhi, ticks } = geom.ticks;
+  const y = (v) => M.t + (1 - (v - ylo) / (yhi - ylo)) * height;
+  const plotBottom = M.t + height;
+
+  // Year ticks (January of each year in view), thinned so that labels never overlap.
+  const xTicks = [];
+  for (let i = 0; i < n; i++) if (monthName(start, lo + i).startsWith('Jan')) xTicks.push({ i, label: String(yearOf(start, lo + i)) });
+  const every = xTicks.length > 1 ? x(xTicks[1].i) - x(xTicks[0].i) : plotW;
+  const skip = Math.max(1, Math.ceil(40 / Math.max(1, every)));
+  const tickLabels = xTicks.filter((t, k) => k % skip === 0);
+
+  const labels = blockLabels({ blocks: geom.blocks, n, x, y });
+  const tight = tightestMonth(tl);
+  const callout = tightCallout({ tight, tl, lo, hi, start, x, y, bw, left0: M.l, right0: M.l + plotW, top0: M.t, bottom0: plotBottom });
 
   // "Design load" written on its line where the load first reaches half its highest value in view.
   let loadLabel = null;
@@ -188,43 +302,14 @@ export default function PhasingChart({
     return { ...e, px, left: px - 7, right: px + w };
   });
   const sRows = placeRows(sEv);
-  const bItems = [];
-  if (en) {
-    (en.starts || []).forEach((s, k) => {
-      const p = en.planned[k];
-      if (s == null) {
-        if (p == null || p < lo || p >= hi) return;
-        const px = x(p - lo);
-        const text = `B${k + 1} not built`;
-        bItems.push({ k, kind: 'none', px, text, sub: `planned ${monthName(start, p)}`, left: px - 9, right: px + 14 + textW(text) });
-        return;
-      }
-      if (s < lo || s >= hi) return;
-      const px = x(s - lo);
-      const late = en.late[k] || 0;
-      const pp = late > 0 && p != null ? x(Math.max(0, p - lo)) : null;
-      const beyond = allowance != null && late > allowance;
-      const text = `${monthName(start, s)} · +${sig(en.it[k], 3)} MW IT`;
-      bItems.push({ k, kind: late > 0 ? (beyond ? 'beyond' : 'late') : 'on', px, pp, late, text, planned: p != null ? monthName(start, p) : '', left: (pp ?? px) - 9, right: px + 14 + textW(text) });
-    });
-    if (fullM != null) {
-      const m = fullM, dm = tl.design[m];
-      if (m >= lo && m < hi) {
-        const px = x(m - lo);
-        const text = 'Design load reached';
-        bItems.push({ k: 'full', kind: 'full', px, text, sub: `${monthName(start, m)} · ${sig(dm, 3)} MW`, left: px - 7, right: px + 14 + Math.max(textW(text), textW(`${monthName(start, m)} · ${sig(dm, 3)} MW`)) });
-      }
-    }
-  }
+  const bItems = buildingItems({ en, allowance, start, lo, hi, x, fullM, tl });
   const bRows = en ? placeRows(bItems) : 0;
-  const ROW = 34;
   const axisH = 20;
   const laneTop1 = plotBottom + axisH + 6;
   const lane1H = sEv.length ? sRows * ROW + 6 : 0;
   const laneTop2 = laneTop1 + lane1H + (lane1H ? 6 : 0);
   const lane2H = en && bItems.length ? bRows * ROW + 6 : 0;
   const H = laneTop2 + lane2H + 4;
-  const laneX = 4;
 
   const ro = hover != null && readout ? readout(lo + hover) : null;
   const markerMonths = [...new Set([...sEv.map((e) => e.m), ...(en && fullM != null ? [fullM] : [])])];
@@ -281,68 +366,8 @@ export default function PhasingChart({
             </g>
           ) : null}
           {tickLabels.map((t) => <text key={`x${t.i}`} x={x(t.i) + 2} y={plotBottom + 15} className="sc-tick">{t.label}</text>)}
-          {sEv.length ? (
-            <g className="ph-lane">
-              <rect x={M.l} y={laneTop1} width={plotW} height={lane1H} rx={4} className="ph-lane-bg" />
-              {!narrow ? <text x={laneX} y={laneTop1 + 14} className="ph-lane-k">Supply</text> : null}
-              {sEv.map((e) => {
-                const ty = laneTop1 + 6 + e.row * ROW;
-                return (
-                  <g key={`se${e.m}${e.text}`}>
-                    <path d={e.up ? `M${e.px},${ty + 3}l5,9h-10z` : `M${e.px},${ty + 12}l5,-9h-10z`} className="ph-ev-mark" />
-                    <text x={e.px + 9} y={ty + 11} className="ph-ev-t">{e.text}</text>
-                    <text x={e.px + 9} y={ty + 25} className="ph-ev-s">{monthName(start, e.m)}</text>
-                  </g>
-                );
-              })}
-            </g>
-          ) : null}
-          {en && bItems.length ? (
-            <g className="ph-lane">
-              <rect x={M.l} y={laneTop2} width={plotW} height={lane2H} rx={4} className="ph-lane-bg" />
-              {!narrow ? <text x={laneX} y={laneTop2 + 14} className="ph-lane-k">Buildings</text> : null}
-              {bItems.map((b) => {
-                const cy = laneTop2 + 6 + b.row * ROW + 9;
-                if (b.kind === 'full') {
-                  return (
-                    <g key="full">
-                      <path d={`M${b.px},${cy - 6}l6,6l-6,6l-6,-6z`} className="ph-full-mark" />
-                      <text x={b.px + 10} y={cy + 1} className="ph-ev-t">{b.text}</text>
-                      <text x={b.px + 10} y={cy + 15} className="ph-ev-s">{b.sub}</text>
-                    </g>
-                  );
-                }
-                if (b.kind === 'none') {
-                  return (
-                    <g key={`b${b.k}`} className="ph-b-none">
-                      <circle cx={b.px} cy={cy} r={10} className="ph-b-none-c" />
-                      <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-none-x">✕</text>
-                      <text x={b.px + 12} y={cy + 1} className="ph-ev-t">{b.text}</text>
-                      <text x={b.px + 12} y={cy + 15} className="ph-ev-s">{b.sub}</text>
-                    </g>
-                  );
-                }
-                const lateCls = b.kind === 'beyond' ? 'ph-late-bad' : 'ph-late';
-                return (
-                  <g key={`b${b.k}`}>
-                    {b.pp != null ? (
-                      <g className={lateCls}>
-                        <circle cx={b.pp} cy={cy} r={7} className="ph-planned" />
-                        <line x1={b.pp + 8} y1={cy} x2={b.px - 12} y2={cy} className="ph-arrow" />
-                        <path d={`M${b.px - 10},${cy - 4}l6,4l-6,4z`} className="ph-arrow-head" />
-                        {b.px - b.pp > 70 ? <text x={(b.pp + b.px) / 2} y={cy - 10} textAnchor="middle" className="ph-late-t">{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}
-                        <text x={b.pp - 8} y={cy + 19} className="ph-ev-s">B{b.k + 1} planned {b.planned}</text>
-                      </g>
-                    ) : null}
-                    <circle cx={b.px} cy={cy} r={11} className="ph-b" />
-                    <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-t">B{b.k + 1}</text>
-                    <text x={b.px + 13} y={cy + 1} className="ph-ev-t">{b.text}</text>
-                    {b.pp != null && b.px - b.pp <= 70 ? <text x={b.px + 13} y={cy + 15} className={`ph-ev-s ${lateCls}-s`}>{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}
-                  </g>
-                );
-              })}
-            </g>
-          ) : null}
+          {sEv.length ? <SupplyLane events={sEv} start={start} top={laneTop1} height={lane1H} left={M.l} width={plotW} narrow={narrow} /> : null}
+          {en && bItems.length ? <BuildingLane items={bItems} top={laneTop2} height={lane2H} left={M.l} width={plotW} narrow={narrow} /> : null}
           {hover != null ? <Crosshair x={x(hover)} width={bw} top={M.t} height={height} /> : null}
           <rect x={M.l} y={M.t} width={plotW} height={height} fill="transparent" {...plotProps} />
         </svg>
