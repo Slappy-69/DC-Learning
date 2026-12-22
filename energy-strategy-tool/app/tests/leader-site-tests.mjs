@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeInputs } from '../src/engine/defaults.js';
-import { buildSiteModel, layoutForOption } from '../src/engine/index.js';
+import { launchStudy, normalizeInputs } from '../src/engine/defaults.js';
+import { buildSiteModel, layoutForOption, geometry as G } from '../src/engine/index.js';
 import { designerModel, siteDesignOf } from '../src/components/site/designerModel.js';
 import { placeCampusOnSite } from '../src/components/site/campusOnSite.js';
 import { standbyOf } from '../src/components/site/siteScene.js';
@@ -180,4 +180,30 @@ export async function leaderSiteTests(test, { runT1, runT3 }) {
     }
     return out.join('; ');
   });
+
+  await test('161. A planned campus (owner, 2026-12-21): the opening study is laid out as parallel rows on an avenue with all its plant and ponds; four awkward outlines hold at least as many buildings as before there was a plan; the way in never crosses a building or a hard exclusion', () => {
+    const option = JSON.parse(readFileSync(new URL('../tools/site-page/option.json', import.meta.url), 'utf8')), base = launchStudy({ today: new Date('2026-12-15') }), s0 = buildSiteModel(normalizeInputs(base)), out = [];
+    // The most buildings each held at commit ed6f053, before the plan (measured 2026-12-22).
+    const cases = [['opening study', null, null, 10], ['narrow', [[-1500, -260], [1500, -260], [1500, 260], [-1500, 260]], null, 9], ['T shape', [[-900, 100], [-900, 650], [900, 650], [900, 100], [350, 100], [350, -700], [-350, -700], [-350, 100]], null, 9],
+      ['small', [[-450, -350], [450, -350], [450, 350], [-450, 350]], null, 3], ['star, blocked entrance', [[-800, -700], [0, -350], [800, -700], [600, 0], [850, 600], [0, 450], [-850, 650], [-550, 0]], [40, 90], 7]];
+    for (const [name, outline, block, least] of cases) {
+      const inp = structuredClone(base); if (outline) inp.site.boundary = { points: outline.map((q) => s0.toLatLon(q)), source: 'drawn' };
+      if (block) { // a hard block 180 m wide, from 40 to 90 m inside the entrance
+        const b = buildSiteModel(normalizeInputs(inp)), a = b.points.access[0].xy, xy = b.boundary.xy, c = [0, 1].map((k) => xy.reduce((t, q) => t + q[k], 0) / xy.length), d = Math.hypot(c[0] - a[0], c[1] - a[1]), t = [(c[0] - a[0]) / d, (c[1] - a[1]) / d];
+        inp.site.exclusions = [{ id: 'X', name: 'Block', type: 'other', hard: true, points: [[block[0], -90], [block[0], 90], [block[1], 90], [block[1], -90]].map(([u, v]) => s0.toLatLon([a[0] + t[0] * u - t[1] * v, a[1] + t[1] * u + t[0] * v])) }];
+      }
+      const n = normalizeInputs(inp), site = buildSiteModel(n), model = designerModel(n, siteDesignOf(inp), site.areas.grossM2 / 1e4), c = sceneOf({ site, model, option, nInputs: n, engines: 'halls', layout: 'each' });
+      if (!outline) { assert.equal(c.plan.kind, 'planned'); assert.ok(c.plan.avenue.length === 2 && c.limit.complete && c.enginesBeside && c.pondsDone, 'the opening study is not a whole planned campus'); assert.equal(new Set(c.buildings.map((b) => b.x1 - b.x0 > b.y1 - b.y0)).size, 1, 'its buildings are not parallel'); }
+      assert.ok(c.limit.most >= least, `${name}: ${c.limit.most} buildings, ${least} before`); assert.equal(c.roads.unconnected, 0, `${name}: a road not joined`);
+      const hard = site.exclusions.filter((x) => x.hard).map((x) => x.uv); if (block) assert.equal(hard.length, 1, 'the block is not hard');
+      for (const r of c.parts.filter((p) => p.l === 'roads' && p.m === 'asphalt' && p.dz > 0.095 && p.dz < 0.115 && Math.max(p.dx, p.dy) > 20 && (p.i === -1 || c.items[p.i].name === 'Site entrance'))) for (let k = -0.5; k <= 0.5; k += 0.05) {
+        const long = lineOf(r), x = r.x + Math.cos(long.a) * long.L * k, y = r.y + Math.sin(long.a) * long.L * k;
+        assert.ok(!hard.some((q) => G.pointInRing([x, y], q)), `${name}: a main road in the exclusion`); assert.ok(!c.buildings.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1), `${name}: a main road through a building`);
+      }
+      out.push(`${name}: ${c.plan.kind}, ${c.limit.buildings} drawn, at most ${c.limit.most} (before: ${least})`);
+    }
+    return out.join('; ');
+  });
 }
+// The middle line of a straight road part: its angle and length.
+const lineOf = (r) => (r.dx >= r.dy ? { a: r.a || 0, L: r.dx } : { a: (r.a || 0) + Math.PI / 2, L: r.dy });

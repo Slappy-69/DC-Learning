@@ -22,6 +22,12 @@ function cellsOf(g, p, by, fn) {
   }
 }
 
+const inside = (ring, x, y) => {
+  let v = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) v = !v; }
+  return v;
+};
+
 // Fills the cells of a row whose middle, at height y, is inside the ring (x0: the row's west end).
 function across(ring, y, x0, row, v) {
   const xs = [];
@@ -102,15 +108,21 @@ function nearest(g, at, root, goal = null, price = null) {
   return null;
 }
 
-// Straight runs of a path become strips of road.
+// Straight runs of a path become strips of road. Where the path uses a road that is there already, with no room beside it
+// for this one's width, nothing is laid: that road serves.
 function lay(g, path, width, out) {
   const xy = (k) => [g.x0 + ((k % g.nx) + 0.5) * CELL, g.y0 + (((k / g.nx) | 0) + 0.5) * CELL];
-  let a = 0;
-  for (let b = 1; b < path.length; b++) {
-    if (b + 1 < path.length && path[b + 1] - path[b] === path[b] - path[b - 1]) continue;
+  const strip = (a, b) => {
     const p = xy(path[a]), q = xy(path[b]);
     const part = { s: 'box', m: 'asphalt', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: 0.05, dx: Math.abs(q[0] - p[0]) + width, dy: Math.abs(q[1] - p[1]) + width, dz: width === MAIN ? 0.11 : 0.09, a: 0, l: 'roads', i: -1, from: null, to: null };
     out.push(part); cellsOf(g, part, 0, (k) => { g.road[k] = 1; });
+  };
+  const kept = path.map((k) => g.shut[k] && g.road[k]);
+  let a = 0;
+  for (let b = 1; b < path.length; b++) {
+    if (kept[b - 1] || kept[b]) { if (a < b - 1 && !kept[b - 1]) strip(a, b - 1); a = b; continue; }
+    if (b + 1 < path.length && !kept[b + 1] && path[b + 1] - path[b] === path[b] - path[b - 1]) continue;
+    strip(a, b);
     a = b;
   }
   for (const k of path) g.road[k] = 1;
@@ -203,15 +215,44 @@ function layPerimeter(g, ring, out) {
   for (const r of runs) for (const e of r.ends) { const m = met(e, r), k = at(e[0], e[1]); if (m && m.d > 5 && k >= 0 && !g.shut[m.k]) { const path = nearest(g, null, k, m.k); if (path && path.length < 40) lay(g, path, LINK, out); } }
 }
 
+// Whether a straight road (one part) crosses no building, plant, water or exclusion and stays inside the boundary.
+function clearWay(parts, way, entry, ring, noGo) {
+  const c = Math.cos(way.a), s = Math.sin(way.a), hx = way.dx / 2 - 0.5, hy = way.dy / 2 - 0.5, at = [];
+  const n = Math.ceil(way.dx / 2); for (let k = 0; k <= n; k++) for (const v of [-hy, 0, hy]) { const u = -hx + (2 * hx * k) / n, q = [way.x + u * c - v * s, way.y + u * s + v * c]; if (Math.hypot(q[0] - entry[0], q[1] - entry[1]) > 9) at.push(q); }
+  if (at.some(([x, y]) => !inside(ring, x, y) || noGo.some((r) => inside(r, x, y)))) return false;
+  return !parts.some((p) => p !== way && p.i !== way.i && p.m !== 'mesh' && p.l !== 'labels' && !TREES.has(p.m) && (WATER.has(p.m) || (p.z < 4 && p.z + p.dz > 0.6)) && at.some(([x, y]) => { const co = Math.cos(p.a || 0), si = Math.sin(p.a || 0), dx = x - p.x, dy = y - p.y; return Math.abs(dx * co + dy * si) < p.dx / 2 && Math.abs(-dx * si + dy * co) < p.dy / 2; }));
+}
+
+// The way in round what stands in front of the entrance: from the first open ground inside it to the nearest road, as wide
+// as the main road where that goes through. False when there is none.
+function wayIn(g, entry, out) {
+  const xy = (k) => [g.x0 + ((k % g.nx) + 0.5) * CELL, g.y0 + (((k / g.nx) | 0) + 0.5) * CELL], narrow = g.shut;
+  for (const [shut, w] of [[g.wide, MAIN], [narrow, LINK]]) {
+    let start = -1, d0 = 25; for (let k = 0; k < shut.length; k++) if (!shut[k]) { const q = xy(k), d = Math.hypot(q[0] - entry[0], q[1] - entry[1]); if (d < d0) { d0 = d; start = k; } }
+    if (start < 0) continue;
+    const { at } = roadPieces(g); let path = [start];
+    if (!at[start]) { at.forEach((v, k) => { if (v) at[k] = 2; }); at[start] = 1; g.shut = shut; path = nearest(g, at, 1); g.shut = narrow; if (!path) continue; }
+    const q = xy(start), L = Math.hypot(q[0] - entry[0], q[1] - entry[1]);
+    if (path.length > 1) lay(g, path, w, out);
+    if (L > 1) { const part = { s: 'box', m: 'asphalt', x: (q[0] + entry[0]) / 2, y: (q[1] + entry[1]) / 2, z: 0.05, dx: L + w / 2, dy: w, dz: w === MAIN ? 0.11 : 0.09, a: Math.atan2(q[1] - entry[1], q[0] - entry[0]), l: 'roads', i: -1, from: null, to: null }; out.push(part); cellsOf(g, part, 0, (k) => { g.road[k] = 1; }); }
+    return true;
+  }
+  return false;
+}
+
 // scene: from siteScene; ring: the site boundary in the scene's frame; entry: the access point there, or null; noGo: the
 // hard exclusions there.
 export function connectRoads(scene, ring, entry = null, noGo = []) {
   if (!scene || !scene.ok || scene.roads) return scene;
   const plan = scene.plan && scene.plan.streets ? scene.plan : null; if (plan) entry = plan.entrance;
+  // The straight way in of a campus with no plan is drawn only where nothing stands on it; otherwise it is found below.
+  const door = plan || !entry ? -1 : scene.items.findIndex((i) => i.name === 'Site entrance'), way = door < 0 ? null : scene.parts.find((p) => p.i === door && p.m === 'asphalt' && p.l === 'roads' && Math.hypot(p.x - entry[0], p.y - entry[1]) < p.dx / 2 + 1);
+  const blocked = way && !clearWay(scene.parts, way, entry, ring, noGo); if (blocked) scene = { ...scene, parts: scene.parts.filter((p) => p !== way) };
   const g = gridOf(scene.parts, ring, noGo, plan ? [...scene.compounds.filter((c) => !c.off && !c.beside).map((c) => c.rect), ...(scene.substationOnSite && scene.campusSub ? [scene.campusSub] : [])] : []), links = [], done = new Uint8Array(g.road.length);
   let left = 0;
   const narrow = g.shut;
   if (plan) { layStreets(g, plan, links); layPerimeter(g, ring, links); } else { g.shut = g.wide; mainLoop(g, entry, links); g.shut = narrow; }
+  const shutOut = blocked && !wayIn(g, entry, links);
   for (;;) {
     const { at, size } = roadPieces(g);
     // The network starts at the entrance's piece, else the largest one.
@@ -232,6 +273,7 @@ export function connectRoads(scene, ring, entry = null, noGo = []) {
   const onLink = new Uint8Array(g.road.length);
   for (const p of links) cellsOf(g, p, 2, (k) => { onLink[k] = 1; });
   const clear = (p) => { const i = Math.floor((p.x - g.x0) / CELL), j = Math.floor((p.y - g.y0) / CELL); return !(TREES.has(p.m) && i >= 0 && j >= 0 && i < g.nx && j < g.ny && onLink[i + j * g.nx]); };
-  const notes = left ? [...scene.notes, { level: 'flag', text: `${left === 1 ? 'One stretch of road has' : `${left} stretches of road have`} no way through to the entrance on this site.` }] : scene.notes;
+  const said = shutOut ? [...scene.notes, { level: 'flag', text: 'No way in for a road was found from the entrance: something stands in front of it.' }] : scene.notes;
+  const notes = left ? [...said, { level: 'flag', text: `${left === 1 ? 'One stretch of road has' : `${left} stretches of road have`} no way through to the entrance on this site.` }] : said;
   return { ...scene, parts: [...scene.parts.filter(clear), ...links], notes, roads: { links: links.length, unconnected: left } };
 }
