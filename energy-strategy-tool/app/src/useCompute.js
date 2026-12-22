@@ -52,17 +52,10 @@ const UI_THROTTLE_MS = 150;
 const WORKER_SILENCE_MS = 30000; // watchdog: no message from a working worker for this long = failed (run setting)
 const WATCHDOG_EVERY_MS = 2000;
 
-// One time slice of a job that runs in steps: its last step, done or not.
-function runSlice(job) {
-  const until = performance.now() + SLICE_MS;
-  let r = job.next();
-  while (!r.done && performance.now() < until) r = job.next();
-  return r;
-}
-const errorText = (err) => String(err && err.stack ? err.stack : err);
+const IDLE = IDLE_COMPUTE;
 
 export function useCompute(inputs, computeKey, tag = null) {
-  const [state, setState] = useState(IDLE_COMPUTE);
+  const [state, setState] = useState(IDLE);
   const workersRef = useRef([]);
   const reqRef = useRef(0);
   const liveRef = useRef(null); // { bySource: Map(source -> events[]), meta }
@@ -85,7 +78,7 @@ export function useCompute(inputs, computeKey, tag = null) {
     const t0 = performance.now();
     const t0Abs = nowAbs();
     const startedAt = new Date();
-    let inputHash;
+    let inputHash = null;
     try { inputHash = hashInputs(normalizeInputs(inputs)); } catch { inputHash = 'unhashed'; }
     const runMeta = { startedAt: startedAt.toISOString(), startedAtMs: startedAt.getTime(), inputHash, mode: null };
     const live = { bySource: new Map(), meta: runMeta };
@@ -134,15 +127,17 @@ export function useCompute(inputs, computeKey, tag = null) {
       }
       const step = () => {
         if (id !== reqRef.current) return; // superseded: abandon
+        const until = performance.now() + SLICE_MS;
         try {
-          const r = runSlice(it);
+          let r = it.next();
+          while (!r.done && performance.now() < until) r = it.next();
           if (!r.done) { setTimeout(step, 0); return; }
           // Work package 23: full detail for the best 2,000 options only (memory with every combination screened).
           const run = lightTransferable(r.value);
           if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
           setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt, runId: id });
         } catch (err) {
-          setState((s) => ({ ...s, status: 'error', error: errorText(err), progress: tracker.snapshot() }));
+          setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err), progress: tracker.snapshot() }));
         }
       };
       setTimeout(step, 0);
@@ -188,14 +183,13 @@ export function useCompute(inputs, computeKey, tag = null) {
       const lastSeen = new Array(n).fill(performance.now());
       let watchdog = null;
       const stopWatchdog = () => { if (watchdog) { clearInterval(watchdog); watchdog = null; } };
-      const stopPool = () => { workers.forEach((x) => x.terminate()); workersRef.current = []; };
-      const failRun = (err) => { stopPool(); setState((s) => ({ ...s, status: 'error', error: errorText(err) })); };
       // Any asynchronous pool failure: terminate every worker and run on the main thread instead.
       const failPool = (kind) => {
         if (id !== reqRef.current || failed) return;
         failed = true;
         stopWatchdog();
-        stopPool();
+        workers.forEach((x) => x.terminate());
+        workersRef.current = [];
         runOnMainThread(`main thread (worker ${kind})`, `Worker ${kind}: workers terminated, running on the main thread instead.`);
       };
       watchdog = setInterval(() => {
@@ -203,73 +197,6 @@ export function useCompute(inputs, computeKey, tag = null) {
         const now = performance.now();
         if (lastSeen.some((t, i) => parts[i] === undefined && now - t > WORKER_SILENCE_MS)) failPool('stopped responding');
       }, WATCHDOG_EVERY_MS);
-      // Every slice is in: merge and rank them, search the sizes, verify the best options, ask for their full detail and
-      // finish. An error in any step ends the run with the error shown.
-      const mergeAndFinish = () => {
-        // Scoring and ranking events reach the panel through coord.log's onEvent.
-        // Work package 44: the sizing search runs after the merge, in time slices on this thread (below).
-        const run = mergeRuns(parts, inputs, { log: coord.log, search: false });
-        // Work package 23: each light option's worker, for the detail of the best options (none unless the parts are light).
-        const owner = partOwners(parts);
-        parts.length = 0; // let the slices go
-        const complete = () => {
-          if (detailPhase.timer) { clearTimeout(detailPhase.timer); detailPhase.timer = null; }
-          if (detailPhase.done || id !== reqRef.current) return; // finished already, or superseded by a newer run
-          detailPhase.done = true;
-          stopPool();
-          lightenRun(run); // work package 23: full detail for the best 2,000 options only
-          if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt, runId: id });
-        };
-        // The workers sent light records (more options than keep their detail): ask each for the full detail of
-        // its options among the best DETAIL_KEEP, then finish. A worker that does not answer in time leaves
-        // its options light; the screens rebuild those they show.
-        const finish = () => {
-          const asks = detailAsks(run, owner, n, DETAIL_KEEP);
-          const pending = new Set(asks.map((a, k) => (a.length ? k : -1)).filter((k) => k >= 0));
-          if (!pending.size) { complete(); return; }
-          detailPhase.onDetail = (k, options) => {
-            applyDetail(run, options); // the ranking of this run is kept; only the detail comes from the worker
-            pending.delete(k);
-            if (!pending.size) complete();
-          };
-          detailPhase.timer = setTimeout(complete, WORKER_SILENCE_MS);
-          for (const k of pending) {
-            try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch { pending.delete(k); }
-          }
-          if (!pending.size) complete();
-        };
-        // Work package 44: the sizing search over the ranked menu, in time slices (the page stays live and the
-        // progress panel shows each mix searched), then the screening tier or the detail request.
-        const afterSearch = () => {
-          if (normalizeInputs(inputs).settings.screeningModel !== 'repDays') { finish(); return; }
-          // Screening tier (work package 8): verify the best options with the full year on this thread, in slices.
-          const verifying = verifySteps(run, inputs, { slim: true });
-          const verifyStep = () => {
-            if (id !== reqRef.current) return;
-            try {
-              const r = runSlice(verifying);
-              if (!r.done) { setState((s) => ({ ...s, notice: `Verifying the best options with the full-year model: ${r.value.done} of ${r.value.total}` })); setTimeout(verifyStep, 0); return; }
-              refreshAdequacyFlag(run);
-              setState((s) => ({ ...s, notice: null }));
-              finish();
-            } catch (err) { failRun(err); }
-          };
-          setTimeout(verifyStep, 0);
-        };
-        const logged = coord.log.events.length;
-        const searching = searchMergedSteps(run, inputs, coord.log);
-        const searchStep = () => {
-          if (id !== reqRef.current) return;
-          try {
-            const r = runSlice(searching);
-            if (!r.done) { setTimeout(searchStep, 0); return; }
-            run.log = appendLogEvents(run.log, coord.log.events.slice(logged));
-            afterSearch();
-          } catch (err) { failRun(err); }
-        };
-        setTimeout(searchStep, 0);
-      };
       cleanupPool = () => { stopWatchdog(); if (detailPhase.timer) { clearTimeout(detailPhase.timer); detailPhase.timer = null; } };
       workers.forEach((w, i) => {
         w.onmessage = (e) => {
@@ -285,14 +212,96 @@ export function useCompute(inputs, computeKey, tag = null) {
             received++;
             if (received === n) {
               stopWatchdog();
-              try { mergeAndFinish(); } catch (err) { failRun(err); }
+              try {
+                // Scoring and ranking events reach the panel through coord.log's onEvent.
+                // Work package 44: the sizing search runs after the merge, in time slices on this thread (below).
+                const run = mergeRuns(parts, inputs, { log: coord.log, search: false });
+                // Work package 23: each light option's worker, for the detail of the best options (none unless the parts are light).
+                const owner = partOwners(parts);
+                parts.length = 0; // let the slices go
+                const complete = () => {
+                  if (detailPhase.timer) { clearTimeout(detailPhase.timer); detailPhase.timer = null; }
+                  if (detailPhase.done || id !== reqRef.current) return; // finished already, or superseded by a newer run
+                  detailPhase.done = true;
+                  workers.forEach((x) => x.terminate());
+                  workersRef.current = [];
+                  lightenRun(run); // work package 23: full detail for the best 2,000 options only
+                  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+                  setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt, runId: id });
+                };
+                // The workers sent light records (more options than keep their detail): ask each for the full detail of
+                // its options among the best DETAIL_KEEP, then finish. A worker that does not answer in time leaves
+                // its options light; the screens rebuild those they show.
+                const finish = () => {
+                  const asks = detailAsks(run, owner, n, DETAIL_KEEP);
+                  const pending = new Set(asks.map((a, k) => (a.length ? k : -1)).filter((k) => k >= 0));
+                  if (!pending.size) { complete(); return; }
+                  detailPhase.onDetail = (k, options) => {
+                    applyDetail(run, options); // the ranking of this run is kept; only the detail comes from the worker
+                    pending.delete(k);
+                    if (!pending.size) complete();
+                  };
+                  detailPhase.timer = setTimeout(complete, WORKER_SILENCE_MS);
+                  for (const k of pending) {
+                    try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch { pending.delete(k); }
+                  }
+                  if (!pending.size) complete();
+                };
+                // Work package 44: the sizing search over the ranked menu, in time slices (the page stays live and the
+                // progress panel shows each mix searched), then the screening tier or the detail request.
+                const afterSearch = () => {
+                  if (normalizeInputs(inputs).settings.screeningModel !== 'repDays') { finish(); return; }
+                  // Screening tier (work package 8): verify the best options with the full year on this thread, in slices.
+                  const vit = verifySteps(run, inputs, { slim: true });
+                  const vstep = () => {
+                    if (id !== reqRef.current) return;
+                    try {
+                      const until = performance.now() + SLICE_MS;
+                      let r = vit.next();
+                      while (!r.done && performance.now() < until) r = vit.next();
+                      if (!r.done) { setState((s) => ({ ...s, notice: `Verifying the best options with the full-year model: ${r.value.done} of ${r.value.total}` })); setTimeout(vstep, 0); return; }
+                      refreshAdequacyFlag(run);
+                      setState((s) => ({ ...s, notice: null }));
+                      finish();
+                    } catch (err) {
+                      workers.forEach((x) => x.terminate());
+                      workersRef.current = [];
+                      setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err) }));
+                    }
+                  };
+                  setTimeout(vstep, 0);
+                };
+                const logged = coord.log.events.length;
+                const sit = searchMergedSteps(run, inputs, coord.log);
+                const sstep = () => {
+                  if (id !== reqRef.current) return;
+                  try {
+                    const until = performance.now() + SLICE_MS;
+                    let r = sit.next();
+                    while (!r.done && performance.now() < until) r = sit.next();
+                    if (!r.done) { setTimeout(sstep, 0); return; }
+                    run.log = appendLogEvents(run.log, coord.log.events.slice(logged));
+                    afterSearch();
+                  } catch (err) {
+                    workers.forEach((x) => x.terminate());
+                    workersRef.current = [];
+                    setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err) }));
+                  }
+                };
+                setTimeout(sstep, 0);
+              } catch (err) {
+                workers.forEach((x) => x.terminate());
+                workersRef.current = [];
+                setState((s) => ({ ...s, status: 'error', error: String(err && err.stack ? err.stack : err) }));
+              }
             }
           } else if (msg.type === 'error') {
             // The engine threw inside the worker; the main thread would throw the same way, so the
             // run ends with the error shown (not stuck, not retried).
             failed = true;
             stopWatchdog();
-            stopPool();
+            workers.forEach((x) => x.terminate());
+            workersRef.current = [];
             setState((s) => ({ ...s, status: 'error', error: msg.message, progress: tracker.snapshot() }));
           }
         };
