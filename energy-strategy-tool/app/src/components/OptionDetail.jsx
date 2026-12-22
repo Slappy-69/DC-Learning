@@ -11,12 +11,7 @@ import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
 import { RealismDetail, allowanceOf, Mk, TierBadge, ItBadge } from './Realism.jsx';
 import { splitOptionName, fullBuildSupply, laterWhen, steadyMix } from './optionParts.js';
 import EquipmentSuggestions from './EquipmentSuggestions.jsx';
-
-function FitBadge({ s }) {
-  const cls = s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : s === 'Not laid out' ? 'arch' : 'bad';
-  const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
-  return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
-}
+import { resCls, resMk, SiteFitBadge } from './statusBadge.jsx';
 
 // Site fit (§10.6) summary for the option detail; the site in 3D is on the Site tab.
 function SiteFitSummary({ o, onShowSite }) {
@@ -25,7 +20,7 @@ function SiteFitSummary({ o, onShowSite }) {
   if (f.skipped) {
     return (
       <div className="detail-site">
-        <h4>Site fit <FitBadge s={f.status} /></h4>
+        <h4>Site fit <SiteFitBadge s={f.status} /></h4>
         <p className="small">{o.search ? 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off.' : 'Not laid out in the run: a large campus, and site fit does not change the ranking.'}</p>
         {onShowSite ? <button type="button" className="link-btn" onClick={() => onShowSite(o.id)}>Show this option on the Site tab</button> : null}
       </div>
@@ -33,7 +28,7 @@ function SiteFitSummary({ o, onShowSite }) {
   }
   return (
     <div className="detail-site">
-      <h4>Site fit <FitBadge s={f.status} /></h4>
+      <h4>Site fit <SiteFitBadge s={f.status} /></h4>
       {f.reasons.length ? <ul className="plain small">{f.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p className="small">Every block placed with the default clearances, separations and height limits.</p>}
       {f.unplaced.length ? (
         <p className="small"><strong>Unplaced tray:</strong> {f.unplaced.map((u) => `${u.name} (${u.areaM2.toLocaleString('en-GB')} m²; ${u.reason})`).join('; ')}.</p>
@@ -55,7 +50,7 @@ function SiteFitSummary({ o, onShowSite }) {
 // Power adequacy (OPEN-QUESTIONS 37–41, 2026-10-22): serves the load in every hour, no import above the grid
 // capacity, and firm supply at or above the design load (full contracted IT at design-day PUE plus ancillary) in
 // every month. No tolerance. Not adequate ranks below every adequate option; it is never hidden.
-export function AdequacySummary({ a }) {
+function AdequacySummary({ a }) {
   return (
     <div className={`detail-adequacy ${a.adequate ? 'ok' : 'bad'}`}>
       <h4>Power adequacy: {a.status}</h4>
@@ -74,7 +69,7 @@ export function AdequacySummary({ a }) {
 
 // Permitting outlook (OPEN-QUESTIONS 46, 2026-10-22): plant held by the IED or Seveso, its outlook (judgement by
 // technology, indicative — unverified), and whether it is ready when first needed.
-export function PermitOutlook({ items, start }) {
+function PermitOutlook({ items, start }) {
   return (
     <div className="detail-permit">
       <h4>Permitting outlook</h4>
@@ -97,7 +92,7 @@ export function PermitOutlook({ items, start }) {
 
 // PPA hedge (owner decision 2026-10-18): settlement on contracted PPA volume that is not delivered physically,
 // reported next to the economics but never in the ledger, LCOE, NPV or score (evaluate.js economics).
-export function PpaHedgeRow({ h }) {
+function PpaHedgeRow({ h }) {
   const und = h.undeliveredMWh;
   // The present value names its own sign when it differs from the total's (Opus review 2026-10-18).
   const word = (x) => (x >= 0 ? 'income' : 'cost');
@@ -162,7 +157,6 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
   const major = realFlags.filter((f) => f.severity === 'major');
   const minor = realFlags.filter((f) => f.severity === 'minor');
   const notes = realFlags.filter((f) => f.severity === 'info');
-  const resCls = o.resilience.status === 'Meets' ? 'ok' : o.resilience.status === 'Meets with flags' ? 'warn' : 'bad';
 
   // Five key figures.
   const per = o.eco.byPeriod && o.eco.byPeriod.length > 1 ? o.eco.byPeriod : null;
@@ -195,7 +189,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
       </header>
       <p className="od-marks">
         {a ? <span className={`badge badge-${a.adequate ? 'ok' : 'bad'}`}><Mk c={a.adequate ? '✓' : '✕'} />{a.adequate ? 'Power adequate' : `Power: ${a.status.toLowerCase()}`}</span> : null}{' '}
-        <span className={`badge badge-${resCls}`}><Mk c={resCls === 'ok' ? '✓' : resCls === 'warn' ? '▲' : '✕'} />Resilience: {o.resilience.status.toLowerCase()}</span>{' '}
+        <span className={`badge badge-${resCls(o.resilience.status)}`}><Mk c={resMk(o.resilience.status)} />Resilience: {o.resilience.status.toLowerCase()}</span>{' '}
         {realism ? <><ItBadge o={o} /> <TierBadge o={o} /> </> : null}
         {late && !late.onPlan && late.late.length ? <span className={`badge badge-late${late.en.maxLate > allow ? ' badge-late-beyond' : ''}`}><Mk c={late.en.maxLate > allow ? '✕' : '▲'} />Late · up to {late.en.maxLate} month{late.en.maxLate === 1 ? '' : 's'}</span> : null}
         {late && late.onPlan ? <span className="badge badge-ok"><Mk c="✓" />On plan</span> : null}{' '}

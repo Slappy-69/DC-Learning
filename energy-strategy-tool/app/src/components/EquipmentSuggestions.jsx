@@ -10,14 +10,13 @@ const sig = (x, n = 3) => (x == null ? '–' : Number(Number(x).toPrecision(n)).
 const pctE = (x) => (x == null ? 'not published' : `${(x * 100).toFixed(1)} %`);
 const noxT = (m) => (m.noxMg == null ? 'not published' : `${sig(m.noxMg)} mg/Nm³`);
 
-export function SuggestionTables({ sg, headingLevel = 5 }) {
-  const H = `h${headingLevel}`;
+function SuggestionTables({ sg }) {
   if (!sg) return null;
   return (
     <>
       {sg.plants.map((p) => (
         <div key={`${p.role}-${p.tech}`} className="eq-sugg">
-          <H className="eq-sugg-h">{ROLE[p.role] || p.role}: {p.name}</H>
+          <h5 className="eq-sugg-h">{ROLE[p.role] || p.role}: {p.name}</h5>
           <p className="small">{p.role === 'battery' ? `${sig(p.needMW)} MW / ${sig(p.needMWh)} MWh needed` : `${sig(p.needMW)} MW needed${p.hours ? `; runs up to ${Math.round(p.hours).toLocaleString('en-GB')} h a year` : ''}`}. Class delivery time: {deliveryText(p.delivery)}.</p>
           {p.picks.length ? (
             <table className="mini eq-sugg-table">
@@ -44,7 +43,7 @@ export function SuggestionTables({ sg, headingLevel = 5 }) {
       ))}
       {sg.rental ? (
         <div className="eq-sugg">
-          <H className="eq-sugg-h">{ROLE.rented}: {sg.rental.name}</H>
+          <h5 className="eq-sugg-h">{ROLE.rented}: {sg.rental.name}</h5>
           <p className="small">{sig(sg.rental.needMW)} MW needed. Rental providers {sg.rental.asOf}; no prices are published.</p>
           <table className="mini eq-sugg-table">
             <caption className="sr-only">Rented plant: the three best-fit rental providers</caption>

@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { monteCarloSteps, mcSamples, mcOptions, mcScreening } from '../engine/montecarlo.js';
 import { normalizeInputs } from '../engine/defaults.js';
 import { UnverifiedTag } from './Field.jsx';
 import { sig, perMWh, monthLabel } from '../format.js';
 import { siteFor } from './SiteView.jsx';
 import { onRunRelease } from '../runCaches.js';
+import { useSteppedRun, scoredRunKey } from './useSteppedRun.js';
 
 // Uncertainty, Monte Carlo (BRIEF §13.1–13.2; work package 18; OPEN-QUESTIONS 98–104). Run on request; the steps run in
 // slices of about 25 ms so the page stays responsive, and the table fills in every ten samples. The run, its scores and
@@ -14,10 +15,9 @@ const mcCache = new Map();
 let latest = null;
 // Let go when a new run starts (known issue 78).
 onRunRelease('monte carlo', () => { const n = mcCache.size + (latest ? 1 : 0); mcCache.clear(); latest = null; return n; });
-export const mcKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
 // The finished Monte Carlo for the run on screen, if there is one (header, summary, PDF).
 export function latestMonteCarlo(run) {
-  if (!latest || !run || latest.key !== mcKey(run) || !latest.result.complete) return null;
+  if (!latest || !run || latest.key !== scoredRunKey(run) || !latest.result.complete) return null;
   return latest.result;
 }
 
@@ -29,50 +29,13 @@ const SAMPLE_CHOICES = [100, 300, 1000];
 const estimateSeconds = (reRuns) => { const k = mcScreening() ? 1 : 2.75; return [Math.max(1, Math.round(reRuns * 0.002 * k)), Math.max(2, Math.round(reRuns * 0.005 * k))]; };
 
 export default function UncertaintyPanel({ run, onResult = null }) {
-  const key = mcKey(run);
+  const key = scoredRunKey(run);
   const [samples, setSamples] = useState(() => mcSamples());
-  const ck = `${key}|${samples}`;
-  const [state, setState] = useState(() => ({ ck, ...(mcCache.get(ck) || {}) }));
-  const timer = useRef(null);
-  useEffect(() => {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    if (state.ck !== ck) setState({ ck, ...(mcCache.get(ck) || {}) });
-  }, [ck]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const start = () => {
-    if (state.busy) return;
-    let it;
-    try { it = monteCarloSteps(run, { site: siteFor(normalizeInputs(run.inputs)), samples }); } catch (e) { setState({ ck, error: String(e && e.message ? e.message : e) }); return; }
-    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const t0 = now();
-    setState({ ck, busy: true, progress: { done: 0, total: 1, label: 'starting' } });
-    const tick = () => {
-      try {
-        const t1 = now();
-        let r = it.next();
-        let partial = null;
-        while (!r.done && now() - t1 < 25) { if (r.value.partial) partial = r.value.partial; r = it.next(); }
-        if (r.done) {
-          const v = { result: r.value, ms: now() - t0 };
-          mcCache.set(ck, v);
-          while (mcCache.size > 4) mcCache.delete(mcCache.keys().next().value);
-          latest = { key, result: r.value };
-          setState({ ck, ...v });
-          if (onResult) onResult();
-          timer.current = null;
-          return;
-        }
-        if (r.value.partial) partial = r.value.partial;
-        setState((s) => (s.ck === ck ? { ...s, progress: r.value, ...(partial ? { partial } : {}) } : s));
-        timer.current = setTimeout(tick, 0);
-      } catch (e) {
-        setState({ ck, error: String(e && e.message ? e.message : e) });
-        timer.current = null;
-      }
-    };
-    timer.current = setTimeout(tick, 0);
-  };
-  const mine = state.ck === ck;
+  const { state, mine, start } = useSteppedRun({
+    key: `${key}|${samples}`, cache: mcCache, keep: 4, sliceMs: 25,
+    onResult: (result) => { latest = { key, result }; if (onResult) onResult(); },
+  });
+  const runSamples = () => start(() => monteCarloSteps(run, { site: siteFor(normalizeInputs(run.inputs)), samples }));
   const busy = mine && state.busy;
   const p = mine ? state.progress : null;
   const mc = mine ? (state.result || (busy ? state.partial : null)) : null;
@@ -99,7 +62,7 @@ export default function UncertaintyPanel({ run, onResult = null }) {
             {[...new Set([...SAMPLE_CHOICES, mcSamples()])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n.toLocaleString('en-GB')}</option>)}
           </select>
         </label>
-        <button type="button" className="chip-btn mc-run" onClick={start} disabled={busy}>{busy ? 'Running…' : mine && state.result ? 'Run again' : 'Run uncertainty'}</button>
+        <button type="button" className="chip-btn mc-run" onClick={runSamples} disabled={busy}>{busy ? 'Running…' : mine && state.result ? 'Run again' : 'Run uncertainty'}</button>
       </div>
       <p className="mc-note" role="status" aria-live="polite">
         {busy && p ? `Re-running ${p.done.toLocaleString('en-GB')} of ${p.total.toLocaleString('en-GB')}: ${p.label}.`

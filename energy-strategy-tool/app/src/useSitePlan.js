@@ -37,7 +37,7 @@ export function useSitePlan() {
       worker.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); if (on) here(); };
       const { siteImage, ...lean } = inputs; void siteImage; // the picture is not read, and can be large
       worker.postMessage({ type: 'sitePlan', inputs: lean, from });
-    } catch (e) { here(); }
+    } catch { here(); }
   }, [stop]);
   return { ...state, run, clear };
 }

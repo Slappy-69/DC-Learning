@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import SitePlan, { planExtent } from './site/SitePlan.jsx';
 import SiteEditor, { TypedCoords } from './site/SiteEditor.jsx';
 import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
@@ -117,7 +117,6 @@ export default function SiteView({ run, inputs, update, optionId = null, setOpti
   const [notice, setNotice] = useState(() => (sameSite ? kept.notice : ''));
   const [view, setView] = useState(() => kept.view);
   const [detailsOpen, setDetailsOpen] = useState(() => kept.details); // "Site details" stays as the reader left it
-  const planRef = useRef(null);
   useEffect(() => { Object.assign(kept, { view, edit, draft, drawError, notice, dist: scaleDist, siteKey: editSite.key }); });
 
   const site = editSite; // the plan always shows the current site inputs; blocks only when the run matches them

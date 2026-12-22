@@ -51,7 +51,7 @@ export function UnverifiedTag({ path, compact, descId, text, ring = false }) {
   );
 }
 
-export function RequiredTag({ note = null, descId = null }) {
+function RequiredTag({ note = null, descId = null }) {
   const tip = note || 'Required input. The value shown is the T1 reference example, not a default.';
   return <span className="tag tag-required" title={tip}>required · example value{note && descId ? <span id={descId} hidden>{note}</span> : null}</span>;
 }
@@ -113,7 +113,7 @@ export function NumberField({ label, unit, value, onCommit, path, inputs, requir
   );
 }
 
-export function TextField({ label, value, onCommit, path, inputs, required, pattern, hint, placeholder, nullable }) {
+export function TextField({ label, value, onCommit, path, inputs, pattern, hint, placeholder, nullable }) {
   const id = useId();
   const atDefault = path && inputs ? isAtDefault(inputs, path) : false;
   const example = exampleNote(inputs, path, atDefault);
@@ -127,7 +127,7 @@ export function TextField({ label, value, onCommit, path, inputs, required, patt
   const [helpBtn, helpPanel] = useHelp(path, label);
   return (
     <div className="field">
-      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} required={required} hint={hint} example={example} />{helpBtn}</div>
+      <div className="field-top"><Label id={id} label={label} path={path} atDefault={atDefault} hint={hint} example={example} />{helpBtn}</div>
       <input id={id} type="text" value={draft} placeholder={placeholder} aria-describedby={atDefault || example ? basisId(id) : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       {helpPanel}

@@ -25,7 +25,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   runModelSteps, mergeRuns, startPooledRun, normalizeInputs, hashInputs, verifySteps, refreshAdequacyFlag,
   createProgressTracker, mergeLogs, nowAbs, lightenRun, lightTransferable, partOwners, detailAsks, applyDetail, DETAIL_KEEP,
-  searchMergedSteps, appendLogEvents, viewSetting,
+  searchMergedSteps, appendLogEvents,
 } from './engine/index.js';
 import { IDLE_COMPUTE, computeOnRequest } from './runState.js';
 import { releaseRunCaches } from './runCaches.js';
@@ -79,7 +79,7 @@ export function useCompute(inputs, computeKey, tag = null) {
     const t0Abs = nowAbs();
     const startedAt = new Date();
     let inputHash = null;
-    try { inputHash = hashInputs(normalizeInputs(inputs)); } catch (e) { inputHash = 'unhashed'; }
+    try { inputHash = hashInputs(normalizeInputs(inputs)); } catch { inputHash = 'unhashed'; }
     const runMeta = { startedAt: startedAt.toISOString(), startedAtMs: startedAt.getTime(), inputHash, mode: null };
     const live = { bySource: new Map(), meta: runMeta };
     liveRef.current = live;
@@ -149,7 +149,7 @@ export function useCompute(inputs, computeKey, tag = null) {
       const n = poolSize();
       try {
         for (let i = 0; i < n; i++) workers.push(createWorker());
-      } catch (e) {
+      } catch {
         workers.forEach((w) => w.terminate());
         workers = [];
       }
@@ -243,7 +243,7 @@ export function useCompute(inputs, computeKey, tag = null) {
                   };
                   detailPhase.timer = setTimeout(complete, WORKER_SILENCE_MS);
                   for (const k of pending) {
-                    try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch (err) { pending.delete(k); }
+                    try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch { pending.delete(k); }
                   }
                   if (!pending.size) complete();
                 };
@@ -321,7 +321,7 @@ export function useCompute(inputs, computeKey, tag = null) {
       for (let i = 0; i < n && !failed; i++) {
         try {
           workers[i].postMessage({ id, inputs, sliceIndex: i, sliceCount: n, t0Abs, lightAbove: DETAIL_KEEP });
-        } catch (err) {
+        } catch {
           failPool('could not be started');
         }
       }

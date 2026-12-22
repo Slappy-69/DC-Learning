@@ -8,7 +8,7 @@ import { monthLabel, sig } from '../format.js';
 // gas-main positions set the route lengths, shown and not costed since work package 47 (OPEN-QUESTIONS 314); every
 // score moves with the relative scale (§11). Ground
 // solar is sized from the ground area for PV, never from the layout (OPEN-QUESTIONS 54, 2026-10-22).
-export function siteFitEffect(inputs) {
+function siteFitEffect(inputs) {
   const d = (inputs && inputs.deliverability) || {};
   const s = (inputs && inputs.settings) || {};
   const status = d.siteFitPenalty
@@ -24,7 +24,7 @@ export function siteFitEffect(inputs) {
 // design-day PUE plus ancillary) against the offered grid capacity, month by month, for each cooling type the run
 // generates. Temporary = before the full grid connection date; permanent = from it on.
 // One hourly PUE profile since work package 20 (the entered annual and maximum PUE), in place of one per cooling type.
-const coolingName = () => 'Entered PUE';
+const PROFILE_NAME = 'Entered PUE';
 function ShortfallSection({ sf, start }) {
   const part = (x) => (x.months
     ? <>peak {sig(x.peakMW, 3)} MW in {monthLabel(start, x.peakMonth)}; {x.months} month{x.months === 1 ? '' : 's'} from {monthLabel(start, x.firstMonth)}</>
@@ -38,7 +38,7 @@ function ShortfallSection({ sf, start }) {
         <tbody>
           {sf.byCooling.map((c) => (
             <tr key={c.cooling}>
-              <th scope="row">{coolingName(c.cooling)}<div className="sub">design-day PUE {c.peakPUE.toFixed(2)}</div></th>
+              <th scope="row">{PROFILE_NAME}<div className="sub">design-day PUE {c.peakPUE.toFixed(2)}</div></th>
               <td className="num">{sig(c.designMW, 3)} MW</td>
               <td>{part(c.temporary)}</td>
               <td>{part(c.permanent)}</td>
@@ -49,7 +49,7 @@ function ShortfallSection({ sf, start }) {
       </table>
       <h4>IT load the grid supports, by grid period</h4>
       <table className="mini">
-        <thead><tr><th scope="col">Grid period</th><th scope="col" className="num">Grid</th>{sf.byCooling.map((c) => <th key={c.cooling} scope="col" className="num">{coolingName(c.cooling)}</th>)}</tr></thead>
+        <thead><tr><th scope="col">Grid period</th><th scope="col" className="num">Grid</th>{sf.byCooling.map((c) => <th key={c.cooling} scope="col" className="num">{PROFILE_NAME}</th>)}</tr></thead>
         <tbody>
           {(sf.byCooling[0] && sf.byCooling[0].periods ? sf.byCooling[0].periods : []).map((p, i) => (
             <tr key={p.fromMonth}>
@@ -63,7 +63,7 @@ function ShortfallSection({ sf, start }) {
       <h4>Grid-matched phasing (reference, not ranked)</h4>
       <p className="small">Each phase energised no earlier than planned and only once the grid alone carries the cumulative IT at the design-day PUE plus ancillary load: what the campus could do with no on-site generation.</p>
       <table className="mini">
-        <thead><tr><th scope="col">Phase</th><th scope="col" className="num">Cumulative IT</th><th scope="col">Planned</th>{sf.byCooling.map((c) => <th key={c.cooling} scope="col">{coolingName(c.cooling)}</th>)}</tr></thead>
+        <thead><tr><th scope="col">Phase</th><th scope="col" className="num">Cumulative IT</th><th scope="col">Planned</th>{sf.byCooling.map((c) => <th key={c.cooling} scope="col">{PROFILE_NAME}</th>)}</tr></thead>
         <tbody>
           {(sf.byCooling[0] && sf.byCooling[0].gridMatched ? sf.byCooling[0].gridMatched : []).map((g, i) => (
             <tr key={g.phase}>

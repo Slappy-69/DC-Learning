@@ -17,19 +17,6 @@ const pctText = (p) => `${Math.round(p * 100)} %`;
 // because esbuild folds the defined literal at each site but does not inline a module constant in this bundle: the
 // hosted bundle then keeps no download code and the other bundles no copy code (test 14 checks both).
 
-function download(name, text, type) {
-  if (__HOSTED__) return; // never runs in the hosted page; the build drops the rest of this function there
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export default function RunProgress({ compute, open, onToggle }) {
   const p = compute.progress;
   const logRef = useRef(null);
@@ -91,7 +78,7 @@ export default function RunProgress({ compute, open, onToggle }) {
       text = logToCSV(events);
     }
     if (!__HOSTED__) {
-      download(name, text, fmt === 'json' ? 'application/json' : 'text/csv');
+      saveFile(name, text, fmt === 'json' ? 'application/json' : 'text/csv');
       return;
     }
     if (hostSave) {
@@ -106,7 +93,7 @@ export default function RunProgress({ compute, open, onToggle }) {
       const pr = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : null;
       if (!pr) fail();
       else pr.then(() => setCopied({ fmt, ok: true, text: null }), fail);
-    } catch (e) {
+    } catch {
       fail();
     }
   };

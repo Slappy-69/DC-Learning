@@ -5,7 +5,7 @@
 import { TECH } from '../engine/defaults.js';
 import { programmeMonths } from '../engine/sizing.js';
 import { monthOf } from '../engine/context.js';
-import { supplyAt, techShort } from './optionParts.js';
+import { supplyAt } from './optionParts.js';
 
 function timelineN(run) {
   if (run && run.ctx && run.ctx.nMonthsTimeline) return run.ctx.nMonthsTimeline;
@@ -36,8 +36,6 @@ function itAt(o, run, m) {
   });
   return { it, n, of: phases.length };
 }
-
-const unitsOf = (p) => (p && p.unitMW > 0 ? Math.round(p.mw / p.unitMW) : null);
 
 // Everything shown in month m: the firm supply (supplyAt), solar and wind once built, a battery once built (counted as
 // firm only when supplyAt counts it), and the standby plant.
@@ -127,7 +125,7 @@ export function stageCaption(stages, k) {
   if (k === 0) {
     const firm = st.supply.filter((i) => i.key !== 'solar' && i.key !== 'wind' && i.key !== 'renew' && i.key !== 'battery');
     const bridging = st.supply.filter((i) => i.key === 'bridge');
-    return `First power: ${join(st.supply.map(itemText))}${bridging.length && firm.some((i) => i.key === 'grid') ? `; the ${lower(bridging[0].label)} bridges until the grid's full connection` : ''}.`.replace('First power: ', 'First power: ');
+    return `First power: ${join(st.supply.map(itemText))}${bridging.length && firm.some((i) => i.key === 'grid') ? `; the ${lower(bridging[0].label)} bridges until the grid's full connection` : ''}.`;
   }
   const prev = stages[k - 1];
   const was = new Map(prev.supply.map((i) => [i.key, i]));
@@ -160,5 +158,3 @@ export function supplyStory(o, run, monthName, start) {
   const sb = last.standby.filter((i) => i.key !== 'backup');
   return `${head} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.`;
 }
-
-export { techShort, unitsOf };
