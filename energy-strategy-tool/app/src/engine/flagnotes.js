@@ -58,8 +58,12 @@ export function applyFlagNotes(options, notes, inputs) {
   if (!notes || (!notes.byOption && !notes.byType)) return 0;
   const P = (inputs && inputs.deliverability) || { majorFlagPenalty: 8, minorFlagPenalty: 3 };
   let n = 0;
+  // With no comment at all (the usual case) only an option whose flags still carry one is looked at: this runs over every
+  // option on every weight change (known issue 81).
+  const none = !Object.keys(notes.byOption || {}).length && !Object.keys(notes.byType || {}).length;
   for (let i = 0; i < options.length; i++) {
     const o = options[i];
+    if (none && !(o.flags || []).some((f) => f.originalSeverity)) continue;
     const key = optionNoteKey(o);
     const flags = annotateFlags(o.flags, notes, key);
     if (flags === o.flags) continue;

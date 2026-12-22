@@ -26,7 +26,7 @@ import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
 import { computeKeyOf, runState, studyRunNote } from './runState.js';
-import { withDetail, rebuildOption } from './engine/detail.js';
+import { withDetail, rebuildOption, sameRankRules } from './engine/detail.js';
 import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
 import { ResolveContext } from './components/Realism.jsx';
@@ -213,7 +213,7 @@ export default function App() {
     const keepDominance = rs.costMetric === inputs.settings.costMetric && rs.carbonMetric === inputs.settings.carbonMetric && compute.run.options.every((o) => 'dominatedBy' in o);
     // The engineer's comments on flags (work package 27): applied to copies, a lowered permitting flag moves deliverability.
     const nf = applyFlagNotes(r.options, inputs.flagNotes, normalizeInputs(inputs));
-    r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf });
+    r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf, keepRanks: keepDominance && !nf && sameRankRules(compute.run.inputs, normalizeInputs(inputs)) });
     r.sortedFigures = sortedFigures;
     r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst } };
     return r;

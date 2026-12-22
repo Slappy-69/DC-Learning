@@ -24,7 +24,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   runModelSteps, mergeRuns, startPooledRun, normalizeInputs, hashInputs, verifySteps, refreshAdequacyFlag,
-  createProgressTracker, mergeLogs, nowAbs, lightenRun, lightTransferable, partOwners, detailAsks, applyDetail, DETAIL_KEEP,
+  createProgressTracker, mergeLogs, nowAbs, lightenRun, lightTransferable, partOwners, detailAsks, applyDetail, presetIdSteps, DETAIL_KEEP,
   searchMergedSteps, appendLogEvents, viewSetting,
 } from './engine/index.js';
 import { IDLE_COMPUTE, computeOnRequest } from './runState.js';
@@ -133,7 +133,9 @@ export function useCompute(inputs, computeKey, tag = null) {
           while (!r.done && performance.now() < until) r = it.next();
           if (!r.done) { setTimeout(step, 0); return; }
           // Work package 23: full detail for the best 2,000 options only (memory with every combination screened).
-          const run = lightTransferable(r.value);
+          let also = null;
+          if (r.value.options.length > DETAIL_KEEP) { const ps = presetIdSteps(r.value, inputs); let p = ps.next(); while (!p.done) p = ps.next(); also = p.value; }
+          const run = lightTransferable(r.value, DETAIL_KEEP, also);
           if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
           setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt, runId: id });
         } catch (err) {
@@ -219,21 +221,22 @@ export function useCompute(inputs, computeKey, tag = null) {
                 // Work package 23: each light option's worker, for the detail of the best options (none unless the parts are light).
                 const owner = partOwners(parts);
                 parts.length = 0; // let the slices go
+                let also = null; // the options the weight presets bring up (known issue 81)
                 const complete = () => {
                   if (detailPhase.timer) { clearTimeout(detailPhase.timer); detailPhase.timer = null; }
                   if (detailPhase.done || id !== reqRef.current) return; // finished already, or superseded by a newer run
                   detailPhase.done = true;
                   workers.forEach((x) => x.terminate());
                   workersRef.current = [];
-                  lightenRun(run); // work package 23: full detail for the best 2,000 options only
+                  lightenRun(run, DETAIL_KEEP, also); // work package 23: full detail for the best 2,000 options only
                   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
                   setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt, runId: id });
                 };
                 // The workers sent light records (more options than keep their detail): ask each for the full detail of
                 // its options among the best DETAIL_KEEP, then finish. A worker that does not answer in time leaves
                 // its options light; the screens rebuild those they show.
-                const finish = () => {
-                  const asks = detailAsks(run, owner, n, DETAIL_KEEP);
+                const ask = () => {
+                  const asks = detailAsks(run, owner, n, DETAIL_KEEP, also);
                   const pending = new Set(asks.map((a, k) => (a.length ? k : -1)).filter((k) => k >= 0));
                   if (!pending.size) { complete(); return; }
                   detailPhase.onDetail = (k, options) => {
@@ -246,6 +249,17 @@ export function useCompute(inputs, computeKey, tag = null) {
                     try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch (err) { pending.delete(k); }
                   }
                   if (!pending.size) complete();
+                };
+                // First the options each weight preset would show, one ranking at a time so the page stays live.
+                const finish = () => {
+                  if (!owner.size) { ask(); return; }
+                  const ps = presetIdSteps(run, inputs);
+                  const pstep = () => {
+                    if (id !== reqRef.current) return;
+                    try { const p = ps.next(); if (!p.done) { setTimeout(pstep, 0); return; } also = p.value; } catch { also = null; } // without them a preset rebuilds its options, as before
+                    ask();
+                  };
+                  pstep();
                 };
                 // Work package 44: the sizing search over the ranked menu, in time slices (the page stays live and the
                 // progress panel shows each mix searched), then the screening tier or the detail request.

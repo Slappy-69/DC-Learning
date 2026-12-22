@@ -2862,3 +2862,9 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 **Defaults, all judgement:** plant size left blank = IT × the building design's overhead factor, less the grid connection, with one spare unit in ten; extra buildings beyond the study's phases follow at the last step between phases (6 months when there is none). "The load that fits" is found by bisection in 0.5 MW steps per building, plant and batteries scaled with it.
 
 **Test runs:** full Node suite 172/172. Opening study: fits, 1.7 s; 14 buildings of 125 MW: 11 fit (1,375 MW), or 14 of 99 MW (1,386 MW); 0.1 to 6 s for the designs tried. Browser checks B14 to B21, B25, B30, B55, B57 to B61 and B63 were rewritten for the new page and pass here (17 of 17; B55 after a fix to the check itself). The other browser checks were not run here before the merge: GitHub runs them all.
+
+GitHub run 51050084037 on 6fa7752 (2026-12-22): Node suite, build and installable web app passed; 62 of 63 browser checks passed. B9 (speed of a weight change) failed: see the next section. "Desktop builds" run 51050083900 passed and made the Windows program.
+
+## Quicker weight changes (2026-12-22, branch feature/faster-weights, not merged)
+
+Known issue 81. `engine/detail.js` `presetIdSteps`: after the ranking, the options the results screens would read in full under each preset and with all the weight on one axis; `useCompute.js` asks the workers for them with the best 2,000 (`detailAsks`, `also`), one ranking per time slice; the main-thread run keeps them too. `scoreOptions` `keepRanks` (with `sameRankRules`): measures, rank keys, groups and notes are kept when only the weights changed. `applyFlagNotes` passes over options with no comment. No figure, rank or word changes: test 162 compares a quick re-score with a full one, field by field, for every preset.
