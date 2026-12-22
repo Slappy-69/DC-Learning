@@ -1,5 +1,5 @@
 """Render the timeline: python3 render.py timeline.json outdir [scene ...] | --frames t1,t2,..."""
-import json, sys, os, subprocess, math
+import json, sys, os, subprocess
 import numpy as np, cv2
 from engine import *
 
@@ -36,7 +36,7 @@ def mapzoom_frame(b, u):
     if f > 0.72:
         bimg = imgs[i + 1]
         # the same view in the next image's pixels
-        k = b['k']; WA, HA = a['size']; WB, HB = bimg['size']
+        k = b['k']; WA = a['size'][0]; WB = bimg['size'][0]
         pA, pB = np.array(a['pin']), np.array(bimg['pin'])
         sc = k * (WB / WA)
         x0 = pB + (np.array([ra[0], ra[1]]) - pA) * sc
@@ -150,7 +150,6 @@ def render_scene(tl, sc, outdir):
     cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', str(FPS), '-movflags', '+faststart', tmp]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    last = None; last_key = None
     for i in range(n):
         t = t0 + i / FPS
         fr = frame_at(tl, t)

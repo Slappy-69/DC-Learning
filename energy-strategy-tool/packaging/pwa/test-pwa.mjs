@@ -318,7 +318,7 @@ await check('P12. Without service workers the page still works: file:// copy, an
     p.on('pageerror', (e) => errs.push(e.message));
     const s2 = mode === 'blocked' ? await startStaticServer({ root: DIR }) : null;
     await p.goto(mode === 'file' ? pathToFileURL(join(DIR, 'index.html')).href : s2.url);
-    const status = await waitForRun(p);
+    await waitForRun(p);
     const reg = await p.evaluate(async () => /^https?:$/.test(location.protocol) && ('serviceWorker' in navigator) ? (await navigator.serviceWorker.getRegistrations()).length : 'n/a');
     ok(await p.locator('.pwa-update').count() === 0 || await p.locator('.pwa-update').isHidden(), `${mode}: update notice present`);
     ok(!errs.length, `${mode}: errors ${errs.join(' | ')}`);

@@ -3,9 +3,9 @@
 A beat shows one image (a 3x screenshot, a map or a composed slide) through a camera rectangle in image pixels,
 with highlight boxes and labels in the same coordinates, and a caption (the narration sentence) at the bottom.
 """
-import math, os, subprocess, functools
+import functools
 import numpy as np, cv2
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS = 1920, 1080, 30
 FONT_DIR = '/usr/share/fonts/opentype/inter/'

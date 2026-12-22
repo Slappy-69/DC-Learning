@@ -6,9 +6,8 @@ import { fileURLToPath } from 'node:url';
 const E = new URL('../../../app/src/engine/', import.meta.url).href;
 const { referenceT1 } = await import(E + 'defaults.js');
 const { runModel } = await import(E + 'run.js');
-const { buildContext } = await import(E + 'context.js');
 const { evaluateOption } = await import(E + 'option.js');
-const { normalizeInputs, COOLING } = await import(E + 'defaults.js');
+const { COOLING } = await import(E + 'defaults.js');
 const OUT = process.argv[2] || fileURLToPath(new URL('../data', import.meta.url));
 const t0 = Date.now();
 const inputs = referenceT1({ analysisStart: '2027-01' });
@@ -42,8 +41,8 @@ const hrs = y.hourly;
 // pick a winter evening hour with unmet load, and a sunny summer hour
 let hUnmet = -1; for (let h = 0; h < 8760; h++) if (hrs.unmet[h] > 0.5) { hUnmet = h; break; }
 let hSun = -1, best = -1; for (let h = 4000; h < 5000; h++) if (hrs.solar[h] > best) { best = hrs.solar[h]; hSun = h; }
-const pick = (h) => Object.fromEntries(Object.entries(hrs).filter(([k, a]) => a && a.length === 8760).map(([k, a]) => [k, a[h]]));
+const pick = (h) => Object.fromEntries(Object.entries(hrs).filter(([, a]) => a && a.length === 8760).map(([k, a]) => [k, a[h]]));
 const p = ctx.prof;
 const ex = (h) => ({ hourOfYear: h, price: p.price[h], gridPrice: p.price[h] * ctx.priceMult + ctx.priceAdder, carbon: p.carbon[h], temp: p.temp[h], solarPerMWp: p.solar[h], rec: pick(h) });
-fs.writeFileSync(OUT + '/t1-leader-hours.json', JSON.stringify({ year: 2, hUnmet: ex(hUnmet), hSun: ex(hSun), yearTotals: Object.fromEntries(Object.entries(y).filter(([k, v]) => typeof v === 'number')), plants: y.plants, nExplicit: e.disp.nExplicit }, null, 1));
+fs.writeFileSync(OUT + '/t1-leader-hours.json', JSON.stringify({ year: 2, hUnmet: ex(hUnmet), hSun: ex(hSun), yearTotals: Object.fromEntries(Object.entries(y).filter(([, v]) => typeof v === 'number')), plants: y.plants, nExplicit: e.disp.nExplicit }, null, 1));
 console.log('leader', L.id, L.name, L.score.toFixed(3));

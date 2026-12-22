@@ -1,7 +1,7 @@
 """Build slides and timeline.json from the shots, the voice lines and the plan below."""
 import json, os
 import numpy as np, cv2
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 from engine import fit_rect, font, W, H, ACCENT
 from script4 import LINES
 

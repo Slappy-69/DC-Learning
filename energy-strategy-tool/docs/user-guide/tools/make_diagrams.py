@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Explanatory diagrams and charts for the user guide (e-ink friendly: ink, greys, hatching, direct labels).
 Reads data/t1-*.json; writes SVG wrapped in HTML to diag/*.html; shot_diagrams.py renders them to src/img/d*.png."""
-import json, math, os, html
+import json, os, html
 
 from pathlib import Path
 BASE = str(Path(__file__).resolve().parents[1])  # docs/user-guide; every path below is relative to it

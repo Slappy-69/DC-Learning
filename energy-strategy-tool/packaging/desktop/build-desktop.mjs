@@ -10,8 +10,8 @@
 //   Concept-Energy-Optioneering-<version>-darwin-arm64.zip      (same, Apple silicon)
 //   SHA256SUMS.txt, build-desktop.json (versions, fuses, signing, sizes), icons/ (icon.ico, icon.icns, icon.png)
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { packager } from '@electron/packager';
 import { flipFuses } from '@electron/fuses';
 import { FUSES, readFuses } from './fuses.mjs';
@@ -89,6 +89,17 @@ function machOFiles(dir) {
   return out;
 }
 
+/** macOS: file offset of the code signature (load command LC_CODE_SIGNATURE, 0x1d) in a Mach-O file; 0 when it has none. */
+function signatureOffset(macho) {
+  const commands = macho.readUInt32LE(16);
+  let p = macho.readUInt32LE(0) === 0xfeedfacf ? 32 : 28; // the header is 32 bytes in a 64-bit file, 28 in a 32-bit one
+  for (let i = 0; i < commands; i++) {
+    if (macho.readUInt32LE(p) === 0x1d) return macho.readUInt32LE(p + 8);
+    p += macho.readUInt32LE(p + 4);
+  }
+  return 0;
+}
+
 /** Windows: does the exe carry an Authenticode certificate table (it would no longer match after editing)? */
 function peHasCertificate(exe) {
   const b = readFileSync(exe);
@@ -161,7 +172,7 @@ for (const target of PLATFORMS) {
       // header page, and a third of the way in) and with the signature's blob count corrupted must all fail.
       const mainExe = join(binary, 'Contents', 'MacOS', APP_NAME);
       const orig = readFileSync(mainExe);
-      const sigOff = (() => { const n = orig.readUInt32LE(16); let p = orig.readUInt32LE(0) === 0xfeedfacf ? 32 : 28; for (let i = 0; i < n; i++) { if (orig.readUInt32LE(p) === 0x1d) return orig.readUInt32LE(p + 8); p += orig.readUInt32LE(p + 4); } return 0; })();
+      const sigOff = signatureOffset(orig);
       const probes = [['header byte', 100], ['code byte', Math.floor(sigOff / 3)], ['signature blob count', sigOff + 8]];
       for (const [what, at] of probes) {
         const copy = Buffer.from(orig);

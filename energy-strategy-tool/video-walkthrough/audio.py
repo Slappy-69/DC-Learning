@@ -38,7 +38,7 @@ for k in range(nseg):
     pad[i0:i1] += (sig * env).astype(np.float32)
 # soften: simple one-pole low-pass twice
 def lp(x, fc):
-    a = np.exp(-2 * np.pi * fc / SR); y = np.empty_like(x); acc = 0.0
+    a = np.exp(-2 * np.pi * fc / SR)
     # vectorised via lfilter-free recursion in chunks
     from scipy.signal import lfilter
     return lfilter([1 - a], [1, -a], x).astype(np.float32)
