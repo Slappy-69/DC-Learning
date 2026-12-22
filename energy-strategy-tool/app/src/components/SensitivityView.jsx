@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { tornadoSteps, TORNADO_DRIVERS, DEFAULT_DRIVER_IDS, TORNADO_MEASURES, measureById, sortRows } from '../engine/sensitivity.js';
 import { normalizeInputs, LABEL } from '../engine/defaults.js';
 import { UnverifiedTag } from './Field.jsx';
@@ -8,28 +8,14 @@ import BreakevenPanel from './BreakevenPanel.jsx';
 import UncertaintyPanel from './UncertaintyPanel.jsx';
 import { listedOptions } from '../engine/detail.js';
 import { onRunRelease } from '../runCaches.js';
+import { useWidth } from './stepChart.jsx';
+import { useSteppedRun } from './useSteppedRun.js';
 
 // Sensitivity tab (BRIEF §13.3 tornado). Port of the other line's SensitivityView (commit f1fd5c5): one option at a
 // time (the leader unless another is chosen), run on request, never changing the run, its scores or its ranking.
 // Each driver re-runs the option at its low and high value through the full per-option chain (sensitivity.js), one
 // re-run per tick so the page stays responsive. The tornado is a keyboard-operable chart (arrow keys read the
 // drivers, a polite live region repeats the readout) with the same values in a table.
-
-const useIso = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-function useWidth(ref, initial) {
-  const [w, setW] = useState(initial || 640);
-  useIso(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const set = () => setW(Math.max(260, Math.floor(el.clientWidth || initial || 640)));
-    set();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return w;
-}
 
 // A value of the chosen measure as text (work package 9: LCOE, NPV, carbon or score).
 function measureText(m, x) {
@@ -69,7 +55,7 @@ function tornadoFinding(rows, m) {
 
 export function TornadoChart({ result, rows: rowsIn = null, measure = 'score', initialWidth = null }) {
   const wrapRef = useRef(null);
-  const W = useWidth(wrapRef, initialWidth);
+  const W = useWidth(wrapRef, initialWidth, 260);
   const [active, setActive] = useState(null);
   const [kbd, setKbd] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -250,51 +236,20 @@ export default function SensitivityView({ run, optionId = null, setOptionId = ()
   const key = option ? `${run.inputHash || ''}|${option.id}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${drivers.map((d) => d.id).join(',')}` : null;
   const toggleDriver = (id) => setTicked((t) => { const n = t.includes(id) ? t.filter((x) => x !== id) : [...t, id]; sensChoice.drivers = n; return n; });
   const pickMeasure = (v) => { sensChoice.measure = v; setMeasure(v); };
-  const [state, setState] = useState(() => ({ key, ...(sensCache.get(key) || {}) }));
-  const timer = useRef(null);
+  // The page is not told of a finished tornado (the breakevens and the Monte Carlo do tell it, through onResult): the
+  // summary and the PDF ask for it when they are drawn or made (latestSensitivity).
+  const { state, mine, start, stop } = useSteppedRun({
+    key, cache: sensCache, keep: 6,
+    onResult: (result) => { latest = { result, inputHash: run.inputHash || '' }; },
+  });
   const optionList = useMemo(() => listedOptions(ranked, option).map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name}</option>), [ranked, option]);
 
-  useEffect(() => {
-    // A new run, option or weighting: stop a re-run in progress and show the cached result for the new key, if any.
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    if (state.key !== key) setState({ key, ...(sensCache.get(key) || {}) });
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-
-  const start = () => {
-    if (!option || state.busy || !drivers.length) return;
-    const nIn = normalizeInputs(run.inputs);
-    let it;
-    try {
-      it = tornadoSteps(run, option.id, { site: siteFor(nIn), drivers, measure });
-    } catch (e) { setState({ key, error: String(e && e.message ? e.message : e) }); return; }
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    setState({ key, busy: true, progress: { done: 0, total: 1 + 2 * drivers.length, label: 'starting' } });
-    // One re-run per tick: each takes a fraction of a second, and the page stays responsive in between.
-    const tick = () => {
-      try {
-        const r = it.next();
-        if (r.done) {
-          const v = { result: r.value, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - t0 };
-          sensCache.set(key, v);
-          latest = { result: r.value, inputHash: run.inputHash || '' };
-          while (sensCache.size > 6) sensCache.delete(sensCache.keys().next().value);
-          setState({ key, ...v });
-          timer.current = null;
-          return;
-        }
-        setState((s) => (s.key === key ? { ...s, progress: r.value } : s));
-        timer.current = setTimeout(tick, 0);
-      } catch (e) {
-        setState({ key, error: String(e && e.message ? e.message : e) });
-        timer.current = null;
-      }
-    };
-    timer.current = setTimeout(tick, 0);
+  const runTornado = () => {
+    if (!option || !drivers.length) return;
+    start(() => tornadoSteps(run, option.id, { site: siteFor(normalizeInputs(run.inputs)), drivers, measure }), 1 + 2 * drivers.length);
   };
 
   if (!option) return <section className="sens"><h2>Sensitivity</h2><p className="empty">No options to test.</p></section>;
-  const mine = state.key === key;
   const busy = mine && state.busy;
   const p = mine ? state.progress : null;
   const done = mine && state.result;
@@ -310,7 +265,7 @@ export default function SensitivityView({ run, optionId = null, setOptionId = ()
       </div>
       <div className="sens-tools">
         <label className="small site-pick">Option tested{' '}
-          <select id="sens-option" value={option.id} disabled={busy} onChange={(e) => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } setOptionId(e.target.value); }} title={`#${option.rank} ${option.name}`}>
+          <select id="sens-option" value={option.id} disabled={busy} onChange={(e) => { stop(); setOptionId(e.target.value); }} title={`#${option.rank} ${option.name}`}>
             {optionList}
           </select>
         </label>
@@ -336,7 +291,7 @@ export default function SensitivityView({ run, optionId = null, setOptionId = ()
             </div>
           </fieldset>
         </details>
-        <button type="button" className="chip-btn sens-run" onClick={start} disabled={busy || !drivers.length}>{busy ? 'Running…' : mine && state.result ? 'Run again' : 'Run sensitivity'}</button>
+        <button type="button" className="chip-btn sens-run" onClick={runTornado} disabled={busy || !drivers.length}>{busy ? 'Running…' : mine && state.result ? 'Run again' : 'Run sensitivity'}</button>
       </div>
       <p className="dv-note" role="status" aria-live="polite">
         {busy && p ? `Re-running ${p.done} of ${p.total}: ${p.label}.`

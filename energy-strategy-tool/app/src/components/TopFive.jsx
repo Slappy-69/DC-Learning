@@ -6,6 +6,7 @@ import { axisLabels, isRealismRun } from '../engine/labels.js';
 import { isSiteFlag } from '../engine/view.js';
 import { TierBadge, ItBadge, LateBlock, Mk, allowanceOf } from './Realism.jsx';
 import { monthName } from './PhasingChart.jsx';
+import { resCls, resMk } from './statusBadge.jsx';
 import { splitOptionName, fullBuildSupply, sumMW, laterWhen } from './optionParts.js';
 
 // Top five cards (BRIEF §12; work package 6; OPEN-QUESTIONS 24): five distinct strategies, the best-ranked option of
@@ -16,8 +17,6 @@ import { splitOptionName, fullBuildSupply, sumMW, laterWhen } from './optionPart
 // badges in one row; three figures; the first pro, with every pro and con one click away; the counts of conditions,
 // major flags (their headlines kept) and assumed defaults. Everything else is in the option detail. The late start
 // stays in words on the card (owner, 2026-11-11). Nothing is ranked, hidden or resized here.
-const resCls = (s) => (s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad');
-const resMk = (s) => (s === 'Meets' ? '✓' : s === 'Meets with flags' ? '▲' : '✕');
 const mwText = (x) => sig(x, x < 10 ? 2 : 3);
 const AXES = ['cost', 'carbon', 'ttp', 'deliverability'];
 

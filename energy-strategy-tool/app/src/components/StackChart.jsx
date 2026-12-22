@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef } from 'react';
 import { Pattern, PATTERNS } from './site/SitePlan.jsx';
 import { sig } from '../format.js';
+import { useWidth, niceTicks, bandPath, stepLine, ChartSwatch, useCrosshair, Crosshair, Readout } from './stepChart.jsx';
 
 // Stacked step chart for the Dispatch tab (hand-written SVG, one y axis). Port of the other line's StackChart
 // (commit f236acc), adapted to this line's energy-source colour system (§16): series colours are the --src-*
@@ -10,86 +11,21 @@ import { sig } from '../format.js';
 //  - line: one reference line (demand), 2 px in the primary ink.
 //  - strip: a status strip above the plot in the flag colour (--bad) where its value > 0 (unmet load, power gap);
 //    it never touches the source bands.
-//  - markers: labelled vertical hairlines at interval starts.
 // Every value is per interval (an hour or a month), so bands and the line are steps. Hover or the arrow keys move
 // a crosshair; the readout lists every series at that interval and a polite live region repeats it for keyboard
 // users. Text uses the ink tokens only; colour never carries identity alone (legend, readout, tables).
-
-const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-
-export function useWidth(ref, initial) {
-  const [w, setW] = useState(initial || 640);
-  useIsoLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const set = () => setW(Math.max(240, Math.floor(el.clientWidth || initial || 640)));
-    set();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return w;
-}
-
-function niceStep(span, n) {
-  const raw = span / Math.max(1, n);
-  const p = Math.pow(10, Math.floor(Math.log10(raw)));
-  const m = raw / p;
-  return (m >= 5 ? 10 : m >= 2 ? 5 : m >= 1 ? 2 : 1) * p;
-}
-export function niceTicks(lo, hi, n) {
-  if (!(hi > lo)) hi = lo + 1;
-  const step = niceStep(hi - lo, n);
-  const a = Math.floor(lo / step + 1e-9) * step;
-  const b = Math.ceil(hi / step - 1e-9) * step;
-  const t = [];
-  for (let v = a; v <= b + step * 1e-9; v += step) t.push(Number(v.toPrecision(12)));
-  return { ticks: t, lo: a, hi: b };
-}
-
-const f1 = (v) => (Math.round(v * 10) / 10).toString();
-
-function bandPath(x, y, base, top, n) {
-  let d = `M${f1(x(0))},${f1(y(top[0]))}H${f1(x(1))}`;
-  for (let i = 1; i < n; i++) d += `V${f1(y(top[i]))}H${f1(x(i + 1))}`;
-  for (let i = n - 1; i >= 0; i--) d += `V${f1(y(base[i]))}H${f1(x(i))}`;
-  return `${d}Z`;
-}
-function stepLine(x, y, vals, n) {
-  let d = `M${f1(x(0))},${f1(y(vals[0]))}H${f1(x(1))}`;
-  for (let i = 1; i < n; i++) d += `V${f1(y(vals[i]))}H${f1(x(i + 1))}`;
-  return d;
-}
 
 export function fmtMW(v, unit = 'MW') {
   return `${sig(v, 3)} ${unit}`;
 }
 
-// Legend and readout swatch: the source colour, with the source's plan hatch where the series carries one.
-export function ChartSwatch({ color, hatch = null, kind = null }) {
-  const id = `cs${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  if (kind === 'line') return <span className="sc-key-line" aria-hidden="true" />;
-  if (kind === 'strip') return <span className="sc-key-strip" aria-hidden="true" />;
-  const pk = hatch ? PATTERNS[hatch] || hatch : null;
-  return (
-    <svg className="sc-key-area" width="14" height="11" viewBox="0 0 14 11" aria-hidden="true" focusable="false">
-      <rect x="0.5" y="0.5" width="13" height="10" rx="1.5" style={{ fill: color }} stroke="var(--surface)" />
-      {pk ? <><defs><Pattern id={id} kind={pk} /></defs><rect x="0.5" y="0.5" width="13" height="10" rx="1.5" fill={`url(#${id})`} /></> : null}
-    </svg>
-  );
-}
-
 export default function StackChart({
-  id, n, offset = 0, pos = [], neg = [], line = null, strip = null, markers = [], xTicks = [],
+  id, n, offset = 0, pos = [], neg = [], line = null, strip = null, xTicks = [],
   unit = 'MW', height = 220, readout, ariaLabel, legendItems = [], initialWidth = null, help = null, bandNames = false,
 }) {
   const wrapRef = useRef(null);
   const W = useWidth(wrapRef, initialWidth);
-  const [hover, setHover] = useState(null);
-  const [kbd, setKbd] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  useEffect(() => { setHover(null); }, [n, offset]);
 
   const geom = useMemo(() => {
     const at = (arr, i) => {
@@ -135,32 +71,20 @@ export default function StackChart({
     return { posS, negS, lineV, runs, ticks: niceTicks(lo, hi > lo ? hi : lo + 1, height >= 150 ? 5 : 3) };
   }, [n, offset, pos, neg, line, strip, height]);
 
-  // Marker labels on as many rows as needed so they never overlap.
   // bandNames (visual rework, work package 38, item 7): each band's name in the right margin, beside the band, on
   // charts wide enough for it (the legend and the readout still name every band).
   const named = bandNames && W >= 640;
   const M = { l: 46, r: named ? 132 : 10, b: 24 };
   const plotW = Math.max(60, W - M.l - M.r);
   const x = (i) => M.l + (i / n) * plotW;
-  const charW = 6.1;
-  const placed = [];
-  for (const mk of [...markers].sort((a, b) => a.i - b.i)) {
-    if (mk.i == null || mk.i < 0 || mk.i > n) continue;
-    const px = x(mk.i);
-    const w = mk.label.length * charW + 8;
-    const anchorEnd = px + w > M.l + plotW;
-    const left = anchorEnd ? px - w : px;
-    let row = 0;
-    while (placed.some((p) => p.row === row && !(left >= p.right + 4 || left + w <= p.left - 4))) row++;
-    placed.push({ ...mk, px, row, left, right: left + w, anchorEnd });
-  }
-  const rows = placed.length ? Math.max(...placed.map((p) => p.row)) + 1 : 0;
+  const charW = 6.1; // average width of a tick label character
   const stripH = strip ? 14 : 0;
-  M.t = 6 + rows * 14 + stripH;
+  M.t = 6 + stripH;
   const H = M.t + height + M.b;
   const { lo, hi, ticks } = geom.ticks;
   const y = (v) => M.t + (1 - (v - lo) / (hi - lo)) * height;
   const bw = plotW / n;
+  const { hover, kbd, chartProps, plotProps } = useCrosshair({ n, left: M.l, plotW, viewKey: `${n}|${offset}` });
 
   // Tick labels: every k-th, so that labels never overlap (k from the widest label and the tick spacing).
   const tickEvery = xTicks.length > 1 ? (x(xTicks[1].i) - x(xTicks[0].i)) : plotW;
@@ -168,34 +92,7 @@ export default function StackChart({
   const skip = Math.max(1, Math.ceil(labelW / Math.max(1, tickEvery)));
   const tickLabels = xTicks.filter((t, k) => k % skip === 0);
 
-  const onMove = (e) => {
-    const svg = e.currentTarget.ownerSVGElement || e.currentTarget;
-    const r = svg.getBoundingClientRect();
-    const px = e.clientX - r.left;
-    const i = Math.floor(((px - M.l) / plotW) * n);
-    setKbd(false);
-    setHover(i >= 0 && i < n ? i : null);
-  };
-  const onKey = (e) => {
-    const step = e.shiftKey ? Math.max(1, Math.round(n / 12)) : 1;
-    let next;
-    if (e.key === 'ArrowRight') next = hover == null ? 0 : Math.min(n - 1, hover + step);
-    else if (e.key === 'ArrowLeft') next = hover == null ? n - 1 : Math.max(0, hover - step);
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = n - 1;
-    else if (e.key === 'Escape') { setHover(null); return; }
-    else return;
-    e.preventDefault();
-    setKbd(true);
-    setHover(next);
-  };
-
   const ro = hover != null && readout ? readout(hover) : null;
-  // Narrow charts (phones) show the readout under the chart instead of over it.
-  const tipBelow = W < 480;
-  const tipW = tipBelow ? null : Math.min(270, W - 8);
-  const tipLeft = hover != null ? (x(hover) + bw / 2 + 14 + tipW <= W ? x(hover) + bw / 2 + 14 : Math.max(4, x(hover) + bw / 2 - 14 - tipW)) : 0;
-  const roText = ro ? `${ro.title}. ${ro.rows.filter(Boolean).map((r) => `${r.label} ${r.text}`).join('; ')}` : '';
   const helpId = `${id || uid}-help`;
   const hatchIds = new Map();
   const patFor = (s) => {
@@ -235,7 +132,7 @@ export default function StackChart({
       <div className="sc-wrap" ref={wrapRef} id={id} tabIndex={0} role="application"
         aria-label={`${ariaLabel} Left and right arrow keys read the values, Shift moves faster, Home and End go to the ends.`}
         aria-describedby={help ? helpId : undefined}
-        onKeyDown={onKey} onBlur={() => { if (kbd) setHover(null); }}>
+        {...chartProps}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false" className="sc-svg">
           {hatchIds.size ? <defs>{[...hatchIds.entries()].map(([k, pid]) => <Pattern key={pid} id={pid} kind={k} />)}</defs> : null}
           {ticks.map((t) => (
@@ -262,35 +159,15 @@ export default function StackChart({
             </g>
           ))}
           {strip ? geom.runs.map(([a, b]) => <rect key={`s${a}`} x={x(a)} y={M.t - stripH + 2} width={Math.max(1.5, x(b) - x(a))} height={8} className="sc-strip" />) : null}
-          {placed.map((p) => (
-            <g key={`m${p.label}${p.i}`}>
-              <line x1={Math.round(p.px) + 0.5} x2={Math.round(p.px) + 0.5} y1={6 + p.row * 14 + 4} y2={M.t + height} className="sc-marker" />
-              <text x={p.anchorEnd ? p.px - 4 : p.px + 4} y={6 + p.row * 14 + 9} className="sc-mlabel" textAnchor={p.anchorEnd ? 'end' : 'start'}>{p.label}</text>
-            </g>
-          ))}
           {tickLabels.map((t) => {
             const px = x(t.i);
             const end = px + t.label.length * charW > M.l + plotW;
             return <text key={`x${t.i}`} x={end ? M.l + plotW : px + 2} y={M.t + height + 15} className="sc-tick" textAnchor={end ? 'end' : 'start'}>{t.label}</text>;
           })}
-          {hover != null ? (bw >= 6
-            ? <rect x={x(hover)} y={M.t} width={bw} height={height} className="sc-hoverband" />
-            : <line x1={x(hover) + bw / 2} x2={x(hover) + bw / 2} y1={M.t} y2={M.t + height} className="sc-cross" />) : null}
-          <rect x={M.l} y={M.t - stripH} width={plotW} height={height + stripH} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => { if (!kbd) setHover(null); }} />
+          {hover != null ? <Crosshair x={x(hover)} width={bw} top={M.t} height={height} /> : null}
+          <rect x={M.l} y={M.t - stripH} width={plotW} height={height + stripH} fill="transparent" {...plotProps} />
         </svg>
-        {ro ? (
-          <div className={`sc-tip${tipBelow ? ' sc-tip-below' : ''}`} style={tipBelow ? null : { left: tipLeft, top: M.t + 4, width: tipW }} aria-hidden="true">
-            <div className="sc-tip-title">{ro.title}</div>
-            {ro.rows.filter(Boolean).map((r) => (
-              <div key={r.label} className={`sc-tip-row${r.sub ? ' sc-tip-sub' : ''}`}>
-                {r.key === 'line' || r.key === 'strip' ? <ChartSwatch kind={r.key} /> : r.color ? <ChartSwatch color={r.color} hatch={r.hatch} /> : <span className="sc-key-none" />}
-                <strong>{r.text}</strong>
-                <span>{r.label}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        <p className="sr-only" aria-live="polite" data-readout="">{kbd ? roText : ''}</p>
+        <Readout ro={ro} middle={hover != null ? x(hover) + bw / 2 : 0} chartW={W} maxW={270} top={M.t + 4} spoken={kbd} />
       </div>
       {/* Visual rework (work package 38, item 7): the explanation sits behind "How to read this chart"; the chart keeps it
           as its description for screen readers. */}

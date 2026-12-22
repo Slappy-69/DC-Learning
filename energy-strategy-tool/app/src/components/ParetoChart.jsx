@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sig, money, displayCurrency, curUnit } from '../format.js';
 import { paretoCanvasAbove } from '../engine/pareto.js';
 import { fmtAxis } from './ParetoTable.jsx';
+import { useWidth, niceStep } from './stepChart.jsx';
 import { UnverifiedTag } from './Field.jsx';
 
 // Pareto scatter (BRIEF §12.2), hand-written SVG with a Canvas layer above view.pareto.canvasAbove
@@ -22,12 +23,7 @@ import { UnverifiedTag } from './Field.jsx';
 const SHAPES = { Fits: 'circle', 'Fits with flags': 'triangle', 'Does not fit': 'square' };
 export const SHAPE_LABEL = { circle: '●', triangle: '▲', square: '■' };
 
-function niceStep(span, n) {
-  const raw = span / Math.max(1, n);
-  const p = Math.pow(10, Math.floor(Math.log10(raw)));
-  const m = raw / p;
-  return (m >= 5 ? 10 : m >= 2 ? 5 : m >= 1 ? 2 : 1) * p;
-}
+// Unlike the step charts' ticks (stepChart.jsx), a single value gets some room on both sides.
 function niceTicks(lo, hi, n) {
   if (!(hi > lo)) { const d = Math.abs(lo) * 0.1 || 1; lo -= d; hi += d; }
   const step = niceStep(hi - lo, n);
@@ -56,23 +52,6 @@ function drawShape(ctx, shape, x, y, r) {
   else ctx.arc(x, y, r, 0, Math.PI * 2);
 }
 
-const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-
-function useSize(ref) {
-  const [w, setW] = useState(640);
-  useIsoLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const set = () => setW(Math.max(260, Math.floor(el.clientWidth || 640)));
-    set();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return w;
-}
-
 // Read the theme colours from CSS custom properties (light and dark are defined in styles.css).
 function readColours(el) {
   const cs = el && typeof getComputedStyle !== 'undefined' ? getComputedStyle(el) : null;
@@ -95,7 +74,7 @@ const RES_R = { Meets: 1, 'Meets with flags': 0.6, 'Does not meet': 0.25 };
 export default function ParetoChart({ model, selectedId, onSelect, forceSvg = false, initialWidth, svgId, encoding = 'resilience', leaders = [] }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
-  const measured = useSize(wrapRef);
+  const measured = useWidth(wrapRef, 640, 260);
   const width = initialWidth || measured;
   const phone = width < 520;
   const height = Math.round(Math.max(280, Math.min(460, width * (phone ? 0.95 : 0.6))));

@@ -7,6 +7,7 @@ import ParetoChart, { SHAPE_LABEL } from './ParetoChart.jsx';
 import ParetoTable, { fmtAxis } from './ParetoTable.jsx';
 import OptionDetail from './OptionDetail.jsx';
 import FilterChips from './FilterChips.jsx';
+import Pager from './Pager.jsx';
 import { topCards } from '../engine/cards.js';
 import { UnverifiedTag, unverifiedTip } from './Field.jsx';
 
@@ -212,12 +213,7 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
           <div className="table-wrap" role="region" aria-label="Trade-off data table" tabIndex={0}>
             <ParetoTable model={model} page={p} pageSize={pageSize} onOpen={toggleOpen} openId={openId} />
           </div>
-          <nav className="pager" aria-label="Table pages">
-            <button type="button" className="chip-btn" disabled={p === 0} onClick={() => setPage(p - 1)}>Previous</button>
-            <span>Page {p + 1} of {pages}</span>
-            <button type="button" className="chip-btn" disabled={p >= pages - 1} onClick={() => setPage(p + 1)}>Next</button>
-            <UnverifiedTag path="view.table.pageSize" compact text={`${pageSize} rows per page · unverified`} />
-          </nav>
+          <Pager label="Table pages" page={p} pages={pages} pageSize={pageSize} setPage={setPage} />
         </>
       )}
 

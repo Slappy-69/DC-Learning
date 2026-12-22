@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useRef } from 'react';
-import { useWidth } from './StackChart.jsx';
+import { useWidth } from './stepChart.jsx';
 import { monthName, yearOf } from './PhasingChart.jsx';
 import { resolutionFor } from '../engine/resolve.js';
 import { lateInfo, lateLine, TIER_SHORT, isRealismOption } from '../engine/labels.js';

@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { breakevenSteps, nearestFlips, gridDateAt, breakevenCompetitorCount, breakevenDriverCount } from '../engine/breakeven.js';
 import { normalizeInputs } from '../engine/defaults.js';
 import { UnverifiedTag } from './Field.jsx';
 import { sig } from '../format.js';
 import { siteFor } from './SiteView.jsx';
 import { onRunRelease } from '../runCaches.js';
+import { useSteppedRun, scoredRunKey } from './useSteppedRun.js';
 
 // Breakeven table (BRIEF §13.3; work package 17; OPEN-QUESTIONS 93–97): the leader against five competitors on the
 // eight drivers that move its score most. Run on request, one re-run per tick so the page stays responsive; the run,
@@ -15,10 +16,9 @@ const beCache = new Map();
 let latest = null;
 // Let go when a new run starts (known issue 78).
 onRunRelease('breakevens', () => { const n = beCache.size + (latest ? 1 : 0); beCache.clear(); latest = null; return n; });
-const breakevenKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
 // The breakevens for the run on screen, if they were run for it (for the summary and the PDF).
 export function latestBreakevens(run) {
-  if (!latest || !run || latest.key !== breakevenKey(run)) return null;
+  if (!latest || !run || latest.key !== scoredRunKey(run)) return null;
   return latest.result;
 }
 
@@ -30,43 +30,12 @@ function cellText(row, cell, be, side) {
 }
 
 export default function BreakevenPanel({ run, onResult = null }) {
-  const key = breakevenKey(run);
-  const [state, setState] = useState(() => ({ key, ...(beCache.get(key) || {}) }));
-  const timer = useRef(null);
-  useEffect(() => {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    if (state.key !== key) setState({ key, ...(beCache.get(key) || {}) });
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const start = () => {
-    if (state.busy) return;
-    let it;
-    try { it = breakevenSteps(run, { site: siteFor(normalizeInputs(run.inputs)) }); } catch (e) { setState({ key, error: String(e && e.message ? e.message : e) }); return; }
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    setState({ key, busy: true, progress: { done: 0, total: 1, label: 'starting' } });
-    const tick = () => {
-      try {
-        const r = it.next();
-        if (r.done) {
-          const v = { result: r.value, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - t0 };
-          beCache.set(key, v);
-          while (beCache.size > 6) beCache.delete(beCache.keys().next().value);
-          latest = { key, result: r.value };
-          setState({ key, ...v });
-          if (onResult) onResult();
-          timer.current = null;
-          return;
-        }
-        setState((s) => (s.key === key ? { ...s, progress: r.value } : s));
-        timer.current = setTimeout(tick, 0);
-      } catch (e) {
-        setState({ key, error: String(e && e.message ? e.message : e) });
-        timer.current = null;
-      }
-    };
-    timer.current = setTimeout(tick, 0);
-  };
-  const mine = state.key === key;
+  const key = scoredRunKey(run);
+  const { state, mine, start } = useSteppedRun({
+    key, cache: beCache, keep: 6,
+    onResult: (result) => { latest = { key, result }; if (onResult) onResult(); },
+  });
+  const runBreakevens = () => start(() => breakevenSteps(run, { site: siteFor(normalizeInputs(run.inputs)) }));
   const busy = mine && state.busy;
   const be = mine ? state.result : null;
   const p = mine ? state.progress : null;
@@ -81,7 +50,7 @@ export default function BreakevenPanel({ run, onResult = null }) {
       <h3 id="be-h">{be ? (nFlips ? `Breakevens: ${nFlips} change${nFlips === 1 ? '' : 's'} would put another option first` : 'Breakevens: no change within the drivers\' ranges puts another option first') : `Breakevens: the leader against ${nComp} competitor${nComp === 1 ? '' : 's'}`}</h3>
       <p className="dv-intro">For the leader (#1) and each competitor, the value of each driver, nearest its current value, at which the two swap places. Competitors: #2, then the best option of each other strategy. Drivers: the {be ? be.rows.length : breakevenDriverCount()} that move the leader's weighted score most. Each option is re-run with the engine the ranking uses; the run, its scores and ranks are not changed.</p>
       <div className="btn-row">
-        <button type="button" className="chip-btn be-run" onClick={start} disabled={busy}>{busy ? 'Running…' : be ? 'Run again' : 'Run breakevens'}</button>
+        <button type="button" className="chip-btn be-run" onClick={runBreakevens} disabled={busy}>{busy ? 'Running…' : be ? 'Run again' : 'Run breakevens'}</button>
       </div>
       <p className="be-note" role="status" aria-live="polite">
         {busy && p ? `Re-running ${p.done} of about ${p.total}: ${p.label}.`

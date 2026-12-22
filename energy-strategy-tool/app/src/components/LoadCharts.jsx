@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { useWidth, niceTicks } from './StackChart.jsx';
+import { useWidth, niceTicks } from './stepChart.jsx';
 import { monthName } from './PhasingChart.jsx';
 import { sig } from '../format.js';
 import { itShape, itInstalledByMonth, monthOf } from '../engine/context.js';

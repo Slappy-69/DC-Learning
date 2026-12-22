@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { sig } from '../format.js';
-import { useWidth, niceTicks, ChartSwatch } from './StackChart.jsx';
+import { useWidth, niceTicks, bandPath, stepLine, ChartSwatch, useCrosshair, Crosshair, Readout } from './stepChart.jsx';
 import { tightestMonth } from './phasing.js';
 
 // Phasing chart, alternative A (visual rework, work package 37; OPEN-QUESTIONS 272;
@@ -29,18 +29,6 @@ export function yearOf(start, m) {
   return Math.floor((y * 12 + (mo - 1) + Math.round(m)) / 12);
 }
 
-const f1 = (v) => (Math.round(v * 10) / 10).toString();
-function bandPath(x, y, base, top, n) {
-  let d = `M${f1(x(0))},${f1(y(top[0]))}H${f1(x(1))}`;
-  for (let i = 1; i < n; i++) d += `V${f1(y(top[i]))}H${f1(x(i + 1))}`;
-  for (let i = n - 1; i >= 0; i--) d += `V${f1(y(base[i]))}H${f1(x(i))}`;
-  return `${d}Z`;
-}
-function stepLine(x, y, vals, n) {
-  let d = `M${f1(x(0))},${f1(y(vals[0]))}H${f1(x(1))}`;
-  for (let i = 1; i < n; i++) d += `V${f1(y(vals[i]))}H${f1(x(i + 1))}`;
-  return d;
-}
 const CHAR = 6.4; // average width of a 12 px label character, for placing labels without overlaps
 const textW = (t) => t.length * CHAR;
 
@@ -81,17 +69,15 @@ export default function PhasingChart({
 }) {
   const wrapRef = useRef(null);
   const W = useWidth(wrapRef, initialWidth);
-  const [hover, setHover] = useState(null);
-  const [kbd, setKbd] = useState(false);
   const [lo, hi] = range;
   const n = Math.max(1, hi - lo);
-  useEffect(() => { setHover(null); }, [lo, hi]);
   const narrow = W < 560;
   const M = { l: 44, r: narrow ? 10 : 128, t: 24, b: 22 };
   const plotW = Math.max(60, W - M.l - M.r);
   const height = narrow ? 210 : 260;
   const x = (i) => M.l + (i / n) * plotW;
   const bw = plotW / n;
+  const { hover, kbd, chartProps, plotProps } = useCrosshair({ n, left: M.l, plotW, viewKey: `${lo}|${hi}` });
 
   const geom = useMemo(() => {
     let base = new Float64Array(n);
@@ -240,38 +226,14 @@ export default function PhasingChart({
   const H = laneTop2 + lane2H + 4;
   const laneX = 4;
 
-  const onMove = (e) => {
-    const svg = e.currentTarget.ownerSVGElement || e.currentTarget;
-    const r = svg.getBoundingClientRect();
-    const i = Math.floor(((e.clientX - r.left - M.l) / plotW) * n);
-    setKbd(false);
-    setHover(i >= 0 && i < n ? i : null);
-  };
-  const onKey = (e) => {
-    const step = e.shiftKey ? Math.max(1, Math.round(n / 12)) : 1;
-    let next;
-    if (e.key === 'ArrowRight') next = hover == null ? 0 : Math.min(n - 1, hover + step);
-    else if (e.key === 'ArrowLeft') next = hover == null ? n - 1 : Math.max(0, hover - step);
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = n - 1;
-    else if (e.key === 'Escape') { setHover(null); return; }
-    else return;
-    e.preventDefault();
-    setKbd(true);
-    setHover(next);
-  };
   const ro = hover != null && readout ? readout(lo + hover) : null;
-  const tipBelow = W < 480;
-  const tipW = tipBelow ? null : Math.min(280, W - 8);
-  const tipLeft = hover != null ? (x(hover) + bw / 2 + 14 + tipW <= W ? x(hover) + bw / 2 + 14 : Math.max(4, x(hover) + bw / 2 - 14 - tipW)) : 0;
-  const roText = ro ? `${ro.title}. ${ro.rows.filter(Boolean).map((r) => `${r.label} ${r.text}`).join('; ')}` : '';
   const markerMonths = [...new Set([...sEv.map((e) => e.m), ...(en && fullM != null ? [fullM] : [])])];
 
   return (
     <div className="ph">
       <div className="sc-wrap ph-wrap" ref={wrapRef} id={id} tabIndex={0} role="application"
         aria-label={`${ariaLabel} Left and right arrow keys read the values month by month, Shift moves faster, Home and End go to the ends.`}
-        onKeyDown={onKey} onBlur={() => { if (kbd) setHover(null); }}>
+        {...chartProps}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false" className="sc-svg ph-svg">
           {ticks.map((t) => (
             <g key={`t${t}`}>
@@ -381,24 +343,10 @@ export default function PhasingChart({
               })}
             </g>
           ) : null}
-          {hover != null ? (bw >= 6
-            ? <rect x={x(hover)} y={M.t} width={bw} height={height} className="sc-hoverband" />
-            : <line x1={x(hover) + bw / 2} x2={x(hover) + bw / 2} y1={M.t} y2={plotBottom} className="sc-cross" />) : null}
-          <rect x={M.l} y={M.t} width={plotW} height={height} fill="transparent" onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => { if (!kbd) setHover(null); }} />
+          {hover != null ? <Crosshair x={x(hover)} width={bw} top={M.t} height={height} /> : null}
+          <rect x={M.l} y={M.t} width={plotW} height={height} fill="transparent" {...plotProps} />
         </svg>
-        {ro ? (
-          <div className={`sc-tip${tipBelow ? ' sc-tip-below' : ''}`} style={tipBelow ? null : { left: tipLeft, top: M.t + 4, width: tipW }} aria-hidden="true">
-            <div className="sc-tip-title">{ro.title}</div>
-            {ro.rows.filter(Boolean).map((r) => (
-              <div key={r.label} className={`sc-tip-row${r.sub ? ' sc-tip-sub' : ''}`}>
-                {r.key === 'line' || r.key === 'strip' ? <ChartSwatch kind={r.key} /> : r.color ? <ChartSwatch color={r.color} /> : <span className="sc-key-none" />}
-                <strong>{r.text}</strong>
-                <span>{r.label}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        <p className="sr-only" aria-live="polite" data-readout="">{kbd ? roText : ''}</p>
+        <Readout ro={ro} middle={hover != null ? x(hover) + bw / 2 : 0} chartW={W} maxW={280} top={M.t + 4} spoken={kbd} />
       </div>
       <ul className="sc-legend ph-key" aria-label="Key">
         {geom.blocks.filter((b) => b.any).map((b) => <li key={b.key}><ChartSwatch color={b.color} /><span>{b.label}</span></li>)}

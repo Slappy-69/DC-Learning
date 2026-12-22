@@ -13,6 +13,9 @@ import { strategyKey } from '../engine/cards.js';
 import TopFive from './TopFive.jsx';
 import { identicalResults } from '../engine/cards.js';
 import { splitOptionName } from './optionParts.js';
+import { resCls, resMk, SiteFitBadge } from './statusBadge.jsx';
+import Pager from './Pager.jsx';
+import { useMediaQuery } from './useMediaQuery.js';
 
 const RES_STATUSES = ['Meets', 'Meets with flags', 'Does not meet'];
 const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
@@ -28,20 +31,6 @@ function searchTitle(o) {
   if (!s) return '';
   const ch = (s.changes || []).map((c) => `${c.what.toLowerCase()} ${c.from} → ${c.to}`).join('; ');
   return `Sized by the search${ch ? `: ${ch}` : ''}; the menu's size of this mix stays in the list`;
-}
-
-function useMediaQuery(q) {
-  const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false);
-  const [m, setM] = useState(get);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const mq = window.matchMedia(q);
-    const on = () => setM(mq.matches);
-    on();
-    if (mq.addEventListener) mq.addEventListener('change', on); else mq.addListener(on);
-    return () => { if (mq.removeEventListener) mq.removeEventListener('change', on); else mq.removeListener(on); };
-  }, [q]);
-  return m;
 }
 
 // A drop-down panel under the table's tool row ("Filters", "Columns"): a native details element, so it opens and closes
@@ -80,8 +69,6 @@ function DropPanel({ className, label, children }) {
 const COMPACT_DEFAULT = ['axes', 'lcoe', 'capex', 'carbon', 'dates', 'status', 'siteFit', 'flags'];
 let savedColPick = {};
 
-const resCls = (s) => (s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad');
-const resMk = (s) => (s === 'Meets' ? '✓' : s === 'Meets with flags' ? '▲' : '✕');
 const itText = (en) => (en.powered === en.buildings
   ? `${sig(en.poweredIT, 3)} MW IT · all ${en.buildings} building${en.buildings === 1 ? '' : 's'}`
   : `Powers ${en.powered} of ${en.buildings} buildings · ${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT`);
@@ -132,57 +119,44 @@ function StatusMarks({ o, plan, realism, itSaid = false }) {
   );
 }
 
-// Land-take ceiling view filter (§11), in ha on site; commits on blur or Enter; empty = no ceiling. A view
-// filter only: it never changes a score or rank (the land-take ceiling input in step 5 raises a flag).
-function LandTakeFilter({ value, onCommit }) {
-  const shown = value == null ? '' : String(+value.toPrecision(10));
+// A ceiling view filter (§11): a number typed in the units shown, committed on blur or Enter; empty = no ceiling. A view
+// filter only: it never changes a score or rank. `shown` is the ceiling in force as text, `commitNumber` takes what
+// was typed.
+function CeilingField({ label, value, shown, onClear, commitNumber }) {
   const [draft, setDraft] = useState(shown);
   useEffect(() => setDraft(shown), [shown]);
   const commit = () => {
     const t = draft.trim();
-    if (t === '') { if (value != null) onCommit(null); return; }
+    if (t === '') { if (value != null) onClear(); return; }
     const x = Number(t);
     if (!Number.isFinite(x) || x < 0) { setDraft(shown); return; }
-    if (x !== value) onCommit(x);
+    commitNumber(x);
   };
   return (
     <label className="inline-number">
-      <span>Land take at most (ha)</span>
+      <span>{label}</span>
       <input type="number" min={0} step="any" inputMode="decimal" placeholder="none" value={draft}
         onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
     </label>
   );
 }
 
-function SiteFitBadge({ s }) {
-  if (!s) return <span className="badge badge-arch"><span aria-hidden="true">i</span> not assessed</span>;
-  const cls = s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : s === 'Not laid out' ? 'arch' : 'bad';
-  const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
-  return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
+// Land-take ceiling, in ha on site (the land-take ceiling input in step 5 is another thing: it raises a flag).
+function LandTakeFilter({ value, onCommit }) {
+  const shown = value == null ? '' : String(+value.toPrecision(10));
+  return <CeilingField label="Land take at most (ha)" value={value} shown={shown} onClear={() => onCommit(null)} commitNumber={(x) => { if (x !== value) onCommit(x); }} />;
 }
 
-// Capex ceiling view filter (§11). Stored in euro (the engine's currency); typed and shown in the display currency,
-// so a ceiling read off the table filters at that level (known issue 46). Commits on blur or Enter; empty = no ceiling.
+// Capex ceiling. Stored in euro (the engine's currency); typed and shown in the display currency, so a ceiling read off
+// the table filters at that level (known issue 46).
 function CapexFilter({ value, onCommit }) {
   const rate = displayCurrency().rate;
   const shown = value == null ? '' : String(+((value * rate) / 1e6).toPrecision(10));
-  const [draft, setDraft] = useState(shown);
-  useEffect(() => setDraft(shown), [shown]);
-  const commit = () => {
-    const t = draft.trim();
-    if (t === '') { if (value != null) onCommit(null); return; }
-    const x = Number(t);
-    if (!Number.isFinite(x) || x < 0) { setDraft(shown); return; }
+  const commitNumber = (x) => {
     const eur = (x * 1e6) / rate;
     if (value == null || Math.abs(eur - value) > 1e-6 * Math.max(1, Math.abs(value))) onCommit(eur);
   };
-  return (
-    <label className="inline-number">
-      <span>Capex at most ({cur().trim()} m)</span>
-      <input type="number" min={0} step="any" inputMode="decimal" placeholder="none" value={draft}
-        onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
-    </label>
-  );
+  return <CeilingField label={`Capex at most (${cur().trim()} m)`} value={value} shown={shown} onClear={() => onCommit(null)} commitNumber={commitNumber} />;
 }
 
 function sevCounts(flags) {
@@ -202,9 +176,7 @@ const ADQ_REASON = { unmet: 'unmet load', exceed: 'above grid capacity', gap: 'p
 const adequacyReasons = (a) => (a && !a.adequate ? a.reasons.map((r) => ADQ_REASON[r]).join(', ') : '');
 
 function ResBadge({ s }) {
-  const cls = s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad';
-  const icon = s === 'Meets' ? '✓' : s === 'Meets with flags' ? '▲' : '✕';
-  return <span className={`badge badge-${cls}`}><span aria-hidden="true">{icon}</span> {s}</span>;
+  return <span className={`badge badge-${resCls(s)}`}><span aria-hidden="true">{resMk(s)}</span> {s}</span>;
 }
 
 export default function RankedList({ run, view, setView, start, onShowSite, onShowDispatch = null, siteBeta = false, onCompare = null, compareIds = [], summary = null, openRequest = null, tableMode = null, onTableMode = null }) {
@@ -616,12 +588,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
             ; flags <span aria-hidden="true">✕</span> major, <span aria-hidden="true">▲</span> minor, <span aria-hidden="true">i</span> information. Hover over a mark for its words{realism ? '; a late building is named under the option unless the sentence above the table says it' : ''}; select a name for the option detail.
           </p>
         ) : null}
-        <nav className="pager" aria-label="Pages">
-          <button type="button" className="chip-btn" disabled={p === 0} onClick={() => setPage(p - 1)}>Previous</button>
-          <span>Page {p + 1} of {pages}</span>
-          <button type="button" className="chip-btn" disabled={p >= pages - 1} onClick={() => setPage(p + 1)}>Next</button>
-          <UnverifiedTag path="view.table.pageSize" compact text={`${PAGE} rows per page · unverified`} />
-        </nav>
+        <Pager label="Pages" page={p} pages={pages} pageSize={PAGE} setPage={setPage} />
       </section>
       {detailPanel}
     </div>
