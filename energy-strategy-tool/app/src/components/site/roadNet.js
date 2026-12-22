@@ -82,12 +82,14 @@ class Heap {
   }
 }
 
+// The costs are held in full precision: rounded ones let two ways of the same cost beat each other over and over (a star-
+// shaped site took 30 s, 2026-12-22). Each cell and direction is then settled once, so the work is bounded by the grid.
 // Cheapest way from any cell of piece `root` to any other piece; a turn costs extra, so links run straight.
 function nearest(g, at, root, goal = null, price = null) {
-  const n = g.road.length, step = [1, -1, g.nx, -g.nx], best = new Float32Array(n * 4).fill(Infinity), from = new Int32Array(n * 4).fill(-1), heap = new Heap();
+  const n = g.road.length, step = [1, -1, g.nx, -g.nx], best = new Float64Array(n * 4).fill(Infinity), from = new Int32Array(n * 4).fill(-1), done = new Uint8Array(n * 4), heap = new Heap();
   for (let k = 0; k < n; k++) if (at ? at[k] === root : k === root) for (let d = 0; d < 4; d++) { best[k * 4 + d] = 0; heap.push(0, k * 4 + d); }
   while (heap.k.length) {
-    const v = heap.v[0], s = heap.pop(); if (v > best[s] + 1e-3) continue;
+    const v = heap.v[0], s = heap.pop(); if (v > best[s] || done[s]) continue; done[s] = 1;
     const k = s >> 2, dir = s & 3;
     if (goal != null ? k === goal : at[k] && at[k] !== root) { const path = []; for (let q = s; q >= 0; q = from[q]) path.push(q >> 2); return path; }
     for (let d = 0; d < 4; d++) {
