@@ -2836,17 +2836,19 @@ Test runs after packages C and D, 2026-12-21: `npm run build`; `npm test` 169/16
 
 OPEN-QUESTIONS 357. `components/LoadCharts.jsx`, on the ribbon's Load page only. Numbers from `engine/context.js` `itInstalledByMonth` and `itShape` (seed `project.seed`), IT only. Browser check B62 is new.
 
-## Site tab as one page; connected roads (2026-12-21, branch feature/site-one-page; not merged)
+## Site tab as one page; connected roads (2026-12-21, branch feature/site-one-page; merged into `main` on 2026-12-22 with the owner's yes)
 
 OPEN-QUESTIONS 360 and 361. `components/SiteView.jsx` opens on the site page (`Site3DPanel.jsx`), with the plan and editor folded under "Site details". "Campus layout", `SiteFitPanel.jsx`, `BlocksTable.jsx`, the small multiples and the record `view.site.smallMultiples` are removed. `components/site/roadNet.js` (`connectRoads`, used by `leaderSite.js` `withRoads` and `tools/site-page/page.jsx`): a 2.5 m grid; a 10 m loop from the road nearest the entrance round the campus, then 7 m links by least cost (turns cost 30) until one piece; buildings, plant and water are obstacles; trees under a new road are removed; a piece that cannot be reached is flagged. Widths and costs are judgements. Tests: 9i rewritten, 140 and 149 changed, 151 new.
 
 After a Sonnet review the same day: roads keep their whole width inside the boundary and off hard exclusions and plant (`g.shut`, `g.wide`); "Site details" stays open after a drawing; the out-of-date notice is back on "Buildings on the site"; the site facts table with the route lengths is kept (`SiteFacts.jsx`); the wording that promised an on-demand layout is corrected. Left from the review: noise level at each receptor, separation, height and roof-use tables have no screen; a drawing started in "Site details" and one in the 3D panel are kept apart, so doing both at once can shift the first; unused CSS.
 Test runs here: browser checks B14, B15, B17, B20, B21, B25, B30, B55 and B57 passed before those fixes; B16, B18 and B58 failed, then were fixed and not run again here; B59 to B61 and B63 not run here. GitHub runs them all.
 
-## A planned, realistic campus and the new look (2026-12-22, branch feature/site-realism; not merged)
+## A planned, realistic campus and the new look (2026-12-22, branch feature/site-realism; merged into `main` on 2026-12-22 with the owner's yes)
 
 OPEN-QUESTIONS 362 and 363. **Layout:** `campusOnSite.js` `plannedOnSite` (rows off an avenue), `siteScene.js` `eachOn` and `searchCampus` (the plan is used where it holds at least as many buildings as the earlier packing; at most 56 arrangements tried), `roadNet.js` (streets of the plan, the way in goes round what blocks it). **Buildings and plant:** `siteScene.js`. **Landscape and surroundings:** `siteLandscape.js` (`scene.land`, `scene.around`, for show). **Look:** `styles.css` only. The last three campuses are kept and let go when a run starts (known issue 78).
 
 An Opus review compared 93 outlines with the version before: no count fell. Fixed from it: the lay-by, gatehouse and fence gates only on clear ground; trees and posts of later buildings come with them; the pond row gives land and water; search time on hard outlines; button edges. **Known limits:** the slowest outlines take about 4 to 5.5 s here (the opening site about 3 s the first time, under 1 s after), on the page's own thread; about 45,000 parts against 26,000; a road can clip the corner of a skewed hard exclusion by a few metres, or touch one standby set when the entrance is placed by hand on some outlines; a square site keeps the earlier mixed packing; dashes on a 45 degree road may not show. Dimensions of the avenue, planting, parking and offices are judgements.
 
 Test runs: full Node suite 172/172 before the last merge (bounded search, test 161); the site tests again after it. Browser checks here: only some of the look's (B2 to B7, B11 to B13, B19, B48); GitHub runs them all.
+
+GitHub run 50937391480 on 8306e9f, 2026-12-22: Node suite, build, installable web app tests and browser checks all passed.
