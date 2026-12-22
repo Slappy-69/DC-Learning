@@ -47,7 +47,7 @@ const SANS_HI = { ...WIN_BY_BYTE, ...LATIN1_W };
 export const FONTS = { F1: 'Helvetica', F2: 'Helvetica-Bold', F3: 'Times-Roman', F4: 'Times-Bold', F5: 'Times-Italic' };
 const ASCII_W = { F1: HELV, F2: HELVB, F3: TIMES, F4: TIMESB, F5: TIMESI };
 const HI_W = { F1: SANS_HI, F2: SANS_HI, F3: TIMES_HI, F4: TIMESB_HI, F5: TIMESI_HI };
-export const fontKey = (f) => (f === true ? 'F2' : !f ? 'F1' : FONTS[f] ? f : 'F1');
+const fontKey = (f) => (f === true ? 'F2' : !f ? 'F1' : FONTS[f] ? f : 'F1');
 function charW(code, font) {
   const k = fontKey(font);
   if (code >= 32 && code <= 126) return ASCII_W[k][code - 32];
@@ -381,7 +381,7 @@ export class PdfDoc {
         const tw = segWidth(l, size) + (marks[i] && j === 0 ? mw : 0);
         const x = cols[i].align === 'right' ? xs[i] + ws[i] - pad - tw : xs[i] + pad;
         if (marks[i] && j === 0) this.mark(marks[i], x, this.y - pad - lh + 2.2, size * 0.78);
-        this.segs(x + (marks[i] && j === 0 ? mw : marks[i] ? mw : 0), this.y - pad - (j + 1) * lh + 2, l, size, INK);
+        this.segs(x + (marks[i] ? mw : 0), this.y - pad - (j + 1) * lh + 2, l, size, INK);
       }));
       this.y -= rh;
       this.line(this.m, this.y, this.m + W, this.y, { color: LINE, lw: 0.4 });
