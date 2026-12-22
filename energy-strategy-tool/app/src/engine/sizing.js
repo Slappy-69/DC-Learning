@@ -4,14 +4,13 @@
 
 import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
-import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor } from './context.js';
+import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
 import { NA, noDutyRole } from './generator.js';
 import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitting.js';
 import { triggerSet } from './triggers.js';
-import { bridgeActive, bridgeMWAt, primeMWAt } from './supply.js';
+import { bridgeActive, bridgeMWAt, primeMWAt, burnsGasOnSite } from './supply.js';
 import { energise } from './energise.js';
 import { consentFacts, consentFor } from './programme.js';
-import { energisedCtx } from './context.js';
 import { sharesOf } from './sizeparts.js';
 
 export { bridgeActive, bridgeMWAt, primeMWAt };
@@ -165,6 +164,8 @@ export function sizeOption(ctx, v) {
   return sz;
 }
 
+// Size an option on the dates of `ctx`. The steps run in this order because later ones read (and some change) the plant
+// the earlier ones sized, and because each adds its sentences to the report in turn.
 function sizeOn(ctx, v, hint = null) {
   const inputs = ctx.inputs;
   const R = realismOn(inputs);
@@ -176,7 +177,6 @@ function sizeOn(ctx, v, hint = null) {
   const { arr: designByMonth, peakPUE } = designDemandByMonth(ctx, coolingId);
   const itMW = ctx.itPowered ?? L.itMW; // the IT the option powers (energise.js), or the whole campus
   const designMW = itMW * (peakPUE + L.ancillaryFrac);
-  const basisWord = 'dry-bulb';
   const cfTxt = (L.coolingFactor ?? 1) !== 1 ? `, overhead × ${L.coolingFactor}` : '';
   sentences.push(`Design facility load: ${r1(itMW)} MW IT × maximum PUE ${peakPUE.toFixed(3)} (entered${cfTxt}; design dry-bulb ${ctx.prof.designTemp.toFixed(1)} °C${ctx.prof.designTemp50 != null ? ', n = 20' : ''}) + ancillary ${(L.ancillaryFrac * 100).toFixed(0)} % = ${r1(designMW)} MW.`);
   // The n = 50 check (owner 2026-10-31, OPEN-QUESTIONS 115): shown, not used for sizing.
@@ -185,7 +185,7 @@ function sizeOn(ctx, v, hint = null) {
     const peakPUE50 = 1 + cp.coolPeak50 + cp.lossFrac; // the hourly-PUE shape at the n = 50 temperature (work package 20)
     const mw50 = itMW * (peakPUE50 + L.ancillaryFrac);
     check50 = { designT: cp.designT50, peakPUE: peakPUE50, designMW: mw50, extraMW: mw50 - designMW };
-    sentences.push(`Check at n = 50 (design ${basisWord} ${cp.designT50.toFixed(1)} °C): peak PUE ${peakPUE50.toFixed(3)}, design facility load ${r1(mw50)} MW (${mw50 >= designMW ? '+' : ''}${r1(mw50 - designMW)} MW); not used for sizing.`);
+    sentences.push(`Check at n = 50 (design dry-bulb ${cp.designT50.toFixed(1)} °C): peak PUE ${peakPUE50.toFixed(3)}, design facility load ${r1(mw50)} MW (${mw50 >= designMW ? '+' : ''}${r1(mw50 - designMW)} MW); not used for sizing.`);
   }
 
   // Steady-state year average facility load (for firm prime and PPA sentences).
@@ -217,272 +217,361 @@ function sizeOn(ctx, v, hint = null) {
   // The plant entered by hand, when it is also in the bundled list: the list plant's id (for the strategy cards).
   const tw = R ? plantTwin(inputs) : null;
   const twin = tw && [v.C2, v.C4].some((x) => x === 'existing' || x === 'xb:manual') ? tw.list.id : null;
-  // --- Firm prime (C4) ---
-  let prime = null;
-  let topUpDropped = null;
-  if (v.C4 !== 'none') {
-    const t = primeTech(v.C4);
-    const avail = techAvailMonth(ctx, t);
-    const fuelM = t.offsite ? 0 : fuelAvailMonth(ctx, t.fuel); // existing plant has its own fuel supply
-    if (v.C4s === 'shortfall') {
-      // Top-up plant (OPEN-QUESTIONS 58, 2026-10-23): the permanent shortfall, design load less the full grid capacity
-      // from the full grid date on (islanded: the whole design load), plus N+1 per block, as bridging plant.
-      const T0 = ctx.fullGridM;
-      let S = 0, sM = -1;
-      for (let m = v.C1 === 'islanded' ? 0 : Math.max(0, T0); m < ctx.nMonthsTimeline; m++) {
-        const s = designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]);
-        if (s > S) { S = s; sM = m; }
-      }
-      if (R && v.C1 !== 'islanded' && S <= 1e-6) {
-        // Realism rebuild (OPEN-QUESTIONS 248): nothing to top up on this option's grid (a connection taken over can
-        // close the shortfall). Before, one unit and its spare were bought all the same.
-        topUpDropped = { tech: t.id };
-        sentences.push(`${t.name} (firm top-up): no permanent shortfall on this option's grid (it carries the design load from month ${T0}), so no top-up plant is bought.`);
-      } else {
-      const fixed = t.existingPlant ? plantUnits(t, Math.ceil(S / t.p.unitMW - 1e-9)) : 0;
-      const n = fixed || Math.max(1, Math.ceil(S / t.p.unitMW - 1e-9));
-      const extra = fixed ? 0 : Math.ceil(n / req.blockSize);
-      const units = n + extra;
-      prime = { role: 'prime', tech: t.id, mw: units * t.p.unitMW, units, nUnits: n, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, sizing: 'shortfall', shortfallMW: S, shortfallMonth: sM };
-      sentences.push(fixed
-        ? `${t.name} (firm top-up): permanent shortfall ${r1(S)} MW${sM >= 0 ? ` in month ${sM}` : ''}; ${units} × ${t.p.unitMW} MW = ${r1(prime.mw)} MW${fixedNote(t)}${prime.mw + 1e-9 < S ? `, ${r1(S - prime.mw)} MW less than the shortfall` : ''}.`
-        : `${t.name} (firm top-up): ${v.C1 === 'islanded' ? `design load ${r1(S)} MW (islanded)` : `permanent shortfall (design load − full grid capacity, from month ${T0}) ${r1(S)} MW${sM >= 0 ? ` in month ${sM}` : ''}`} ÷ ${t.p.unitMW} MW = ${n} units + N+1 per block of ${req.blockSize} (+${extra}) = ${units} units (${r1(prime.mw)} MW).`);
-      }
-    } else {
-      const frac = v.C4 === 'chp' ? t.p.sizeFraction : 1.0;
-      const target = frac * avgMW;
-      const fixed = t.existingPlant ? plantUnits(t, Math.max(1, Math.round(target / t.p.unitMW))) : 0;
-      const units = fixed || Math.max(1, Math.round(target / t.p.unitMW));
-      const mw = units * t.p.unitMW;
-      prime = { role: 'prime', tech: t.id, mw, units, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, sizing: 'average' };
-      sentences.push(fixed
-        ? `${t.name} (firm prime): ${units} × ${t.p.unitMW} MW = ${r1(mw)} MW${fixedNote(t)}; steady-state average facility load ${r1(avgMW)} MW.`
-        : `${t.name} (firm prime): ${(frac * 100).toFixed(0)} % of steady-state average facility load ${r1(avgMW)} MW = ${r1(target)} MW → ${units} × ${t.p.unitMW} MW = ${r1(mw)} MW.`);
-    }
-  }
 
-  // --- Bridging (C1/C2) ---
+  // What every step below reads. T: the grid's full-connection month.
+  const T = ctx.fullGridM;
+  const job = { ctx, v, hint, inputs, req, R, L, coolingId, cp, itMW, designMW, avgMW, criticalMW, designByMonth, gridByMonth, T, sentences };
+  const { prime, topUpDropped } = sizePrime(job);
+  const { bridge, bridgeBess } = sizeBridge(job, prime, backup);
+  if (v.C5 !== 'none' && v.C5 !== 'retained') sizeBackupGensets(job, bridge, backup);
+  const { bess, shortfallBess } = sizeBess(job);
+  const storage = { mw: bess.mw + bridgeBess.mw, mwh: bess.mwh + bridgeBess.mwh, role: bess.role || (bridgeBess.mw > 0 ? 'bridgingSupport' : null) };
+
+  // --- Resilience reserve battery (§5.5, walkthrough 2026-10-21): the UPS ride-through at full IT, always kept and never
+  // discharged for economic duties (it is not part of the dispatched storage); its capex is in the ledger. ---
+  const reserve = { mw: itMW, mwh: itMW * (req.upsMin || 0) / 60, minutes: req.upsMin || 0 };
+  sentences.push(`Resilience reserve battery (UPS ride-through): ${r1(itMW)} MW IT × ${reserve.minutes} min = ${r1(reserve.mwh)} MWh, always kept and never used for economic duties; booked per building.`);
+
+  // --- Programme: ordered from day one; permitting allowance only under the IED or Seveso (OPEN-QUESTIONS 44, 45, 56) ---
+  const permits = permittingTriggers({ prime, bridge, backup }, v, req);
+  const cFacts = R ? consentFacts({ prime, bridge }) : null;
+  for (const p of [prime, bridge]) if (p) setProgramme(job, p, permits, cFacts);
+  for (const p of [prime, bridge]) if (p) setPlantEnd(job, p);
+  const replacementBackup = sizeReplacementBackup(job, bridge);
+
+  // --- Permitting outlook (OPEN-QUESTIONS 46): held plant, its outlook, and its float against the month it is first
+  // needed: bridging plant at the first month of shortfall (islanded: of load); a baseload prime at the first month of
+  // load; a top-up plant, and the kept share of split bridging plant, at the first month of permanent shortfall. ---
+  const firstWhere = (from, f) => { for (let m = Math.max(0, from); m < ctx.nMonthsTimeline; m++) if (f(m)) return m; return null; };
+  const loadM = firstWhere(0, (m) => designByMonth[m] > 1e-6);
+  const shortM = (from) => firstWhere(from, (m) => designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]) > 1e-6);
+  const permitOutlook = [];
+  if (prime) {
+    const it = permitOutlookItem(prime, ctx.country, prime.sizing === 'shortfall' && v.C1 !== 'islanded' ? shortM(T) : loadM);
+    if (it) permitOutlook.push(it);
+  }
+  if (bridge) {
+    const it = permitOutlookItem(bridge, ctx.country, v.C1 === 'islanded' ? loadM : (bridge.shortfallMW > 0 ? shortM(0) : shortM(T)));
+    if (it) permitOutlook.push(it);
+  }
+  if (bridge && startsWhenNeeded(TECH[bridge.tech])) startWhenNeeded(job, bridge, v.C1 === 'islanded' ? loadM : shortM(0));
+  if (prime && startsWhenNeeded(TECH[prime.tech])) startWhenNeeded(job, prime, firmNeedMonth(job, prime, bridge, loadM));
+  // Standby gensets: held by the same test; needed when the first load is energised. Their month is reported here
+  // only (the engine gives backup no availability month elsewhere).
+  if (backup.tech) {
+    const bt = TECH[backup.tech];
+    const bp = { role: 'backup', tech: bt.id };
+    bp.permitRegimes = permitRegimes(bp, permits);
+    bp.availMonth = techAvailMonth(ctx, bt, bp.permitRegimes.length ? req.permitAllowanceM : 0);
+    const it = permitOutlookItem(bp, ctx.country, loadM);
+    if (it) permitOutlook.push(it);
+    if (R) { backup.availMonth = bp.availMonth; backup.permitRegimes = bp.permitRegimes; }
+  }
+  const standbyReadyM = R ? standbyReadyMonth(job, bridge, bridgeBess, backup) : 0;
+  if (R && prime && prime.sizing === 'shortfall' && !TECH[prime.tech].existingPlant && !TECH[prime.tech].lease && prime.units > 0) buyPrimeInSteps(job, prime);
+
+  // --- Renewables and the area budget (site areas, land take). Ground solar is sized from the ground area for PV the
+  // engineer enters (OPEN-QUESTIONS 53–54, 2026-10-22), never from the layout ---
+  const { grossM2, netM2 } = siteAreas(ctx);
+  const rejectedMW = itMW * (1 + cp.coolPeak + cp.lossFrac);
+  // The sizing search (work package 44) may take a share of the solar and the turbines the menu would fit (sizeparts.js).
+  const share = sharesOf(v);
+  const { windMW, windTurbines } = sizeWind(job, netM2, share.wt);
+  const { solarRoofMWp, solarGroundMWp, roofPvOverFreeM2 } = sizeSolar(job, footprint, rejectedMW, share.pv);
+  const solarMWp = solarRoofMWp + solarGroundMWp;
+  const { parts, temporaryM2 } = landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge, rejectedMW, windTurbines, solarGroundMWp });
+  const landTakeM2 = parts.building + parts.substation + parts.backup + parts.fuel + parts.bess + parts.prime + parts.bridge + parts.heatRejection + parts.wind + parts.groundSolar;
+
+  // PPA (C13/C14)
+  const ppa = v.C13 === 'none' ? null : { type: v.C13, coverage: Number(v.C14) / 100 };
+  if (ppa) sentences.push(`Offsite PPA (${choiceLabel('C13', v.C13).toLowerCase()}): ${v.C14} % of each year's facility consumption (steady state ≈ ${Math.round(ppa.coverage * ssDem.sum).toLocaleString('en-GB')} MWh/yr), delivered over the grid connection and capped by import capacity.`);
+
+  const renewPlant = nearbyRenewablePlant(job);
+
+  const firmByMonth = new Float64Array(ctx.nMonths);
+  for (let m = 0; m < ctx.nMonths; m++) {
+    let f = 0;
+    if (prime && m >= prime.availMonth && m >= prime.fuelMonth && m < (prime.endMonth ?? Infinity)) f += primeMWAt(prime, m);
+    if (bridge && m >= bridge.availMonth && m >= bridge.fuelMonth && m < (bridge.endMonth ?? Infinity)) f += bridgeMWAt(v, m, T, bridge);
+    firmByMonth[m] = f;
+  }
+  const shortfalls = gridShortfalls(job, firmByMonth, fullMW, band);
+  const { cableKm, gasConnection } = connectionRoutes(job, fullMW, burnsGasOnSite({ prime, bridge, backup }));
+  const plants = dispatchPlants(job, prime, bridge, backup);
+
+  return {
+    coolingId, peakPUE, designMW, avgMW, criticalMW, itMW, check50,
+    building: { whitespaceM2: whitespace, gfaM2: gfa, footprintM2: footprint, heightM },
+    backup, prime, bridge, bridgeBess, bess, storage, permitOutlook, shortfallBess, reserve, replacementBackup,
+    solarMWp, solarRoofMWp, solarGroundMWp, roofPvOverFreeM2, windMW, windTurbines, ppa, renewPlant,
+    grid: { band, fullMW, byMonth: gridByMonth, shortfalls: shortfalls.map((p) => ({ from: p.from, to: p.to, mw: p.maxShort })), cableKm },
+    gasConnection,
+    area: { grossM2, netM2, landTakeM2, residualM2: netM2 - landTakeM2, temporaryM2, parts },
+    firmByMonth, designByMonth,
+    plants,
+    sentences,
+    T,
+    rejectedMW,
+    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
+  };
+}
+
+// Firm plant (C4): a top-up plant for the permanent shortfall, or a baseload plant sized to the average load.
+function sizePrime({ ctx, v, req, R, avgMW, designByMonth, gridByMonth, T, sentences }) {
+  if (v.C4 === 'none') return { prime: null, topUpDropped: null };
+  const t = primeTech(v.C4);
+  const avail = techAvailMonth(ctx, t);
+  const fuelM = t.offsite ? 0 : fuelAvailMonth(ctx, t.fuel); // existing plant has its own fuel supply
+  if (v.C4s !== 'shortfall') {
+    const frac = v.C4 === 'chp' ? t.p.sizeFraction : 1.0;
+    const target = frac * avgMW;
+    const fixed = t.existingPlant ? plantUnits(t, Math.max(1, Math.round(target / t.p.unitMW))) : 0;
+    const units = fixed || Math.max(1, Math.round(target / t.p.unitMW));
+    const mw = units * t.p.unitMW;
+    const prime = { role: 'prime', tech: t.id, mw, units, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, sizing: 'average' };
+    sentences.push(fixed
+      ? `${t.name} (firm prime): ${units} × ${t.p.unitMW} MW = ${r1(mw)} MW${fixedNote(t)}; steady-state average facility load ${r1(avgMW)} MW.`
+      : `${t.name} (firm prime): ${(frac * 100).toFixed(0)} % of steady-state average facility load ${r1(avgMW)} MW = ${r1(target)} MW → ${units} × ${t.p.unitMW} MW = ${r1(mw)} MW.`);
+    return { prime, topUpDropped: null };
+  }
+  // Top-up plant (OPEN-QUESTIONS 58, 2026-10-23): the permanent shortfall, design load less the full grid capacity
+  // from the full grid date on (islanded: the whole design load), plus N+1 per block, as bridging plant.
+  let S = 0, sM = -1;
+  for (let m = v.C1 === 'islanded' ? 0 : Math.max(0, T); m < ctx.nMonthsTimeline; m++) {
+    const s = designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]);
+    if (s > S) { S = s; sM = m; }
+  }
+  if (R && v.C1 !== 'islanded' && S <= 1e-6) {
+    // Realism rebuild (OPEN-QUESTIONS 248): nothing to top up on this option's grid (a connection taken over can
+    // close the shortfall). Before, one unit and its spare were bought all the same.
+    sentences.push(`${t.name} (firm top-up): no permanent shortfall on this option's grid (it carries the design load from month ${T}), so no top-up plant is bought.`);
+    return { prime: null, topUpDropped: { tech: t.id } };
+  }
+  const fixed = t.existingPlant ? plantUnits(t, Math.ceil(S / t.p.unitMW - 1e-9)) : 0;
+  const n = fixed || Math.max(1, Math.ceil(S / t.p.unitMW - 1e-9));
+  const extra = fixed ? 0 : Math.ceil(n / req.blockSize);
+  const units = n + extra;
+  const prime = { role: 'prime', tech: t.id, mw: units * t.p.unitMW, units, nUnits: n, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, sizing: 'shortfall', shortfallMW: S, shortfallMonth: sM };
+  sentences.push(fixed
+    ? `${t.name} (firm top-up): permanent shortfall ${r1(S)} MW${sM >= 0 ? ` in month ${sM}` : ''}; ${units} × ${t.p.unitMW} MW = ${r1(prime.mw)} MW${fixedNote(t)}${prime.mw + 1e-9 < S ? `, ${r1(S - prime.mw)} MW less than the shortfall` : ''}.`
+    : `${t.name} (firm top-up): ${v.C1 === 'islanded' ? `design load ${r1(S)} MW (islanded)` : `permanent shortfall (design load − full grid capacity, from month ${T}) ${r1(S)} MW${sM >= 0 ? ` in month ${sM}` : ''}`} ÷ ${t.p.unitMW} MW = ${n} units + N+1 per block of ${req.blockSize} (+${extra}) = ${units} units (${r1(prime.mw)} MW).`);
+  return { prime, topUpDropped: null };
+}
+
+// Bridging plant or battery (C1/C2), with what C5 = Retained bridging plant and C3 = Keep shortfall share add to it.
+// The fuel store of retained liquid-fuel plant is set on `backup`.
+function sizeBridge(job, prime, backup) {
+  const { ctx, v, hint, inputs, req, designMW, designByMonth, gridByMonth, T, sentences } = job;
   let bridge = null;
   // Bridging battery (C2 = BESS + solar): supplies from the BESS programme month, like every other source (§9.8).
   const bessAvailMonth = techAvailMonth(ctx, TECH.bess);
   let bridgeBess = { mw: 0, mwh: 0, availMonth: bessAvailMonth };
-  const T = ctx.fullGridM; // grid full-connection month
-  if (v.C1 === 'bridge' || v.C1 === 'islanded') {
-    let S = 0;
-    let sMonth = -1;
-    const horizon = v.C1 === 'islanded' ? ctx.nMonthsTimeline : Math.min(T, ctx.nMonthsTimeline);
-    // Realism rebuild (OPEN-QUESTIONS 248), second pass only: the bridging duty is the gap in the months the plant
-    // can serve (from hint.bridgeFrom, the month it is ready), less the firm plant already on line. Bridging units
-    // with nothing to bridge are not bought.
-    const dutyFrom = hint && hint.bridgeFrom != null && v.C1 === 'bridge' ? Math.max(0, hint.bridgeFrom) : 0;
-    const primeOn = (m) => (hint && hint.bridgeFrom != null && prime && prime.fuelMonth !== Infinity && m >= (prime.earliestMonth ?? prime.availMonth) && m >= prime.fuelMonth ? prime.mw : 0);
-    for (let m = dutyFrom; m < Math.max(horizon, 1); m++) {
-      const cap = v.C1 === 'islanded' ? 0 : gridByMonth[m];
-      const s = Math.max(0, designByMonth[m] - cap - primeOn(m));
-      if (s > S) { S = s; sMonth = m; }
-    }
-    if (v.C1 === 'islanded') S = Math.max(S, designMW);
-    if (v.C2 === 'bessSolar') {
-      bridgeBess = { mw: S, mwh: S * inputs.settings.bridgeBessHours, availMonth: bessAvailMonth };
-      sentences.push(`Bridging BESS + solar: largest shortfall ${r1(S)} MW → BESS ${r1(S)} MW / ${r1(bridgeBess.mwh)} MWh (${inputs.settings.bridgeBessHours} h), PV per C10; supplies from month ${bessAvailMonth} (BESS planning, procurement and construction, §9.8), the month time-to-power and dispatch use.`);
-    } else if (S > 0) {
-      const t = bridgeTech(v.C2);
-      const fixed = t.existingPlant ? plantUnits(t, Math.ceil(S / t.p.unitMW - 1e-9)) : 0;
-      const n = fixed || Math.ceil(S / t.p.unitMW - 1e-9);
-      const extra = fixed ? 0 : Math.ceil(n / req.blockSize);
-      const total = n + extra;
-      const avail = techAvailMonth(ctx, t);
-      const fuelM = t.offsite ? 0 : fuelAvailMonth(ctx, t.fuel); // existing plant has its own fuel supply
-      bridge = { role: 'bridge', tech: t.id, mw: total * t.p.unitMW, units: total, nUnits: n, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, shortfallMW: S, shortfallMonth: sMonth };
-      sentences.push(fixed
-        ? `Bridging ${t.name}: ${v.C1 === 'islanded' ? 'on-site supply of design load' : `largest shortfall (design demand − offered grid) ${r1(S)} MW in month ${sMonth}`}; ${total} × ${t.p.unitMW} MW = ${r1(bridge.mw)} MW${fixedNote(t)}${bridge.mw + 1e-9 < S ? `, ${r1(S - bridge.mw)} MW less than the shortfall` : ''}.`
-        : `Bridging ${t.name}: ${v.C1 === 'islanded' ? 'on-site supply of design load' : `largest shortfall (design demand − offered grid) ${r1(S)} MW in month ${sMonth}`} ÷ ${t.p.unitMW} MW = ${n} units + N+1 per block of ${req.blockSize} (+${extra}) = ${total} units (${r1(bridge.mw)} MW).`);
-      if (v.C1 === 'bridge') sentences.push(`After the grid full-connection date (month ${T}) the bridging plant is: ${choiceLabel('C3', v.C3).toLowerCase()}.`);
-    } else {
-      sentences.push('Bridging: no shortfall between design demand and offered grid capacity before the full-connection date; no bridging plant sized.');
-    }
-    // C5 = Retained bridging plant: the retained plant is the backup, so it is sized by the same
-    // backup rule from the stated resilience requirement (critical load, required topology), taking
-    // the larger of the bridging and backup sizes. Same rule for every such option, applied before any check.
-    if (v.C5 === 'retained') {
-      const topo = req.topology;
-      if (v.C2 === 'bessSolar') {
-        const needMW = Math.max(bridgeBess.mw, criticalMW);
-        const needMWh = Math.max(bridgeBess.mwh, criticalMW * req.autonomyH);
-        if (needMW > bridgeBess.mw + 1e-9 || needMWh > bridgeBess.mwh + 1e-9) {
-          sentences.push(`Retained BESS as backup: sized to the resilience requirement, ${r1(needMW)} MW (critical load) / ${r1(needMWh)} MWh (${req.autonomyH} h autonomy).`);
-        }
-        bridgeBess = { mw: needMW, mwh: needMWh, availMonth: bessAvailMonth };
-      } else {
-        const t = bridgeTech(v.C2);
-        const nCrit = Math.ceil(criticalMW / t.p.unitMW - 1e-9);
-        const red = unitsWithRedundancy(nCrit, topo, req.blockSize, req.catcherN);
-        if (!bridge) {
-          bridge = { role: 'bridge', tech: t.id, mw: 0, units: 0, nUnits: 0, unitMW: t.p.unitMW, availMonth: techAvailMonth(ctx, t), fuelMonth: fuelAvailMonth(ctx, t.fuel), shortfallMW: 0, shortfallMonth: -1 };
-        }
-        const bridgingUnits = bridge.units;
-        if (t.existingPlant && (red.total > bridge.units || nCrit > bridge.nUnits)) {
-          // A bought existing plant kept as the campus backup (work package 19, OPEN-QUESTIONS 122): bought once, up to the
-          // plant's units; a shortfall against the requirement is left for the resilience check to flag.
-          const units = Math.min(t.fixedUnits, red.total);
-          sentences.push(`Retained ${t.name} as backup: ${r1(criticalMW)} MW critical load ÷ ${r1(t.p.unitMW)} MW = ${nCrit} units; ${topo} on blocks of ${req.blockSize} adds ${red.extra}; ${red.total} units needed, ${units} used (the plant has ${t.fixedUnits})${units < red.total ? `, ${red.total - units} short of the requirement` : ''}.`);
-          bridge.units = Math.max(bridge.units, units);
-          bridge.nUnits = Math.max(bridge.nUnits, Math.min(nCrit, units));
-          bridge.mw = bridge.units * t.p.unitMW;
-        } else if (red.total > bridge.units || nCrit > bridge.nUnits) {
-          // Bought in step with the buildings (known issue 16, work package 11, 2026-10-24): the bridging units first, then
-          // the units each later building's critical load needs, at that building's date.
-          const totIT = ctx.phases.reduce((a, p) => a + p.it, 0) || itMW;
-          let cumIT = 0;
-          const cumUnitsByPhase = [], phaseMonths = [];
-          for (const ph of ctx.phases) {
-            cumIT += ph.it;
-            const nK = Math.ceil((criticalMW * cumIT) / totIT / t.p.unitMW - 1e-9);
-            cumUnitsByPhase.push(unitsWithRedundancy(nK, topo, req.blockSize, req.catcherN).total);
-            phaseMonths.push(ph.m);
-          }
-          bridge.retainedPhasing = { bridgingUnits, cumUnitsByPhase, phaseMonths };
-          sentences.push(`Retained ${t.name} as backup: ${r1(criticalMW)} MW critical load ÷ ${t.p.unitMW} MW = ${nCrit} units; ${topo} on blocks of ${req.blockSize} adds ${red.extra}; total ${red.total} units (${r1(red.total * t.p.unitMW)} MW), larger than the bridging size, so the retained plant is sized to it.`);
-          bridge.units = Math.max(bridge.units, red.total);
-          bridge.nUnits = Math.max(bridge.nUnits, nCrit);
-          bridge.mw = bridge.units * t.p.unitMW;
-          sentences.push(`Bought in step with the buildings: ${bridgingUnits} units for bridging, then ${cumUnitsByPhase.map((u, k) => `${Math.max(0, u - Math.max(bridgingUnits, k ? cumUnitsByPhase[k - 1] : 0))} with building ${k + 1}`).filter((x) => !x.startsWith('0 ')).join(', ') || 'none later'}.`);
-        }
-        if (t.fuel === 'diesel' || t.fuel === 'hvo') {
-          const fs = TECH.fuelStorage.p;
-          backup.fuelM3 = Math.max(0, criticalMW * req.autonomyH * fs.dieselLPerKWh - fs.bellyTankM3);
-          backup.autonomyH = req.autonomyH;
-          sentences.push(`Fuel storage for retained HVO-diesel plant: ${r1(criticalMW)} MW × ${req.autonomyH} h × ${fs.dieselLPerKWh} L/kWh = ${Math.round(backup.fuelM3).toLocaleString('en-GB')} m³.`);
-        }
-      }
-    }
-    // C3 = Keep shortfall share as prime, rest as backup (OPEN-QUESTIONS 59, 2026-10-23): from the full grid date the
-    // units that cover the permanent shortfall (N+1 per block) keep running as prime; the rest are retired into
-    // backup. The plant is bought large enough for both its bridging and its kept share.
-    if (v.C1 === 'bridge' && v.C3 === 'split' && v.C2 !== 'bessSolar') {
-      const t = bridgeTech(v.C2);
-      let SP = 0, spM = -1;
-      // Realism rebuild (OPEN-QUESTIONS 248): the kept share is what the firm plant leaves uncovered (before, the firm
-      // plant was ignored, so a leased plant and the kept share both covered the same shortfall).
-      const primeEnd = prime ? plantEndMonth(ctx, TECH[prime.tech]) : 0;
-      const primeAt = (m) => (R && prime && prime.fuelMonth !== Infinity && m < primeEnd ? prime.mw : 0);
-      for (let m = Math.max(0, T); m < ctx.nMonthsTimeline; m++) { const s = designByMonth[m] - gridByMonth[m] - primeAt(m); if (s > SP) { SP = s; spM = m; } }
-      const nP = Math.ceil(SP / t.p.unitMW - 1e-9);
-      const keep = nP <= 0 ? 0 : t.existingPlant ? plantUnits(t, nP) : nP + Math.ceil(nP / req.blockSize);
-      if (!bridge) bridge = { role: 'bridge', tech: t.id, mw: 0, units: 0, nUnits: 0, unitMW: t.p.unitMW, availMonth: techAvailMonth(ctx, t), fuelMonth: fuelAvailMonth(ctx, t.fuel), shortfallMW: 0, shortfallMonth: -1 };
-      if (keep > bridge.units) {
-        sentences.push(`Bridging ${t.name} enlarged to its kept share: ${keep} units (${r1(keep * t.p.unitMW)} MW) cover the permanent shortfall, more than the ${bridge.units} units sized for bridging.`);
-        bridge.units = keep; bridge.nUnits = Math.max(bridge.nUnits, nP); bridge.mw = keep * t.p.unitMW;
-      }
-      bridge.primeUnits = keep;
-      bridge.primeMW = keep * t.p.unitMW;
-      bridge.permanentShortfallMW = SP;
-      sentences.push(`From the full grid date (month ${T}): permanent shortfall ${r1(SP)} MW${spM >= 0 ? ` (month ${spM})` : ''} ÷ ${t.p.unitMW} MW = ${nP} units + N+1 per block of ${req.blockSize} = ${keep} units (${r1(bridge.primeMW)} MW) keep running as prime; ${bridge.units - keep > 0 ? `the other ${bridge.units - keep} unit${bridge.units - keep === 1 ? '' : 's'} (${r1(bridge.mw - bridge.primeMW)} MW) ${bridge.units - keep === 1 ? 'is' : 'are'} retired into backup` : 'no units are left to retire into backup'}.`);
-    }
+  if (v.C1 !== 'bridge' && v.C1 !== 'islanded') return { bridge, bridgeBess };
+  let S = 0;
+  let sMonth = -1;
+  const horizon = v.C1 === 'islanded' ? ctx.nMonthsTimeline : Math.min(T, ctx.nMonthsTimeline);
+  // Realism rebuild (OPEN-QUESTIONS 248), second pass only: the bridging duty is the gap in the months the plant
+  // can serve (from hint.bridgeFrom, the month it is ready), less the firm plant already on line. Bridging units
+  // with nothing to bridge are not bought.
+  const dutyFrom = hint && hint.bridgeFrom != null && v.C1 === 'bridge' ? Math.max(0, hint.bridgeFrom) : 0;
+  const primeOn = (m) => (hint && hint.bridgeFrom != null && prime && prime.fuelMonth !== Infinity && m >= (prime.earliestMonth ?? prime.availMonth) && m >= prime.fuelMonth ? prime.mw : 0);
+  for (let m = dutyFrom; m < Math.max(horizon, 1); m++) {
+    const cap = v.C1 === 'islanded' ? 0 : gridByMonth[m];
+    const s = Math.max(0, designByMonth[m] - cap - primeOn(m));
+    if (s > S) { S = s; sMonth = m; }
   }
+  if (v.C1 === 'islanded') S = Math.max(S, designMW);
+  if (v.C2 === 'bessSolar') {
+    bridgeBess = { mw: S, mwh: S * inputs.settings.bridgeBessHours, availMonth: bessAvailMonth };
+    sentences.push(`Bridging BESS + solar: largest shortfall ${r1(S)} MW → BESS ${r1(S)} MW / ${r1(bridgeBess.mwh)} MWh (${inputs.settings.bridgeBessHours} h), PV per C10; supplies from month ${bessAvailMonth} (BESS planning, procurement and construction, §9.8), the month time-to-power and dispatch use.`);
+  } else if (S > 0) {
+    const t = bridgeTech(v.C2);
+    const fixed = t.existingPlant ? plantUnits(t, Math.ceil(S / t.p.unitMW - 1e-9)) : 0;
+    const n = fixed || Math.ceil(S / t.p.unitMW - 1e-9);
+    const extra = fixed ? 0 : Math.ceil(n / req.blockSize);
+    const total = n + extra;
+    const avail = techAvailMonth(ctx, t);
+    const fuelM = t.offsite ? 0 : fuelAvailMonth(ctx, t.fuel); // existing plant has its own fuel supply
+    bridge = { role: 'bridge', tech: t.id, mw: total * t.p.unitMW, units: total, nUnits: n, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, shortfallMW: S, shortfallMonth: sMonth };
+    sentences.push(fixed
+      ? `Bridging ${t.name}: ${v.C1 === 'islanded' ? 'on-site supply of design load' : `largest shortfall (design demand − offered grid) ${r1(S)} MW in month ${sMonth}`}; ${total} × ${t.p.unitMW} MW = ${r1(bridge.mw)} MW${fixedNote(t)}${bridge.mw + 1e-9 < S ? `, ${r1(S - bridge.mw)} MW less than the shortfall` : ''}.`
+      : `Bridging ${t.name}: ${v.C1 === 'islanded' ? 'on-site supply of design load' : `largest shortfall (design demand − offered grid) ${r1(S)} MW in month ${sMonth}`} ÷ ${t.p.unitMW} MW = ${n} units + N+1 per block of ${req.blockSize} (+${extra}) = ${total} units (${r1(bridge.mw)} MW).`);
+    if (v.C1 === 'bridge') sentences.push(`After the grid full-connection date (month ${T}) the bridging plant is: ${choiceLabel('C3', v.C3).toLowerCase()}.`);
+  } else {
+    sentences.push('Bridging: no shortfall between design demand and offered grid capacity before the full-connection date; no bridging plant sized.');
+  }
+  if (v.C5 === 'retained') {
+    if (v.C2 === 'bessSolar') bridgeBess = retainBattery(job, bridgeBess);
+    else bridge = retainPlant(job, bridge, backup);
+  }
+  if (v.C1 === 'bridge' && v.C3 === 'split' && v.C2 !== 'bessSolar') bridge = keepShortfallShare(job, prime, bridge);
+  return { bridge, bridgeBess };
+}
 
-  // --- Backup gensets (C5): per building or pooled across the campus (OPEN-QUESTIONS 47, 48, 2026-10-22) ---
-  // Per building: one backup technology per building (phase), never mixed within a building. Bridging plant retired
-  // into backup after the grid arrives (C3 = Retain as backup / for grid services / the share not kept as prime)
-  // backs up whole buildings, in phase order, at the required topology; gensets back up the rest, each building with
-  // its own redundancy. Pooled: the retired plant (redundant units removed) and the gensets together make up the
-  // campus critical load; the gensets are sized to what is left, with campus-wide redundancy.
-  if (v.C5 !== 'none' && v.C5 !== 'retained') {
-    const t = TECH[BACKUP_TECH[v.C5]];
-    backup.tech = t.id;
-    backup.unitMW = t.p.unitMW;
-    backup.arrangement = v.C5a;
-    const critOf = (it) => req.backedPct * it * (1 + cp.coolPeak);
-    const buildings = ctx.phases.length ? ctx.phases.map((ph, k) => ({ k, it: ph.it, crit: critOf(ph.it) })) : [{ k: 0, it: itMW, crit: criticalMW }];
-    const retired = v.C1 === 'bridge' && bridge && bridge.units > 0 && ['backup', 'gridServices', 'split'].includes(v.C3) && bridge.fuelMonth !== Infinity
-      ? { units: bridge.units - (bridge.primeUnits || 0), unitMW: bridge.unitMW, name: TECH[bridge.tech].name } : null;
-    let critGen = 0, genN = 0, genUnits = 0, bessExtra = 0;
-    const unitsByPhase = [];
-    const coveredByRetired = [];
-    if (v.C5a === 'pooled') {
-      const retiredFirm = retired ? Math.max(0, retired.units - Math.ceil(retired.units / req.blockSize)) * retired.unitMW : 0;
-      critGen = Math.max(0, criticalMW - retiredFirm);
-      const n = Math.ceil(critGen / t.p.unitMW - 1e-9);
+// A bridging plant record with no units yet (no gap to bridge), for the units its later duty needs.
+const noBridgeUnits = (ctx, t) => ({ role: 'bridge', tech: t.id, mw: 0, units: 0, nUnits: 0, unitMW: t.p.unitMW, availMonth: techAvailMonth(ctx, t), fuelMonth: fuelAvailMonth(ctx, t.fuel), shortfallMW: 0, shortfallMonth: -1 });
+
+// C5 = Retained bridging plant: the retained plant is the backup, so it is sized by the same
+// backup rule from the stated resilience requirement (critical load, required topology), taking
+// the larger of the bridging and backup sizes. Same rule for every such option, applied before any check.
+function retainBattery({ req, criticalMW, sentences }, bridgeBess) {
+  const needMW = Math.max(bridgeBess.mw, criticalMW);
+  const needMWh = Math.max(bridgeBess.mwh, criticalMW * req.autonomyH);
+  if (needMW > bridgeBess.mw + 1e-9 || needMWh > bridgeBess.mwh + 1e-9) {
+    sentences.push(`Retained BESS as backup: sized to the resilience requirement, ${r1(needMW)} MW (critical load) / ${r1(needMWh)} MWh (${req.autonomyH} h autonomy).`);
+  }
+  return { mw: needMW, mwh: needMWh, availMonth: bridgeBess.availMonth };
+}
+
+function retainPlant({ ctx, v, req, itMW, criticalMW, sentences }, bridge, backup) {
+  const topo = req.topology;
+  const t = bridgeTech(v.C2);
+  const nCrit = Math.ceil(criticalMW / t.p.unitMW - 1e-9);
+  const red = unitsWithRedundancy(nCrit, topo, req.blockSize, req.catcherN);
+  if (!bridge) bridge = noBridgeUnits(ctx, t);
+  const bridgingUnits = bridge.units;
+  if (t.existingPlant && (red.total > bridge.units || nCrit > bridge.nUnits)) {
+    // A bought existing plant kept as the campus backup (work package 19, OPEN-QUESTIONS 122): bought once, up to the
+    // plant's units; a shortfall against the requirement is left for the resilience check to flag.
+    const units = Math.min(t.fixedUnits, red.total);
+    sentences.push(`Retained ${t.name} as backup: ${r1(criticalMW)} MW critical load ÷ ${r1(t.p.unitMW)} MW = ${nCrit} units; ${topo} on blocks of ${req.blockSize} adds ${red.extra}; ${red.total} units needed, ${units} used (the plant has ${t.fixedUnits})${units < red.total ? `, ${red.total - units} short of the requirement` : ''}.`);
+    bridge.units = Math.max(bridge.units, units);
+    bridge.nUnits = Math.max(bridge.nUnits, Math.min(nCrit, units));
+    bridge.mw = bridge.units * t.p.unitMW;
+  } else if (red.total > bridge.units || nCrit > bridge.nUnits) {
+    // Bought in step with the buildings (known issue 16, work package 11, 2026-10-24): the bridging units first, then
+    // the units each later building's critical load needs, at that building's date.
+    const totIT = ctx.phases.reduce((a, p) => a + p.it, 0) || itMW;
+    let cumIT = 0;
+    const cumUnitsByPhase = [], phaseMonths = [];
+    for (const ph of ctx.phases) {
+      cumIT += ph.it;
+      const nK = Math.ceil((criticalMW * cumIT) / totIT / t.p.unitMW - 1e-9);
+      cumUnitsByPhase.push(unitsWithRedundancy(nK, topo, req.blockSize, req.catcherN).total);
+      phaseMonths.push(ph.m);
+    }
+    bridge.retainedPhasing = { bridgingUnits, cumUnitsByPhase, phaseMonths };
+    sentences.push(`Retained ${t.name} as backup: ${r1(criticalMW)} MW critical load ÷ ${t.p.unitMW} MW = ${nCrit} units; ${topo} on blocks of ${req.blockSize} adds ${red.extra}; total ${red.total} units (${r1(red.total * t.p.unitMW)} MW), larger than the bridging size, so the retained plant is sized to it.`);
+    bridge.units = Math.max(bridge.units, red.total);
+    bridge.nUnits = Math.max(bridge.nUnits, nCrit);
+    bridge.mw = bridge.units * t.p.unitMW;
+    sentences.push(`Bought in step with the buildings: ${bridgingUnits} units for bridging, then ${cumUnitsByPhase.map((u, k) => `${Math.max(0, u - Math.max(bridgingUnits, k ? cumUnitsByPhase[k - 1] : 0))} with building ${k + 1}`).filter((x) => !x.startsWith('0 ')).join(', ') || 'none later'}.`);
+  }
+  if (t.fuel === 'diesel' || t.fuel === 'hvo') {
+    const fs = TECH.fuelStorage.p;
+    backup.fuelM3 = Math.max(0, criticalMW * req.autonomyH * fs.dieselLPerKWh - fs.bellyTankM3);
+    backup.autonomyH = req.autonomyH;
+    sentences.push(`Fuel storage for retained HVO-diesel plant: ${r1(criticalMW)} MW × ${req.autonomyH} h × ${fs.dieselLPerKWh} L/kWh = ${Math.round(backup.fuelM3).toLocaleString('en-GB')} m³.`);
+  }
+  return bridge;
+}
+
+// C3 = Keep shortfall share as prime, rest as backup (OPEN-QUESTIONS 59, 2026-10-23): from the full grid date the
+// units that cover the permanent shortfall (N+1 per block) keep running as prime; the rest are retired into
+// backup. The plant is bought large enough for both its bridging and its kept share.
+function keepShortfallShare({ ctx, v, req, R, designByMonth, gridByMonth, T, sentences }, prime, bridge) {
+  const t = bridgeTech(v.C2);
+  let SP = 0, spM = -1;
+  // Realism rebuild (OPEN-QUESTIONS 248): the kept share is what the firm plant leaves uncovered (before, the firm
+  // plant was ignored, so a leased plant and the kept share both covered the same shortfall).
+  const primeEnd = prime ? plantEndMonth(ctx, TECH[prime.tech]) : 0;
+  const primeAt = (m) => (R && prime && prime.fuelMonth !== Infinity && m < primeEnd ? prime.mw : 0);
+  for (let m = Math.max(0, T); m < ctx.nMonthsTimeline; m++) { const s = designByMonth[m] - gridByMonth[m] - primeAt(m); if (s > SP) { SP = s; spM = m; } }
+  const nP = Math.ceil(SP / t.p.unitMW - 1e-9);
+  const keep = nP <= 0 ? 0 : t.existingPlant ? plantUnits(t, nP) : nP + Math.ceil(nP / req.blockSize);
+  if (!bridge) bridge = noBridgeUnits(ctx, t);
+  if (keep > bridge.units) {
+    sentences.push(`Bridging ${t.name} enlarged to its kept share: ${keep} units (${r1(keep * t.p.unitMW)} MW) cover the permanent shortfall, more than the ${bridge.units} units sized for bridging.`);
+    bridge.units = keep; bridge.nUnits = Math.max(bridge.nUnits, nP); bridge.mw = keep * t.p.unitMW;
+  }
+  bridge.primeUnits = keep;
+  bridge.primeMW = keep * t.p.unitMW;
+  bridge.permanentShortfallMW = SP;
+  const retired = bridge.units - keep;
+  sentences.push(`From the full grid date (month ${T}): permanent shortfall ${r1(SP)} MW${spM >= 0 ? ` (month ${spM})` : ''} ÷ ${t.p.unitMW} MW = ${nP} units + N+1 per block of ${req.blockSize} = ${keep} units (${r1(bridge.primeMW)} MW) keep running as prime; ${retired > 0 ? `the other ${retired} unit${retired === 1 ? '' : 's'} (${r1(bridge.mw - bridge.primeMW)} MW) ${retired === 1 ? 'is' : 'are'} retired into backup` : 'no units are left to retire into backup'}.`);
+  return bridge;
+}
+
+// Backup gensets (C5): per building or pooled across the campus (OPEN-QUESTIONS 47, 48, 2026-10-22).
+// Per building: one backup technology per building (phase), never mixed within a building. Bridging plant retired
+// into backup after the grid arrives (C3 = Retain as backup / for grid services / the share not kept as prime)
+// backs up whole buildings, in phase order, at the required topology; gensets back up the rest, each building with
+// its own redundancy. Pooled: the retired plant (redundant units removed) and the gensets together make up the
+// campus critical load; the gensets are sized to what is left, with campus-wide redundancy.
+function sizeBackupGensets({ ctx, v, req, cp, itMW, criticalMW, sentences }, bridge, backup) {
+  const t = TECH[BACKUP_TECH[v.C5]];
+  backup.tech = t.id;
+  backup.unitMW = t.p.unitMW;
+  backup.arrangement = v.C5a;
+  const critOf = (it) => req.backedPct * it * (1 + cp.coolPeak);
+  const buildings = ctx.phases.length ? ctx.phases.map((ph, k) => ({ k, it: ph.it, crit: critOf(ph.it) })) : [{ k: 0, it: itMW, crit: criticalMW }];
+  const retired = v.C1 === 'bridge' && bridge && bridge.units > 0 && ['backup', 'gridServices', 'split'].includes(v.C3) && bridge.fuelMonth !== Infinity
+    ? { units: bridge.units - (bridge.primeUnits || 0), unitMW: bridge.unitMW, name: TECH[bridge.tech].name } : null;
+  let critGen = 0, genN = 0, genUnits = 0, bessExtra = 0;
+  const unitsByPhase = [];
+  const coveredByRetired = [];
+  if (v.C5a === 'pooled') {
+    const retiredFirm = retired ? Math.max(0, retired.units - Math.ceil(retired.units / req.blockSize)) * retired.unitMW : 0;
+    critGen = Math.max(0, criticalMW - retiredFirm);
+    const n = Math.ceil(critGen / t.p.unitMW - 1e-9);
+    const red = unitsWithRedundancy(n, v.C6, req.blockSize, req.catcherN);
+    genN = n;
+    if (v.C5 === 'bessUps') { genUnits = n; bessExtra = red.extra; } else genUnits = red.total;
+    sentences.push(`${t.name}, pooled across the campus: ${r1(criticalMW)} MW critical load${retiredFirm > 0 ? ` less ${r1(retiredFirm)} MW of retired ${retired.name} (redundant units removed) = ${r1(critGen)} MW` : ''} ÷ ${t.p.unitMW} MW = ${n} units; ${v.C5 === 'bessUps' ? `the ${v.C6} redundancy (${red.extra} units) is provided by BESS` : `${v.C6} adds ${red.extra}; total ${red.total} units (${r1(red.total * t.p.unitMW)} MW)`}.`);
+  } else {
+    let retLeft = retired ? retired.units : 0;
+    const parts = [];
+    for (const b of buildings) {
+      if (retired) {
+        const nb = Math.ceil(b.crit / retired.unitMW - 1e-9);
+        const rb = unitsWithRedundancy(nb, req.topology, req.blockSize, req.catcherN).total;
+        if (rb <= retLeft) { retLeft -= rb; coveredByRetired.push(b.k + 1); unitsByPhase.push(0); continue; }
+      }
+      const n = Math.ceil(b.crit / t.p.unitMW - 1e-9);
       const red = unitsWithRedundancy(n, v.C6, req.blockSize, req.catcherN);
-      genN = n;
-      if (v.C5 === 'bessUps') { genUnits = n; bessExtra = red.extra; } else genUnits = red.total;
-      sentences.push(`${t.name}, pooled across the campus: ${r1(criticalMW)} MW critical load${retiredFirm > 0 ? ` less ${r1(retiredFirm)} MW of retired ${retired.name} (redundant units removed) = ${r1(critGen)} MW` : ''} ÷ ${t.p.unitMW} MW = ${n} units; ${v.C5 === 'bessUps' ? `the ${v.C6} redundancy (${red.extra} units) is provided by BESS` : `${v.C6} adds ${red.extra}; total ${red.total} units (${r1(red.total * t.p.unitMW)} MW)`}.`);
-    } else {
-      let retLeft = retired ? retired.units : 0;
-      const parts = [];
-      for (const b of buildings) {
-        if (retired) {
-          const nb = Math.ceil(b.crit / retired.unitMW - 1e-9);
-          const rb = unitsWithRedundancy(nb, req.topology, req.blockSize, req.catcherN).total;
-          if (rb <= retLeft) { retLeft -= rb; coveredByRetired.push(b.k + 1); unitsByPhase.push(0); continue; }
-        }
-        const n = Math.ceil(b.crit / t.p.unitMW - 1e-9);
-        const red = unitsWithRedundancy(n, v.C6, req.blockSize, req.catcherN);
-        critGen += b.crit;
-        genN += n;
-        if (v.C5 === 'bessUps') { genUnits += n; bessExtra += red.extra; unitsByPhase.push(n); } else { genUnits += red.total; unitsByPhase.push(red.total); }
-        parts.push(`building ${b.k + 1}: ${r1(b.crit)} MW → ${n} + ${red.extra}`);
-      }
-      sentences.push(`${t.name}, per building (one backup technology per building)${coveredByRetired.length ? `; building${coveredByRetired.length === 1 ? '' : 's'} ${coveredByRetired.join(', ')} backed up by retired ${retired.name}` : ''}: ${parts.length ? `${parts.join('; ')} (${v.C6}${v.C5 === 'bessUps' ? ', redundancy by BESS' : ''}) = ${genUnits} units (${r1(genUnits * t.p.unitMW)} MW)` : 'no gensets needed'}.`);
+      critGen += b.crit;
+      genN += n;
+      if (v.C5 === 'bessUps') { genUnits += n; bessExtra += red.extra; unitsByPhase.push(n); } else { genUnits += red.total; unitsByPhase.push(red.total); }
+      parts.push(`building ${b.k + 1}: ${r1(b.crit)} MW → ${n} + ${red.extra}`);
     }
-    backup.nUnits = genN;
-    backup.units = genUnits;
-    backup.mw = genUnits * t.p.unitMW;
-    backup.unitsByPhase = v.C5a === 'pooled' ? null : unitsByPhase;
-    backup.coveredByRetired = coveredByRetired;
-    backup.genCriticalMW = critGen;
-    if (v.C5 === 'bessUps') {
-      backup.bessMW = bessExtra * t.p.unitMW;
-      backup.bessMWh = backup.bessMW * TECH.bessUps.p.durationH;
-      sentences.push(`BESS-augmented UPS: ${r1(backup.bessMW)} MW / ${r1(backup.bessMWh)} MWh BESS in place of the ${bessExtra} redundant units.`);
-    }
-    // Fuel storage (§9.2): liquid fuel only, for the critical load the gensets back up. Gas gensets rely on the network.
-    if (t.fuel === 'diesel' || t.fuel === 'hvo') {
-      const fs = TECH.fuelStorage.p;
-      // Autonomy in hours only: "belly tanks only" was removed as a choice (OPEN-QUESTIONS 52, 2026-10-22).
-      const hours = Number(v.C7);
-      backup.autonomyH = hours;
-      const m3 = Math.max(0, (critGen * 1000 * hours * fs.dieselLPerKWh) / 1000 - fs.bellyTankM3);
-      backup.fuelM3 = m3;
-      sentences.push(`Fuel storage: ${r1(critGen)} MW × ${hours} h × ${fs.dieselLPerKWh} L/kWh = ${Math.round(m3).toLocaleString('en-GB')} m³ (${Math.round(m3 * fs.densityTPerM3).toLocaleString('en-GB')} t).`);
-    } else {
-      backup.autonomyH = Infinity;
-      sentences.push('Fuel storage: none; gas gensets depend on the gas network during a grid outage.');
-    }
+    sentences.push(`${t.name}, per building (one backup technology per building)${coveredByRetired.length ? `; building${coveredByRetired.length === 1 ? '' : 's'} ${coveredByRetired.join(', ')} backed up by retired ${retired.name}` : ''}: ${parts.length ? `${parts.join('; ')} (${v.C6}${v.C5 === 'bessUps' ? ', redundancy by BESS' : ''}) = ${genUnits} units (${r1(genUnits * t.p.unitMW)} MW)` : 'no gensets needed'}.`);
   }
+  backup.nUnits = genN;
+  backup.units = genUnits;
+  backup.mw = genUnits * t.p.unitMW;
+  backup.unitsByPhase = v.C5a === 'pooled' ? null : unitsByPhase;
+  backup.coveredByRetired = coveredByRetired;
+  backup.genCriticalMW = critGen;
+  if (v.C5 === 'bessUps') {
+    backup.bessMW = bessExtra * t.p.unitMW;
+    backup.bessMWh = backup.bessMW * TECH.bessUps.p.durationH;
+    sentences.push(`BESS-augmented UPS: ${r1(backup.bessMW)} MW / ${r1(backup.bessMWh)} MWh BESS in place of the ${bessExtra} redundant units.`);
+  }
+  // Fuel storage (§9.2): liquid fuel only, for the critical load the gensets back up. Gas gensets rely on the network.
+  if (t.fuel === 'diesel' || t.fuel === 'hvo') {
+    const fs = TECH.fuelStorage.p;
+    // Autonomy in hours only: "belly tanks only" was removed as a choice (OPEN-QUESTIONS 52, 2026-10-22).
+    const hours = Number(v.C7);
+    backup.autonomyH = hours;
+    const m3 = Math.max(0, (critGen * 1000 * hours * fs.dieselLPerKWh) / 1000 - fs.bellyTankM3);
+    backup.fuelM3 = m3;
+    sentences.push(`Fuel storage: ${r1(critGen)} MW × ${hours} h × ${fs.dieselLPerKWh} L/kWh = ${Math.round(m3).toLocaleString('en-GB')} m³ (${Math.round(m3 * fs.densityTPerM3).toLocaleString('en-GB')} t).`);
+  } else {
+    backup.autonomyH = Infinity;
+    sentences.push('Fuel storage: none; gas gensets depend on the gas network during a grid outage.');
+  }
+}
 
-  // --- BESS (C12) ---
+// Battery (C12).
+function sizeBess(job) {
+  const { ctx, v, L, itMW, designMW, sentences } = job;
   const bess = { mw: 0, mwh: 0, role: v.C12r === NA ? null : v.C12r };
   let shortfallBess = null;
   if (v.C12 === 'shortfall') {
-    // Battery sized to the permanent shortfall on the design day (OPEN-QUESTIONS 60, 2026-10-23): for each month from the
-    // full grid date, the design-day hourly load (installed IT × (hourly PUE + ancillary)) against the grid capacity.
-    // MW = the largest hourly shortfall; usable energy = the largest daily shortfall; recharge check: the same day's
-    // headroom below the grid capacity, at up to the battery MW, × round-trip efficiency covers that energy.
-    const pue = designDayPUE(ctx, coolingId);
-    const anc = L.ancillaryFrac;
-    const rte = TECH.bess.p.rte;
-    let MW = 0, Emax = 0, worstM = -1;
-    const days = [];
-    for (let m = Math.max(0, T); m < ctx.nMonthsTimeline; m++) {
-      let e = 0;
-      const s = new Float64Array(24);
-      for (let k = 0; k < 24; k++) { s[k] = ctx.itInst[m] * (pue[k] + anc) - gridByMonth[m]; if (s[k] > MW) MW = s[k]; if (s[k] > 0) e += s[k]; }
-      if (e > 0) days.push({ m, e, s });
-      if (e > Emax) { Emax = e; worstM = m; }
-    }
-    let rechargeOK = true, failM = -1;
-    for (const d of days) {
-      let head = 0;
-      for (let k = 0; k < 24; k++) if (d.s[k] < 0) head += Math.min(MW, -d.s[k]);
-      if (head * rte + 1e-9 < d.e) { rechargeOK = false; if (failM < 0) failM = d.m; }
-    }
-    const eta = Math.sqrt(rte);
-    bess.mw = MW;
-    bess.mwh = Emax / eta;
+    shortfallBess = batteryForShortfall(job);
+    bess.mw = shortfallBess.mw;
+    bess.mwh = shortfallBess.mwh;
     bess.role = 'shortfall';
-    shortfallBess = { mw: MW, mwh: bess.mwh, usableMWh: Emax, rechargeOK, worstMonth: worstM, failMonth: failM, availMonth: techAvailMonth(ctx, TECH.bess) };
-    sentences.push(`BESS for the permanent shortfall (design day, from month ${T}): largest hourly shortfall ${r1(MW)} MW; largest daily shortfall ${r1(Emax)} MWh${worstM >= 0 ? ` (month ${worstM})` : ''} → ${r1(MW)} MW / ${r1(bess.mwh)} MWh (÷ √${rte} discharge efficiency); recharge from the same day's grid headroom: ${rechargeOK ? 'enough in every month, so it counts as firm supply against the design load' : `not enough from month ${failM}, so it does not count as firm supply`}.`);
   } else if (v.C12 === 'trigger') {
     // Economic battery sized to the trigger hours (OPEN-QUESTIONS 33, 2026-10-23; §5.3): power = the flexible share of
     // full IT; energy = that power for the longest trigger event (at most the event length), ÷ √RTE. With the battery
@@ -502,188 +591,181 @@ function sizeOn(ctx, v, hint = null) {
     bess.mwh = bess.mw * h;
     sentences.push(`BESS: ${(pct * 100).toFixed(0)} % of design facility load ${r1(designMW)} MW = ${r1(bess.mw)} MW × ${h} h = ${r1(bess.mwh)} MWh; role ${choiceLabel('C12r', v.C12r).toLowerCase()}; size kept as given.`);
   }
-  const storage = { mw: bess.mw + bridgeBess.mw, mwh: bess.mwh + bridgeBess.mwh, role: bess.role || (bridgeBess.mw > 0 ? 'bridgingSupport' : null) };
+  return { bess, shortfallBess };
+}
 
-  // --- Resilience reserve battery (§5.5, walkthrough 2026-10-21): the UPS ride-through at full IT, always kept and never
-  // discharged for economic duties (it is not part of the dispatched storage); its capex is in the ledger. ---
-  const reserve = { mw: itMW, mwh: itMW * (req.upsMin || 0) / 60, minutes: req.upsMin || 0 };
-  sentences.push(`Resilience reserve battery (UPS ride-through): ${r1(itMW)} MW IT × ${reserve.minutes} min = ${r1(reserve.mwh)} MWh, always kept and never used for economic duties; booked per building.`);
+// Battery sized to the permanent shortfall on the design day (OPEN-QUESTIONS 60, 2026-10-23): for each month from the
+// full grid date, the design-day hourly load (installed IT × (hourly PUE + ancillary)) against the grid capacity.
+// MW = the largest hourly shortfall; usable energy = the largest daily shortfall; recharge check: the same day's
+// headroom below the grid capacity, at up to the battery MW, × round-trip efficiency covers that energy.
+function batteryForShortfall({ ctx, L, coolingId, gridByMonth, T, sentences }) {
+  const pue = designDayPUE(ctx, coolingId);
+  const anc = L.ancillaryFrac;
+  const rte = TECH.bess.p.rte;
+  let MW = 0, Emax = 0, worstM = -1;
+  const days = [];
+  for (let m = Math.max(0, T); m < ctx.nMonthsTimeline; m++) {
+    let e = 0;
+    const s = new Float64Array(24);
+    for (let k = 0; k < 24; k++) { s[k] = ctx.itInst[m] * (pue[k] + anc) - gridByMonth[m]; if (s[k] > MW) MW = s[k]; if (s[k] > 0) e += s[k]; }
+    if (e > 0) days.push({ m, e, s });
+    if (e > Emax) { Emax = e; worstM = m; }
+  }
+  let rechargeOK = true, failM = -1;
+  for (const d of days) {
+    let head = 0;
+    for (let k = 0; k < 24; k++) if (d.s[k] < 0) head += Math.min(MW, -d.s[k]);
+    if (head * rte + 1e-9 < d.e) { rechargeOK = false; if (failM < 0) failM = d.m; }
+  }
+  const mwh = Emax / Math.sqrt(rte);
+  sentences.push(`BESS for the permanent shortfall (design day, from month ${T}): largest hourly shortfall ${r1(MW)} MW; largest daily shortfall ${r1(Emax)} MWh${worstM >= 0 ? ` (month ${worstM})` : ''} → ${r1(MW)} MW / ${r1(mwh)} MWh (÷ √${rte} discharge efficiency); recharge from the same day's grid headroom: ${rechargeOK ? 'enough in every month, so it counts as firm supply against the design load' : `not enough from month ${failM}, so it does not count as firm supply`}.`);
+  return { mw: MW, mwh, usableMWh: Emax, rechargeOK, worstMonth: worstM, failMonth: failM, availMonth: techAvailMonth(ctx, TECH.bess) };
+}
 
-  // --- Programme: ordered from day one; permitting allowance only under the IED or Seveso (OPEN-QUESTIONS 44, 45, 56) ---
-  const permits = permittingTriggers({ prime, bridge, backup }, v, req);
-  const cFacts = R ? consentFacts({ prime, bridge }) : null;
-  for (const p of [prime, bridge]) {
-    if (!p) continue;
-    const t = TECH[p.tech];
-    p.permitRegimes = permitRegimes(p, permits);
-    p.permitM = p.permitRegimes.length ? req.permitAllowanceM : 0;
-    // Realism rebuild (OPEN-QUESTIONS 249): the consent step by size and country (programme.js).
-    const cs = R ? consentFor(ctx, p, p.permitRegimes, cFacts) : null;
-    if (cs) {
-      p.consent = cs; p.permitM = cs.months;
-      for (const st of cs.steps) if ((st.id === 'EIA' || st.id === 'DCO') && !p.permitRegimes.includes(st.id)) p.permitRegimes.push(st.id);
-    }
-    p.availMonth = techAvailMonth(ctx, t, p.permitM);
-    const steps = t.existingPlant
-      ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
-      : t.ownConsent
-      ? `${t.p.planM} planning and consent + ${t.p.procM} procurement + ${t.p.buildM} construction`
-      : cs && cs.months ? `${cs.months} of consent (${cs.steps.map((x) => x.text).join('; ')}) + ${t.p.procM} procurement + ${t.p.buildM} construction`
-      : `${p.permitM ? `${p.permitM} permitting allowance (${p.permitRegimes.join(', ')}) + ` : 'ordered from day one: '}${t.p.procM} procurement + ${t.p.buildM} construction`;
-    const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM) ? `, not before ${t.p.earliestYear}` : '';
-    sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+// The permits a firm or bridging plant needs and the month it can first supply.
+function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
+  const t = TECH[p.tech];
+  p.permitRegimes = permitRegimes(p, permits);
+  p.permitM = p.permitRegimes.length ? req.permitAllowanceM : 0;
+  // Realism rebuild (OPEN-QUESTIONS 249): the consent step by size and country (programme.js).
+  const cs = R ? consentFor(ctx, p, p.permitRegimes, cFacts) : null;
+  if (cs) {
+    p.consent = cs; p.permitM = cs.months;
+    for (const st of cs.steps) if ((st.id === 'EIA' || st.id === 'DCO') && !p.permitRegimes.includes(st.id)) p.permitRegimes.push(st.id);
   }
+  p.availMonth = techAvailMonth(ctx, t, p.permitM);
+  const steps = t.existingPlant
+    ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
+    : t.ownConsent
+    ? `${t.p.planM} planning and consent + ${t.p.procM} procurement + ${t.p.buildM} construction`
+    : cs && cs.months ? `${cs.months} of consent (${cs.steps.map((x) => x.text).join('; ')}) + ${t.p.procM} procurement + ${t.p.buildM} construction`
+    : `${p.permitM ? `${p.permitM} permitting allowance (${p.permitRegimes.join(', ')}) + ` : 'ordered from day one: '}${t.p.procM} procurement + ${t.p.buildM} construction`;
+  const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM) ? `, not before ${t.p.earliestYear}` : '';
+  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+}
 
-  // Existing plant stops at its closure (work package 19, OPEN-QUESTIONS 121); every reader of the plant's months
-  // (firm supply, dispatch, time-to-power, the ledger) reads endMonth.
-  for (const p of [prime, bridge]) {
-    if (!p) continue;
-    const t = TECH[p.tech];
-    p.endMonth = plantEndMonth(ctx, t);
-    if (t.existingPlant && p.endMonth < Infinity) {
-      const own = ctx.takeover && ctx.takeover.plant.id === t.plantKey;
-      sentences.push(`${t.name} stops in month ${p.endMonth}${own ? `, when the campus takes over its grid connection (the plant runs on until then)` : t.bought ? ': its closure plus the life the refurbishment adds' : ': its closure'}${p.endMonth <= p.availMonth ? '; it never supplies the campus' : ''}.`);
-    }
+// Existing plant stops at its closure (work package 19, OPEN-QUESTIONS 121); every reader of the plant's months
+// (firm supply, dispatch, time-to-power, the ledger) reads endMonth.
+function setPlantEnd({ ctx, sentences }, p) {
+  const t = TECH[p.tech];
+  p.endMonth = plantEndMonth(ctx, t);
+  if (t.existingPlant && p.endMonth < Infinity) {
+    const own = ctx.takeover && ctx.takeover.plant.id === t.plantKey;
+    sentences.push(`${t.name} stops in month ${p.endMonth}${own ? `, when the campus takes over its grid connection (the plant runs on until then)` : t.bought ? ': its closure plus the life the refurbishment adds' : ': its closure'}${p.endMonth <= p.availMonth ? '; it never supplies the campus' : ''}.`);
   }
+}
 
-  // A replacement backup (OPEN-QUESTIONS 129, C22 = New standby gensets): when the bought existing plant kept as the
-  // backup stops within the period, HVO standby gensets sized by the backup rule (critical load, required topology)
-  // take over from that month, with their fuel store.
-  let replacementBackup = null;
-  if (v.C22 === 'replace' && v.C5 === 'retained' && bridge && TECH[bridge.tech].bought && bridge.endMonth < inputs.economics.periodYears * 12) {
-    const t = TECH.backupHvo;
-    const n = Math.ceil(criticalMW / t.p.unitMW - 1e-9);
-    const red = unitsWithRedundancy(n, req.topology, req.blockSize, req.catcherN);
-    const fs = TECH.fuelStorage.p;
-    const fuelM3 = Math.max(0, (criticalMW * 1000 * req.autonomyH * fs.dieselLPerKWh) / 1000 - fs.bellyTankM3);
-    replacementBackup = { tech: t.id, units: red.total, nUnits: n, unitMW: t.p.unitMW, mw: red.total * t.p.unitMW, fromMonth: bridge.endMonth, fuelM3, autonomyH: req.autonomyH };
-    sentences.push(`Backup after ${TECH[bridge.tech].name} stops (month ${bridge.endMonth}): ${r1(criticalMW)} MW critical load ÷ ${t.p.unitMW} MW = ${n} units; ${req.topology} adds ${red.extra}; ${red.total} ${t.name} (${r1(replacementBackup.mw)} MW) from then, with ${Math.round(fuelM3).toLocaleString('en-GB')} m³ of fuel storage (OPEN-QUESTIONS 129).`);
-  }
+// A replacement backup (OPEN-QUESTIONS 129, C22 = New standby gensets): when the bought existing plant kept as the
+// backup stops within the period, HVO standby gensets sized by the backup rule (critical load, required topology)
+// take over from that month, with their fuel store.
+function sizeReplacementBackup({ v, inputs, req, criticalMW, sentences }, bridge) {
+  if (!(v.C22 === 'replace' && v.C5 === 'retained' && bridge && TECH[bridge.tech].bought && bridge.endMonth < inputs.economics.periodYears * 12)) return null;
+  const t = TECH.backupHvo;
+  const n = Math.ceil(criticalMW / t.p.unitMW - 1e-9);
+  const red = unitsWithRedundancy(n, req.topology, req.blockSize, req.catcherN);
+  const fs = TECH.fuelStorage.p;
+  const fuelM3 = Math.max(0, (criticalMW * 1000 * req.autonomyH * fs.dieselLPerKWh) / 1000 - fs.bellyTankM3);
+  const mw = red.total * t.p.unitMW;
+  sentences.push(`Backup after ${TECH[bridge.tech].name} stops (month ${bridge.endMonth}): ${r1(criticalMW)} MW critical load ÷ ${t.p.unitMW} MW = ${n} units; ${req.topology} adds ${red.extra}; ${red.total} ${t.name} (${r1(mw)} MW) from then, with ${Math.round(fuelM3).toLocaleString('en-GB')} m³ of fuel storage (OPEN-QUESTIONS 129).`);
+  return { tech: t.id, units: red.total, nUnits: n, unitMW: t.p.unitMW, mw, fromMonth: bridge.endMonth, fuelM3, autonomyH: req.autonomyH };
+}
 
-  // --- Permitting outlook (OPEN-QUESTIONS 46): held plant, its outlook, and its float against the month it is first
-  // needed: bridging plant at the first month of shortfall (islanded: of load); a baseload prime at the first month of
-  // load; a top-up plant, and the kept share of split bridging plant, at the first month of permanent shortfall. ---
-  const firstWhere = (from, f) => { for (let m = Math.max(0, from); m < ctx.nMonthsTimeline; m++) if (f(m)) return m; return null; };
-  const loadM = firstWhere(0, (m) => designByMonth[m] > 1e-6);
-  const shortM = (from) => firstWhere(from, (m) => designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]) > 1e-6);
-  const permitOutlook = [];
-  if (prime) {
-    const it = permitOutlookItem(prime, ctx.country, prime.sizing === 'shortfall' && v.C1 !== 'islanded' ? shortM(T) : loadM);
-    if (it) permitOutlook.push(it);
-  }
-  if (bridge) {
-    const it = permitOutlookItem(bridge, ctx.country, v.C1 === 'islanded' ? loadM : (bridge.shortfallMW > 0 ? shortM(0) : shortM(T)));
-    if (it) permitOutlook.push(it);
-  }
-  // Rented bridging plant is hired when it is needed, not when it could first arrive (known issue 15, work package 11,
-  // 2026-10-24): on site settings.rentalLeadMonths before the first month of shortfall (islanded: of load). Every reader
-  // of availMonth (dispatch, time-to-power, the rental in the ledger) then starts there.
-  // Leased existing plant follows the same rule (work package 12, OPEN-QUESTIONS 81).
+// Rented plant is hired when it is needed, not when it could first arrive (known issue 15, work package 11,
+// 2026-10-24): on site settings.rentalLeadMonths before the first month of shortfall (islanded: of load). Every reader
+// of availMonth (dispatch, time-to-power, the rental in the ledger) then starts there.
+// Leased existing plant follows the same rule (work package 12, OPEN-QUESTIONS 81), and a bought existing plant is
+// bought by it, a lead before it is first needed (H1 check of package 19).
+const startsWhenNeeded = (t) => t.lease || t.existingPlant;
+function startWhenNeeded({ inputs, sentences }, p, need) {
+  if (need == null) return;
   const lead = inputs.settings.rentalLeadMonths ?? 1;
   const leadTxt = `${lead} month${lead === 1 ? '' : 's'}`;
-  // A bought existing plant is bought by the same rule, a lead before it is first needed (H1 check of package 19).
-  const hiredLater = (t) => t.lease || t.existingPlant;
-  if (bridge && hiredLater(TECH[bridge.tech])) {
-    const need = v.C1 === 'islanded' ? loadM : shortM(0);
-    if (need != null) {
-      const hire = Math.max(bridge.availMonth, need - lead);
-      if (hire > bridge.availMonth) {
-        sentences.push(TECH[bridge.tech] && TECH[bridge.tech].rental
-          ? `Rented generation could be on site from month ${bridge.availMonth}; it is hired from month ${hire}, ${leadTxt} before it is first needed (month ${need}).`
-          : `${TECH[bridge.tech].name} could be available from month ${bridge.availMonth}; the ${TECH[bridge.tech].bought ? 'purchase' : 'lease'} starts in month ${hire}, ${leadTxt} before it is first needed (month ${need}).`);
-        bridge.earliestMonth = bridge.availMonth;
-        bridge.availMonth = hire;
-      }
-    }
-  }
-  // Leased existing plant as firm plant (C4): the lease starts a lead before the first month the design load exceeds the
-  // grid and any bridging plant still on site (baseload: before the first load).
-  if (prime && hiredLater(TECH[prime.tech])) {
-    let need = null;
-    for (let m = 0; m < ctx.nMonthsTimeline; m++) {
-      const g = v.C1 === 'islanded' ? 0 : gridByMonth[m];
-      const b = bridge && m >= bridge.availMonth && (v.C1 === 'islanded' || m < T || v.C3 !== 'remove') ? bridge.mw : 0;
-      if (designByMonth[m] > g + b + 1e-9) { need = m; break; }
-    }
-    if (prime.sizing === 'average' && loadM != null) need = need == null ? loadM : Math.min(need, loadM);
-    if (need != null) {
-      const hire = Math.max(prime.availMonth, need - lead);
-      if (hire > prime.availMonth) {
-        sentences.push(`${TECH[prime.tech].name} could be available from month ${prime.availMonth}; the ${TECH[prime.tech].bought ? 'purchase' : 'lease'} starts in month ${hire}, ${leadTxt} before it is first needed (month ${need}).`);
-        prime.earliestMonth = prime.availMonth;
-        prime.availMonth = hire;
-      }
-    }
-  }
-  // Standby gensets: held by the same test; needed when the first load is energised. Their month is reported here
-  // only (the engine gives backup no availability month elsewhere).
-  if (backup.tech) {
-    const bt = TECH[backup.tech];
-    const bp = { role: 'backup', tech: bt.id };
-    bp.permitRegimes = permitRegimes(bp, permits);
-    bp.availMonth = techAvailMonth(ctx, bt, bp.permitRegimes.length ? req.permitAllowanceM : 0);
-    const it = permitOutlookItem(bp, ctx.country, loadM);
-    if (it) permitOutlook.push(it);
-    if (R) { backup.availMonth = bp.availMonth; backup.permitRegimes = bp.permitRegimes; }
-  }
-  // Realism rebuild (OPEN-QUESTIONS 248): the month the standby plant of the first building is ready; no building
-  // starts before it. Gensets: their programme (with BESS-augmented UPS, the battery's too). Retained bridging plant:
-  // when that plant can first be on site. No backup: no wait (the option fails the resilience check instead).
-  let standbyReadyM = 0;
-  if (R) {
-    // Gensets chosen but none needed (retired bridging plant covers the critical load): the wait is for that plant.
-    const covered = backup.tech && !(backup.units > 0) && !(backup.bessMW > 0) && bridge && bridge.units > 0;
-    if (backup.tech && !covered) standbyReadyM = backup.units > 0 || backup.bessMW > 0 ? Math.max(backup.availMonth || 0, backup.bessMW > 0 ? techAvailMonth(ctx, TECH.bess) : 0) : 0;
-    else if (covered) standbyReadyM = bridge.earliestMonth ?? bridge.availMonth;
-    else if (v.C5 === 'retained') standbyReadyM = v.C2 === 'bessSolar' ? bridgeBess.availMonth : bridge ? (bridge.earliestMonth ?? bridge.availMonth) : 0;
-  }
-  // Realism rebuild (OPEN-QUESTIONS 248): an owned top-up plant is bought in step with the need: the units the
-  // shortfall needs, a ramp ahead of the load, never before the plant can be ready. Before, the whole plant was bought
-  // at its earliest date, years before the load, while a leased plant started a month before it was needed.
-  if (R && prime && prime.sizing === 'shortfall' && !TECH[prime.tech].existingPlant && !TECH[prime.tech].lease && prime.units > 0) {
-    // One step per building: when a building starts, the units in place cover the largest shortfall up to the start
-    // of the next building (the last building: to the end of the timeline). With bridging plant, from the full grid
-    // date (the bridge covers before); otherwise from the start, so the plant carries what it can as soon as it is ready.
-    const from = v.C1 === 'bridge' ? Math.max(0, T) : 0;
-    const last = ctx.nMonthsTimeline - 1;
-    const needAt = (m) => Math.max(0, designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]));
-    const steps = [];
-    let have = 0, run = 0, m0 = from;
-    const ph = ctx.phases;
-    for (let k = 0; k < ph.length && have < prime.units; k++) {
-      const end = k + 1 < ph.length ? Math.min(last, ph[k + 1].m - 1) : last;
-      for (let m = m0; m <= end; m++) run = Math.max(run, needAt(m));
-      m0 = Math.max(m0, end + 1);
-      const n = run > 1e-9 ? Math.ceil(run / prime.unitMW - 1e-9) : 0;
-      const want = Math.min(prime.units, n > 0 ? n + Math.ceil(n / req.blockSize) : 0);
-      if (want > have) {
-        const month = Math.max(ph[k].m, from, prime.availMonth);
-        const lastStep = steps[steps.length - 1];
-        if (lastStep && lastStep.month === month) lastStep.units += want - have; else steps.push({ month, units: want - have, building: k + 1 });
-        have = want;
-      }
-    }
-    if (have < prime.units) { const month = Math.max(ph.length ? ph[ph.length - 1].m : 0, from, prime.availMonth); const ls = steps[steps.length - 1]; if (ls && ls.month === month) ls.units += prime.units - have; else steps.push({ month, units: prime.units - have, building: ph.length }); }
-    if (steps.length > 1 || (steps.length === 1 && steps[0].month > prime.availMonth)) {
-      prime.steps = steps;
-      sentences.push(`${TECH[prime.tech].name} bought in step with the need: ${steps.map((x) => `${x.units} unit${x.units === 1 ? '' : 's'} in month ${x.month}`).join(', ')}.`);
-    }
-  }
+  const start = Math.max(p.availMonth, need - lead);
+  if (start <= p.availMonth) return;
+  const t = TECH[p.tech];
+  sentences.push(t.rental
+    ? `Rented generation could be on site from month ${p.availMonth}; it is hired from month ${start}, ${leadTxt} before it is first needed (month ${need}).`
+    : `${t.name} could be available from month ${p.availMonth}; the ${t.bought ? 'purchase' : 'lease'} starts in month ${start}, ${leadTxt} before it is first needed (month ${need}).`);
+  p.earliestMonth = p.availMonth;
+  p.availMonth = start;
+}
 
-  // --- Area budget (site areas, land take). Ground solar is sized from the ground area for PV the engineer
-  // enters (OPEN-QUESTIONS 53–54, 2026-10-22), never from the layout ---
-  const site = inputs.site;
-  let grossM2, netM2;
-  if (ctx.site) {
-    // Site model (§10.1): boundary polygon or area rectangle, per-edge setbacks and hard exclusions.
-    grossM2 = ctx.site.areas.grossM2; netM2 = ctx.site.areas.netM2;
-  } else {
-    grossM2 = site.areaHa * 10000;
-    const a = Math.sqrt(grossM2 * site.aspect);
-    const b = grossM2 / a;
-    const innerM2 = Math.max(0, a - 2 * site.setbackM) * Math.max(0, b - 2 * site.setbackM);
-    netM2 = innerM2 * (1 - site.roadsFraction);
+// When firm plant (C4) is first needed: the first month the design load exceeds the grid and any bridging plant still
+// on site (baseload: no later than the first load, loadM).
+function firmNeedMonth({ ctx, v, designByMonth, gridByMonth, T }, prime, bridge, loadM) {
+  let need = null;
+  for (let m = 0; m < ctx.nMonthsTimeline; m++) {
+    const g = v.C1 === 'islanded' ? 0 : gridByMonth[m];
+    const b = bridge && m >= bridge.availMonth && (v.C1 === 'islanded' || m < T || v.C3 !== 'remove') ? bridge.mw : 0;
+    if (designByMonth[m] > g + b + 1e-9) { need = m; break; }
   }
+  if (prime.sizing === 'average' && loadM != null) need = need == null ? loadM : Math.min(need, loadM);
+  return need;
+}
+
+// Realism rebuild (OPEN-QUESTIONS 248): the month the standby plant of the first building is ready; no building
+// starts before it. Gensets: their programme (with BESS-augmented UPS, the battery's too). Retained bridging plant:
+// when that plant can first be on site. No backup: no wait (the option fails the resilience check instead).
+function standbyReadyMonth({ ctx, v }, bridge, bridgeBess, backup) {
+  const bridgeMonth = () => bridge.earliestMonth ?? bridge.availMonth;
+  if (backup.tech) {
+    if (backup.units > 0 || backup.bessMW > 0) return Math.max(backup.availMonth || 0, backup.bessMW > 0 ? techAvailMonth(ctx, TECH.bess) : 0);
+    // Gensets chosen but none needed (retired bridging plant covers the critical load): the wait is for that plant.
+    return bridge && bridge.units > 0 ? bridgeMonth() : 0;
+  }
+  if (v.C5 !== 'retained') return 0;
+  if (v.C2 === 'bessSolar') return bridgeBess.availMonth;
+  return bridge ? bridgeMonth() : 0;
+}
+
+// Realism rebuild (OPEN-QUESTIONS 248): an owned top-up plant is bought in step with the need: the units the
+// shortfall needs, a ramp ahead of the load, never before the plant can be ready. Before, the whole plant was bought
+// at its earliest date, years before the load, while a leased plant started a month before it was needed.
+function buyPrimeInSteps({ ctx, v, req, designByMonth, gridByMonth, T, sentences }, prime) {
+  // One step per building: when a building starts, the units in place cover the largest shortfall up to the start
+  // of the next building (the last building: to the end of the timeline). With bridging plant, from the full grid
+  // date (the bridge covers before); otherwise from the start, so the plant carries what it can as soon as it is ready.
+  const from = v.C1 === 'bridge' ? Math.max(0, T) : 0;
+  const last = ctx.nMonthsTimeline - 1;
+  const needAt = (m) => Math.max(0, designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]));
+  const steps = [];
+  const add = (month, units, building) => {
+    const lastStep = steps[steps.length - 1];
+    if (lastStep && lastStep.month === month) lastStep.units += units; else steps.push({ month, units, building });
+  };
+  let have = 0, run = 0, m0 = from;
+  const ph = ctx.phases;
+  for (let k = 0; k < ph.length && have < prime.units; k++) {
+    const end = k + 1 < ph.length ? Math.min(last, ph[k + 1].m - 1) : last;
+    for (let m = m0; m <= end; m++) run = Math.max(run, needAt(m));
+    m0 = Math.max(m0, end + 1);
+    const n = run > 1e-9 ? Math.ceil(run / prime.unitMW - 1e-9) : 0;
+    const want = Math.min(prime.units, n > 0 ? n + Math.ceil(n / req.blockSize) : 0);
+    if (want > have) {
+      add(Math.max(ph[k].m, from, prime.availMonth), want - have, k + 1);
+      have = want;
+    }
+  }
+  if (have < prime.units) add(Math.max(ph.length ? ph[ph.length - 1].m : 0, from, prime.availMonth), prime.units - have, ph.length);
+  if (steps.length > 1 || (steps.length === 1 && steps[0].month > prime.availMonth)) {
+    prime.steps = steps;
+    sentences.push(`${TECH[prime.tech].name} bought in step with the need: ${steps.map((x) => `${x.units} unit${x.units === 1 ? '' : 's'} in month ${x.month}`).join(', ')}.`);
+  }
+}
+
+function siteAreas(ctx) {
+  // Site model (§10.1): boundary polygon or area rectangle, per-edge setbacks and hard exclusions.
+  if (ctx.site) return ctx.site.areas;
+  const site = ctx.inputs.site;
+  const grossM2 = site.areaHa * 10000;
+  const a = Math.sqrt(grossM2 * site.aspect);
+  const b = grossM2 / a;
+  const innerM2 = Math.max(0, a - 2 * site.setbackM) * Math.max(0, b - 2 * site.setbackM);
+  return { grossM2, netM2: innerM2 * (1 - site.roadsFraction) };
+}
+
+// The land each part of the option takes, and the land the bridging plant holds only until the grid arrives.
+function landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge, rejectedMW, windTurbines, solarGroundMWp }) {
   const sp = TECH.substation.p;
   let subM2;
   if (fullMW <= 0) subM2 = 0;
@@ -691,47 +773,51 @@ function sizeOn(ctx, v, hint = null) {
   else if (band === 'hv') subM2 = (v.C17 === 'GIS' ? sp.haGIS_hv : sp.haAIS_hv) * 10000;
   else subM2 = (v.C17 === 'GIS' ? sp.haGIS_ehv : sp.haAIS_ehv) * 10000;
   const gensetFactor = v.C18 === 'double' ? SPATIAL.genset.p.doubleDeckFootprintFactor : v.C18 === 'inBuilding' ? 0 : 1;
-  const backupM2 = backup.tech ? backup.units * TECH[backup.tech].p.m2PerUnit * gensetFactor : 0;
-  const fuelM2 = backup.fuelM3 * TECH.fuelStorage.p.m2PerM3;
-  const bessM2 = (storage.mwh + backup.bessMWh) * TECH.bess.p.m2PerMWh;
-  const primeM2 = prime && TECH[prime.tech].p.m2PerMW ? prime.mw * TECH[prime.tech].p.m2PerMW : 0;
   // Known issue 76 (realism review, root cause 7): a bridge that leaves when the grid arrives holds its land only for
   // those months, so it is counted on its own (area.temporaryM2), not against the permanent site. With C3 = Keep
   // shortfall share the kept units stay; with Retain as backup, as prime or for grid services, and islanded, all stay.
-  const bridgeAllM2 = bridge ? bridge.mw * TECH[bridge.tech].p.m2PerMW : 0;
   const bridgeKeptMW = !bridge ? 0 : v.C1 !== 'bridge' ? bridge.mw : v.C3 === 'remove' ? 0 : v.C3 === 'split' ? Math.min(bridge.mw, bridge.primeMW || 0) : bridge.mw;
   const bridgeM2 = bridge ? bridgeKeptMW * TECH[bridge.tech].p.m2PerMW : 0;
-  const bridgeTempM2 = bridgeAllM2 - bridgeM2;
-  const rejectedMW = itMW * (1 + cp.coolPeak + cp.lossFrac);
+  const bridgeAllM2 = bridge ? bridge.mw * TECH[bridge.tech].p.m2PerMW : 0;
   const hrGroundShare = v.C9 === 'ground' ? 1 : v.C9 === 'split' ? 0.5 : 0;
-  const hrM2 = rejectedMW * TECH.heatRejection.p.m2PerMW * hrGroundShare;
+  return {
+    temporaryM2: bridgeAllM2 - bridgeM2,
+    parts: {
+      building: footprint,
+      substation: subM2,
+      backup: backup.tech ? backup.units * TECH[backup.tech].p.m2PerUnit * gensetFactor : 0,
+      fuel: backup.fuelM3 * TECH.fuelStorage.p.m2PerM3,
+      bess: (storage.mwh + backup.bessMWh) * TECH.bess.p.m2PerMWh,
+      prime: prime && TECH[prime.tech].p.m2PerMW ? prime.mw * TECH[prime.tech].p.m2PerMW : 0, // includes the hydrogen store
+      bridge: bridgeM2,
+      heatRejection: rejectedMW * TECH.heatRejection.p.m2PerMW * hrGroundShare,
+      wind: v.C11 === 'fit' ? windTurbines * 1000 : 0, // 0.1 ha pad each
+      groundSolar: solarGroundMWp * TECH.solarGround.p.haPerMWp * 10000,
+    },
+  };
+}
 
-  // Wind (C11)
-  let windMW = 0;
-  let windTurbines = 0;
+// Wind (C11): the turbines the land takes, or sharePct of them (the sizing search).
+function sizeWind({ v, inputs, sentences }, netM2, sharePct) {
   const wt = TECH.wind.p;
-  // The sizing search (work package 44) may take a share of the solar and the turbines the menu would fit (sizeparts.js).
-  const share = sharesOf(v);
-  const windShare = (n) => (share.wt < 100 && n > 0 ? Math.max(1, Math.round((n * share.wt) / 100)) : n);
-  const windShareText = (n, all) => (share.wt < 100 && all > 0 ? `; the sizing search takes ${share.wt} % of the ${all} that fit = ${n}` : '');
-  if (v.C11 === 'fit') {
-    const all = Math.floor(netM2 / 10000 / wt.haPerTurbine);
-    windTurbines = windShare(all);
-    windMW = windTurbines * wt.turbineMW;
-    sentences.push(`Wind (on site): ${(netM2 / 10000).toFixed(1)} ha net ÷ ${wt.haPerTurbine} ha per turbine (spacing; topple and noise buffers not checked without a layout) = ${all} turbine${all === 1 ? '' : 's'}${windShareText(windTurbines, all)} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`);
-  } else if (v.C11 === 'offsite') {
-    const all = Math.floor((site.offsiteLandHa || 0) / wt.haPerTurbine);
-    windTurbines = windShare(all);
-    windMW = windTurbines * wt.turbineMW;
-    sentences.push(`Wind (off-site land ${site.offsiteLandHa || 0} ha): ${all} turbine${all === 1 ? '' : 's'}${windShareText(windTurbines, all)} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`);
-  }
-  const windM2 = v.C11 === 'fit' ? windTurbines * 1000 : 0; // 0.1 ha pad each
+  if (v.C11 !== 'fit' && v.C11 !== 'offsite') return { windMW: 0, windTurbines: 0 };
+  const offsiteHa = inputs.site.offsiteLandHa || 0;
+  const all = v.C11 === 'fit' ? Math.floor(netM2 / 10000 / wt.haPerTurbine) : Math.floor(offsiteHa / wt.haPerTurbine);
+  const windTurbines = sharePct < 100 && all > 0 ? Math.max(1, Math.round((all * sharePct) / 100)) : all;
+  const windMW = windTurbines * wt.turbineMW;
+  const shareText = sharePct < 100 && all > 0 ? `; the sizing search takes ${sharePct} % of the ${all} that fit = ${windTurbines}` : '';
+  const result = `${all} turbine${all === 1 ? '' : 's'}${shareText} × ${wt.turbineMW} MW = ${r1(windMW)} MW.`;
+  sentences.push(v.C11 === 'fit'
+    ? `Wind (on site): ${(netM2 / 10000).toFixed(1)} ha net ÷ ${wt.haPerTurbine} ha per turbine (spacing; topple and noise buffers not checked without a layout) = ${result}`
+    : `Wind (off-site land ${offsiteHa} ha): ${result}`);
+  return { windMW, windTurbines };
+}
 
-  const othersM2 = footprint + subM2 + backupM2 + fuelM2 + bessM2 + primeM2 + bridgeM2 + hrM2 + windM2; // hydrogen storage is in the hydrogen plant's m2PerMW
-
-  // Solar (C10). Roof plant (§5.3): the roof-plant fraction of the roof, or the heat-rejection footprint on the
-  // roof (§6.3, 60 m² per MW rejected) where that is larger; the roof share is 1 (C9 roof) or 0.5 (split). The
-  // same rule sizes the roof-plant block (blocks.js), so the sizing and the plan agree.
+// Solar (C10). Roof plant (§5.3): the roof-plant fraction of the roof, or the heat-rejection footprint on the
+// roof (§6.3, 60 m² per MW rejected) where that is larger; the roof share is 1 (C9 roof) or 0.5 (split). The
+// same rule sizes the roof-plant block (blocks.js), so the sizing and the plan agree.
+function sizeSolar({ v, inputs, sentences }, footprint, rejectedMW, sharePct) {
+  const site = inputs.site;
   const roofShare = v.C9 === 'roof' ? 1 : v.C9 === 'split' ? 0.5 : 0;
   const roofPlantByFraction = TECH.heatRejection.p.roofPlantFraction * roofShare * footprint;
   const roofPlantByFootprint = rejectedMW * roofShare * TECH.heatRejection.p.m2PerMW;
@@ -764,38 +850,30 @@ function sizeOn(ctx, v, hint = null) {
   }
   // The sizing search's solar share (work package 44): the roof first, then the ground. "Roof only" takes the share of
   // the roof PV; "Roof + ground" keeps the whole roof and takes the share of the ground PV.
-  if (share.pv < 100 && (v.C10 === 'roof' || (v.C10 === 'roofGround' && solarGroundMWp > 0))) {
-    if (v.C10 === 'roof') { const all = solarRoofMWp; solarRoofMWp = (all * share.pv) / 100; sentences.push(`Solar size found by the sizing search: ${share.pv} % of the ${all.toFixed(2)} MWp the roof takes = ${solarRoofMWp.toFixed(2)} MWp.`); }
-    else { const all = solarGroundMWp; solarGroundMWp = (all * share.pv) / 100; sentences.push(`Solar size found by the sizing search: the whole roof, and ${share.pv} % of the ${all.toFixed(2)} MWp the ground area takes = ${solarGroundMWp.toFixed(2)} MWp on the ground.`); }
+  if (sharePct < 100 && v.C10 === 'roof') {
+    const all = solarRoofMWp;
+    solarRoofMWp = (all * sharePct) / 100;
+    sentences.push(`Solar size found by the sizing search: ${sharePct} % of the ${all.toFixed(2)} MWp the roof takes = ${solarRoofMWp.toFixed(2)} MWp.`);
+  } else if (sharePct < 100 && v.C10 === 'roofGround' && solarGroundMWp > 0) {
+    const all = solarGroundMWp;
+    solarGroundMWp = (all * sharePct) / 100;
+    sentences.push(`Solar size found by the sizing search: the whole roof, and ${sharePct} % of the ${all.toFixed(2)} MWp the ground area takes = ${solarGroundMWp.toFixed(2)} MWp on the ground.`);
   }
-  const solarMWp = solarRoofMWp + solarGroundMWp;
-  const groundSolarM2 = solarGroundMWp * TECH.solarGround.p.haPerMWp * 10000;
-  const landTakeM2 = othersM2 + groundSolarM2;
+  return { solarRoofMWp, solarGroundMWp, roofPvOverFreeM2 };
+}
 
-  // PPA (C13/C14)
-  const ppa = v.C13 === 'none' ? null : { type: v.C13, coverage: Number(v.C14) / 100 };
-  if (ppa) sentences.push(`Offsite PPA (${choiceLabel('C13', v.C13).toLowerCase()}): ${v.C14} % of each year's facility consumption (steady state ≈ ${Math.round(ppa.coverage * ssDem.sum).toLocaleString('en-GB')} MWh/yr), delivered over the grid connection and capped by import capacity.`);
-
-  // Nearby renewable plant (C23, work package 33): its MW, profile, route and the months it supplies.
-  let renewPlant = null;
+// Nearby renewable plant (C23, work package 33): its MW, profile, route and the months it supplies.
+function nearbyRenewablePlant({ ctx, v, sentences }) {
   const rv = parseRenewValue(v.C23);
-  if (rv) {
-    const c = renewPlants(ctx.inputs).find((x) => x.id === rv.id);
-    if (c) {
-      const endM = rv.mode === 'contract' ? Math.min(ctx.nMonths, Math.round(c.contract.years * 12)) : ctx.nMonths;
-      renewPlant = { id: c.id, name: c.name, mode: rv.mode, mw: c.mw, profile: c.profile, cf: c.cf, route: c.route, availM: 0, endM, cand: c };
-      sentences.push(`Nearby renewable plant: ${renewLabel(c, rv.mode)}, ${c.km.toFixed(1)} km away; output on the country's ${c.profile === 'flat' ? `flat profile at ${Math.round(c.cf * 100)} % of capacity` : `${c.profile} profile`} scaled to ${Math.round(c.mw)} MW.`);
-    }
-  }
+  const c = rv ? renewPlants(ctx.inputs).find((x) => x.id === rv.id) : null;
+  if (!c) return null;
+  const endM = rv.mode === 'contract' ? Math.min(ctx.nMonths, Math.round(c.contract.years * 12)) : ctx.nMonths;
+  sentences.push(`Nearby renewable plant: ${renewLabel(c, rv.mode)}, ${c.km.toFixed(1)} km away; output on the country's ${c.profile === 'flat' ? `flat profile at ${Math.round(c.cf * 100)} % of capacity` : `${c.profile} profile`} scaled to ${Math.round(c.mw)} MW.`);
+  return { id: c.id, name: c.name, mode: rv.mode, mw: c.mw, profile: c.profile, cf: c.cf, route: c.route, availM: 0, endM, cand: c };
+}
 
-  // Grid sentence: offered capacity, shortfall at design load per period (§9.2).
-  const firmByMonth = new Float64Array(ctx.nMonths);
-  for (let m = 0; m < ctx.nMonths; m++) {
-    let f = 0;
-    if (prime && m >= prime.availMonth && m >= prime.fuelMonth && m < (prime.endMonth ?? Infinity)) f += primeMWAt(prime, m);
-    if (bridge && m >= bridge.availMonth && m >= bridge.fuelMonth && m < (bridge.endMonth ?? Infinity)) f += bridgeMWAt(v, m, T, bridge);
-    firmByMonth[m] = f;
-  }
+// The periods with a shortfall at design load, with the grid sentences: offered capacity, shortfall per period (§9.2).
+function gridShortfalls({ ctx, v, inputs, designByMonth, gridByMonth, sentences }, firmByMonth, fullMW, band) {
   const periods = [];
   let curP = null;
   for (let m = 0; m < ctx.nMonthsTimeline; m++) {
@@ -815,9 +893,14 @@ function sizeOn(ctx, v, hint = null) {
   for (const p of shortfalls) {
     sentences.push(`Grid shortfall at design load, months ${p.from}–${p.to}: design load ${r1(p.maxDemand)} MW less ${r1(p.firm)} MW firm on site less ${r1(v.C1 === 'islanded' ? 0 : p.gridMW)} MW grid leaves up to ${r1(p.maxShort)} MW; dispatched as unmet load under "${inputs.settings.gridHandling === 'unmet' ? 'Show unmet load' : 'Show exceedance'}".`);
   }
-  // Grid cable route: straight line from the POC to the buildable envelope (site model), the same for every option.
-  // Shown only; not costed since 2026-12-15 (the owner, OPEN-QUESTIONS 314: energy only).
+  return shortfalls;
+}
+
+// The grid cable and gas pipe lengths, straight lines to the buildable envelope (site model). Shown only; not costed since
+// 2026-12-15 (the owner, OPEN-QUESTIONS 314: energy only).
+function connectionRoutes({ ctx, sentences }, fullMW, burnsGas) {
   const routes = ctx.site && ctx.site.routes ? ctx.site.routes : null;
+  // Grid cable route from the POC: the same for every option.
   const poc = ctx.site ? ctx.site.points.poc : null;
   const cableKm = fullMW > 0 && routes && routes.pocM != null ? routes.pocM / 1000 : 0;
   if (fullMW > 0) {
@@ -825,10 +908,8 @@ function sizeOn(ctx, v, hint = null) {
       ? `Grid cable route: ${Math.round(routes.pocM).toLocaleString('en-GB')} m from the POC${poc && poc.isDefault ? ' (default: the access point, standing in for the road side; replace with the real POC)' : ''} to the buildable envelope, straight line. Not costed: the costs cover the energy supply only.`
       : 'Grid cable route: no buildable area to reach.');
   }
-  // Gas connection: the pipe length from the gas main to the buildable envelope (straight line), shown for options that
-  // burn gas on site. Not costed since 2026-12-15 (the owner, OPEN-QUESTIONS 314: energy only).
-  // Existing plant stands outside the campus with its own gas supply (work package 12).
-  const burnsGas = [prime, bridge].some((p) => p && TECH[p.tech].fuel === 'gas' && !TECH[p.tech].offsite) || !!(backup.tech && TECH[backup.tech].fuel === 'gas');
+  // Gas pipe from the gas main, for options that burn gas on site. Existing plant stands outside the campus with its own
+  // gas supply (work package 12).
   let gasConnection = null;
   if (burnsGas) {
     const gm = routes ? routes.gasMainM : null;
@@ -838,8 +919,11 @@ function sizeOn(ctx, v, hint = null) {
       sentences.push(`Gas connection: ${Math.round(gm).toLocaleString('en-GB')} m from the gas main to the buildable envelope, straight line. Not costed: the costs cover the energy supply only.`);
     }
   }
+  return { cableKm, gasConnection };
+}
 
-  // Plants for dispatch
+// The plant records dispatch runs.
+function dispatchPlants({ ctx, v, req, designByMonth, T, sentences }, prime, bridge, backup) {
   const plants = [];
   if (prime) plants.push(makePlant(ctx, prime, v, 'prime', T));
   if (bridge) plants.push(makePlant(ctx, bridge, v, 'bridge', T));
@@ -857,22 +941,7 @@ function sizeOn(ctx, v, hint = null) {
     plants.push(makePlant(ctx, { tech: bt.id, mw: backup.nUnits * bt.p.unitMW, unitMW: bt.p.unitMW, availMonth: firstLoadM, fuelMonth: fuelAvailMonth(ctx, bt.fuel) }, v, 'backupPrime', T));
     sentences.push(`Backup gensets as primary power: ${backup.nUnits} × ${bt.p.unitMW} MW (redundant units held back) run in the ${primeH.toLocaleString('en-GB')} most expensive grid-price hours of each year, serving load before grid import; fuel, carbon and run hours are costed and counted.`);
   }
-
-  return {
-    coolingId, peakPUE, designMW, avgMW, criticalMW, itMW, check50,
-    building: { whitespaceM2: whitespace, gfaM2: gfa, footprintM2: footprint, heightM },
-    backup, prime, bridge, bridgeBess, bess, storage, permitOutlook, shortfallBess, reserve, replacementBackup,
-    solarMWp, solarRoofMWp, solarGroundMWp, roofPvOverFreeM2, windMW, windTurbines, ppa, renewPlant,
-    grid: { band, fullMW, byMonth: gridByMonth, shortfalls: shortfalls.map((p) => ({ from: p.from, to: p.to, mw: p.maxShort })), cableKm },
-    gasConnection,
-    area: { grossM2, netM2, landTakeM2, residualM2: netM2 - landTakeM2, temporaryM2: bridgeTempM2, parts: { building: footprint, substation: subM2, backup: backupM2, fuel: fuelM2, bess: bessM2, prime: primeM2, bridge: bridgeM2, heatRejection: hrM2, wind: windM2, groundSolar: groundSolarM2 } },
-    firmByMonth, designByMonth,
-    plants,
-    sentences,
-    T,
-    rejectedMW,
-    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
-  };
+  return plants;
 }
 
 // Dispatch mode per month: 0 = off/unavailable, 1 = economic + cover grid shortfall, 2 = must-run serving all residual load.
