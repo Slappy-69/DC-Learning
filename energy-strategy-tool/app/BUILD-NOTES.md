@@ -2870,3 +2870,20 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 - `engine/study.js`: `siteDesign` is kept whole on opening a study (its `plan` was dropped as unknown).
 - Graphs: `components/charts.jsx`, `LoadCharts.jsx` (day profiles), `GridPrices.jsx`; data `src/data/grid-prices.js` made by `tools/make-grid-prices.py` (Ember, CC BY 4.0, accessed 2026-12-22). Display only.
 - Solar tick default false. Test 63 changed to match; the other Node tests run unchanged. Browser checks B36, B45 and B62 changed, B63 added.
+
+## Street packs, and a picture on each input page (2026-12-22, branch feature/client-visuals; OPEN-QUESTIONS 372 and 373)
+
+**Street packs.**
+- A pack is a PMTiles v3 file of vector map squares in the Protomaps layout (roads, buildings, water, landuse, places). `components/packfile.js` reads it with `File.slice` (our own short reader: the `pmtiles` library carries web-fetch and download code, which test 14 caught); `components/streets.js` turns squares into paths; `components/StreetMap.jsx` draws them on a canvas between the bundled map and the pin. The drawing is a third larger than the map on each side; a drag slides it, a zoom or an edge draws it again. At most 30 squares a pack at a time, 160 kept in memory. Moving over central London held 60 frames a second here.
+- No network: Node test 34 now covers the street files; B64 fails on any request. Nothing in `packaging/` changed; the page was opened under the Windows program's own CSP and read a pack.
+- With streets on, the map zooms to web level 19 (512 × before), a click places the pin to 0.000001 degree and the arrow keys move it 0.0001 degree. The overlay counts from a point near the view, because browsers round large SVG coordinates. Below level 6.5, and outside the pack, the bundled map shows.
+- Packs are not remembered between sessions: a browser does not let a page reopen a file by itself.
+- `tools/make-street-pack.mjs` copies the wanted squares out of the Protomaps daily world build (140 GB) with range requests: an outline from `europe-map.js` with a margin of 0.03 degree, or a box. Measured on build 20261222: Portugal to level 15, 568,100,249 bytes, made in 10 s here; to level 14, 300.8 MB of squares; United Kingdom to level 14, 1,297.2 MB, to level 15, 2,614.3 MB (from the index). Leaving out points of interest was tried: about 4 % smaller, not kept. Only recent daily builds stay online. Behind a proxy, set `NODE_USE_ENV_PROXY=1`.
+- New packages, exact versions: `@mapbox/vector-tile` 2.0.3 and `pbf` 4.0.1 in the app; `pmtiles` 4.5.0 for test 162 only (all BSD-3-Clause). The single file grows by about 50 kB.
+- `tests/fixtures/pego-streets.pmtiles` (258 kB): a small pack round the Pego power station for the tests. © OpenStreetMap contributors, ODbL.
+
+**Pictures.** `components/guide/PageGuide.jsx` and `icons.jsx`; `Section` takes a `guide`, drawn only on the page shown. Figures are the inputs or the engine's own small sums (`itInstalledByMonth`, `gridCapByMonth`); the hottest-day need is IT × (maximum PUE + load outside the PUE), as in `sizing.js`; running costs are discounted at the end of the year, as in the ledger. Lead times are planning + procurement + building from the Equipment figures, entered ones included. The technology ticks are tiles with the same tick boxes. The count of combinations is now worked out once for the page, not once per place it shows. "Hide the picture" is kept in the browser (`estool.hideGuides`).
+
+**Also fixed:** the price tiles on the Grid page had a paragraph inside a definition list, a serious axe finding.
+
+**Checks:** Node suite 174/174 (new tests 162 and 163). Browser checks B64 and B65 are new; they, B2, B26, B41, B45, B52, B53 and both B63 pass. Screens looked at: every input page at 1400 and 390 px, the phone width again with DejaVu Sans, and the map over Pego, Abrantes, Lisbon and London.

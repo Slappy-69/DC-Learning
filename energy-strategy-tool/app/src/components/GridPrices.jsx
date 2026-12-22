@@ -15,7 +15,7 @@ const eur = (v) => `€${Math.round(v).toLocaleString('en-GB')}`;
 const longDate = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`; };
 
 function Tile({ value, label, sub = null }) {
-  return <div className="gp-tile"><dd>{value}</dd><dt>{label}</dt>{sub ? <p>{sub}</p> : null}</div>;
+  return <div className="gp-tile"><dd>{value}</dd><dt>{label}{sub ? <span className="gp-sub">{sub}</span> : null}</dt></div>;
 }
 
 export default function GridPrices({ country }) {

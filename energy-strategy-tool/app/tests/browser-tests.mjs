@@ -2933,6 +2933,103 @@ await check("B63. The Grid page shows real past prices for the site's country, s
   }
 });
 
+// Street packs and the pictures on the input pages (owner, 2026-12-22; OPEN-QUESTIONS 372 and 373). Neither needs a run.
+const quietPage = async (width, height = 900) => {
+  const ctx = await browser.newContext({ viewport: { width, height } }), page = await ctx.newPage(), errors = [], outside = [];
+  page.setDefaultTimeout(30000);
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("request", (r) => { if (!/^(file|data|blob):/.test(r.url())) outside.push(r.url()); });
+  await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+  await page.waitForSelector("#map-picker");
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const axeClean = async (label) => { if (!AXE) return; const bad = serious(await runAxe(page, label)).map((v) => `${label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`); ok(bad.length === 0, bad.join(" | ")); };
+  return { ctx, page, errors, outside, wide, axeClean };
+};
+await check("B64. Street packs: the map has no streets until a pack is opened from the computer; a wrong file is refused in plain words; the pack's streets, buildings and names are drawn with one OpenStreetMap credit; a click places the pin to about a metre, the map zooms in to single buildings, streets switch off and on, and the pack closes; no network request at any time; axe and 375 px", async () => {
+  const PACK = join(ROOT, "tests", "fixtures", "pego-streets.pmtiles"), out = [];
+  for (const width of [1400, 375]) {
+    const { ctx, page, errors, outside, wide, axeClean } = await quietPage(width);
+    try {
+      const map = page.locator("#map-picker"), streets = page.locator("#street-map"), said = () => page.locator(".map-packs").innerText();
+      ok((await streets.count()) === 0 && (await page.locator(".map-credit").count()) === 0 && (await page.locator("#streets-toggle").count()) === 0, "streets before a pack was opened");
+      await page.locator("#street-pack-file").setInputFiles({ name: "holiday.pmtiles", mimeType: "application/octet-stream", buffer: Buffer.from("not a map ".repeat(3000)) });
+      await page.waitForFunction(() => /is not a street pack/.test(document.querySelector(".map-packs").innerText));
+      ok((await streets.count()) === 0, "a wrong file switched the streets on");
+      await page.locator("#street-pack-file").setInputFiles(PACK);
+      await page.waitForFunction(() => { const c = document.querySelector("#street-map"); return c && Number(c.dataset.squares) > 0; });
+      ok(/site is outside this street pack \(Pego test area, Portugal\)/.test(await said()) && /map data of 2026-12-22, 0\.3 MB/.test(await said()), await said());
+      ok((await page.locator(".map-credit").innerText()) === "© OpenStreetMap contributors", "the credit line");
+      ok((await page.locator("#streets-toggle").getAttribute("aria-pressed")) === "true", "the Streets button is not pressed");
+      // The picture itself: many shades, not one flat colour.
+      const shades = await streets.evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 28) s.add((d[i] >> 3) * 1024 + (d[i + 1] >> 3) * 32 + (d[i + 2] >> 3)); return s.size; });
+      ok(shades > 20 && Number(await streets.getAttribute("data-shapes")) > 50, `${shades} shades, ${await streets.getAttribute("data-shapes")} shapes`);
+      await map.scrollIntoViewIfNeeded();
+      const b = await map.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForFunction(() => /Pin 39\.46\d+° N, 8\.11\d+° W: Portugal/.test(document.querySelector(".map-where").innerText));
+      await page.getByRole("button", { name: "Zoom to the site" }).click();
+      for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+      await page.waitForFunction(() => /^(10|20|50) m$/.test(document.querySelector(".map-scale").innerText.trim()));
+      await page.waitForFunction(() => Number(document.querySelector("#street-map").dataset.squares) > 0);
+      // Close in, the pin stays where it was put, in the middle of the map.
+      const pin = await page.locator("#map-picker .map-pin").boundingBox(), m2 = await map.boundingBox();
+      ok(Math.abs(pin.x + pin.width / 2 - m2.x - m2.width / 2) < 3 && Math.abs(pin.y + pin.height / 2 - m2.y - m2.height / 2) < 3, "the pin is off the middle close in");
+      const lat0 = await pinLat(page); await map.focus(); await page.keyboard.press("ArrowUp");
+      const moved = (await pinLat(page)) - lat0; ok(moved > 0 && moved < 0.0003, `the arrow key moved the pin ${moved} degrees`);
+      ok((await wide()) <= 0, `${await wide()} px too wide at ${width} px`);
+      await axeClean(`Map with streets, ${width} px`);
+      await page.locator("#streets-toggle").click();
+      ok((await streets.count()) === 0 && (await page.locator(".map-credit").count()) === 0 && (await page.locator("#map-picker .map-land").count()) > 0, "the bundled map did not come back");
+      await page.locator("#streets-toggle").click(); await page.waitForFunction(() => Number((document.querySelector("#street-map") || { dataset: {} }).dataset.squares) > 0);
+      await page.getByRole("button", { name: /^Close the street pack/ }).click();
+      ok((await streets.count()) === 0 && (await page.locator("#streets-toggle").count()) === 0, "the pack did not close");
+      ok(!outside.length, `network: ${outside.join(" ")}`); ok(!errors.length, errors.join(" | "));
+      out.push(`${width} px: ${shades} shades`);
+    } finally { await ctx.close(); }
+  }
+  return out.join("; ");
+});
+await check("B65. The pictures at the top of the input pages follow the inputs: the share of power that reaches the IT, the gas supply, the backup spares, the technologies and the run's steps; the first page's steps open their pages; the pictures can be hidden and stay hidden; no run starts; axe on every input page, and no horizontal scroll at 375 px", async () => {
+  const PAGES9 = ["project", "site", "load", "grid", "economics", "requirements", "choices", "equipment", "run"];
+  const { ctx, page, errors, outside, wide, axeClean } = await quietPage(1400);
+  try {
+    const head = (id) => page.locator(`#ip-${id} .pg-head`).innerText();
+    const set = async (id, name, v) => { const f = page.locator(`#ip-${id}`).getByRole("spinbutton", { name }).first(); await f.fill(String(v)); await f.press("Enter"); };
+    ok(/1,250 MW of IT in the United Kingdom/.test(await head("project")) && (await page.locator(".hw li").count()) === 5, await head("project"));
+    await page.locator(".hw-step", { hasText: "2. Load" }).click();
+    ok((await page.locator("#rib-load").getAttribute("aria-selected")) === "true", "the Load step did not open the Load page");
+    ok(/^77 % of the power/.test(await head("load")), await head("load"));
+    await set("load", /^Annual PUE/, 1.25);
+    await page.waitForFunction(() => /^80 % of the power/.test(document.querySelector("#ip-load .pg-head").innerText));
+    ok(/80 % reaches the IT in 10 buildings/.test(await page.locator("#guide-load").getAttribute("aria-label")), "the drawing did not follow the PUE");
+    await showPage(page, "grid");
+    ok(/750 MW of the 1,875 MW needed/.test(await head("grid")) && /Largest gap 1,125 MW/.test(await page.locator("#guide-gap").getAttribute("aria-label")), await page.locator("#guide-gap").getAttribute("aria-label"));
+    ok((await page.locator('[data-supply="gas"]').getAttribute("data-on")) === "yes", "gas is not shown as available");
+    await page.locator("#ip-grid").getByLabel(/^Gas available(?! from)/).first().selectOption("No");
+    ok((await page.locator('[data-supply="gas"]').getAttribute("data-on")) === "no" && /Not available/.test(await page.locator('[data-supply="gas"]').innerText()), "gas is still shown as available");
+    await showPage(page, "economics"); ok(/20 years/.test(await head("economics")) && /€0\.26/.test(await page.locator("#guide-discount").getAttribute("aria-label")), "the worth of €1 in year 20");
+    await showPage(page, "requirements");
+    ok((await page.locator("#guide-outage .un-s").count()) === 1, "N+1 does not show one spare");
+    await page.locator("#ip-requirements").getByLabel(/^Backup topology/).first().selectOption("2N");
+    ok((await page.locator("#guide-outage .un-s").count()) === 10 && /2N/.test(await page.locator("#guide-outage").innerText()), "2N does not show a full double");
+    await showPage(page, "choices");
+    ok(/^10 of 18/.test(await head("choices")), await head("choices"));
+    await page.locator("#tech-ticks").getByLabel("Solar", { exact: true }).check();
+    ok(/^11 of 18/.test(await head("choices")) && (await page.locator("#tech-ticks .tick.on").count()) === 11, "ticking solar did not change the picture");
+    await showPage(page, "equipment"); ok((await page.locator("#guide-lead li").count()) === 15, "fifteen lead times");
+    await showPage(page, "run"); ok((await page.locator("#guide-funnel li").count()) === 4, "the run's steps");
+    for (const id of PAGES9) { await showPage(page, id); await axeClean(`${id} page`); }
+    await showPage(page, "run"); await page.locator("#ip-run .pg-hide").click();
+    await showPage(page, "load"); ok((await page.locator("#guide-load").count()) === 0 && (await head("load")).length > 10, "the picture came back on another page");
+    await page.locator("#ip-load .pg-hide").click(); ok((await page.locator("#guide-load").count()) === 1, "the picture did not come back");
+    ok((await page.locator("#no-run-yet").count()) === 1, "a run started");
+    await page.setViewportSize({ width: 375, height: 800 });
+    for (const id of PAGES9) { await showPage(page, id); await page.waitForTimeout(150); ok((await wide()) <= 0, `${id}: ${await wide()} px too wide at 375 px`); }
+    ok(!outside.length, `network: ${outside.join(" ")}`); ok(!errors.length, errors.join(" | "));
+  } finally { await ctx.close(); }
+});
+
 await browser.close();
 const passed = results.filter((r) => r.status === 'PASS').length;
 const skipped = results.filter((r) => r.status === 'SKIP').length;

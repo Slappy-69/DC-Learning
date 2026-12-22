@@ -45,7 +45,7 @@ export async function locationTests(test, ctxRuns) {
     assert.equal(perMWh(100), '€100/MWh');
     out.push(`GBP at ${FX.GBP}: €100/MWh shown as £${(100 * FX.GBP).toPrecision(3)}/MWh`);
     // Offline: map and lookup code reach no network.
-    for (const f of ['../src/components/MapPicker.jsx', '../src/engine/geocountry.js', '../src/data/europe-map.js']) {
+    for (const f of ['../src/components/MapPicker.jsx', '../src/components/StreetMap.jsx', '../src/components/streets.js', '../src/components/packfile.js', '../src/engine/geocountry.js', '../src/data/europe-map.js']) {
       const src = readFileSync(new URL(f, import.meta.url), 'utf8');
       assert.ok(!/\bfetch\(|XMLHttpRequest|https?:\/\/(?!naturalearthdata)/.test(src), `${f} reaches the network`);
     }

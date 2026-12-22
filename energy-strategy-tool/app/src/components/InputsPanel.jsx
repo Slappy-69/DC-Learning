@@ -9,6 +9,8 @@ import DayCharts, { RampChart } from './LoadCharts.jsx';
 import GridPrices from './GridPrices.jsx';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
+import PageGuide from './guide/PageGuide.jsx';
+import { Icon, TECH_ICON } from './guide/icons.jsx';
 import EquipmentPanel, { equipmentSummary } from './EquipmentPanel.jsx';
 
 const YM = '^\\d{4}-(0[1-9]|1[0-2])$';
@@ -25,8 +27,7 @@ function carbonPathHint(p0, country) {
 // Work package 45, item 1: each section is a page of its own under a tab of the ribbon (App.jsx), filling the screen
 // below it. `page` is the tab shown; the other pages stay in the document, hidden, so a field keeps its draft and its
 // place. The map and the first-run inputs are on the Project page.
-export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, page = 'project', mapEl = null, coords = '', placeName = '', onRun = null, running = false }) {
-  const pg = (id) => ({ page: id, active: page === id });
+export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, page = 'project', mapEl = null, coords = '', placeName = '', onRun = null, running = false, onGo = () => {} }) {
   const set = (path) => (val) => update(path, val);
   const norm = useMemo(() => normalizeInputs(inputs), [inputs]);
   const countryAuto = countryFromPin(inputs.project.lat, inputs.project.lon);
@@ -37,6 +38,8 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
   const flexOn = techTicked(inputs, 'flexibility') === true || !!(c16 && c16.state !== 'locked' && (c16.values || []).includes('on')) || !!(c16 && (c16.values || []).length === 1 && c16.values[0] === 'on');
   const countryOptions = [['', `From location (${COUNTRIES[countryAuto].name})`], ...Object.entries(COUNTRIES).map(([k, c]) => [k, c.name])];
   const { w, equal } = effectiveWeights(inputs.weights);
+  const count = useCount(norm), cap = norm.settings.generationCap * (count.plant > 0 ? PLANT_DEFAULTS.capMultiplier : 1); // OPEN-QUESTIONS 130
+  const pg = (id) => ({ page: id, active: page === id, guide: page === id ? <PageGuide page={id} inputs={inputs} norm={norm} country={countryNow} count={count} cap={cap} all={screensAll(norm, count)} onGo={onGo} /> : null });
   // The main values each closed section shows (work package 40, item 13).
   const sums = {
     project: `${norm.project.name || 'Untitled'} · ${COUNTRIES[countryNow].name} · from ${norm.project.analysisStart}`,
@@ -554,9 +557,11 @@ const COUNT_LIMIT = 1000000;
 const countKey = (norm) => JSON.stringify({ ...norm, weights: null, deliverability: null, project: { ...norm.project, name: null } });
 function useCount(norm) {
   const key = countKey(norm);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => countCombinations(norm, COUNT_LIMIT), [key]);
+  // Three parts of the page show the count: it is worked out once and kept until the inputs it depends on change.
+  if (lastCount.key !== key) lastCount = { key, count: countCombinations(norm, COUNT_LIMIT) };
+  return lastCount.count;
 }
+let lastCount = { key: null, count: null };
 // Work package 23: whether the run will screen every combination (no more than the screen-all limit).
 const screensAll = (norm, c) => !c.truncated && Number(norm.settings.screenAllBelow) > 0 && c.total <= Number(norm.settings.screenAllBelow);
 function ProjectedCount({ norm }) {
@@ -701,9 +706,10 @@ function TechTicks({ inputs, update }) {
     <fieldset className="subgroup tech-ticks" id="tech-ticks">
       <legend>Technologies in the search <span className="legend-note">(a starter set is ticked; tick more to explore)</span></legend>
       <div className="tick-grid">
-        {TECH_TICKS.map(([k, label]) => (
-          <label key={k} className="tick"><input type="checkbox" checked={techTicked({ techs: cur }, k) !== false} onChange={(e) => update('techs', { ...cur, [k]: e.target.checked })} /> {label}</label>
-        ))}
+        {TECH_TICKS.map(([k, label]) => {
+          const on = techTicked({ techs: cur }, k) !== false;
+          return <label key={k} className={`tick${on ? ' on' : ''}`}><input type="checkbox" checked={on} onChange={(e) => update('techs', { ...cur, [k]: e.target.checked })} /><Icon name={TECH_ICON[k]} size={26} /> <span>{label}</span></label>;
+        })}
       </div>
       <p className="note">The offsite PPA (Grid tab) and nearby plants (the results) have their own ticks. Unticking a technology leaves it out of every choice's default values.</p>
     </fieldset>
