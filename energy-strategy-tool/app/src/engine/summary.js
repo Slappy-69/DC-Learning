@@ -8,10 +8,10 @@
 //
 // Seven parts (§14), at most 250 words with the closing guardrail sentence (§23); each part has more detail that the
 // screen and the PDF can show expanded:
-//   1 leading option and its headline figures (ranges only from a tornado run on the leader; Monte Carlo is not built);
+//   1 leading option and its headline figures (its range from the Monte Carlo, or from a tornado run on the leader);
 //   2 why it leads: the axis differences against #2, in score points;
 //   3 what it gives up: where #2 or the best option on an axis does better;
-//   4 confidence: the lead, the options close to it, the defaults behind it (rank probability is not built);
+//   4 confidence: the lead, the options close to it, the defaults behind it, the rank probability of a Monte Carlo;
 //   5 what would change the answer: the smallest change of one weight that changes the leader (exact: the score is
 //     linear in the weights and the axis ranges do not depend on them); the two nearest breakevens when the breakeven
 //     table (breakeven.js, work package 17) has been run on the leader;
@@ -22,10 +22,9 @@
 
 import { CHOICES, choiceLabel, getRegistry, LABEL } from './defaults.js';
 import { NA } from './generator.js';
-import { sameFigures } from './cards.js';
+import { sameFigures, supplyKey } from './cards.js';
 import { SCORE_KEYS, isRequirementCompliant } from './scoring.js';
 import { lateInfo, lateLine, isRealismOption } from './labels.js';
-import { supplyKey } from './cards.js';
 import { visibleFlags } from './view.js';
 import { sortRows, measureById } from './sensitivity.js';
 import { nearestFlips } from './breakeven.js';
@@ -153,6 +152,30 @@ export function shortFlag(m) {
 const RES_TEXT = { Meets: 'meets the requirement', 'Meets with flags': 'meets the requirement with flags', 'Does not meet': 'does not meet the requirement' };
 const CONF_ORDER = { C: 0, B: 1, A: 2 };
 
+// Sentences: { t: text, p: priority, keep }. Required (req): stays in the text while it fits the word limit. Optional
+// (opt): moved to the part's detail first, the highest p first.
+const req = (t) => ({ t, p: 0 });
+const opt = (t, p) => ({ t, p });
+// A required sentence the word fit never removes (Opus review N-2, owner 2026-10-30, OPEN-QUESTIONS 109): the
+// nearest breakevens and the Monte Carlo's rank probability and robust pick. The flags part (its first sentence and its count line) is kept whole as well.
+const keep = (t) => ({ t, p: 0, keep: true });
+const part = (id, heading, sentences, more = [], condensed = null) => ({ id, heading, sentences: sentences.filter((x) => x && x.t), more, condensed });
+
+// The cost figure is named (LCOE or NPV); a carbon figure is already named by figureName ("hourly CFE").
+const vs = (k, f, a, b) => {
+  const tag = k === 'cost' && f.tag ? `${f.tag} ` : '';
+  const [x0, y0] = pair(f, a, b);
+  if (x0 === y0) return `${tag}both ${x0}`;
+  const [x, y] = compactPair(x0, y0);
+  return `${tag}${x} against ${y}`;
+};
+
+// The lowest and highest LCOE of a tornado, one input at a time.
+function tornadoRange(tor) {
+  const vals = [tor.base.lcoe, ...tor.allRows.flatMap((r) => [r.low.lcoe, r.high.lcoe])].filter(Number.isFinite);
+  return compactPair(perMWh(Math.min(...vals)), perMWh(Math.max(...vals))).join(' to ');
+}
+
 // The summary of a run. opts.sensitivity: the last tornado result (sensitivity.js), used when it was run on the leader;
 // opts.siteBeta: the Site tab (Beta) is on (site-fit flags are left out otherwise, and always in the PDF).
 //
@@ -187,276 +210,295 @@ export function plainSummary(run, { sensitivity = null, breakevens = null, monte
   const mc = monteCarlo && monteCarlo.complete && monteCarlo.leaderId === L.id && Array.isArray(monteCarlo.rows) ? monteCarlo : null;
   const mcL = mc ? mc.rows.find((r) => r.id === L.id) : null;
   AXIS_NAME = run.scoring && run.scoring.realism ? AXIS_REAL : AXIS_BASE;
-  const parts = [];
-  const notBuilt = [];
-  const notRun = [];
-  const add = (id, heading, sentences, more = [], condensed = null) => parts.push({ id, heading, sentences: sentences.filter((x) => x && x.t), more, condensed });
-  const req = (t) => ({ t, p: 0 });
-  const opt = (t, p) => ({ t, p });
-  // A required sentence the word fit never removes (Opus review N-2, owner 2026-10-30, OPEN-QUESTIONS 109): the
-  // nearest breakevens and the Monte Carlo's rank probability and robust pick. The flags part (its first sentence and its count line) is kept whole as well.
-  const keep = (t) => ({ t, p: 0, keep: true });
-  // The cost figure is named (LCOE or NPV); a carbon figure is already named by figureName ("hourly CFE").
-  const vs = (k, f, a, b) => {
-    const tag = k === 'cost' && f.tag ? `${f.tag} ` : '';
-    const [x0, y0] = pair(f, a, b);
-    if (x0 === y0) return `${tag}both ${x0}`;
-    const [x, y] = compactPair(x0, y0);
-    return `${tag}${x} against ${y}`;
-  };
-
-  // Against the plan (realism rebuild, OPEN-QUESTIONS 248; owner, 2026-11-11: "Building starts late, this will need
-  // to be highlighted though"): the first part ("Leading option", BRIEF §14 keeps its seven parts) says, straight after
-  // the option's name, the IT it powers, any late start with its building, months, new date and cause, and its tier.
-  // Never trimmed.
-  const li = isRealismOption(L) ? lateInfo(L, run.inputs.project.analysisStart) : null;
-  let planPart = null;
-  if (li) {
-    const en = li.en;
-    const it = en.powered === en.buildings ? `all ${en.buildings} building${en.buildings === 1 ? '' : 's'} (${sig(en.poweredIT, 3)} MW IT)` : `${en.powered} of ${en.buildings} buildings (${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT)`;
-    const lateS = li.onPlan ? `The leading option powers ${it} on the planned dates.`
-      : li.late.length ? `The leading option powers ${it}, with a late start: ${lateLine(li.worst).replace(/^Building/, 'building')}${li.late.length > 1 ? `; ${li.late.length - 1} more building${li.late.length - 1 === 1 ? ' is' : 's are'} late` : ''}.`
-      : `The leading option powers ${it}: ${li.notBuilt.why}.`;
-    const d = L.deliv;
-    const tierS = d.tier === 'A' ? 'It is tier A: buildable, with no conditions beyond the standard consents.'
-      : d.tier === 'B' ? `It is tier B: buildable with ${plural(d.conditions.length, 'condition')} (${d.conditions[0].text.split(':')[0].split(' (')[0]}${d.conditions.length > 1 ? `, and ${d.conditions.length - 1} more` : ''}).`
-      : `It is tier C: unlikely to be built as it stands (${d.unlikely[0].text.split(':')[0]}).`;
-    const more = [...li.late.map((x) => `${lateLine(x)}.`), ...d.unlikely.map((x) => `Unlikely: ${x.text}.`), ...d.conditions.map((x) => `Condition: ${x.text}.`)];
-    // The fork: the best-ranked option that keeps every planned date, when the leader does not.
-    let fork = null;
-    if (!li.onPlan) {
-      let alt = null;
-      for (const o of run.options) { const e = o.sizing && o.sizing.energise; if (e && e.powered === e.buildings && e.maxLate === 0 && o.groupRank !== undefined && (!alt || o.rank < alt.rank)) alt = o; }
-      fork = alt ? opt(`The best-ranked option that keeps every planned date is #${alt.rank}, ${alt.name}: LCOE ${perMWh(alt.eco.lcoe)} against ${perMWh(L.eco.lcoe)}.`, 2.5) : opt('No option keeps every planned date (see the plan check).', 2.5);
-    }
-    // The other way to start: with a bridge the leader is compared with the best-ranked option of the same permanent
-    // supply that waits for the grid, and the other way round.
-    let start2 = null;
-    {
-      // A bridge with no bridging duty (known issue 50) is a top-up bought early, not a bridge.
-      const real = (o) => o.v.C1 === 'bridge' && o.sizing.bridge && o.sizing.bridge.shortfallMW > 0 && !o.sizing.bridgeDropped && !o.sizing.bridgeNoDuty;
-      const key = supplyKey(L), lb = real(L);
-      let alt = null;
-      for (const o of run.options) {
-        if (o === L || o.groupRank === undefined || !o.sizing.energise || supplyKey(o) !== key || Math.abs(o.sizing.energise.poweredIT - en.poweredIT) > 1e-6) continue;
-        if (real(o) === lb || o.v.C1 === 'islanded') continue;
-        if (!alt || o.rank < alt.rank) alt = o;
-      }
-      if (alt) {
-        const a = alt.sizing.energise.late[0] ?? 0, b = en.late[0] ?? 0;
-        start2 = opt(lb
-          ? `Waiting for the grid instead (#${alt.rank}) starts building 1 ${plural(Math.max(0, a - b), 'month')} later and costs ${perMWh(alt.eco.lcoe)} against ${perMWh(L.eco.lcoe)}.`
-          : `Bridging instead (#${alt.rank}, ${alt.name.split(' · ')[0]}) starts building 1 ${plural(Math.max(0, b - a), 'month')} earlier and costs ${perMWh(alt.eco.lcoe)} against ${perMWh(L.eco.lcoe)}.`, 2.6);
-        more.push(`The other way to start, with the same permanent supply: #${alt.rank} ${alt.name}.`);
-      }
-    }
-    planPart = { sentences: [keep(lateS.replace(/^The leading option powers/, 'It powers')), keep(tierS.replace(/^It is tier/, 'Tier')), start2, fork], more };
-  }
-
-  // 1. Leading option.
-  {
-    const wText = SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${pct0(w[k])}`).join(', ');
-    const ttp = li ? (li.onPlan ? 'no delay against the plan' : `average delay ${sig(L.ttp.metric, 3)} months`) : L.ttp.metric < 0.05 ? 'power on time' : `time-to-power ${sig(L.ttp.metric, 3)} months late`;
-    const more = [`Score ${L.score.toFixed(2)}; axis scores: ${SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${L.axisScores[k].toFixed(1)}`).join(', ')}.`,
-      `NPV of net cost ${money(L.eco.npvCost)}; hourly carbon-free energy ${Math.round(L.carbon.cfePct * 100)} %; ${AXIS_NAME.deliverability} ${sig(L.deliv.score)} points.`];
-    let range;
-    if (mcL) {
-      const [a, b] = compactPair(perMWh(mcL.lcoe.p10), perMWh(mcL.lcoe.p90));
-      range = req(`In ${mc.samples.toLocaleString('en-GB')} Monte Carlo samples its LCOE is ${a} to ${b} (P10 to P90; P50 ${perMWh(mcL.lcoe.p50)}).`);
-      more.push(`Monte Carlo P10–P90: NPV of net cost ${money(mcL.npv.p10)} to ${money(mcL.npv.p90)}; capex ${money(mcL.capex.p10)} to ${money(mcL.capex.p90)}; carbon ${sig(mcL.carbon.p10)} to ${sig(mcL.carbon.p90)} g/kWh (location-based).`);
-      if (tor) { const vals = [tor.base.lcoe, ...tor.allRows.flatMap((r) => [r.low.lcoe, r.high.lcoe])].filter(Number.isFinite); more.push(`Tornado (one input at a time): LCOE ${compactPair(perMWh(Math.min(...vals)), perMWh(Math.max(...vals))).join(' to ')}.`); }
-    } else if (tor) {
-      const vals = [tor.base.lcoe, ...tor.allRows.flatMap((r) => [r.low.lcoe, r.high.lcoe])].filter(Number.isFinite);
-      // Optional, but kept longer than the inputs that follow it in part 7 (priority 1.5 against 1).
-      range = opt(`With the ${plural(tor.allRows.length, 'tested input')} moved one at a time across their ranges, its LCOE is ${compactPair(perMWh(Math.min(...vals)), perMWh(Math.max(...vals))).join(' to ')}.`, 1.5);
-      more.push('That range is one input at a time (the tornado on the Sensitivity tab), not a joint range.');
-    } else range = opt('These are single values: the Monte Carlo has not been run for this result (Sensitivity tab).', 4);
-    if (settings.rankCompliantFirst) more.push('Requirement-compliant options are ranked first (run setting).');
-    add('leader', 'Leading option', [
-      req(`The option that leads under the current weights (${wText}${run.scoring.equalWeightsUsed ? ', equal because every weight was 0' : ''}) is #1, ${L.name}, with a score of ${L.score.toFixed(1)}.`),
-      req(`LCOE ${perMWh(L.eco.lcoe)}${settings.costMetric === 'npv' ? ` (NPV of net cost ${money(L.eco.npvCost)})` : ''}, capex ${money(L.eco.capex)}, carbon ${sig(L.carbon.locationG)} g/kWh (location-based${settings.carbonMetric === 'market' ? `; market-based ${sig(L.carbon.marketG)} g/kWh` : settings.carbonMetric === 'cfe' ? `; hourly CFE ${Math.round(L.carbon.cfePct * 100)} %` : ''}), ${ttp}.`),
-      ...(planPart ? planPart.sentences : []),
-      adequate(L) ? null : req('No option serves the load in every hour; it is the best-scoring of those that do not.'),
-      range,
-    ], [...(planPart ? planPart.more : []), ...more]);
-  }
-
-  // 2. Why it leads, and 3. what it gives up.
-  let cmp = null;
-  {
-    const s = [], more = [];
-    if (!R) s.push(req('It is the only option in the run.'));
-    else {
-      if (sameFigures(L, R)) {
-        s.push(req('#2 has the same figures, so their order is by option code only.'));
-        cmp = run.options.slice().sort((a, b) => a.rank - b.rank).find((o) => o !== L && !sameFigures(L, o)) || null;
-      } else cmp = R;
-      if (cmp && group.includes(cmp)) {
-        const diffs = differingChoices(L, cmp);
-        const contrib = SCORE_KEYS.map((k) => ({ k, c: w[k] * (L.axisScores[k] - cmp.axisScores[k]), f: axisFigure(k, settings) }));
-        const pos = contrib.filter((x) => x.c > 0.005).sort((a, b) => b.c - a.c);
-        const neg = contrib.filter((x) => x.c < -0.005).sort((a, b) => a.c - b.c);
-        const level = contrib.filter((x) => Math.abs(x.c) <= 0.005).map((x) => AXIS_NAME[x.k]);
-        // Every part that favours #1 is named with its figures, and every part that favours #2 by its points (its figures
-        // are in part 3), so the named parts add up to the gap (to rounding; parts below 0.005 points are left out).
-        const negText = neg.length ? `, less ${list(neg.map((x) => `${pts(x.c)} points on ${figureName(x.k, x.f)}`))}, where #${cmp.rank} does better` : '';
-        s.push(req(`It is ${pts(L.score - cmp.score)} points ahead of #${cmp.rank}${pos.length ? `: ${list(pos.map((x) => `${pts(x.c)} points from ${figureName(x.k, x.f)} (${vs(x.k, x.f, L, cmp)})`))}${negText}` : ', a difference that rounds away on every axis'}.`));
-        if (diffs.length) s.push(opt(`#${cmp.rank} differs in ${plural(diffs.length, 'choice')}, among them ${diffs[0].name.toLowerCase()}: ${diffs[0].value}.`, 3));
-        if (level.length && pos.length) s.push(opt(`They are level on ${list(level)}.`, 4));
-        more.push(`#${cmp.rank}: ${cmp.name} (score ${cmp.score.toFixed(2)}).`);
-        if (diffs.length) more.push(`Choices of #${cmp.rank} that differ from #1: ${diffs.map((d) => `${d.id} ${d.name}: ${d.value}`).join('; ')}.`);
-        for (const x of contrib) more.push(`${cap(figureName(x.k, x.f))}: ${vs(x.k, x.f, L, cmp)}; ${Math.abs(x.c) < 0.005 ? 'no weighted difference (less than 0.01 points)' : `weighted difference ${x.c > 0 ? '+' : '−'}${pts(x.c)} points, in favour of #${x.c > 0 ? 1 : cmp.rank}`}.`);
-      } else if (cmp) s.push(req(`#${cmp.rank} and every option below it rank lower because ${settings.rankCompliantFirst ? 'they do not serve the load in every hour or do not meet the resilience requirement' : 'they do not serve the load in every hour'}.`));
-    }
-    add('why', 'Why it leads', s, more);
-
-    const g = [], gMore = [];
-    if (cmp && group.includes(cmp)) {
-      const worse = SCORE_KEYS.map((k) => ({ k, c: w[k] * (L.axisScores[k] - cmp.axisScores[k]) })).filter((x) => x.c < -0.005);
-      if (worse.length) g.push(req(`Against #${cmp.rank} it gives up ${list(worse.map((x) => { const f = axisFigure(x.k, settings); return `${figureName(x.k, f)} (${vs(x.k, f, L, cmp)}, ${pts(x.c)} points)`; }))}.`));
-    }
-    // The best option of the group on each axis (axis score; ties keep the leader).
-    const bestOn = SCORE_KEYS.map((k) => {
-      const best = group.reduce((a, o) => (o.axisScores[k] > a.axisScores[k] + 1e-12 ? o : a), L);
-      return { k, best, gap: best.axisScores[k] - L.axisScores[k] };
-    });
-    const GAP = 0.5; // axis points (of 100) below which a gap is not reported in the summary (it is in the detail)
-    const gaps = bestOn.filter((x) => x.gap > GAP).sort((a, b) => b.gap - a.gap);
-    gaps.slice(0, 2).forEach((x, i) => {
-      const f = axisFigure(x.k, settings);
-      const [a, b] = pair(f, L, x.best);
-      const t = `On ${figureName(x.k, f)} it has ${a}; the best of the ${groupName}, #${x.best.rank}, has ${b}.`;
-      g.push((g.length && i === 0) || i > 0 ? opt(t, 2) : req(t));
-    });
-    for (const x of bestOn.filter((y) => y.gap > 1e-9)) { const f = axisFigure(x.k, settings); const [a, b] = pair(f, L, x.best); gMore.push(`${cap(figureName(x.k, f))}: ${a}; best of the ${groupName}: #${x.best.rank} ${x.best.name}, ${b} (axis score ${x.best.axisScores[x.k].toFixed(1)} against ${L.axisScores[x.k].toFixed(1)}).`); }
-    // Options outside the leader's group (they rank below it whatever their score) that do better on an axis (H5, M2).
-    const outside = SCORE_KEYS.map((k) => {
-      let best = null;
-      for (const o of run.options) if (!inGroup.has(o) && o.axisScores[k] > L.axisScores[k] + GAP && (!best || o.axisScores[k] > best.axisScores[k])) best = o;
-      return best ? { k, best, gap: best.axisScores[k] - L.axisScores[k] } : null;
-    }).filter(Boolean).sort((a, b) => b.gap - a.gap);
-    let none;
-    if (group.length === 1) {
-      none = `It is the only one of the ${groupName}, so nothing in its group does better${outside.length ? `; options that rank below it ${adequate(L) ? 'because they do not serve the load in every hour ' : ''}do better on ${list(outside.slice(0, 2).map((x) => { const f = axisFigure(x.k, settings); return `${figureName(x.k, f)} (#${x.best.rank}, ${f.fmt(f.get(x.best), 3)})`; }))}` : ''}.`;
-    } else if (bestOn.every((x) => x.gap <= 1e-9)) none = `It is the best of the ${groupName} on every axis, so it gives up nothing to them.`;
-    else none = `On every axis it is within ${GAP} points (of 100) of the best of the ${groupName}.`;
-    for (const x of outside) { const f = axisFigure(x.k, settings); gMore.push(`Outside its group: #${x.best.rank} ${x.best.name} does better on ${figureName(x.k, f)} (${f.fmt(f.get(x.best), 3)} against ${f.fmt(f.get(L), 3)}).`); }
-    if (groupDef) gMore.unshift(groupDef);
-    add('gives-up', 'What it gives up', g.length ? g : [req(none)], gMore);
-  }
-
-  // 4. Confidence.
-  {
-    const more = [];
-    const close = group.filter((o) => o !== L && L.score - o.score <= 1 + 1e-12).length;
-    const assumed = L.flags.filter((f) => f.assumed && f.path);
-    const reg = Object.values(getRegistry());
-    const unv = reg.filter((r) => r.label === LABEL).length;
-    if (!mc) notRun.push('the Monte Carlo');
-    // What the Monte Carlo cannot say exactly (check H6, MED-2 and LOW-2), in the detail.
-    if (mc && mc.screening) more.push('The Monte Carlo ran on representative days: adequacy and the order of the options are approximate, and now and then a full-year run would put a different option first in a sample.');
-    if (mc && mc.drivers.some((d) => d.widened)) more.push(`Inputs entered outside their record's range were sampled over a widened range: ${mc.drivers.filter((d) => d.widened).map((d) => d.label).join('; ')}.`);
-    if (assumed.length) more.push(`Key inputs at their defaults: ${assumed.map((f) => f.message.replace(/^Assumed /, '').split(':')[0]).join('; ')}.`);
-    const within = [0.1, 1, 5].map((d) => [d, group.filter((o) => o !== L && L.score - o.score <= d + 1e-12).length]);
-    more.push(`Other ${groupName} close to the leader: ${within.map(([d, n]) => `${n.toLocaleString('en-GB')} within ${d} point${d === 1 ? '' : 's'}`).join(', ')}.`);
-    add('confidence', 'Confidence', [
-      req(close ? `${plural(close, `other ${kind}option`)}${realGroup ? ' in its rank group' : ''} score${close === 1 ? 's' : ''} within 1 point of it.` : `No other ${kind}option${realGroup ? ' in its rank group' : ''} scores within 1 point of it.`),
-      mcL ? keep(`In ${mc.samples.toLocaleString('en-GB')} Monte Carlo samples (top ${mc.rows.length} options) it leads in ${Math.round(mcL.pRank1 * 100)} % and is in the top three in ${Math.round(mcL.pTop3 * 100)} %; ${(() => { const rb = mc.rows.find((r) => r.id === mc.robustPickId); return rb && rb.id !== L.id ? `the robust pick (most often within ${Math.round(mc.band * 100)} % of the best) is #${rb.rank}, not the leader (${rb.nRobust} of ${mc.samples.toLocaleString('en-GB')} samples against ${mcL.nRobust})` : (mc.robustLevelWithId ? `it is also the robust pick (most often within ${Math.round(mc.band * 100)} % of the best), level with another option within the noise of sampling` : `it is also the robust pick (most often within ${Math.round(mc.band * 100)} % of the best)`); })()}.`)
-        : opt('Rank probability and the robust pick come from the Monte Carlo, not run for this result.', 3),
-      req(`${assumed.length ? `It uses ${plural(assumed.length, 'key input')} left at ${assumed.length === 1 ? 'its default' : 'their defaults'}` : 'No key input it uses is left at its default'}; ${unv.toLocaleString('en-GB')} of ${reg.length.toLocaleString('en-GB')} default records are ${LABEL}.`),
-    ], more);
-  }
-
-  // 5. What would change the answer.
+  const cmp = comparedOption(run, L, R);
   const wc = weightChanges(run);
-  {
-    const s = [], more = [];
-    const words = (x) => `the ${AXIS_NAME[x.axis]} weight ${x.dir === 'up' ? 'rose' : 'fell'} from ${x.fromPct} % to ${x.toPct} %`;
-    if (wc.length) {
-      const first = wc[0];
-      const second = wc.find((x) => x.axis !== first.axis);
-      if (second && second.newLeader.id === first.newLeader.id) {
-        s.push(req(`#${first.newLeader.rank} would lead if ${words(first)}, or if ${words(second)}, the other weights scaled in proportion.`));
-      } else {
-        s.push(req(`#${first.newLeader.rank} would lead if ${words(first)}, the other weights scaled in proportion.`));
-        if (second) s.push(opt(`#${second.newLeader.rank} would lead if ${words(second)}.`, 2));
-      }
-      for (const x of wc) more.push(`${cap(words(x))} (crossing at ${x.exactPct.toFixed(1)} %): #${x.newLeader.rank} ${x.newLeader.name} leads.`);
-      more.push('Not listed: a weight at exactly 100 %, where many options tie on that axis and the order between them is by option code, and lowering a weight that is already 100 %.');
-    } else s.push(req(group.length < 2 ? `No weight change alters the leader: it is the only one of the ${groupName}.` : 'No change of a single weight alters the leader.'));
-    // Breakevens (work package 17, OPEN-QUESTIONS 97): the two flips nearest the current values, when the table was run on
-    // this leader; otherwise said not to have been run.
-    const be = breakevens && breakevens.leaderId === L.id && Array.isArray(breakevens.rows) ? breakevens : null;
-    if (be) {
-      const nf = nearestFlips(be, 2);
-      if (nf.length) s.push(keep(`Breakevens: ${nf.map((f) => f.text).join('; ')}.`));
-      else if (!be.competitors.length) s.push(keep('Breakevens: no other option with different figures was available to test against.'));
-      else s.push(keep(`Breakevens: none of the ${plural(be.competitors.length, 'competitor')} overtakes it on the ${plural(be.rows.length, 'driver')} tested, within their ranges.`));
-      for (const f of nearestFlips(be, Infinity)) more.push(`${cap(f.text)} (${Math.round(f.distance * 100)} % of the driver's range from today's value).`);
-      more.push('The breakeven search checks a grid of points on each side of today\'s value: a swap that reverses again between two checked points is not seen.');
+  const be = breakevens && breakevens.leaderId === L.id && Array.isArray(breakevens.rows) ? breakevens : null;
+  // What the parts below read: the leader (L) and #2 (R), the option it is compared with, its rank group and how that is
+  // named, and the results the text may draw on (null when not run on this leader).
+  const facts = { run, settings, w, L, R, cmp, group, inGroup, realGroup, kind, groupName, groupDef, tor, mc, mcL };
+  const parts = [
+    leaderPart(facts),
+    whyPart(facts),
+    givesUpPart(facts),
+    confidencePart(facts),
+    changePart(facts, wc, be),
+    flagsPart(L, siteBeta),
+    inputsPart(facts, sensitivity),
+  ];
+  const notBuilt = []; // nothing the summary names is missing from the tool; kept for its readers (the screen, the PDF)
+  const notRun = [...(mc ? [] : ['the Monte Carlo']), ...(be ? [] : ['the breakevens']), ...(tor ? [] : ['the tornado on #1'])];
+  const { words, moved } = fitWords(parts, wordLimit);
+  const out = parts.map((p) => ({ id: p.id, heading: p.heading, text: p.sentences.map((x) => x.t).join(' ') }));
+  const details = Object.fromEntries(parts.map((p) => [p.id, p.more]));
+  const text = `${out.map((p) => `${p.heading}. ${p.text}`).join('\n')}\n${GUARDRAIL}`;
+  return {
+    title: SUMMARY_TITLE, leaderId: L.id, leaderName: L.name, comparedWith: cmp ? cmp.id : null,
+    parts: out, details, guardrail: GUARDRAIL, text, words, wordLimit, overLimit: words > wordLimit, moved,
+    weightChanges: wc, usedTornado: !!tor, usedBreakevens: !!(breakevens && breakevens.leaderId === L.id), usedMonteCarlo: !!mc, notBuilt, notRun,
+  };
+}
+
+// The option the leader is compared with: #2, or the best-ranked one with other figures when #2 has the same.
+function comparedOption(run, L, R) {
+  if (!R || !sameFigures(L, R)) return R;
+  return run.options.slice().sort((a, b) => a.rank - b.rank).find((o) => o !== L && !sameFigures(L, o)) || null;
+}
+
+// Against the plan (realism rebuild, OPEN-QUESTIONS 248; owner, 2026-11-11: "Building starts late, this will need
+// to be highlighted though"): the first part ("Leading option", BRIEF §14 keeps its seven parts) says, straight after
+// the option's name, the IT it powers, any late start with its building, months, new date and cause, and its tier.
+// Never trimmed.
+function planFacts(run, L, li) {
+  const en = li.en;
+  const it = en.powered === en.buildings ? `all ${en.buildings} building${en.buildings === 1 ? '' : 's'} (${sig(en.poweredIT, 3)} MW IT)` : `${en.powered} of ${en.buildings} buildings (${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT)`;
+  const lateS = li.onPlan ? `The leading option powers ${it} on the planned dates.`
+    : li.late.length ? `The leading option powers ${it}, with a late start: ${lateLine(li.worst).replace(/^Building/, 'building')}${li.late.length > 1 ? `; ${li.late.length - 1} more building${li.late.length - 1 === 1 ? ' is' : 's are'} late` : ''}.`
+    : `The leading option powers ${it}: ${li.notBuilt.why}.`;
+  const d = L.deliv;
+  const tierS = d.tier === 'A' ? 'It is tier A: buildable, with no conditions beyond the standard consents.'
+    : d.tier === 'B' ? `It is tier B: buildable with ${plural(d.conditions.length, 'condition')} (${d.conditions[0].text.split(':')[0].split(' (')[0]}${d.conditions.length > 1 ? `, and ${d.conditions.length - 1} more` : ''}).`
+    : `It is tier C: unlikely to be built as it stands (${d.unlikely[0].text.split(':')[0]}).`;
+  const more = [...li.late.map((x) => `${lateLine(x)}.`), ...d.unlikely.map((x) => `Unlikely: ${x.text}.`), ...d.conditions.map((x) => `Condition: ${x.text}.`)];
+  const other = otherStart(run, L);
+  if (other) more.push(`The other way to start, with the same permanent supply: #${other.alt.rank} ${other.alt.name}.`);
+  return { sentences: [keep(lateS.replace(/^The leading option powers/, 'It powers')), keep(tierS.replace(/^It is tier/, 'Tier')), other ? other.sentence : null, li.onPlan ? null : onPlanSentence(run, L)], more };
+}
+
+// The best-ranked option that keeps every planned date, when the leader does not.
+function onPlanSentence(run, L) {
+  let alt = null;
+  for (const o of run.options) { const e = o.sizing && o.sizing.energise; if (e && e.powered === e.buildings && e.maxLate === 0 && o.groupRank !== undefined && (!alt || o.rank < alt.rank)) alt = o; }
+  return alt ? opt(`The best-ranked option that keeps every planned date is #${alt.rank}, ${alt.name}: LCOE ${perMWh(alt.eco.lcoe)} against ${perMWh(L.eco.lcoe)}.`, 2.5) : opt('No option keeps every planned date (see the plan check).', 2.5);
+}
+
+// The other way to start: with a bridge the leader is compared with the best-ranked option of the same permanent
+// supply that waits for the grid, and the other way round. Null when there is none.
+function otherStart(run, L) {
+  const en = L.sizing.energise;
+  // A bridge with no bridging duty (known issue 50) is a top-up bought early, not a bridge.
+  const real = (o) => o.v.C1 === 'bridge' && o.sizing.bridge && o.sizing.bridge.shortfallMW > 0 && !o.sizing.bridgeDropped && !o.sizing.bridgeNoDuty;
+  const key = supplyKey(L), lb = real(L);
+  let alt = null;
+  for (const o of run.options) {
+    if (o === L || o.groupRank === undefined || !o.sizing.energise || supplyKey(o) !== key || Math.abs(o.sizing.energise.poweredIT - en.poweredIT) > 1e-6) continue;
+    if (real(o) === lb || o.v.C1 === 'islanded') continue;
+    if (!alt || o.rank < alt.rank) alt = o;
+  }
+  if (!alt) return null;
+  const a = alt.sizing.energise.late[0] ?? 0, b = en.late[0] ?? 0;
+  return {
+    alt,
+    sentence: opt(lb
+      ? `Waiting for the grid instead (#${alt.rank}) starts building 1 ${plural(Math.max(0, a - b), 'month')} later and costs ${perMWh(alt.eco.lcoe)} against ${perMWh(L.eco.lcoe)}.`
+      : `Bridging instead (#${alt.rank}, ${alt.name.split(' · ')[0]}) starts building 1 ${plural(Math.max(0, b - a), 'month')} earlier and costs ${perMWh(alt.eco.lcoe)} against ${perMWh(L.eco.lcoe)}.`, 2.6),
+  };
+}
+
+// 1. Leading option.
+function leaderPart({ run, settings, w, L, tor, mc, mcL }) {
+  const li = isRealismOption(L) ? lateInfo(L, run.inputs.project.analysisStart) : null;
+  const plan = li ? planFacts(run, L, li) : { sentences: [], more: [] };
+  const wText = SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${pct0(w[k])}`).join(', ');
+  const ttp = li ? (li.onPlan ? 'no delay against the plan' : `average delay ${sig(L.ttp.metric, 3)} months`) : L.ttp.metric < 0.05 ? 'power on time' : `time-to-power ${sig(L.ttp.metric, 3)} months late`;
+  const more = [`Score ${L.score.toFixed(2)}; axis scores: ${SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${L.axisScores[k].toFixed(1)}`).join(', ')}.`,
+    `NPV of net cost ${money(L.eco.npvCost)}; hourly carbon-free energy ${Math.round(L.carbon.cfePct * 100)} %; ${AXIS_NAME.deliverability} ${sig(L.deliv.score)} points.`];
+  let range;
+  if (mcL) {
+    const [a, b] = compactPair(perMWh(mcL.lcoe.p10), perMWh(mcL.lcoe.p90));
+    range = req(`In ${mc.samples.toLocaleString('en-GB')} Monte Carlo samples its LCOE is ${a} to ${b} (P10 to P90; P50 ${perMWh(mcL.lcoe.p50)}).`);
+    more.push(`Monte Carlo P10–P90: NPV of net cost ${money(mcL.npv.p10)} to ${money(mcL.npv.p90)}; capex ${money(mcL.capex.p10)} to ${money(mcL.capex.p90)}; carbon ${sig(mcL.carbon.p10)} to ${sig(mcL.carbon.p90)} g/kWh (location-based).`);
+    if (tor) more.push(`Tornado (one input at a time): LCOE ${tornadoRange(tor)}.`);
+  } else if (tor) {
+    // Optional, but kept longer than the inputs that follow it in part 7 (priority 1.5 against 1).
+    range = opt(`With the ${plural(tor.allRows.length, 'tested input')} moved one at a time across their ranges, its LCOE is ${tornadoRange(tor)}.`, 1.5);
+    more.push('That range is one input at a time (the tornado on the Sensitivity tab), not a joint range.');
+  } else range = opt('These are single values: the Monte Carlo has not been run for this result (Sensitivity tab).', 4);
+  if (settings.rankCompliantFirst) more.push('Requirement-compliant options are ranked first (run setting).');
+  return part('leader', 'Leading option', [
+    req(`The option that leads under the current weights (${wText}${run.scoring.equalWeightsUsed ? ', equal because every weight was 0' : ''}) is #1, ${L.name}, with a score of ${L.score.toFixed(1)}.`),
+    req(`LCOE ${perMWh(L.eco.lcoe)}${settings.costMetric === 'npv' ? ` (NPV of net cost ${money(L.eco.npvCost)})` : ''}, capex ${money(L.eco.capex)}, carbon ${sig(L.carbon.locationG)} g/kWh (location-based${settings.carbonMetric === 'market' ? `; market-based ${sig(L.carbon.marketG)} g/kWh` : settings.carbonMetric === 'cfe' ? `; hourly CFE ${Math.round(L.carbon.cfePct * 100)} %` : ''}), ${ttp}.`),
+    ...plan.sentences,
+    adequate(L) ? null : req('No option serves the load in every hour; it is the best-scoring of those that do not.'),
+    range,
+  ], [...plan.more, ...more]);
+}
+
+// 2. Why it leads.
+function whyPart({ settings, w, L, R, cmp, group }) {
+  if (!R) return part('why', 'Why it leads', [req('It is the only option in the run.')]);
+  const s = [], more = [];
+  if (sameFigures(L, R)) s.push(req('#2 has the same figures, so their order is by option code only.'));
+  if (cmp && group.includes(cmp)) {
+    const diffs = differingChoices(L, cmp);
+    const contrib = SCORE_KEYS.map((k) => ({ k, c: w[k] * (L.axisScores[k] - cmp.axisScores[k]), f: axisFigure(k, settings) }));
+    const pos = contrib.filter((x) => x.c > 0.005).sort((a, b) => b.c - a.c);
+    const neg = contrib.filter((x) => x.c < -0.005).sort((a, b) => a.c - b.c);
+    const level = contrib.filter((x) => Math.abs(x.c) <= 0.005).map((x) => AXIS_NAME[x.k]);
+    // Every part that favours #1 is named with its figures, and every part that favours #2 by its points (its figures
+    // are in part 3), so the named parts add up to the gap (to rounding; parts below 0.005 points are left out).
+    const negText = neg.length ? `, less ${list(neg.map((x) => `${pts(x.c)} points on ${figureName(x.k, x.f)}`))}, where #${cmp.rank} does better` : '';
+    s.push(req(`It is ${pts(L.score - cmp.score)} points ahead of #${cmp.rank}${pos.length ? `: ${list(pos.map((x) => `${pts(x.c)} points from ${figureName(x.k, x.f)} (${vs(x.k, x.f, L, cmp)})`))}${negText}` : ', a difference that rounds away on every axis'}.`));
+    if (diffs.length) s.push(opt(`#${cmp.rank} differs in ${plural(diffs.length, 'choice')}, among them ${diffs[0].name.toLowerCase()}: ${diffs[0].value}.`, 3));
+    if (level.length && pos.length) s.push(opt(`They are level on ${list(level)}.`, 4));
+    more.push(`#${cmp.rank}: ${cmp.name} (score ${cmp.score.toFixed(2)}).`);
+    if (diffs.length) more.push(`Choices of #${cmp.rank} that differ from #1: ${diffs.map((d) => `${d.id} ${d.name}: ${d.value}`).join('; ')}.`);
+    for (const x of contrib) more.push(`${cap(figureName(x.k, x.f))}: ${vs(x.k, x.f, L, cmp)}; ${Math.abs(x.c) < 0.005 ? 'no weighted difference (less than 0.01 points)' : `weighted difference ${x.c > 0 ? '+' : '−'}${pts(x.c)} points, in favour of #${x.c > 0 ? 1 : cmp.rank}`}.`);
+  } else if (cmp) s.push(req(`#${cmp.rank} and every option below it rank lower because ${settings.rankCompliantFirst ? 'they do not serve the load in every hour or do not meet the resilience requirement' : 'they do not serve the load in every hour'}.`));
+  return part('why', 'Why it leads', s, more);
+}
+
+// 3. What it gives up.
+function givesUpPart({ run, settings, w, L, cmp, group, inGroup, groupName, groupDef }) {
+  const s = [], more = [];
+  if (cmp && group.includes(cmp)) {
+    const worse = SCORE_KEYS.map((k) => ({ k, c: w[k] * (L.axisScores[k] - cmp.axisScores[k]) })).filter((x) => x.c < -0.005);
+    if (worse.length) s.push(req(`Against #${cmp.rank} it gives up ${list(worse.map((x) => { const f = axisFigure(x.k, settings); return `${figureName(x.k, f)} (${vs(x.k, f, L, cmp)}, ${pts(x.c)} points)`; }))}.`));
+  }
+  // The best option of the group on each axis (axis score; ties keep the leader).
+  const bestOn = SCORE_KEYS.map((k) => {
+    const best = group.reduce((a, o) => (o.axisScores[k] > a.axisScores[k] + 1e-12 ? o : a), L);
+    return { k, best, gap: best.axisScores[k] - L.axisScores[k] };
+  });
+  const GAP = 0.5; // axis points (of 100) below which a gap is not reported in the summary (it is in the detail)
+  const gaps = bestOn.filter((x) => x.gap > GAP).sort((a, b) => b.gap - a.gap);
+  gaps.slice(0, 2).forEach((x, i) => {
+    const f = axisFigure(x.k, settings);
+    const [a, b] = pair(f, L, x.best);
+    const t = `On ${figureName(x.k, f)} it has ${a}; the best of the ${groupName}, #${x.best.rank}, has ${b}.`;
+    s.push((s.length && i === 0) || i > 0 ? opt(t, 2) : req(t));
+  });
+  for (const x of bestOn.filter((y) => y.gap > 1e-9)) { const f = axisFigure(x.k, settings); const [a, b] = pair(f, L, x.best); more.push(`${cap(figureName(x.k, f))}: ${a}; best of the ${groupName}: #${x.best.rank} ${x.best.name}, ${b} (axis score ${x.best.axisScores[x.k].toFixed(1)} against ${L.axisScores[x.k].toFixed(1)}).`); }
+  // Options outside the leader's group (they rank below it whatever their score) that do better on an axis (H5, M2).
+  const outside = SCORE_KEYS.map((k) => {
+    let best = null;
+    for (const o of run.options) if (!inGroup.has(o) && o.axisScores[k] > L.axisScores[k] + GAP && (!best || o.axisScores[k] > best.axisScores[k])) best = o;
+    return best ? { k, best, gap: best.axisScores[k] - L.axisScores[k] } : null;
+  }).filter(Boolean).sort((a, b) => b.gap - a.gap);
+  let none;
+  if (group.length === 1) {
+    none = `It is the only one of the ${groupName}, so nothing in its group does better${outside.length ? `; options that rank below it ${adequate(L) ? 'because they do not serve the load in every hour ' : ''}do better on ${list(outside.slice(0, 2).map((x) => { const f = axisFigure(x.k, settings); return `${figureName(x.k, f)} (#${x.best.rank}, ${f.fmt(f.get(x.best), 3)})`; }))}` : ''}.`;
+  } else if (bestOn.every((x) => x.gap <= 1e-9)) none = `It is the best of the ${groupName} on every axis, so it gives up nothing to them.`;
+  else none = `On every axis it is within ${GAP} points (of 100) of the best of the ${groupName}.`;
+  for (const x of outside) { const f = axisFigure(x.k, settings); more.push(`Outside its group: #${x.best.rank} ${x.best.name} does better on ${figureName(x.k, f)} (${f.fmt(f.get(x.best), 3)} against ${f.fmt(f.get(L), 3)}).`); }
+  if (groupDef) more.unshift(groupDef);
+  return part('gives-up', 'What it gives up', s.length ? s : [req(none)], more);
+}
+
+// 4. Confidence.
+function confidencePart({ L, group, realGroup, kind, groupName, mc, mcL }) {
+  const more = [];
+  const close = group.filter((o) => o !== L && L.score - o.score <= 1 + 1e-12).length;
+  const assumed = L.flags.filter((f) => f.assumed && f.path);
+  const reg = Object.values(getRegistry());
+  const unv = reg.filter((r) => r.label === LABEL).length;
+  // What the Monte Carlo cannot say exactly (check H6, MED-2 and LOW-2), in the detail.
+  if (mc && mc.screening) more.push('The Monte Carlo ran on representative days: adequacy and the order of the options are approximate, and now and then a full-year run would put a different option first in a sample.');
+  if (mc && mc.drivers.some((d) => d.widened)) more.push(`Inputs entered outside their record's range were sampled over a widened range: ${mc.drivers.filter((d) => d.widened).map((d) => d.label).join('; ')}.`);
+  if (assumed.length) more.push(`Key inputs at their defaults: ${assumed.map((f) => f.message.replace(/^Assumed /, '').split(':')[0]).join('; ')}.`);
+  const within = [0.1, 1, 5].map((d) => [d, group.filter((o) => o !== L && L.score - o.score <= d + 1e-12).length]);
+  more.push(`Other ${groupName} close to the leader: ${within.map(([d, n]) => `${n.toLocaleString('en-GB')} within ${d} point${d === 1 ? '' : 's'}`).join(', ')}.`);
+  return part('confidence', 'Confidence', [
+    req(close ? `${plural(close, `other ${kind}option`)}${realGroup ? ' in its rank group' : ''} score${close === 1 ? 's' : ''} within 1 point of it.` : `No other ${kind}option${realGroup ? ' in its rank group' : ''} scores within 1 point of it.`),
+    mcL ? keep(`In ${mc.samples.toLocaleString('en-GB')} Monte Carlo samples (top ${mc.rows.length} options) it leads in ${Math.round(mcL.pRank1 * 100)} % and is in the top three in ${Math.round(mcL.pTop3 * 100)} %; ${robustPickText(L, mc, mcL)}.`)
+      : opt('Rank probability and the robust pick come from the Monte Carlo, not run for this result.', 3),
+    req(`${assumed.length ? `It uses ${plural(assumed.length, 'key input')} left at ${assumed.length === 1 ? 'its default' : 'their defaults'}` : 'No key input it uses is left at its default'}; ${unv.toLocaleString('en-GB')} of ${reg.length.toLocaleString('en-GB')} default records are ${LABEL}.`),
+  ], more);
+}
+
+function robustPickText(L, mc, mcL) {
+  const pick = mc.rows.find((r) => r.id === mc.robustPickId);
+  const how = `robust pick (most often within ${Math.round(mc.band * 100)} % of the best)`;
+  if (pick && pick.id !== L.id) return `the ${how} is #${pick.rank}, not the leader (${pick.nRobust} of ${mc.samples.toLocaleString('en-GB')} samples against ${mcL.nRobust})`;
+  return `it is also the ${how}${mc.robustLevelWithId ? ', level with another option within the noise of sampling' : ''}`;
+}
+
+// 5. What would change the answer.
+function changePart({ group, groupName }, wc, be) {
+  const s = [], more = [];
+  const words = (x) => `the ${AXIS_NAME[x.axis]} weight ${x.dir === 'up' ? 'rose' : 'fell'} from ${x.fromPct} % to ${x.toPct} %`;
+  if (wc.length) {
+    const first = wc[0];
+    const second = wc.find((x) => x.axis !== first.axis);
+    if (second && second.newLeader.id === first.newLeader.id) {
+      s.push(req(`#${first.newLeader.rank} would lead if ${words(first)}, or if ${words(second)}, the other weights scaled in proportion.`));
     } else {
-      s.push(opt('Breakevens have not been run for this result (Sensitivity tab).', 4));
-      notRun.push('the breakevens');
+      s.push(req(`#${first.newLeader.rank} would lead if ${words(first)}, the other weights scaled in proportion.`));
+      if (second) s.push(opt(`#${second.newLeader.rank} would lead if ${words(second)}.`, 2));
     }
-    add('change', 'What would change the answer', s, more);
-  }
+    for (const x of wc) more.push(`${cap(words(x))} (crossing at ${x.exactPct.toFixed(1)} %): #${x.newLeader.rank} ${x.newLeader.name} leads.`);
+    more.push('Not listed: a weight at exactly 100 %, where many options tie on that axis and the order between them is by option code, and lowering a weight that is already 100 %.');
+  } else s.push(req(group.length < 2 ? `No weight change alters the leader: it is the only one of the ${groupName}.` : 'No change of a single weight alters the leader.'));
+  // Breakevens (work package 17, OPEN-QUESTIONS 97): the two flips nearest the current values, when the table was run on
+  // this leader; otherwise said not to have been run.
+  if (be) {
+    const nf = nearestFlips(be, 2);
+    if (nf.length) s.push(keep(`Breakevens: ${nf.map((f) => f.text).join('; ')}.`));
+    else if (!be.competitors.length) s.push(keep('Breakevens: no other option with different figures was available to test against.'));
+    else s.push(keep(`Breakevens: none of the ${plural(be.competitors.length, 'competitor')} overtakes it on the ${plural(be.rows.length, 'driver')} tested, within their ranges.`));
+    for (const f of nearestFlips(be, Infinity)) more.push(`${cap(f.text)} (${Math.round(f.distance * 100)} % of the driver's range from today's value).`);
+    more.push('The breakeven search checks a grid of points on each side of today\'s value: a swap that reverses again between two checked points is not seen.');
+  } else s.push(opt('Breakevens have not been run for this result (Sensitivity tab).', 4));
+  return part('change', 'What would change the answer', s, more);
+}
 
-  // 6. Open flags on the leader.
-  {
-    const vis = visibleFlags(L, siteBeta).filter((f) => !f.assumed);
-    const CATS = ['Permitting', 'Fuel and utilities', ...(siteBeta ? ['Site fit'] : [])];
-    const resF = vis.filter((f) => f.category === 'Resilience' && f.severity !== 'info');
-    const s = [req(`Resilience: ${RES_TEXT[L.resilience.status] || L.resilience.status}${resF.length ? ` (${resF.slice(0, 2).map((f) => shortFlag(f.message).replace(/: /g, ', ')).join('; ')}${resF.length > 2 ? `; and ${resF.length - 2} more` : ''})` : ''}.`)];
-    for (const c of CATS) {
-      const fs = vis.filter((f) => f.category === c && f.severity !== 'info');
-      if (!fs.length) continue;
-      const maj = fs.filter((f) => f.severity === 'major'), min = fs.filter((f) => f.severity === 'minor');
-      let t;
-      if (maj.length) t = `${maj.map((f) => shortFlag(f.message)).join('; ')}, ${maj.length === 1 ? 'a major flag' : `${maj.length} major flags`}${min.length ? `, and ${plural(min.length, 'minor flag')}` : ''}`;
-      else t = min.length === 1 ? `${shortFlag(min[0].message)}, a minor flag` : plural(min.length, 'minor flag');
-      t = t.replace(/: /g, ', ');
-      s.push(maj.length ? req(`${c}: ${t}.`) : opt(`${c}: ${t}.`, 2));
-    }
-    const otherMajor = vis.filter((f) => f.severity === 'major' && f.category !== 'Resilience' && !CATS.includes(f.category));
-    if (otherMajor.length) s.push(req(`Other major flags: ${otherMajor.map((f) => shortFlag(f.message).replace(/: /g, ', ')).join('; ')}.`));
-    if (s.length === 1) s.push(req('No permitting or fuel flags.'));
-    const more = vis.filter((x) => x.severity !== 'info').map((f) => `${f.category} (${f.severity}): ${f.message}`);
-    // When the text is still too long with only required sentences, part 6 keeps its first sentence and this count.
-    const rest = vis.filter((f) => f.severity !== 'info' && f.category !== 'Resilience');
-    const nMaj = rest.filter((f) => f.severity === 'major').length, nMin = rest.length - nMaj;
-    add('flags', 'Open flags on the leader', s, more, rest.length ? `Other flags: ${plural(nMaj, 'major flag')} and ${plural(nMin, 'minor flag')}, listed in More detail.` : null);
+// 6. Open flags on the leader.
+function flagsPart(L, siteBeta) {
+  const vis = visibleFlags(L, siteBeta).filter((f) => !f.assumed);
+  const CATS = ['Permitting', 'Fuel and utilities', ...(siteBeta ? ['Site fit'] : [])];
+  const resF = vis.filter((f) => f.category === 'Resilience' && f.severity !== 'info');
+  const s = [req(`Resilience: ${RES_TEXT[L.resilience.status] || L.resilience.status}${resF.length ? ` (${resF.slice(0, 2).map((f) => shortFlag(f.message).replace(/: /g, ', ')).join('; ')}${resF.length > 2 ? `; and ${resF.length - 2} more` : ''})` : ''}.`)];
+  for (const c of CATS) {
+    const fs = vis.filter((f) => f.category === c && f.severity !== 'info');
+    if (!fs.length) continue;
+    const maj = fs.filter((f) => f.severity === 'major'), min = fs.filter((f) => f.severity === 'minor');
+    let t;
+    if (maj.length) t = `${maj.map((f) => shortFlag(f.message)).join('; ')}, ${maj.length === 1 ? 'a major flag' : `${maj.length} major flags`}${min.length ? `, and ${plural(min.length, 'minor flag')}` : ''}`;
+    else t = min.length === 1 ? `${shortFlag(min[0].message)}, a minor flag` : plural(min.length, 'minor flag');
+    t = t.replace(/: /g, ', ');
+    s.push(maj.length ? req(`${c}: ${t}.`) : opt(`${c}: ${t}.`, 2));
   }
+  const otherMajor = vis.filter((f) => f.severity === 'major' && f.category !== 'Resilience' && !CATS.includes(f.category));
+  if (otherMajor.length) s.push(req(`Other major flags: ${otherMajor.map((f) => shortFlag(f.message).replace(/: /g, ', ')).join('; ')}.`));
+  if (s.length === 1) s.push(req('No permitting or fuel flags.'));
+  const more = vis.filter((x) => x.severity !== 'info').map((f) => `${f.category} (${f.severity}): ${f.message}`);
+  // When the text is still too long with only required sentences, part 6 keeps its first sentence and this count.
+  const rest = vis.filter((f) => f.severity !== 'info' && f.category !== 'Resilience');
+  const nMaj = rest.filter((f) => f.severity === 'major').length, nMin = rest.length - nMaj;
+  return part('flags', 'Open flags on the leader', s, more, rest.length ? `Other flags: ${plural(nMaj, 'major flag')} and ${plural(nMin, 'minor flag')}, listed in More detail.` : null);
+}
 
-  // 7. Inputs with most influence.
-  {
-    const s = [], more = [];
-    if (tor) {
-      const m = measureById(tor.measure === 'score' ? 'lcoe' : tor.measure);
-      const reg = getRegistry();
-      const conf = (r) => (reg[r.record] && reg[r.record].confidence) || 'C';
-      const rows = sortRows(tor.allRows, m.id).filter((r) => r.measureSwing > 0)
-        .sort((a, b) => b.measureSwing - a.measureSwing || CONF_ORDER[conf(a)] - CONF_ORDER[conf(b)] || (a.id < b.id ? -1 : 1));
-      const fmt = (x) => (m.id === 'lcoe' ? perMWh(x) : m.id === 'npv' ? money(x) : `${sig(x)} ${m.unit}`);
-      const ttpOf = (r) => Math.abs((r.high.ttpMetric ?? 0) - (r.low.ttpMetric ?? 0));
-      // "Capex (every line)" → "capex": the short name in the summary (the full label is in the detail).
-      const low = (t) => t.replace(/\s*\([^)]*\)$/, '').replace(/^[A-Z][a-z]/, (x) => x.toLowerCase());
-      const ttpText = (r) => (ttpOf(r) >= 1 ? ` and time-to-power by up to ${sig(ttpOf(r), 2)} months` : '');
-      if (rows.length) {
-        const [a, b, c] = rows;
-        s.push(req(`Of the ${plural(tor.allRows.length, 'input')} tested on #1, ${low(a.label)} (confidence ${conf(a)}) moves ${m.label} by up to ${fmt(a.measureSwing)}${ttpText(a)} across its range.`));
-        if (b) s.push(opt(`Next: ${[b, c].filter(Boolean).map((r) => `${low(r.label)} (${conf(r)}), ${fmt(r.measureSwing)}${ttpText(r)}`).join('; ')}.`, 1));
-      } else s.push(req(`None of the ${plural(tor.allRows.length, 'input')} tested on #1 moves its ${m.label}.`));
-      more.push(`Ordered by the swing in ${m.label}; data confidence breaks ties (C, the least certain, first).`);
-      for (const r of rows) more.push(`${r.label} (${r.recordLabel}, confidence ${conf(r)}): ${m.label} ${fmt(m.get(r.low))} at ${r.low.text}, ${fmt(m.get(r.high))} at ${r.high.text}.`);
-    } else if (sensitivity && sensitivity.optionId) {
-      const o = run.options.find((x) => x.id === sensitivity.optionId);
-      s.push(req(`The last tornado was run on ${o ? `#${o.rank}` : 'another option'}, not on #1, so the inputs with most influence on the leader are not listed.`));
-    } else s.push(req('The tornado has not been run on #1 (Sensitivity tab), so the inputs with most influence are not listed.'));
-    if (!tor) notRun.push('the tornado on #1');
-    add('inputs', 'Inputs with most influence', s, more);
-  }
+// 7. Inputs with most influence.
+function inputsPart({ run, tor }, sensitivity) {
+  const s = [], more = [];
+  if (tor) {
+    const m = measureById(tor.measure === 'score' ? 'lcoe' : tor.measure);
+    const reg = getRegistry();
+    const conf = (r) => (reg[r.record] && reg[r.record].confidence) || 'C';
+    const rows = sortRows(tor.allRows, m.id).filter((r) => r.measureSwing > 0)
+      .sort((a, b) => b.measureSwing - a.measureSwing || CONF_ORDER[conf(a)] - CONF_ORDER[conf(b)] || (a.id < b.id ? -1 : 1));
+    const fmt = (x) => (m.id === 'lcoe' ? perMWh(x) : m.id === 'npv' ? money(x) : `${sig(x)} ${m.unit}`);
+    const ttpOf = (r) => Math.abs((r.high.ttpMetric ?? 0) - (r.low.ttpMetric ?? 0));
+    // "Capex (every line)" → "capex": the short name in the summary (the full label is in the detail).
+    const low = (t) => t.replace(/\s*\([^)]*\)$/, '').replace(/^[A-Z][a-z]/, (x) => x.toLowerCase());
+    const ttpText = (r) => (ttpOf(r) >= 1 ? ` and time-to-power by up to ${sig(ttpOf(r), 2)} months` : '');
+    if (rows.length) {
+      const [a, b, c] = rows;
+      s.push(req(`Of the ${plural(tor.allRows.length, 'input')} tested on #1, ${low(a.label)} (confidence ${conf(a)}) moves ${m.label} by up to ${fmt(a.measureSwing)}${ttpText(a)} across its range.`));
+      if (b) s.push(opt(`Next: ${[b, c].filter(Boolean).map((r) => `${low(r.label)} (${conf(r)}), ${fmt(r.measureSwing)}${ttpText(r)}`).join('; ')}.`, 1));
+    } else s.push(req(`None of the ${plural(tor.allRows.length, 'input')} tested on #1 moves its ${m.label}.`));
+    more.push(`Ordered by the swing in ${m.label}; data confidence breaks ties (C, the least certain, first).`);
+    for (const r of rows) more.push(`${r.label} (${r.recordLabel}, confidence ${conf(r)}): ${m.label} ${fmt(m.get(r.low))} at ${r.low.text}, ${fmt(m.get(r.high))} at ${r.high.text}.`);
+  } else if (sensitivity && sensitivity.optionId) {
+    const o = run.options.find((x) => x.id === sensitivity.optionId);
+    s.push(req(`The last tornado was run on ${o ? `#${o.rank}` : 'another option'}, not on #1, so the inputs with most influence on the leader are not listed.`));
+  } else s.push(req('The tornado has not been run on #1 (Sensitivity tab), so the inputs with most influence are not listed.'));
+  return part('inputs', 'Inputs with most influence', s, more);
+}
 
-  // Fit the word limit: move optional sentences to the detail, the highest priority number first.
+// Fit the parts to the word limit (in place): move sentences to the detail until the text fits. Returns the words left
+// and the sentences moved.
+function fitWords(parts, wordLimit) {
+  // Optional sentences first, the highest priority number first.
   const count = () => parts.reduce((a, p) => a + p.sentences.reduce((b, x) => b + wordCount(x.t), 0), 0) + wordCount(GUARDRAIL);
   const moved = [];
   const prios = [...new Set(parts.flatMap((p) => p.sentences.map((x) => x.p)).filter((x) => x > 0))].sort((a, b) => b - a);
@@ -490,14 +532,7 @@ export function plainSummary(run, { sensitivity = null, breakevens = null, monte
       fp.sentences = [fp.sentences[0], req(fp.condensed)];
     }
   }
-  const out = parts.map((p) => ({ id: p.id, heading: p.heading, text: p.sentences.map((x) => x.t).join(' ') }));
-  const details = Object.fromEntries(parts.map((p) => [p.id, p.more]));
-  const text = `${out.map((p) => `${p.heading}. ${p.text}`).join('\n')}\n${GUARDRAIL}`;
-  return {
-    title: SUMMARY_TITLE, leaderId: L.id, leaderName: L.name, comparedWith: cmp ? cmp.id : null,
-    parts: out, details, guardrail: GUARDRAIL, text, words: count(), wordLimit, overLimit: count() > wordLimit, moved,
-    weightChanges: wc, usedTornado: !!tor, usedBreakevens: !!(breakevens && breakevens.leaderId === L.id), usedMonteCarlo: !!mc, notBuilt, notRun,
-  };
+  return { words: count(), moved };
 }
 
 // The key of the result a summary describes: the inputs, the leader, the weights and scoring settings, and what the text
