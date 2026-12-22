@@ -10,7 +10,7 @@ import { TECH, COUNTRIES, realismOn, plantTwin } from './defaults.js';
 import { addMonths, monthsBetween } from './dates.js';
 import { campusRules, ruleSource, DC_RULES_ACCESSED, DC_RULES_LABEL } from './dcrules.js';
 
-export const TRANSFORMER_LEAD = { lowM: 20, highM: 32, text: 'High-voltage transformers: 20 to 32 months from second-tier European makers, 48 to 60 months from the largest (June 2026)', source: 'gridreadiness.com, transformer lead times in Europe', url: 'https://gridreadiness.com/insights/transformer-lead-times-europe', accessed: DC_RULES_ACCESSED, label: DC_RULES_LABEL };
+const TRANSFORMER_LEAD = { lowM: 20, highM: 32, text: 'High-voltage transformers: 20 to 32 months from second-tier European makers, 48 to 60 months from the largest (June 2026)', source: 'gridreadiness.com, transformer lead times in Europe', url: 'https://gridreadiness.com/insights/transformer-lead-times-europe', accessed: DC_RULES_ACCESSED, label: DC_RULES_LABEL };
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 

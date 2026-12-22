@@ -23,7 +23,7 @@
 
 import { H } from './profiles.js';
 import { demandYear, contractLimit, ctxFor } from './context.js';
-import { TECH, FUEL, PPA } from './defaults.js';
+import { TECH, FUEL } from './defaults.js';
 import { techAvailMonth } from './sizing.js';
 import { triggerMask } from './triggers.js';
 export { triggerAnalysis } from './triggers.js';
@@ -52,7 +52,7 @@ export function fuelEF(fuel) {
 }
 // The n most expensive hours of the year in the grid price profile (backup gensets as primary power), as a 0/1 mask.
 const TOP_CACHE = new WeakMap();
-export function topPriceHours(ctx, n) {
+function topPriceHours(ctx, n) {
   let byN = TOP_CACHE.get(ctx.prof);
   if (!byN) { byN = new Map(); TOP_CACHE.set(ctx.prof, byN); }
   if (byN.has(n)) return byN.get(n);
@@ -482,7 +482,7 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
     let flexed = curtTrig;
     if (R > 1e-12 && cfg.flex) {
       const room = flexMax * IT[h] - curtTrig;
-      let fs = R < room ? R : room;
+      const fs = R < room ? R : room;
       if (fs > 1e-12 && (curtTrig > 0 || flexHoursLeft > 0)) {
         if (curtTrig === 0) flexHoursLeft -= w;
         R -= fs; flexed += fs; flexShortMWh += fs * w; flexShortHours += w;

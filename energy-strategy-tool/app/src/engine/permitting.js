@@ -25,7 +25,7 @@ export function combustionPlant(sz, v) {
 }
 
 // Hydrogen stored on site (t) for a hydrogen prime plant: full output for the stored hours, 33.3 kWh/kg (LHV).
-export const hydrogenStoredT = (prime) => (prime && prime.tech === 'hydrogen' ? (prime.mw / TECH.hydrogen.p.eff) * TECH.hydrogen.p.storageHours / 33.3 : 0);
+const hydrogenStoredT = (prime) => (prime && prime.tech === 'hydrogen' ? (prime.mw / TECH.hydrogen.p.eff) * TECH.hydrogen.p.storageHours / 33.3 : 0);
 
 // Which significant-permitting regimes an option triggers, from its sized plant.
 export function permittingTriggers(sz, v, req) {

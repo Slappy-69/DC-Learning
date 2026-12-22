@@ -119,7 +119,7 @@ export function highestWeightedScore(options) {
 // classes over the scoring set, so the classes do not move when a view filter changes. Time-to-power is
 // often clustered (many options reach full load on the grid date), so tied quantile edges are merged and
 // fewer classes are used; each class then maps to a spread of the ramp (rampIndex).
-export const TTP_RAMP_STEPS = 5; // colour tokens --ttp-1 … --ttp-5 in styles.css
+const TTP_RAMP_STEPS = 5; // colour tokens --ttp-1 … --ttp-5 in styles.css
 export function paretoTtpClasses() {
   const k = Math.floor(Number(viewSetting('pareto.ttpClasses')));
   if (!(k >= 1 && k <= TTP_RAMP_STEPS)) throw new Error(`view.pareto.ttpClasses must be 1–${TTP_RAMP_STEPS} (the colour ramp has ${TTP_RAMP_STEPS} steps)`);
@@ -142,7 +142,7 @@ function classOf(x, breaks) {
   return c;
 }
 // Ramp step (0..TTP_RAMP_STEPS-1) for class c of n classes, spread end to end.
-export function rampIndex(c, n) {
+function rampIndex(c, n) {
   if (c == null) return null;
   return n <= 1 ? Math.floor((TTP_RAMP_STEPS - 1) / 2) : Math.round((c * (TTP_RAMP_STEPS - 1)) / (n - 1));
 }
@@ -256,7 +256,7 @@ export function paretoView(run, axes, view = defaultView()) {
 }
 
 // "Dominated by [option name]" (§7.2 step 6), with the rank first for orientation.
-export function dominatedLabel(p) {
+function dominatedLabel(p) {
   return p.dominatedBy ? `Dominated by #${p.dominatedByRank} ${p.dominatedByName}` : 'Not dominated';
 }
 

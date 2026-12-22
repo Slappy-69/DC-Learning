@@ -1,7 +1,7 @@
 // Per-option evaluation: time-to-power (§9.8), economics ledger (§9.5), carbon and water (§9.6),
 // resilience check (§9.7), flags (§15) and deliverability (§9.9).
 
-import { TECH, FUEL, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB } from './defaults.js';
+import { TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB } from './defaults.js';
 import { decarbFactor, contractedCap, contractLimit, ctxFor } from './context.js';
 import { assumedFlags } from './assumed.js';
 import { fuelPrice, fuelEF, contractPrice, avgWholesale, plantMarginalCost } from './dispatch.js';
@@ -47,7 +47,6 @@ export function timeToPower(ctx, v, sz) {
     supply[m] = s;
   }
   const ph1 = ctx.phases[0];
-  const cp = ctx.cooling[sz.coolingId];
   const ph1Initial = ph1 ? ph1.it * ctx.inputs.load.rampStart * sz.peakPUE + ctx.inputs.load.ancillaryFrac * ph1.it * ctx.inputs.load.rampStart : 0;
   let firstPowerM = null;
   let fullLoadM = null;
@@ -76,7 +75,6 @@ export function timeToPower(ctx, v, sz) {
   // building needs it earns nothing: before, the metric counted the months until the supply could carry the whole
   // campus, so plant bought years early ranked better on a phased campus.
   const metric = delayFirst + delayFull + (0.5 * gapMWm) / Math.max(1e-9, sz.designMW);
-  void cp;
   // Known issue 49 (OPEN-QUESTIONS 285, decided 2026-12-09: both): fullLoadM is the month the supply could first carry
   // the full design load ("supply ready for the full design load"), not the month the campus reaches it. lastFullM is the
   // month the last building reaches full load: its start plus the load ramp, and not before the supply carries the full
@@ -107,22 +105,22 @@ export function timeToPower(ctx, v, sz) {
 // ---------------------------------------------------------------------------
 function yearOfMonth(m) { return Math.max(0, Math.floor(m / 12)); }
 
-export function economics(ctx, v, sz, disp, ttp) {
+export function economics(ctx, v, sz, disp) {
   ctx = ctxFor(ctx, v, sz); // the option's own context: a taken-over grid connection (work package 19), its own building dates (realism rebuild)
-  const eco = economicsFor(ctx, v, sz, disp, ttp);
+  const eco = economicsFor(ctx, v, sz, disp);
   // Further evaluation periods shown beside the scoring period (work package 2, OPEN-QUESTIONS 21): the same ledger
   // rule over each period; the scoring period alone sets the cost axis.
   const E = ctx.inputs.economics;
   const extra = (Array.isArray(E.displayPeriods) ? E.displayPeriods : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 60 && n !== E.periodYears);
   eco.byPeriod = [...new Set([...extra, E.periodYears])].sort((a, b) => a - b).map((n) => {
     if (n === E.periodYears) return { years: n, lcoe: eco.lcoe, npvCost: eco.npvCost, scoring: true };
-    const e = economicsFor({ ...ctx, inputs: { ...ctx.inputs, economics: { ...E, periodYears: n } } }, v, sz, disp, ttp);
+    const e = economicsFor({ ...ctx, inputs: { ...ctx.inputs, economics: { ...E, periodYears: n } } }, v, sz, disp);
     return { years: n, lcoe: e.lcoe, npvCost: e.npvCost, scoring: false };
   });
   return eco;
 }
 
-function economicsFor(ctx, v, sz, disp, ttp) {
+function economicsFor(ctx, v, sz, disp) {
   const inputs = ctx.inputs;
   const E = inputs.economics;
   const N = E.periodYears;
@@ -449,7 +447,7 @@ function economicsFor(ctx, v, sz, disp, ttp) {
       const d = disp.years[Math.min(y, nExp - 1)];
       const elecEsc = Math.pow(1 + E.elecEscalation, y);
       const L = ledger[y];
-      let cost = 0;
+      let cost;
       if (rnp.mode === 'contract') {
         const price = c.contract.method === 'market' ? avgWholesale(ctx) * elecEsc + (c.contract.adder || 0) : c.contract.price || 0;
         if (y === 0) renewInfo.price = price;
@@ -523,7 +521,7 @@ function economicsFor(ctx, v, sz, disp, ttp) {
   }
 
   // Totals and discounting
-  let pvCost = 0, pvEnergy = 0, pvCapex = 0, pvOpex = 0, capexTotal = 0, contTotal = 0;
+  let pvEnergy = 0, pvCapex = 0, pvOpex = 0, capexTotal = 0, contTotal = 0;
   for (let y = 0; y <= N; y++) {
     const L = ledger[y];
     L.capexTotal = L.capex + L.contingency + L.replacement + L.residual + L.deposit;
@@ -538,7 +536,7 @@ function economicsFor(ctx, v, sz, disp, ttp) {
     capexTotal += L.capex;
     contTotal += L.contingency;
   }
-  pvCost = pvCapex + pvOpex;
+  const pvCost = pvCapex + pvOpex;
   const lcoe = pvEnergy > 0 ? pvCost / pvEnergy : Infinity;
   const ssY = Math.min(N - 1, nExp - 1);
   // "Opex, first year with load" (known issue 8, work package 11): the first ledger year with facility energy.
@@ -648,7 +646,7 @@ export function resilience(ctx, v, sz) {
   if (!backedOK) flags.push(flag('res-backed', 'major', 'Resilience', `Requirement not met: backed load ${firmMW.toFixed(1)} MW < ${crit.toFixed(1)} MW critical load`));
 
   // Topology
-  let topoOK = true;
+  let topoOK;
   if (v.C5 !== 'none' && v.C5 !== 'retained' && v.C6 !== NA) {
     topoOK = TOPO_RANK[v.C6] >= TOPO_RANK[req.topology];
     items.push({ item: 'Topology', ok: topoOK, text: `${v.C6} vs ${req.topology} required` });
@@ -739,7 +737,7 @@ export function expectedConnectionCharge(inputs, C1 = 'wait', band = null) {
   return { mw, band: b, rate, amount: mw * rate };
 }
 
-export function optionFlags(ctx, v, sz, disp, ttp, eco, carb, res) {
+function optionFlags(ctx, v, sz, disp, ttp, eco, carb, res) {
   ctx = ctxFor(ctx, v, sz); // the option's own context: a taken-over grid connection (work package 19), its own building dates (realism rebuild)
   const inputs = ctx.inputs;
   const req = inputs.requirements;

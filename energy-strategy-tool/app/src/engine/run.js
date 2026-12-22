@@ -1,8 +1,5 @@
 // Run pipeline: inputs -> context -> generate -> size -> dispatch (8760 h, cached by dispatch
 // configuration) -> evaluate -> score -> rank. Pure; no UI and no browser APIs.
-//
-// Hooks for later slices (not implemented here): runParetoView, runSensitivity, runScenario,
-// runLayout, runExport. They receive the RunResult returned by runModel().
 
 import { buildContext } from './context.js';
 import { normalizeInputs, phasingMode } from './defaults.js';
@@ -265,7 +262,7 @@ export function* runModelSteps(rawInputs, opts = {}) {
 
   // ---- 8. Economics ----
   let nonFinite = 0;
-  yield* pass(STAGE.economics, (r) => { r.eco = economics(ctx, r.g.v, r.sz, r.disp, r.ttp); if (!Number.isFinite(r.eco.lcoe)) nonFinite++; }, () => {
+  yield* pass(STAGE.economics, (r) => { r.eco = economics(ctx, r.g.v, r.sz, r.disp); if (!Number.isFinite(r.eco.lcoe)) nonFinite++; }, () => {
     if (nonFinite) log.warning(STAGE.economics, 'lcoe-non-finite', `${nonFinite} options have no delivered energy, so LCOE is not finite`, { options: nonFinite });
     return { ledgers: n };
   });
@@ -428,7 +425,7 @@ export function refreshAdequacyFlag(run) {
 }
 
 // Screening tier note (work package 8): which model produced which figures.
-export function screeningRunFlag(inputs, rep) {
+function screeningRunFlag(inputs, rep) {
   return flag('screening-model', 'minor', 'Model', `Screening model on: options dispatched over ${rep.days.length} representative days a year; the best ${inputs.settings.verifyTop} by rank re-run hour by hour for the full year (verified) and every option re-scored. Power adequacy of options not verified is approximate`);
 }
 
@@ -548,7 +545,7 @@ export function appendLogEvents(merged, events) {
 
 // Run summary "values not generated" notes for C17 and C18 (§8): when any screened option does not fit,
 // the entry says how many, next to its Include control. The choice itself never opens automatically.
-export function withSiteFitNotes(vng, options) {
+function withSiteFitNotes(vng, options) {
   const nNoFit = options.filter((o) => o.siteFit && o.siteFit.status === 'Does not fit').length;
   return vng.map((c) => {
     if (c.id !== 'C17' && c.id !== 'C18') return c;
@@ -560,25 +557,20 @@ export function withSiteFitNotes(vng, options) {
   });
 }
 
-// Re-score only (weights or scoring settings changed): no dispatch (§4 incremental recompute).
-export function rescore(run, inputs) {
-  run.scoring = scoreOptions(run.options, normalizeInputs(inputs));
-  return run;
-}
-
 function nowMs() {
   return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
 }
 
-// ---- Hooks for later slices (null = not implemented yet; paretoView is implemented in pareto.js) ----
+// ---- Hooks (null = never filled in here: the tornado and the Monte Carlo live in sensitivity.js and montecarlo.js, the
+// report in src/report/, the representative-day tier in dispatch.js and verify.js) ----
 export const HOOKS = Object.freeze({
   paretoView, // (run, axes, view) => Pareto view model (pareto.js; trade-off slice). Reads scores, never changes them.
-  sensitivity: null, // (inputs, run, drivers) => tornado/breakevens
-  scenario: null, // (inputs, scenario) => inputs'
+  sensitivity: null,
+  scenario: null,
   layout: layoutForOption, // (site, inputs, option) => { blocks, layout, facts, siteFit } (siteapi.js; site slice)
-  export: null, // (run, format) => file
-  monteCarlo: null, // (inputs, run, n) => P10/P50/P90
-  screeningModel: null, // representative-day tier (§9.1); this slice runs 8760 for all options
+  export: null,
+  monteCarlo: null,
+  screeningModel: null,
 });
 
 // Slim, structured-clone-friendly copy of a run for the UI thread (drops the context and

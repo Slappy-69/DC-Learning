@@ -13,8 +13,8 @@
 import { designDemandByMonth, buildContext } from './context.js';
 import { COOLING_ID } from './defaults.js';
 
-export const ADEQUATE = 'Adequate';
-export const NOT_ADEQUATE = 'Not adequate';
+const ADEQUATE = 'Adequate';
+const NOT_ADEQUATE = 'Not adequate';
 const EPS = 1e-6;
 
 // Adequacy of one evaluated option, from its dispatch (unmet load and import above the grid capacity) and its

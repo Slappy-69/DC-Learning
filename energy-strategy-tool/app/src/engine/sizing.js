@@ -42,7 +42,7 @@ export function techAvailMonth(ctx, t, permitM = 0) {
 }
 
 // Month from which the fuel is available (Infinity = not available at current inputs).
-export function fuelAvailMonth(ctx, fuel) {
+function fuelAvailMonth(ctx, fuel) {
   const u = ctx.inputs.utilities;
   if (fuel === 'gas') return u.gasAvailable === 'No' ? Infinity : ctx.gasM;
   if (fuel === 'hydrogen') return u.hydrogenAvailable === 'Yes' ? 0 : Infinity;
@@ -64,14 +64,14 @@ const bridgeTech = (val) => TECH[BRIDGE_TECH[val] || val];
 const primeTech = (val) => TECH[PRIME_TECH[val] || val];
 // Month an existing plant stops (work package 19, OPEN-QUESTIONS 121): its closure (bought: after the refurbished life);
 // when the option also takes over its grid connection, it runs on until the campus can use the connection.
-export function plantEndMonth(ctx, t) {
+function plantEndMonth(ctx, t) {
   if (!t || !t.existingPlant) return Infinity;
   if (ctx.takeover && ctx.takeover.plant.id === t.plantKey) return ctx.takeover.month;
   return t.p.endM ?? Infinity;
 }
 const BACKUP_TECH = { diesel: 'backupDiesel', hvo: 'backupHvo', gas: 'backupGas', bessUps: 'backupHvo' };
 
-export function voltageBand(ctx, mw) {
+function voltageBand(ctx, mw) {
   const s = TECH.substation.p;
   if (mw < s.bandMvMaxMW) return 'mv';
   if (mw <= s.bandHvMaxMW) return 'hv';
@@ -452,7 +452,7 @@ function sizeOn(ctx, v, hint = null) {
   }
 
   // --- BESS (C12) ---
-  let bess = { mw: 0, mwh: 0, role: v.C12r === NA ? null : v.C12r };
+  const bess = { mw: 0, mwh: 0, role: v.C12r === NA ? null : v.C12r };
   let shortfallBess = null;
   if (v.C12 === 'shortfall') {
     // Battery sized to the permanent shortfall on the design day (OPEN-QUESTIONS 60, 2026-10-23): for each month from the
@@ -673,15 +673,15 @@ function sizeOn(ctx, v, hint = null) {
   // --- Area budget (site areas, land take). Ground solar is sized from the ground area for PV the engineer
   // enters (OPEN-QUESTIONS 53–54, 2026-10-22), never from the layout ---
   const site = inputs.site;
-  let grossM2, innerM2, netM2;
+  let grossM2, netM2;
   if (ctx.site) {
     // Site model (§10.1): boundary polygon or area rectangle, per-edge setbacks and hard exclusions.
-    grossM2 = ctx.site.areas.grossM2; innerM2 = ctx.site.areas.envelopeM2; netM2 = ctx.site.areas.netM2;
+    grossM2 = ctx.site.areas.grossM2; netM2 = ctx.site.areas.netM2;
   } else {
     grossM2 = site.areaHa * 10000;
     const a = Math.sqrt(grossM2 * site.aspect);
     const b = grossM2 / a;
-    innerM2 = Math.max(0, a - 2 * site.setbackM) * Math.max(0, b - 2 * site.setbackM);
+    const innerM2 = Math.max(0, a - 2 * site.setbackM) * Math.max(0, b - 2 * site.setbackM);
     netM2 = innerM2 * (1 - site.roadsFraction);
   }
   const sp = TECH.substation.p;
@@ -705,7 +705,6 @@ function sizeOn(ctx, v, hint = null) {
   const rejectedMW = itMW * (1 + cp.coolPeak + cp.lossFrac);
   const hrGroundShare = v.C9 === 'ground' ? 1 : v.C9 === 'split' ? 0.5 : 0;
   const hrM2 = rejectedMW * TECH.heatRejection.p.m2PerMW * hrGroundShare;
-  const hydrogenM2 = 0; // included in m2PerMW for hydrogen
 
   // Wind (C11)
   let windMW = 0;
@@ -728,7 +727,7 @@ function sizeOn(ctx, v, hint = null) {
   }
   const windM2 = v.C11 === 'fit' ? windTurbines * 1000 : 0; // 0.1 ha pad each
 
-  const othersM2 = footprint + subM2 + backupM2 + fuelM2 + bessM2 + primeM2 + bridgeM2 + hrM2 + windM2 + hydrogenM2;
+  const othersM2 = footprint + subM2 + backupM2 + fuelM2 + bessM2 + primeM2 + bridgeM2 + hrM2 + windM2; // hydrogen storage is in the hydrogen plant's m2PerMW
 
   // Solar (C10). Roof plant (§5.3): the roof-plant fraction of the roof, or the heat-rejection footprint on the
   // roof (§6.3, 60 m² per MW rejected) where that is larger; the roof share is 1 (C9 roof) or 0.5 (split). The

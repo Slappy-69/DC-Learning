@@ -259,7 +259,7 @@ export function plainSummary(run, { sensitivity = null, breakevens = null, monte
     const ttp = li ? (li.onPlan ? 'no delay against the plan' : `average delay ${sig(L.ttp.metric, 3)} months`) : L.ttp.metric < 0.05 ? 'power on time' : `time-to-power ${sig(L.ttp.metric, 3)} months late`;
     const more = [`Score ${L.score.toFixed(2)}; axis scores: ${SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${L.axisScores[k].toFixed(1)}`).join(', ')}.`,
       `NPV of net cost ${money(L.eco.npvCost)}; hourly carbon-free energy ${Math.round(L.carbon.cfePct * 100)} %; ${AXIS_NAME.deliverability} ${sig(L.deliv.score)} points.`];
-    let range = null;
+    let range;
     if (mcL) {
       const [a, b] = compactPair(perMWh(mcL.lcoe.p10), perMWh(mcL.lcoe.p90));
       range = req(`In ${mc.samples.toLocaleString('en-GB')} Monte Carlo samples its LCOE is ${a} to ${b} (P10 to P90; P50 ${perMWh(mcL.lcoe.p50)}).`);

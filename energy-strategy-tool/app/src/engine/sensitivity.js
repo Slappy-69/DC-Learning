@@ -128,7 +128,7 @@ export function sortRows(rows, measureId) {
 }
 
 // Number of drivers shown (§13.3 "top 12 drivers", run setting, editable 1–30).
-export function tornadoTopN() {
+function tornadoTopN() {
   const n = Math.floor(Number(registryValue('sensitivity.topDrivers')));
   return Math.min(30, Math.max(1, Number.isFinite(n) ? n : 12));
 }

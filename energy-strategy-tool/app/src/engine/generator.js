@@ -17,7 +17,7 @@ import { parseRenewValue } from './renewplants.js';
 import { CHOICES, CHOICE_BY_ID, defaultChoiceState, choiceLabel, existingEntered, plantPowerValues, plantTakeoverValues, plantCandidates, registryValue, renewPlants, realismOn, plantTwin } from './defaults.js';
 import { parsePlantValue, isPlantPower, isTakeover } from './plants.js';
 import { mulberry32, subSeed, shuffle, hashString } from './prng.js';
-import { permanentShortfallCoolings, shortfallAnalysis } from './adequacy.js';
+import { permanentShortfallCoolings } from './adequacy.js';
 import { COOLING_ID } from './defaults.js';
 import { buildContext } from './context.js';
 import { triggerSet } from './triggers.js';
@@ -31,7 +31,7 @@ function triggerHours(inputs) {
 }
 
 // No grid capacity at any time (rule k, O1).
-export function noGridEver(inputs) {
+function noGridEver(inputs) {
   const g = inputs.grid;
   return !(g.nowMW > 0) && !(g.fullMW > 0) && !(g.steps || []).some((s) => Number(s.mw) > 0);
 }
@@ -268,7 +268,7 @@ export function valuesNotGenerated(inputs) {
 // representative, in which every C2 or C4 plant value is replaced by a stand-in value (PLANT_TOKEN, named by no rule)
 // and C21 by None. Every combination is still checked against every rule, and plant combinations count against the
 // leaf limit like base ones (Opus review of package 19, findings 3–5).
-export const PLANT_TOKEN = '__plant__';
+const PLANT_TOKEN = '__plant__';
 function splitDomains(inputs) {
   const all = IDS.map((id) => openValues(inputs, id));
   const plantIn = (id, d) => (id === 'C2' || id === 'C4' ? d.filter(isPlantPower) : id === 'C21' ? d.filter(isTakeover) : []);
@@ -337,7 +337,7 @@ function expandPlants(r, sd, inputs, fn, stats, maxLeaves) {
 }
 
 // Plants an option uses (power or connection), by plant id.
-export function plantsOfOption(v) {
+function plantsOfOption(v) {
   const ids = new Set();
   for (const id of ['C2', 'C4', 'C21']) { const p = parsePlantValue(v[id]); if (p) ids.add(p.id); }
   return [...ids];

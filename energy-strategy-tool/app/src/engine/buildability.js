@@ -25,11 +25,11 @@ import { priceBias, hoursNote } from './pricebias.js';
 
 export const TIER_TEXT = { A: 'Buildable: no conditions', B: 'Buildable with conditions', C: 'Unlikely to be built as it stands' };
 // Judgement thresholds of the tests that have no input of their own (recorded in BUILD-NOTES).
-export const NL_NITROGEN_KM = 25;     // the Netherlands: running plant within this distance of a Natura 2000 site
-export const HABITATS_KM = 5;         // other EU states: an appropriate assessment is likely within this distance
-export const GAS_CAPACITY_ASK_MWTH = 50; // from this size (the 50 MW thermal line), a gas supply with no capacity entered is a condition
-export const LAND_TIGHT = 0.25;       // land take up to 25 % over the net site: a condition (the footprints are indicative); beyond: unlikely
-export const PT_GAS_SHARE = 0.5;      // Portugal's planned decree: a supply that is mostly gas
+const NL_NITROGEN_KM = 25;     // the Netherlands: running plant within this distance of a Natura 2000 site
+const HABITATS_KM = 5;         // other EU states: an appropriate assessment is likely within this distance
+const GAS_CAPACITY_ASK_MWTH = 50; // from this size (the 50 MW thermal line), a gas supply with no capacity entered is a condition
+const LAND_TIGHT = 0.25;       // land take up to 25 % over the net site: a condition (the footprints are indicative); beyond: unlikely
+const PT_GAS_SHARE = 0.5;      // Portugal's planned decree: a supply that is mostly gas
 
 const onSite = (p) => p && !TECH[p.tech].offsite && !TECH[p.tech].existingPlant;
 const r0 = (x) => Math.round(x).toLocaleString('en-GB');

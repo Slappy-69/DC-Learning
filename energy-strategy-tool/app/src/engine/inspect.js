@@ -28,7 +28,7 @@ const sum = (a, from = 0, to = a.length) => {
 //   out = net facility demand + battery charging (incl. from the grid) + curtailment + export
 // rec.grid is grid import serving load; rec.gridCharge is grid import charging the battery; rec.ch is all battery
 // charging (from surplus and from the grid). The engine's annual gridMWh is grid to load + grid to battery.
-export function balanceFromHourly(rec) {
+function balanceFromHourly(rec) {
   const r = {
     re: sum(rec.re), solar: sum(rec.solar), wind: sum(rec.wind), ppa: sum(rec.ppa), ppaContract: sum(rec.ppaContract), dis: sum(rec.dis),
     firm: sum(rec.firm), gridLoad: sum(rec.grid), gridCharge: sum(rec.gridCharge), unmet: sum(rec.unmet), net: sum(rec.net), gross: sum(rec.demand),

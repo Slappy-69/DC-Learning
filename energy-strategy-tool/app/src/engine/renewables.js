@@ -5,7 +5,7 @@
 import { RENEWABLE_PLANTS } from '../data/renewable-plants.js';
 
 export const RENEWABLE_SOURCE = { credit: RENEWABLE_PLANTS.credit, url: RENEWABLE_PLANTS.url, builtAt: RENEWABLE_PLANTS.builtAt, count: RENEWABLE_PLANTS.count, minMW: RENEWABLE_PLANTS.minMW, farmKm: RENEWABLE_PLANTS.farmKm, filter: RENEWABLE_PLANTS.filter };
-export const RENEWABLE_TYPE = { wind: 'Wind onshore', windOff: 'Wind offshore', solar: 'Solar', hydroRor: 'Hydro (run of river)', hydroRes: 'Hydro (reservoir)' };
+const RENEWABLE_TYPE = { wind: 'Wind onshore', windOff: 'Wind offshore', solar: 'Solar', hydroRor: 'Hydro (run of river)', hydroRes: 'Hydro (reservoir)' };
 const km = (lat1, lon1, lat2, lon2) => {
   const R = 6371, dLat = ((lat2 - lat1) * Math.PI) / 180, dLon = ((lon2 - lon1) * Math.PI) / 180;
   const s = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;

@@ -57,7 +57,7 @@ export const KEY_INPUTS = [
   ['settings.rentalLeadMonths', 'Lease or hire starts before need', leasesOrRents],
 ];
 
-function valueText(path, x, rec, inputs) {
+function valueText(path, x, rec) {
   if (path === 'load.phases') return `${x.length} phase${x.length === 1 ? '' : 's'}`;
   if (typeof x === 'number') {
     const u = rec && rec.unit ? rec.unit.split(' (')[0] : '';
@@ -92,15 +92,15 @@ export function assumedBase(ctx) {
       if (cur == null) {
         const k = path.split('.')[1], ty = (inputs.existing && inputs.existing.type) || 'ccgt';
         const tr = reg[`existing.types.${ty}.${k}`];
-        text = tr ? `${valueText(path, tr.value, tr, inputs)}, the ${ty.toUpperCase()} default (${tr.basis}, ${tr.label})` : `by type (${ty}), not entered (judgement, ${LABEL})`;
+        text = tr ? `${valueText(path, tr.value, tr)}, the ${ty.toUpperCase()} default (${tr.basis}, ${tr.label})` : `by type (${ty}), not entered (judgement, ${LABEL})`;
       }
     } else if (r && !RESOLVED.includes(path)) {
       if (r.derived && typeof r.value === 'string' && r.value.startsWith('by ')) {
         // Work packages 24 and 25: the adder and the gas price carry a record per country (or one sourced record).
         const cr = path === 'grid.priceAdder' ? reg[`country.adder.${ctx.country}`] : path === 'utilities.gasPrice' && !['CY', 'MT', 'IS'].includes(ctx.country) && typeof (reg['country.gasPrice'] || {}).value === 'number' ? reg['country.gasPrice'] : null;
-        if (cur == null || cur === r.value) text = cr ? `${cname} default ${valueText(path, ctx[path === 'grid.priceAdder' ? 'priceAdder' : 'gasCommodity'], cr, inputs)} (${cr.label}${cr.source ? `: ${cr.source}` : ''})` : `${cname} default (${r.basis}, ${r.label})`;
+        if (cur == null || cur === r.value) text = cr ? `${cname} default ${valueText(path, ctx[path === 'grid.priceAdder' ? 'priceAdder' : 'gasCommodity'], cr)} (${cr.label}${cr.source ? `: ${cr.source}` : ''})` : `${cname} default (${r.basis}, ${r.label})`;
       } else if (same(cur, r.value)) {
-        text = `${valueText(path, cur, r, inputs)}, default (${r.basis}, ${r.label})`;
+        text = `${valueText(path, cur, r)}, default (${r.basis}, ${r.label})`;
       }
     }
     if (text) list.push({ path, name, when, text });
