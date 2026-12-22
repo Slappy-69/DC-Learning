@@ -2043,6 +2043,11 @@ ul.plain.od-attn-list > li, ul.plain.od-attn-list > li.od-attn-major { border-le
   .vd-figs { padding: 6px 0; margin-bottom: 6px; }
   .vd-name { font-size: 17px; }
 }
+@media (max-width: 767px) {
+  .ip-body fieldset { padding: 6px 10px 8px; min-width: 0; }
+  .phases table.mini th, .phases table.mini td { padding-inline: 4px; }
+  .phases table.mini input { width: 84px; }
+}
 
 .s3-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}.s3-facts>div{border:1px solid var(--line);border-radius:var(--radius);padding:6px 10px}.s3-facts dt{font-weight:700;font-size:16px}.s3-facts dd{margin:0;font-size:12px;color:var(--ink-2)}
 .site-details{margin-top:12px}.site-details>summary{cursor:pointer;font-weight:600;min-height:32px}
