@@ -251,6 +251,10 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
   }
   const area = ring.reduce((s, a, i) => { const b = ring[(i + 1) % ring.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) > 0 ? 1 : -1;
   const inward = [(-(side.q[1] - side.p[1])) * area, (side.q[0] - side.p[0]) * area];
+  // An entrance with a hard exclusion in the first 100 m of its way in is a poor one, when it may stand elsewhere (judgement).
+  const hard = (site.exclusions || []).filter((x) => x.hard).map((x) => x.uv);
+  const within = (r, x, y) => { let v = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) v = !v; return v; };
+  const barred = (p, d, o) => { for (let t = 0; t <= 100; t += 10) { const a = p[0] + d[0] * t, b = p[1] + d[1] * t; if (hard.some((r) => (o ? within(r, b, a) : within(r, a, b)))) return 40; } return 0; };
   const cands = [];
   for (const o of [0, 1]) { // the avenue along u, or along v; a runs along it, b across it
     const na = o ? G.ny : G.nx, nb = o ? G.nx : G.ny, a0 = o ? G.v0 : G.u0, b0 = o ? G.u0 : G.v0, { A0, A1, B0, B1, cells, count } = turnedLand(G)[o];
@@ -292,7 +296,7 @@ export function* plannedOnSite(site, model, { most = 48, needM2 = 0, quick = fal
             const lines = new Set(use.map((q) => Math.round(q.a / 6))).size, cols = Math.ceil(n / ks.length);
             const bad = 0.12 * moved + (jog > 3 ? 12 + 0.12 * jog : 0) + 40 * (((right - left) * (top - bot)) / (n * pa * pb) - 1) + 4 * Math.max(0, lines - cols)
               + per.reduce((s, q) => s + (q[0] && q[1] ? 4 * Math.abs(q[0] - q[1]) : 10), 0) + 5 * (avs.length - 1) + AVENUE_M.indexOf(A) * 5 + (across ? ENTRY_M.indexOf(E) * 3 : 0);
-            cands.push({ bad, o, A, E, c, first, rows, use, main, avs, door, across, up, jog, group: `${o}|${A}|${first}|${E}|${Math.min(3, Math.floor(Math.hypot(Math.max(left - P[0], 0, P[0] - right), Math.max(bot - P[1], 0, P[1] - top)) / 65))}` });
+            cands.push({ bad: bad + (hard.length && slides ? barred(door, across ? [0, up ? 1 : -1] : [into[0] > 0 ? 1 : -1, 0], o) : 0), o, A, E, c, first, rows, use, main, avs, door, across, up, jog, group: `${o}|${A}|${first}|${E}|${Math.min(3, Math.floor(Math.hypot(Math.max(left - P[0], 0, P[0] - right), Math.max(bot - P[1], 0, P[1] - top)) / 65))}` });
           }
         }
       }
