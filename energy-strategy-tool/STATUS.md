@@ -377,6 +377,6 @@ applied). Labelled "sourced — not independently checked": no person has checke
   per-MW grid charges (PL, CZ), power prices (9 countries), wind and hybrid PPA, and the World Bank October 2026 gas path.
 - Gas price today stays at 55.1 (owner, 2026-12-21).
 - Gas turbine capex stays at 2,050 (checked against a United States source only; needs a European check).
-- The gas path is relative to 2026, so a higher 2026 forecast makes later years cheaper for the same price today. Open.
+- The gas path is relative to 2026, so a higher 2026 forecast makes later years cheaper for the same price today. Owner, 2026-12-22: "Leave it as is".
 - Spain's adder leaves out adjustment services (17.8 €/MWh). Open.
 The Node suite pins the earlier prices (`ESTOOL_LEGACY_PRICES=1`); test 200 checks the new ones. 173/173 pass.
