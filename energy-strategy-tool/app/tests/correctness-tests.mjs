@@ -20,7 +20,7 @@ import { topCards } from '../src/engine/cards.js';
 import { buildReport, againstNoBridge, rankingRuleText } from '../src/report/report.js';
 import { package41bTests } from './package41b-tests.mjs';
 import { pdfPageTexts, toWinAnsi } from '../src/report/pdf.js';
-import { setDisplayCurrency, inDisplayCurrency, perMWh, sig } from '../src/format.js';
+import { setDisplayCurrency, inDisplayCurrency, sig } from '../src/format.js';
 import { FX } from '../src/engine/index.js';
 import { getViewBundle } from './view-bundle.mjs';
 import { eemSmall } from './plants-tests.mjs';

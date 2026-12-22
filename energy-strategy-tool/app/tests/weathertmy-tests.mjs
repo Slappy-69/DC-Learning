@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { hourlyFromObs, prepareYear, typicalYear, fsStatistic, offsetFor, FIPS_TO_ISO, returnPeriodMax } from '../src/engine/weathertmy.js';
-import { HOURS, exceeded } from '../src/engine/weather.js';
+import { HOURS } from '../src/engine/weather.js';
 
 // Made-up station: METAR-style readings at hh:20 and hh:50 UTC; each year's temperature = climate + that year's anomaly
 // (one value per year and month), dew point 5 K below, light wind.

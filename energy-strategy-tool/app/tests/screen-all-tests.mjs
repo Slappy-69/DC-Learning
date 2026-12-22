@@ -3,7 +3,6 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { referenceT3, normalizeInputs, getRegistry, CHOICES } from '../src/engine/defaults.js';
 import { generateOptions } from '../src/engine/generator.js';
 import { runModel } from '../src/engine/run.js';

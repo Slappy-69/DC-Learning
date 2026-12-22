@@ -2,7 +2,7 @@
 // (AC 24 cards and trade-off parts; OPEN-QUESTIONS 24, 29, 30, 35; KNOWN-ISSUES item 5).
 
 import assert from 'node:assert/strict';
-import { topCards, identicalResults, sameFigures, strategyKey, prosCons, describeWeightChange, CARD_METRICS, PRO_SHARE, CON_SHARE } from '../src/engine/cards.js';
+import { topCards, sameFigures, strategyKey, describeWeightChange, CARD_METRICS, PRO_SHARE, CON_SHARE } from '../src/engine/cards.js';
 import { defaultParetoAxes } from '../src/engine/pareto.js';
 import { scoreOptions } from '../src/engine/scoring.js';
 import { getRegistry } from '../src/engine/defaults.js';

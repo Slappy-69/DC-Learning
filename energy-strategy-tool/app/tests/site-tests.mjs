@@ -245,7 +245,7 @@ export async function siteModelTests(test) {
 // ---------------------------------------------------------------------------
 // S3 blocks and S4 layout
 // ---------------------------------------------------------------------------
-import { runModel, buildBlocks, blockSetKey, runLayout, layoutMany, separation, lightContext, layoutForOption, layoutFacts, siteFitOf, HOOKS, validateRunLog, STAGES, stripTimestamps, buildContext, sizeOption } from '../src/engine/index.js';
+import { runModel, buildBlocks, runLayout, layoutMany, separation, lightContext, layoutFacts, siteFitOf, HOOKS, validateRunLog, STAGES, stripTimestamps, buildContext, sizeOption } from '../src/engine/index.js';
 import { TECH, SPATIAL } from '../src/engine/defaults.js';
 
 // Temporarily set a library value (SPATIAL or TECH record value as the code reads it), run fn, restore.
@@ -568,7 +568,6 @@ import { defaultView } from '../src/engine/view.js';
 import { defaultChoiceState } from '../src/engine/defaults.js';
 
 const lpRef = (lw, r) => lw - 20 * Math.log10(Math.max(1, r)) - 8;
-const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 
 // A one-off layout result for layoutFacts/siteFitOf: boxes (uv) for the given blocks, nothing unplaced.
 function fakeLayout(site, boxes) {

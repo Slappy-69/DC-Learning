@@ -232,10 +232,10 @@ export async function equipmentTests(test, ctxRuns) {
   });
 
   await test('101. Equipment in the screens\' sources and the report (OPEN-QUESTIONS 261, 267): every class has an editable figure set with a registry record each; the PDF report has the leader\'s equipment section, marked as advice only', () => {
-    let figs = 0, missing = [];
+    let figs = 0;
     for (const id of EQUIPMENT_CLASSES) {
       assert.ok(TECH[id], id);
-      for (const [k, x] of Object.entries(EQUIPMENT_BASE[id])) {
+      for (const x of Object.values(EQUIPMENT_BASE[id])) {
         if (typeof x !== 'number') continue;
         figs++;
       }
@@ -252,7 +252,6 @@ export async function equipmentTests(test, ctxRuns) {
       assert.ok(/The leader's equipment: the named models that fit best/.test(texts), 'no equipment section');
       assert.ok(/Advice only/.test(texts));
     }
-    void missing;
     return `${figs} figures in ${EQUIPMENT_CLASSES.length} classes; the report ${sg.plants.length || sg.rental ? 'has' : 'has no plant for'} the leader's equipment section (${sg.plants.map((p) => p.role).join(', ')}${sg.rental ? ', rental' : ''})`;
   });
 }

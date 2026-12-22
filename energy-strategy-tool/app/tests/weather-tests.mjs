@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { referenceT1, COOLING_ID } from '../src/engine/defaults.js';
 import { runModel } from '../src/engine/run.js';
-import { readEpw, wetBulb, humidityRatio, satPressure, exceeded, HOURS } from '../src/engine/weather.js';
+import { readEpw, wetBulb, humidityRatio, satPressure, HOURS } from '../src/engine/weather.js';
 import { studyFile, readStudyFile } from '../src/engine/study.js';
 import { inputRows } from '../src/report/report.js';
 

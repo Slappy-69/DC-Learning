@@ -1,15 +1,15 @@
 // 50. Work package 19: existing gas plants near the site from the bundled list (owner 2026-10-31, OPEN-QUESTIONS 116–123).
 
 import assert from 'node:assert/strict';
-import { buildDefaultInputs, normalizeInputs, plantCandidates, PLANT_DEFAULTS, TECH, CHOICES, defaultChoiceState } from '../src/engine/defaults.js';
-import { PLANT_SOURCE, plantList, nearbyPlants, mergeDuplicates, parsePlantValue, isPlantPower, isTakeover } from '../src/engine/plants.js';
+import { buildDefaultInputs, normalizeInputs, plantCandidates, PLANT_DEFAULTS, TECH, defaultChoiceState } from '../src/engine/defaults.js';
+import { PLANT_SOURCE, plantList, nearbyPlants, mergeDuplicates, parsePlantValue, isPlantPower } from '../src/engine/plants.js';
 import { enumerate, generateOptions, countCombinations, canonical, isNA, RULES, choiceKey, NA, CHOICE_IDS } from '../src/engine/generator.js';
 import { runModel } from '../src/engine/run.js';
 import { buildContext, ctxFor } from '../src/engine/context.js';
 import { evaluateOption } from '../src/engine/option.js';
 import { permittingTriggers } from '../src/engine/permitting.js';
 import { buildReport } from '../src/report/report.js';
-import { addMonths, monthsBetween } from '../src/engine/dates.js';
+import { monthsBetween } from '../src/engine/dates.js';
 import { studyFile, readStudyFile } from '../src/engine/study.js';
 import { inspectOption } from '../src/engine/inspect.js';
 import { dispatchConfig, dispatchYears } from '../src/engine/dispatch.js';
