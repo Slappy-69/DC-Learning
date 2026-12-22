@@ -2887,3 +2887,5 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 **Also fixed:** the price tiles on the Grid page had a paragraph inside a definition list, a serious axe finding.
 
 **Checks:** Node suite 174/174 (new tests 162 and 163). Browser checks B64 and B65 are new; they, B2, B26, B41, B45, B52, B53 and both B63 pass. Screens looked at: every input page at 1400 and 390 px, the phone width again with DejaVu Sans, and the map over Pego, Abrantes, Lisbon and London.
+
+**GitHub's checks on the parent branch** (`feature/owner-walkthrough-2026-12-22`, run 51081993469): 62 of 64 browser checks passed. The two that failed are put right on this branch: B63 (the axe finding above), and B43, whose own steps were out of date (it looked for a "Save" button by a name it does not have, and opening a study now clears the results). B43 passes here.

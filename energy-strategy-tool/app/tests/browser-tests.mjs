@@ -135,7 +135,7 @@ async function openPage({ width = 1400, height = 900, colorScheme = 'light', isM
 const pinLat = async (page) => { const m = /Pin at ([\d.]+)° ([NS])/.exec(await page.locator('#map-picker').getAttribute('aria-label')); return (m[2] === 'S' ? -1 : 1) * Number(m[1]); };
 // Places the pin exactly, through a saved study with the new position opened again.
 async function setPin(page, lat, lon) {
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save', exact: true }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#save-study').click()]);
   const study = JSON.parse(readFileSync(await dl.path(), 'utf8'));
   study.inputs.project.lat = lat; study.inputs.project.lon = lon; study.result = null;
   await page.locator('#open-study-file').setInputFiles({ name: 'pin.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(study)) });
@@ -1607,8 +1607,11 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   // Work package 42: each change makes the results out of date; "Run simulation" runs it.
   const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' }); await runNow(page); };
   await setPin(page, 53.425, 6.875);
+  // Opening a study clears the results, so the first run here has no out-of-date notice before it (2026-12-22).
+  await page.waitForSelector('#no-run-yet', { state: 'attached' });
+  await runNow(page);
+  await selectView(page, 'options');
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
-  await ran();
   await page.locator('.nearby-plants > summary').click();
   const box = (await page.locator('.nearby-plants').innerText()).replace(/\s+/g, ' ');
   ok(/powerplantmatching, PyPSA \(CC BY 4\.0\)/.test(box), 'credit missing');
