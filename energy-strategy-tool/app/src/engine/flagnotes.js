@@ -28,7 +28,7 @@ export function noteFor(notes, key, flagId) {
 }
 
 // The severity a note sets: never higher than the tool's (the engineer lowers it).
-export function loweredSeverity(original, note) {
+function loweredSeverity(original, note) {
   if (!note || !note.severity || !(note.severity in RANK)) return original;
   return RANK[note.severity] > RANK[original] ? note.severity : original;
 }

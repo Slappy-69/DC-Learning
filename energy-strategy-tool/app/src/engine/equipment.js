@@ -14,7 +14,7 @@ import { MODELS, RENTAL, CATALOGUE_AS_OF, RENTAL_AS_OF } from '../data/equipment
 import { priceBias, hoursNote } from './pricebias.js';
 
 // Plain names of the equipment figures (the Equipment section of the inputs and the flags).
-export const FIGURE_NAMES = {
+const FIGURE_NAMES = {
   capexPerKW: 'Capital cost', capexPerKWh: 'Capital cost (energy)', fomPerKW: 'Fixed O&M', fomPct: 'Fixed O&M (share of capex)', vomPerMWh: 'Variable O&M',
   eff: 'Efficiency', rte: 'Round-trip efficiency', msl: 'Minimum stable load', unitMW: 'Unit size', life: 'Life', m2PerMW: 'Footprint', m2PerMWh: 'Footprint',
   m2PerUnit: 'Footprint per unit', stackM: 'Stack height', planM: 'Planning time', procM: 'Procurement time', buildM: 'Construction time',

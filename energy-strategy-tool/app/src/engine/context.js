@@ -1,10 +1,9 @@
 // Run context: everything shared by all options in one run (BRIEF §4 incremental recompute:
 // these arrays depend only on inputs, not on the option's choices).
 
-import { LEGACY_ADDERS } from './defaults.js';
 import { CONDITIONAL_RATE, researchedAdder, gridChargeData, GB_RESIDUAL, FLAT_LOAD_MWH_PER_MW, DE_DISCOUNT } from './countryrules.js';
 import { applyWeather } from './weather.js';
-import { COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, PLANT_DEFAULTS } from './defaults.js';
+import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf } from './defaults.js';
 import { parsePlantValue, isTakeover } from './plants.js';
 import { getProfiles, pueProfile, nearestCountry, H } from './profiles.js';
 import { monthsBetween, yearOf, parseYM } from './dates.js';
@@ -33,7 +32,7 @@ export function displayCurrencyCode(inputs) {
 // How the pin's country was found: inside a built-in outline; else (a coastal pin left in the sea by the simplified
 // outline) the nearest built-in outline within 25 km; else the nearest reference point (flagged).
 // A pin within BORDER_KM of another country's outline is flagged: the 1:50m outlines are simplified to about 1–2 km.
-export const BORDER_KM = 3;
+const BORDER_KM = 3;
 export function pinCountryInfo(lat, lon) {
   const hit = countryAtPoint(lat, lon);
   let out;
@@ -77,7 +76,7 @@ export function gridCapByMonth(inputs, nMonths) {
 // Contracted grid capacity of a grid strategy (work package 3, OPEN-QUESTIONS 19): the lower of the offer in each
 // month and the engineer's contracted MW for that C1 value (blank = the full offer). Islanded options keep the offer
 // here: they use the connection only as backup (C1), and every islanded rule tests C1 directly. Cached on the context.
-export const CONTRACT_KEY = { wait: 'contractWaitMW', bridge: 'contractBridgeMW', export: 'contractExportMW' };
+const CONTRACT_KEY = { wait: 'contractWaitMW', bridge: 'contractBridgeMW', export: 'contractExportMW' };
 export function contractLimit(inputs, C1) {
   const k = CONTRACT_KEY[C1];
   const x = k ? inputs.grid[k] : null;
@@ -253,7 +252,7 @@ export function ctxFor(ctx, v, sz = null) {
 }
 
 // Installed IT per month from phases given as months (the ramp rule of itInstalledByMonth).
-export function itInstFromPhases(phases, load, nMonths) {
+function itInstFromPhases(phases, load, nMonths) {
   const arr = new Float64Array(nMonths);
   const { rampStart, rampMonths } = load;
   for (let m = 0; m < nMonths; m++) {
@@ -410,7 +409,7 @@ export { TECH };
 // value; null = none found, nothing charged, flagged); lumpSum: € a year per site (Great Britain's residual);
 // adderRemoved: €/MWh taken out of the country adder (the per-MW part at the flat load, and Great Britain's whole
 // TNUoS part, which holds the residual).
-export function gridFixedSetup(inputs, country, adderEntered) {
+function gridFixedSetup(inputs, country, adderEntered) {
   const g = inputs.grid || {};
   const d = gridChargeData(country);
   const num = (x) => x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x));

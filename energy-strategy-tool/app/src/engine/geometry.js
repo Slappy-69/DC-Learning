@@ -26,7 +26,7 @@ const WGS84_E2 = WGS84_F * (2 - WGS84_F);
 // ---------------------------------------------------------------------------
 // Projection
 // ---------------------------------------------------------------------------
-export function localRadii(latDeg) {
+function localRadii(latDeg) {
   const s = Math.sin(latDeg * D2R);
   const w = 1 - WGS84_E2 * s * s;
   return { M: (WGS84_A * (1 - WGS84_E2)) / Math.pow(w, 1.5), N: WGS84_A / Math.sqrt(w) };
@@ -102,8 +102,6 @@ export function ringCentroid(ring) {
   return [cx / (6 * A), cy / (6 * A)];
 }
 
-export function isCounterClockwise(ring) { return signedArea(ring) > 0; }
-
 // Counter-clockwise copy. `reversed` tells callers to remap per-edge attributes (see edgeIndexAfterOrient).
 export function orientRing(ring) {
   if (signedArea(ring) >= 0) return { ring: ring.slice(), reversed: false };
@@ -115,7 +113,7 @@ export function edgeIndexAfterOrient(k, n, reversed) {
 }
 
 // Drop non-finite points, a repeated closing point and consecutive duplicates (within eps metres).
-export function cleanRing(ring, eps = 1e-6) {
+function cleanRing(ring, eps = 1e-6) {
   const out = [];
   for (const p of ring) {
     if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
@@ -137,7 +135,7 @@ function onSegment(a, b, p, eps) {
 }
 
 // Do segments ab and cd intersect (including touching and collinear overlap)?
-export function segmentsIntersect(a, b, c, d, eps = 1e-9) {
+function segmentsIntersect(a, b, c, d, eps = 1e-9) {
   const scale = Math.max(1, Math.abs(a[0]), Math.abs(a[1]), Math.abs(b[0]), Math.abs(b[1]), Math.abs(c[0]), Math.abs(c[1]), Math.abs(d[0]), Math.abs(d[1]));
   const e = eps * scale * scale;
   const d1 = orient2d(c, d, a), d2 = orient2d(c, d, b), d3 = orient2d(a, b, c), d4 = orient2d(a, b, d);
@@ -223,7 +221,7 @@ export function pointInRing(p, ring) {
   }
   return inside;
 }
-export function pointOnRing(p, ring, eps = 1e-7) { return distPointRing(p, ring) <= eps; }
+function pointOnRing(p, ring, eps = 1e-7) { return distPointRing(p, ring) <= eps; }
 // 1 inside, 0 on the boundary (within eps), -1 outside.
 export function classifyPoint(p, ring, eps = 1e-7) {
   if (pointOnRing(p, ring, eps)) return 0;
@@ -245,7 +243,7 @@ export function distPointBox(p, b) {
   return Math.hypot(dx, dy);
 }
 // Does segment ab cross or touch box b (Liang–Barsky)?
-export function segmentHitsBox(a, c, b) {
+function segmentHitsBox(a, c, b) {
   let t0 = 0, t1 = 1;
   const dx = c[0] - a[0], dy = c[1] - a[1];
   const test = (p, q) => {
@@ -298,7 +296,7 @@ export function bbox(points) {
   for (const p of points) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
   return { x0, y0, x1, y1 };
 }
-export function convexHull(points) {
+function convexHull(points) {
   const pts = points.map((p) => [p[0], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (pts.length < 3) return pts;
   const lower = [];
@@ -359,7 +357,7 @@ export function offsetRingInward(ring, dists, { arcSegments = 6 } = {}) {
     const d = Math.max(0, Number(dists[i]) || 0);
     E.push({ i, a, b, ux, uy, nx, ny, d, px: a[0] + nx * d, py: a[1] + ny * d });
   }
-  let act = E.slice();
+  const act = E.slice();
   for (let iter = 0; iter <= n; iter++) {
     const m = act.length;
     if (m < 3) return { ring: null, ok: false, collapsed: true, reason: 'setbacks remove the whole site' };
@@ -435,14 +433,6 @@ export function clipRingConvex(subject, clip) {
     }
   }
   return out;
-}
-export function regionClipConvexArea(region, clip) {
-  let a = 0;
-  for (const piece of region) {
-    a += ringArea(clipRingConvex(piece.outer, clip));
-    for (const h of piece.holes) a -= ringArea(clipRingConvex(orientRing(h).ring, clip));
-  }
-  return a;
 }
 
 // ---------------------------------------------------------------------------
@@ -540,7 +530,7 @@ function ghOnce(subject, clip, op) {
 
 // Greiner–Hormann with deterministic perturbation of the clip ring for degenerate cases (a vertex on an
 // edge, collinear overlapping edges). The perturbation is below 1e-6 of the ring size per try.
-export function ghClip(subject, clip, op) {
+function ghClip(subject, clip, op) {
   const s = orientRing(cleanRing(subject)).ring;
   let c = orientRing(cleanRing(clip)).ring;
   const bb = bbox(s.concat(c));
@@ -566,18 +556,14 @@ function unionRings(a, b) {
   if (r.containment === 'clipInSubject') return [orientRing(a).ring];
   return [orientRing(a).ring, orientRing(b).ring];
 }
-function ringsCross(a, b) {
-  const r = ghClip(a, b, 'intersection');
-  return r.containment === 'crossing' ? 'crossing' : r.containment;
-}
 // Add hole h to a list of holes, merging holes that overlap it.
 function mergeHole(holes, h) {
   let cur = orientRing(h).ring;
-  let rest = holes.slice();
+  const rest = holes.slice();
   for (let changed = true; changed;) {
     changed = false;
     for (let i = 0; i < rest.length; i++) {
-      const rel = ringsCross(rest[i], cur);
+      const rel = ghClip(rest[i], cur, 'intersection').containment;
       if (rel === 'disjoint') continue;
       if (rel === 'clipInSubject') return holes; // the new hole lies inside an existing hole
       if (rel === 'subjectInClip') { rest.splice(i, 1); changed = true; break; }
@@ -615,13 +601,6 @@ export function regionArea(region) {
   let a = 0;
   for (const p of region) { a += ringArea(p.outer); for (const h of p.holes) a -= ringArea(h); }
   return a;
-}
-export function ringIntersectionArea(a, b) {
-  const r = ghClip(a, b, 'intersection');
-  if (r.rings) return r.rings.reduce((s, x) => s + ringArea(x), 0);
-  if (r.containment === 'subjectInClip') return ringArea(a);
-  if (r.containment === 'clipInSubject') return ringArea(b);
-  return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -665,7 +644,7 @@ function llFromLonLat(c, warnings, where) {
 function ringFromLonLat(coords, warnings, where) {
   const pts = [];
   for (const c of coords || []) { const p = llFromLonLat(c, warnings, where); if (p) pts.push(p); }
-  if (pts.length > 1) {
+  if (pts.length > 1) { // drop the closing duplicate
     const a = pts[0], b = pts[pts.length - 1];
     if (a[0] === b[0] && a[1] === b[1]) pts.pop();
   }
@@ -703,15 +682,7 @@ function xmlText(s) {
   return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').trim();
 }
 function kmlCoords(s, warnings, where) {
-  const pts = [];
-  for (const tok of xmlText(s).split(/\s+/)) {
-    if (!tok) continue;
-    const c = tok.split(',');
-    const p = llFromLonLat(c, warnings, where);
-    if (p) pts.push(p);
-  }
-  if (pts.length > 1) { const a = pts[0], b = pts[pts.length - 1]; if (a[0] === b[0] && a[1] === b[1]) pts.pop(); }
-  return pts;
+  return ringFromLonLat(xmlText(s).split(/\s+/).filter(Boolean).map((tok) => tok.split(',')), warnings, where);
 }
 export function parseKML(text) {
   const warnings = [];
@@ -770,4 +741,12 @@ export function toKML({ polygons = [], points = [], name = 'Site' }) {
   }
   for (const p of points) pm.push(`<Placemark>${p.name != null ? `<name>${xmlEsc(p.name)}</name>` : ''}<Point><coordinates>${p.point[1]},${p.point[0]}</coordinates></Point></Placemark>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xmlEsc(name)}</name>${pm.join('')}</Document></kml>\n`;
+}
+
+// Great-circle distance in km (haversine, Earth radius 6,371 km), for the lists of plants and utilities near the site.
+// weather.js distanceKm uses a slightly different radius; the two are kept apart so no shown distance moves.
+export function greatCircleKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, dLat = ((lat2 - lat1) * Math.PI) / 180, dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
 }

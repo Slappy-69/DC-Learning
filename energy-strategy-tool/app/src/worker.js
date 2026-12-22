@@ -4,8 +4,8 @@
 // Run log: the worker records its own ordered events (source "worker k", own seq from 0) and returns
 // them with the result (run.log). For the live progress panel it also streams copies of the events in
 // batches; the main thread uses the returned log, not the streamed copies, to build the merged log.
-import { runModel, toTransferable, lightPart, detailPart, buildSiteModel, normalizeInputs } from './engine/index.js';
-import { fitForSite } from './components/site/fitLoad.js';
+import { runModel, toTransferable, lightPart, detailPart } from './engine/index.js';
+import { makeSitePlan } from './components/site/sitePlan.js';
 
 const FLUSH_EVENTS = 200;
 const FLUSH_MS = 120;
@@ -26,11 +26,13 @@ self.onmessage = (e) => {
     held = null;
     return;
   }
-  // What fits on the drawn site (OPEN-QUESTIONS 356): its own message, its own worker (useFit.js).
-  if (e.data && e.data.type === 'fit') {
-    let fit;
-    try { fit = fitForSite(e.data.inputs, buildSiteModel(normalizeInputs(e.data.inputs))); } catch { fit = null; }
-    self.postMessage({ type: 'fit', fit });
+  // "Run site plan" on the Site page (OPEN-QUESTIONS 365): its own message, its own worker (useSitePlan.js).
+  if (e.data && e.data.type === 'sitePlan') {
+    try {
+      const post = (m) => self.postMessage({ type: 'sitePlan', ...m });
+      const plan = makeSitePlan(e.data.inputs, { ...(e.data.from || {}), onStep: (step) => post({ step }), onScene: (p) => post({ plan: p }) });
+      post({ done: true, plan });
+    } catch (err) { self.postMessage({ type: 'sitePlan', error: String(err && err.message ? err.message : err) }); }
     return;
   }
   const { id, inputs, sliceIndex, sliceCount, t0Abs, lightAbove = null } = e.data;

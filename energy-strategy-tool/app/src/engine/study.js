@@ -21,8 +21,8 @@ const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 // The study file for the inputs on screen and, when there is one, the run of those inputs.
 // Report details (work package 21): the question the report answers and who it is for and by; kept with the study, not
 // in the inputs (they change no figure).
-export const REPORT_DETAIL_KEYS = ['question', 'preparedFor', 'preparedBy'];
-export function cleanReportDetails(d) {
+const REPORT_DETAIL_KEYS = ['question', 'preparedFor', 'preparedBy'];
+function cleanReportDetails(d) {
   if (!d || typeof d !== 'object') return null;
   const out = {};
   for (const k of REPORT_DETAIL_KEYS) if (typeof d[k] === 'string' && d[k].trim()) out[k] = d[k].trim().slice(0, 600);
@@ -91,7 +91,7 @@ function fillFromDefaults(def, saved, path, added, dropped, nulled = []) {
 // Reads a study file's text. Returns { ok, inputs, file, added, warnings } or { ok: false, error }.
 export function readStudyFile(text) {
   let f;
-  try { f = JSON.parse(text); } catch (e) { return { ok: false, error: 'This is not a study file: it is not valid JSON.' }; }
+  try { f = JSON.parse(text); } catch { return { ok: false, error: 'This is not a study file: it is not valid JSON.' }; }
   if (!isObj(f) || typeof f.schema !== 'string') return { ok: false, error: 'This is not a study file: it has no "schema" line (dc-energy-study).' };
   const m = SCHEMA_RE.exec(f.schema);
   if (!m) return { ok: false, error: `This is not a study file of this tool (schema "${f.schema}").` };

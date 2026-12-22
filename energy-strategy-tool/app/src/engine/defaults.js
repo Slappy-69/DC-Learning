@@ -9,9 +9,8 @@
 // confidence "B", verified false and label "sourced — not independently checked". No record is
 // verified until a person responsible for the data has checked it.
 
-import { defaultAnalysisStart, addMonths } from './dates.js';
+import { defaultAnalysisStart, addMonths, monthsBetween } from './dates.js';
 import { makeProjection, meanLatLon, validateRing } from './geometry.js';
-import { monthsBetween } from './dates.js';
 import { nearbyPlants, mergeDuplicates, plantValue, parsePlantValue, PLANT_SOURCE } from './plants.js';
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
 import { RESEARCH_NOTE } from './countryrules.js';
@@ -171,16 +170,16 @@ export const LEGACY_ADDERS = (() => { try { return typeof process !== 'undefined
 // test suite pins figures of the engine as merged on 2026-11-11, so it sets ESTOOL_LEGACY_ENGINE=1 (tests/test-env.mjs):
 // settings.realism then defaults to off and the lead times keep their earlier values. The app and the Windows program
 // always run with the rebuild on; tests/realism-tests.mjs checks it.
-export const LEGACY_ENGINE = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_ENGINE === '1'; } catch { return false; } })();
+const LEGACY_ENGINE = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_ENGINE === '1'; } catch { return false; } })();
 // Work package 36 (owner 2026-11-13, OPEN-QUESTIONS 261–269): the equipment classes split and the figures of the research
 // of November 2026. The Node test suite pins figures set with the earlier equipment, so it sets ESTOOL_LEGACY_EQUIPMENT=1
 // (tests/test-env.mjs): the earlier figures stay and the new classes stay out of the default choices. The app and the
 // Windows program always use the new figures; tests/equipment-tests.mjs checks them.
-export const LEGACY_EQUIPMENT = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_EQUIPMENT === '1'; } catch { return false; } })();
+const LEGACY_EQUIPMENT = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_EQUIPMENT === '1'; } catch { return false; } })();
 // Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search. The Node test
 // suite pins figures of the menu alone, so it sets ESTOOL_LEGACY_SIZING=1 (tests/test-env.mjs): settings.sizingMethod
 // then defaults to 'menu'. The app and the Windows program search; tests/search-tests.mjs checks the search.
-export const LEGACY_SIZING = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_SIZING === '1'; } catch { return false; } })();
+const LEGACY_SIZING = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_SIZING === '1'; } catch { return false; } })();
 export function realismOn(inputs) {
   const x = inputs && inputs.settings ? inputs.settings.realism : undefined;
   return x === undefined || x === null ? !LEGACY_ENGINE : !!x;
@@ -523,7 +522,7 @@ TECH.rentedHvo.rental = true;
 // trip), available from the date entered, its own consent (no permitting allowance), a separate installation (not in
 // the campus's IED aggregation), not drawn on the campus plan, paid by the month as a lease from a month before it is
 // first needed, plus a one-off connection to the campus. Performance by type unless entered.
-export const EXISTING_TYPES = {
+const EXISTING_TYPES = {
   ccgt: { label: 'Combined-cycle gas turbine (CCGT)',
     eff: rec('existing.types.ccgt.eff', 0.56, 'electrical efficiency (LHV), with a part-load allowance', { low: 0.5, high: 0.6, basis: 'judgement', ref: '§6', note: 'Modern F-class CCGT about 58 % at full load; 56 % allows for part load (Pego study, 2026-10-24).' }),
     msl: rec('existing.types.ccgt.msl', 0.45, 'minimum stable load, fraction of one unit', { low: 0.35, high: 0.5, basis: 'judgement', ref: '§6', note: 'Typical for single-shaft F-class blocks; confirm with the owner of the plant.' }),
@@ -694,7 +693,7 @@ function candidateFrom(p, edit, inputs, opts) {
 // export limit (blank = the plant's capacity, 190). D, standby and flexibility income: €/MW a year and €/MWh when called
 // (blank = 0, 191).
 const num0 = (x) => (x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
-export function plantUses(edit, plantMW, inputs) {
+function plantUses(edit, plantMW, inputs) {
   const e = edit || {};
   const method = ['fixed', 'costPlus', 'market'].includes(e.contractMethod) ? e.contractMethod : 'fixed';
   const priceIn = method === 'fixed' ? num0(e.contractPrice) : method === 'costPlus' ? num0(e.contractMargin) : num0(e.contractAdder);
@@ -1316,7 +1315,7 @@ export const REQUIRED_EXAMPLE = {
   'site.areaHa': 15,
 };
 // The T1 values that were required before work package 2 (referenceT1 sets them).
-export const T1_EXAMPLE = { itMW: 100, gridNowMW: 20, gridFullMW: 120, gridFullMonthsFromStart: 30 };
+const T1_EXAMPLE = { itMW: 100, gridNowMW: 20, gridFullMW: 120, gridFullMonthsFromStart: 30 };
 
 export function buildDefaultInputs(opts = {}) {
   const start = opts.analysisStart || defaultAnalysisStart(opts.today);
@@ -1744,7 +1743,7 @@ export function normalizeInputs(inputs) {
 // Knowledge levels (work package 2, §5): fill the IT load and the grid values the engineer left blank, and record
 // each one, with how it was set, in out.assumedInputs (path → sentence) for the "assumed default" flags. Idempotent:
 // a second pass sees the filled values and keeps the record of the first.
-export function resolveUnknowns(out) {
+function resolveUnknowns(out) {
   const A = { ...(out.assumedInputs || {}) };
   const L = out.load, G = out.grid;
   const areaHa = boundaryAreaHa(out.site.boundary) ?? Number(out.site.areaHa);

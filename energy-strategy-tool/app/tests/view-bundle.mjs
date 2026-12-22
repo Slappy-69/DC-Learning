@@ -34,7 +34,7 @@ export async function getViewBundle() {
       import RunSummary from ${src('src/components/RunSummary.jsx')};
       import OptionDetail from ${src('src/components/OptionDetail.jsx')};
       export function renderSite(run, inputs, optionId = null) {
-        return renderToStaticMarkup(React.createElement(SiteView, { run, inputs, update: () => {}, optionId, setOptionId: () => {}, computing: false }));
+        return renderToStaticMarkup(React.createElement(SiteView, { run, inputs, update: () => {}, optionId, setOptionId: () => {}, planner: { status: 'idle', plan: null, step: '', error: null } }));
       }
       export function renderSummary(run, siteBeta = false) {
         return renderToStaticMarkup(React.createElement(RunSummary, { run, open: true, onToggle: () => {}, onInclude: () => {}, onSamplingOff: () => {}, siteBeta }));

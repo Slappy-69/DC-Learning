@@ -30,7 +30,7 @@ export function evaluateOption(ctx, v, { recordYears = null, rep = null, skipLay
   const disp = dkey && dispCache.has(dkey) ? dispCache.get(dkey) : dispatchAll(ctx, cfg, recordYears, rep);
   if (dkey && !dispCache.has(dkey)) dispCache.set(dkey, disp);
   const ttp = timeToPower(ctx, v, sz);
-  const eco = economics(ctx, v, sz, disp, ttp);
+  const eco = economics(ctx, v, sz, disp);
   const carb = carbon(ctx, sz, eco, disp);
   const res = resilience(ctx, v, sz);
   const flags = allOptionFlags(ctx, v, sz, disp, ttp, eco, carb, res, siteFit);

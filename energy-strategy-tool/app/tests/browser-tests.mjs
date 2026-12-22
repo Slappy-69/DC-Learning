@@ -154,16 +154,17 @@ async function enableSiteBeta(page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.locator('#gs-site-beta').check();
   await page.getByRole('button', { name: 'Close settings' }).click();
-  await page.waitForSelector('#tab-site');
+  await page.waitForSelector('a.skip[href="#site-plan"]', { state: 'attached' });
   // Put the sequential focus starting point back at the top of the page, as on a fresh load.
   await page.evaluate(() => { const b = document.body; b.tabIndex = -1; b.focus(); b.removeAttribute('tabindex'); window.scrollTo(0, 0); });
 }
-// The results view of the site ("Site plan" since work package 45: "Site" is now the site inputs' tab in the ribbon).
-const siteTab = (page) => page.getByRole('tab', { name: 'Site plan', exact: true });
+// The Site page: designed, run and read on the ribbon's "Site" tab, before or after a simulation (OPEN-QUESTIONS 365).
+const siteTab = (page) => page.locator('#rib-site');
+const planDone = (page) => page.waitForFunction(() => { const d = document.querySelector('.spl'); return d && d.dataset.plan === 'done'; }, null, { timeout: 180000, polling: 100 });
+async function runPlan(page) { await page.locator('#run-site-plan').click(); await planDone(page); }
 // Site tab helpers: wait for the thumbnails, open every collapsible section, wait for a re-run after a site edit.
 async function openSite(page) {
-  await showPage(page, 'results');
-  await siteTab(page).click();
+  await showPage(page, 'site');
   await page.waitForSelector('.site-views');
   await openDetails(page);
   await page.waitForSelector('#site-plan', { state: 'visible' });
@@ -180,14 +181,11 @@ async function runNow(page) {
 async function waitSiteRerun(page, editorText) {
   // The edit shows on the plan at once; the results are out of date until "Run simulation" (work package 42).
   await page.waitForFunction((t) => { const ed = document.querySelector('.site-editor'); return ed && ed.textContent.includes(t); }, editorText, { timeout: 30000, polling: 100 });
-  await page.waitForSelector('.site-stale', { timeout: 10000 });
-  ok(/press Run simulation/.test(await page.locator('.site-stale').innerText()), 'the site notice does not ask for a run');
+  await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' });
   await runNow(page);
-  await page.waitForFunction((t) => {
-    const ed = document.querySelector('.site-editor');
-    const st = document.querySelector('.status');
-    return ed && ed.textContent.includes(t) && !document.querySelector('.site-stale') && st && /Last run/.test(st.textContent) && !/Screening options/.test(st.textContent);
-  }, editorText, { timeout: 420000, polling: 250 });
+  ok(await page.locator('#stale-note').count() === 0, 'still out of date after the run');
+  await showPage(page, 'site');
+  await page.waitForFunction((t) => { const ed = document.querySelector('.site-editor'); return ed && ed.textContent.includes(t); }, editorText, { timeout: 30000, polling: 100 });
 }
 const pageWidths = (page) => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
 // Work package 45: each input section is a page of the ribbon; show the page a field is on (and open any fold around
@@ -1011,13 +1009,12 @@ await check('B14. Phone width (375 px, touch): the Site tab causes no horizontal
 
 await check('B15. Keyboard on the Site tab: Tab reaches the plan; a boundary can be drawn with the keyboard alone', async () => {
   const { ctx, page, errors } = await openPage({ siteBeta: true });
-  await page.locator('#tab-options').focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
+  await showPage(page, 'project');
+  await page.locator('#rib-project').focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForSelector('.site-views');
   await openDetails(page);
-  ok((await active(page)).id === 'tab-site', 'ArrowRight × 3 from Options (Trade-offs, Compare, Site) did not focus the Site tab');
+  ok((await active(page)).id === 'rib-site', 'ArrowRight from Project did not focus the Site tab');
   let presses = 0, onPlan = false;
   const stops = [];
   while (presses < 120 && !onPlan) {
@@ -1090,9 +1087,12 @@ await check('B16. GeoJSON import on the Site tab: each feature gets a "use as" c
 async function siteAxe(colorScheme) {
   const { ctx, page, errors } = await openPage({ colorScheme, siteBeta: true });
   await openSite(page);
+  await page.locator('#spl-buildings').fill('14'); // more than the site holds: the verdict with every load button
+  await page.locator('#spl-buildings').press('Enter');
+  await runPlan(page);
   await openAllSiteDetails(page);
   const out = [];
-  out.push(await runAxe(page, `Site tab, leader (${colorScheme})`));
+  out.push(await runAxe(page, `Site page, plan that does not fit (${colorScheme})`));
   const review = await verifyNeedsReviewContrast(page);
   await page.getByRole('button', { name: 'Draw boundary on the plan' }).click();
   await page.waitForSelector('.draw-banner');
@@ -1189,7 +1189,7 @@ await check('B19. Phone width (375 px, touch): after the run, the tab bar and th
   return `verdict ${m.header.top}–${m.header.bottom} px, status line ${m.statusH} px ("${m.status.slice(0, 60)}…"), "Run details" (closed) at ${m.det.top} px: "${m.det.summary}"; tab bar ${m.tabs.top}–${m.tabs.bottom} px, first content of the active tab (${m.first.tag} "${m.first.text}") at ${m.first.top} px (was about 5,400 px); one tap opens the progress panel (${opened.done}/${opened.stages} stages done); during a new run "Run details" opens by itself with the panel (${during.h} px), and closes again when it finishes (tab bar at ${after.tabsBottom} px)${axeClosed.skipped ? '' : `\n      ${axeLine(axeClosed)}\n      ${axeLine(axeOpen)}`}.`;
 });
 
-await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll with the option selector listing every screened option (the best 2,000 when more were screened, work package 23); the closed selector shows its full name as the title', async () => {
+await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll with the power plant list holding every screened option of the simulation (the best 2,000 when more were screened, work package 23)', async () => {
   const { ctx, page, errors } = await openPage({ width: 1400, height: 900, siteBeta: true });
   await openSite(page);
   const screened = Number(((await page.locator('.run-facts').textContent()).match(/([\d,]+) screened/) || [])[1].replace(/,/g, ''));
@@ -1199,19 +1199,18 @@ await check('B20. Site tab at 1400, 1000 and 375 px: no horizontal page scroll w
     await page.setViewportSize({ width: w, height: w < 768 ? 812 : 900 });
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
-      const s = document.querySelector('#site3d-option'); const b = s.getBoundingClientRect();
-      return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: Math.round(b.left), right: Math.round(b.right), n: s.options.length, title: s.title, text: s.options[s.selectedIndex].textContent.replace(/\s+/g, ' ').trim(), longest: Math.max(...[...s.options].map((o) => o.textContent.length)) };
+      const s = document.querySelector('#spl-plant'); const b = s.getBoundingClientRect();
+      return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, left: Math.round(b.left), right: Math.round(b.right), n: s.querySelectorAll('optgroup option').length, text: s.options[s.selectedIndex].textContent.replace(/\s+/g, ' ').trim(), longest: Math.max(...[...s.options].map((o) => o.textContent.length)) };
     });
     ok(r.sw <= r.cw, `${w} px: scrollWidth ${r.sw} > clientWidth ${r.cw}`);
     ok(r.right <= r.cw, `${w} px: the selector ends at ${r.right} px`);
     ok(r.n === Math.min(screened, 2000), `${w} px: the selector lists ${r.n} options, ${screened} screened`);
-    ok(r.title.replace(/\s+/g, ' ').trim() === r.text, `${w} px: title "${r.title}" ≠ selected "${r.text}"`);
     if (!first) first = r;
     out.push(`${w} px: ${r.sw}/${r.cw}, selector ${r.left}–${r.right} px`);
   }
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));
-  return `scrollWidth/clientWidth ${out.join('; ')}; ${first.n} options listed of ${screened.toLocaleString('en-GB')} screened, longest label ${first.longest} characters; the title holds the full selected name.`;
+  return `scrollWidth/clientWidth ${out.join('; ')}; ${first.n} options listed of ${screened.toLocaleString('en-GB')} screened, longest label ${first.longest} characters.`;
 });
 
 await check('B21. "Skip to site plan" is the third Tab stop: Enter selects the Site tab and focuses the plan', async () => {
@@ -1342,24 +1341,24 @@ await check('B23. Phone width (375 px, touch): the Sensitivity tab runs the torn
   return `tornado (15 re-runs) in ${(ms / 1000).toFixed(1)} s; ${w[0]}/${w[1]} px; readout "${r.live.slice(0, 80)}…"; End → "${r2.live.slice(0, 30)}…"; ${rows} drivers; base re-run matches the ranking.`;
 });
 
-await check('B24. Results views at 375 px (seven since work package 45 added Overview): the tab list scrolls sideways, the page does not; arrow keys wrap through all seven tabs (ARIA tabs pattern), Home/End go to the first and last, and the selected tab is scrolled into view inside the list', async () => {
+await check('B24. Results views at 375 px (six since the site plan moved to the Site page, 2026-12-22): the tab list scrolls sideways, the page does not; arrow keys wrap through all six tabs (ARIA tabs pattern), Home/End go to the first and last, and the selected tab is scrolled into view inside the list', async () => {
   const { page, errors } = phonePort;
   await selectView(page, 'options');
   const m = await page.evaluate(() => { const t = document.querySelector('.tabs'); return { sw: t.scrollWidth, cw: t.clientWidth, n: t.querySelectorAll('[role=tab]').length, labels: [...t.querySelectorAll('[role=tab]')].map((x) => x.textContent) }; });
-  ok(m.n === 7 && m.sw > m.cw, `tab list ${m.n} tabs, scrollWidth ${m.sw} vs clientWidth ${m.cw}`);
+  ok(m.n === 6 && m.sw > m.cw, `tab list ${m.n} tabs, scrollWidth ${m.sw} vs clientWidth ${m.cw}`);
   const w = await pageWidths(page);
   ok(w[0] <= w[1], `page scrollWidth ${w[0]} > ${w[1]}`);
   await page.focus('#tab-options');
   const seq = [];
   const inView = () => page.evaluate(() => { const a = document.activeElement; const t = document.querySelector('.tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { id: a.id, sel: a.getAttribute('aria-selected'), tabindex: a.getAttribute('tabindex'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200);
     const a = await inView();
     seq.push(a.id.replace('tab-', ''));
     ok(a.sel === 'true' && a.tabindex === '0' && a.inside, `after ${i + 1} ArrowRight: ${JSON.stringify(a)}`);
   }
-  ok(seq.join(',') === 'tradeoffs,compare,site,dispatch,sensitivity,overview,options', `ArrowRight order: ${seq.join(',')}`);
+  ok(seq.join(',') === 'tradeoffs,compare,dispatch,sensitivity,overview,options', `ArrowRight order: ${seq.join(',')}`);
   await page.keyboard.press('End'); await page.waitForTimeout(200);
   const e = await inView();
   await page.keyboard.press('Home'); await page.waitForTimeout(200);
@@ -1373,14 +1372,14 @@ await check('B24. Results views at 375 px (seven since work package 45 added Ove
 });
 await phonePort.ctx.close();
 
-await check('B25. Skip links with seven results views at 375 px: "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" are still the first three Tab stops, and "Skip to site plan" selects the Site tab (scrolled into view in the tab list) and focuses the plan', async () => {
+await check('B25. Skip links with six results views at 375 px: "Skip to results", "Skip to trade-offs chart" and "Skip to site plan" are still the first three Tab stops, and "Skip to site plan" selects the Site tab (scrolled into view in the tab list) and focuses the plan', async () => {
   const { ctx, page, errors } = await openPage({ width: 375, height: 812, isMobile: true, hasTouch: true, siteBeta: true });
   const stops = [];
   for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); stops.push(await active(page)); }
   ok(/Skip to results/.test(stops[0].text) && /Skip to trade-offs chart/.test(stops[1].text) && /Skip to site plan/.test(stops[2].text), `first three Tab stops: ${stops.map((a) => a.text).join(' | ')}`);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'site-plan', null, { timeout: 30000 });
-  const sel = await page.evaluate(() => { const a = document.getElementById('tab-site'); const t = document.querySelector('.tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { sel: a.getAttribute('aria-selected'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
+  const sel = await page.evaluate(() => { const a = document.getElementById('rib-site'); const t = document.querySelector('.ribbon-tabs'); const ra = a.getBoundingClientRect(), rt = t.getBoundingClientRect(); return { sel: a.getAttribute('aria-selected'), inside: ra.left >= rt.left - 1 && ra.right <= rt.right + 1 }; });
   ok(sel.sel === 'true' && sel.inside, `Site tab ${JSON.stringify(sel)}`);
   await ctx.close();
   ok(errors.length === 0, errors.join(' | '));
@@ -1451,7 +1450,7 @@ await check('B28. Hosted page (dist/energy-tool-hosted.html) inside a host-like 
     const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
     ok(!/Run failed/.test(status), `run failed: ${status}`);
     // Work package 45: the results views are a tab list of their own under the tabs along the top: seven, with Overview.
-    ok(await page.locator('[role=tablist][aria-label="Results views"] [role=tab]').count() === 7, 'results views missing (seven since work package 45 added Overview; the Site plan view is shown by default)');
+    ok(await page.locator('[role=tablist][aria-label="Results views"] [role=tab]').count() === 6, 'results views missing (six since the site plan moved to the Site page)');
     ok(await page.locator('#save-pdf').count() === 0, 'the hosted page offers a PDF download');
     // Work package 37: the run progress sits inside the "Run details" fold, closed after a run.
     await page.evaluate(() => { for (const q of ['details.run-details', 'details.run-progress']) { const d = document.querySelector(q); if (d) d.open = true; } });
@@ -1513,7 +1512,7 @@ await check('B29. Loading message and startup errors: with scripts off the singl
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { message: 'late test error' })); });
   await page.waitForTimeout(200);
   const late = await page.evaluate(() => ({ box: !!document.getElementById('boot-error'), boot: !!document.querySelector('#root .boot'), tabs: document.querySelectorAll('[role=tablist][aria-label="Results views"] [role=tab]').length }));
-  ok(!late.box && !late.boot && late.tabs === 7, `after the app runs (seven results views since work package 45 added Overview; the Site plan view is shown by default): ${JSON.stringify(late)}`);
+  ok(!late.box && !late.boot && late.tabs === 6, `after the app runs (six results views since the site plan moved to the Site page): ${JSON.stringify(late)}`);
   await ctx.close();
   out.push('running app: a later error event leaves the page as it is (no startup box, loading message gone)');
   return out.join('; ') + '.';
@@ -1534,23 +1533,23 @@ await check('B30. Site tab (out of Beta, owner 2026-12-12): shown by default wit
     if (on) await page.locator('#gs-site-beta').check(); else await page.locator('#gs-site-beta').uncheck();
     await page.getByRole('button', { name: 'Close settings' }).click();
   };
+  const siteOn = async () => { await showPage(page, 'site'); const n = await page.locator('#run-site-plan').count(); await showPage(page, 'results'); return n === 1; };
   const on1 = await snap();
-  ok(on1.tabs.some((t) => /^Site plan$/.test(t)), `Site tab shown by default: ${on1.tabs.join(', ')}`);
+  ok(await siteOn(), 'the site plan is not on the Site page by default');
   ok(!on1.tabs.some((t) => /Beta/.test(t)), `the Site tab is labelled Beta: ${on1.tabs.join(', ')}`);
   ok(/Site fit/i.test(on1.strip), 'the verdict or Run details show no site fit with the tab on');
   const status = await page.locator('.status').innerText();
   await toggleSite(false);
   const off = await snap();
   ok(!/Screening options/.test(await page.locator('.status').innerText()) && !/Screening options/.test(status), 'turning the Site tab off started a re-run');
-  ok(!off.tabs.some((t) => /^Site/.test(t)), `Site tab hidden when turned off: ${off.tabs.join(', ')}`);
+  ok(!(await siteOn()), 'the site plan is on the Site page when turned off');
   ok(!/Site fit/i.test(off.strip), 'the verdict or Run details shows site fit with the tab off');
   ok(!off.heads.some((h) => /Site fit|Land take/.test(h)), `options table shows site columns with the tab off: ${off.heads.join(', ')}`);
   ok(!(await page.locator('a.skip', { hasText: 'Skip to site plan' }).count()), '"Skip to site plan" shown with the tab off');
   ok(JSON.stringify(off.rows) === JSON.stringify(on1.rows) && off.leader === on1.leader, 'the ranking changed with the Site tab off');
   await toggleSite(true);
-  await page.waitForSelector('#tab-site');
   const on2 = await snap();
-  ok(on2.tabs.some((t) => /^Site plan$/.test(t)), `Site tab back after turning it on: ${on2.tabs.join(', ')}`);
+  ok(await siteOn(), 'the site plan is not back after turning it on');
   ok(JSON.stringify(on2.rows) === JSON.stringify(on1.rows) && on2.leader === on1.leader, 'the ranking changed after turning the Site tab back on');
   ok(errors.length === 0, errors.join('; '));
   await ctx.close();
@@ -2556,6 +2555,7 @@ await check('B55. The Site tab\'s building designer (work package 43): the Site 
       const rows = await page.locator('#bd-compare-t tbody tr').count();
       ok(rows === 4 && /changes no result/.test(await page.locator('.bd-compare').innerText()), `compare rows ${rows}`);
       await page.locator('.site-views button[data-view="site3d"]').click();
+      await runPlan(page); // the 3D view comes with the site plan (OPEN-QUESTIONS 365)
       await page.waitForSelector('#site3d');
       const bad = [axB, axS].filter((r) => !r.skipped).flatMap((r) => serious(r).map((v) => `${r.label}: ${v.impact} ${v.id} ×${v.nodes} (${v.target}) ${v.msg}`));
       ok(bad.length === 0, bad.join(' | '));
@@ -2621,6 +2621,7 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
     const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, siteBeta: true });
     try {
       await openSite(page);
+      await runPlan(page); // its power plant is drawn round the campus
       await page.locator('.site-views button[data-view="onsite"]').click();
       await page.waitForSelector('#bd-site-plan');
       const fit = (await page.locator('#bd-onsite-fit').innerText()).replace(/\s+/g, ' ');
@@ -2629,11 +2630,10 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
       for (let i = 1; i <= 10; i++) ok(labels.includes(`B${i}`), `no B${i} on the plan: ${labels.join(',')}`);
       ok(labels.includes('Sub'), 'no substation label');
-      // The leader's supporting infrastructure, laid out by the run (OPEN-QUESTIONS 350): its plant round the campus.
-      ok(await page.locator('.bd-onsite').getAttribute('data-from-run') === 'yes', 'the leader\'s plant was not laid out by the run');
+      // The site plan's power plant round the campus (OPEN-QUESTIONS 350 and 365).
       const plantLine = (await page.locator('#bd-onsite-plant').innerText()).replace(/\s+/g, ' ');
-      ok(/^✓ The leader's supporting infrastructure: \d+ compounds round the campus, all on the site/.test(plantLine) && labels.includes('Grid substation') && labels.includes('Engines'), `plant: ${plantLine}; labels ${labels.join(',')}`);
-      ok(await page.locator('#bd-onsite-plant-t tbody tr').count() >= 5 && await page.locator('#onsite-option').inputValue() === await page.locator('#onsite-option option').first().getAttribute('value'), 'no plant table, or the list does not start on the leader');
+      ok(/^✓ Power plant: \d+ compounds round the campus, all on the site/.test(plantLine) && labels.includes('Grid substation') && labels.includes('Engines'), `plant: ${plantLine}; labels ${labels.join(',')}`);
+      ok(await page.locator('#bd-onsite-plant-t tbody tr').count() >= 5, 'no plant table');
       ok(await page.locator('#bd-site-plan .sp-fence').count() === 1 && await page.locator('#bd-site-plan .sp-loop-road').count() === 1, 'no fence or loop road');
       // The owner's rule (OPEN-QUESTIONS 308): a 7.5 m road round every face of each building, 3 m clear of it.
       ok(await page.locator('#bd-site-plan .sp-road-ring').count() === 10 && /A 7\.5 m road runs round every face of each building, 3\.0 m clear of it/.test(await page.locator('#bd-onsite-road').innerText()), 'no road round each building');
@@ -2649,12 +2649,9 @@ await check('B57. The building design on the site plan (owner, 2026-12-14; OPEN-
       const ax = await runAxe(page, `Site tab, buildings on the site (${colorScheme})`);
       // A site too small: every building drawn, a flag, not a limit.
       await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-      // Work package 45: the site area is on the Site tab of the inputs; the plan stays on Results, Site plan.
-      await showPage(page, 'site');
       const area = page.locator('#ip-site').getByRole('spinbutton', { name: /^Site area/ }).first();
       await area.fill('60');
       await area.press('Enter');
-      await showPage(page, 'results');
       await page.waitForFunction(() => /does not fit inside the site's buildable area/.test((document.querySelector('#bd-onsite-fit') || {}).textContent || ''), null, { timeout: 20000 });
       const flags = await page.locator('.bd-onsite-flags li').count();
       const drawn = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
@@ -2717,7 +2714,7 @@ await check('B58. The site picture (owner, 2026-12-14; OPEN-QUESTIONS 310): on "
     const labels = (await page.locator('#bd-site-plan .sp-label').allTextContents()).map((t) => t.trim());
     ok(Array.from({ length: 10 }, (_, i) => `B${i + 1}`).every((b) => labels.includes(b)), `labels ${labels.join(',')}`);
     ok(await page.locator('#bd-site-plan image.sp-picture').count() === 1 && await page.locator('#bd-site-plan .sp-boundary-line').count() === 1, 'the picture or the outline is not on the plan');
-    ok(await page.locator('.site-stale').count() === 1, 'the results should be out of date after the boundary changed');
+    ok(await page.locator('#stale-note').count() === 1, 'the results should be out of date after the boundary changed');
     const ax = await runAxe(page, 'Site tab, buildings on the site with a site picture (light)');
     // The site page's plan shows the picture too.
     await page.locator('.site-views button[data-view="site3d"]').click();
@@ -2737,9 +2734,9 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
     try {
       await openSite(page);
       await page.locator('.site-views button[data-view="site3d"]').click();
+      await runPlan(page);
       await page.waitForSelector('#site3d canvas', { timeout: 30000 });
-      // The leader's site came with the run (OPEN-QUESTIONS 350).
-      ok(await page.locator('.s3-panel').getAttribute('data-from-run') === 'yes', 'the leader\'s 3D site was not laid out by the run');
+      ok(await page.locator('#site-verdict').getAttribute('data-fits') === 'yes', 'the opening study does not fit');
       const lab = () => page.locator('#site3d').getAttribute('aria-label');
       ok(/^3D picture of the whole site in month \d+: 10 of 10 buildings/.test(await lab()), `label: ${await lab()}`);
       // The picture itself: not one flat colour (read back from a screenshot of the canvas).
@@ -2759,11 +2756,11 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
       await page.waitForFunction(() => [...document.querySelectorAll('.s3-lab')].every((l) => l.style.display === 'none'), null, { timeout: 10000 });
       // The engines stand beside the halls they serve; the switch puts them together in yards and back (OPEN-QUESTIONS 324).
       const said = () => page.locator('#s3-table').innerText(), b0 = await said(); ok(/413 units beside th/.test(b0) && await page.locator('#site3d-engines').inputValue() === 'halls', `engines: ${b0.slice(0, 400)}`);
-      await page.locator('#site3d-engines').selectOption('yards'); await page.waitForFunction(() => !/units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
-      await page.locator('#site3d-engines').selectOption('halls'); await page.waitForFunction(() => /413 units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
+      await page.locator('.spl-more').evaluate((d) => { d.open = true; }); await page.locator('#site3d-engines').selectOption('yards'); ok(/Out of date/.test(await page.locator('#site-plan-status').innerText()), 'a changed design is not said to be out of date'); await runPlan(page); await page.waitForFunction(() => !/units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
+      await page.locator('#site3d-engines').selectOption('halls'); await runPlan(page); await page.waitForFunction(() => /413 units beside th/.test(document.querySelector('#s3-table').innerText), null, { timeout: 30000 });
       const t0 = await page.locator('#s3-table').innerText();
-      const other = await page.locator('#site3d-option option').evaluateAll((os) => (os.find((o) => /battery|turbine|Fuel cell/i.test(o.textContent)) || os[Math.min(os.length - 1, 40)]).value);
-      await page.locator('#site3d-option').selectOption(other);
+      const other = await page.locator('#spl-plant optgroup option').evaluateAll((os) => (os.find((o) => /battery|turbine|Fuel cell/i.test(o.textContent)) || os[Math.min(os.length - 1, 40)]).value);
+      await page.locator('#spl-plant').selectOption(other); await runPlan(page);
       await page.waitForFunction((t) => document.querySelector('#s3-table') && document.querySelector('#s3-table').innerText !== t, t0, { timeout: 30000 });
       ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the picture made the results out of date or started a run');
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); ok(wide <= 0, `the page is ${wide} px too wide`);
@@ -2775,90 +2772,75 @@ await check('B59. The Site tab\'s "Site in 3D" (owner, 2026-12-15; OPEN-QUESTION
   return out.join('\n      ');
 });
 
-// The Site tab before a run (owner, 2026-12-19; OPEN-QUESTIONS 355).
-await check("B60. Before any run the ribbon Site page holds the site plan, the 3D site, the buildings and the building designer, with no option picker and no duplicated ids, and opening them starts no run; after \"Run simulation\" the Site page points to Results, Site plan", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(60000);
-  const errors = [];
+// The Site page on its own (owner, 2026-12-22; OPEN-QUESTIONS 365).
+const freshPage = async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(120000);
   page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
+  await page.waitForSelector("#no-run-yet", { state: "attached" });
+  await showPage(page, "site");
+  await page.waitForSelector("#run-site-plan");
+  return { ctx, page, errors };
+};
+await check("B60. The Site page needs no simulation: \"Run site plan\" draws the campus in 3D and says everything fits, starts no simulation and is there after a look at another page; the six views have no duplicated ids; a changed design makes the plan out of date and closes its load buttons", async () => {
+  const { ctx, page, errors } = await freshPage();
+  let ms = "";
   try {
-    await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
-    await page.waitForSelector("#no-run-yet", { state: "attached" });
-    await showPage(page, "site");
-    await page.waitForSelector("#site-plan", { state: "attached" });
-    ok(/No option to show yet/.test(await page.locator(".site").innerText()), "no note that the plant layout appears after the run");
-    ok((await page.locator("#site3d-option, #onsite-option").count()) === 0, "run-only parts are shown with no run");
+    ok((await page.locator("#site-verdict").count()) === 0 && (await page.locator("#site3d").count()) === 0, "a plan is shown before one was run");
+    ok((await page.locator("#spl-plant optgroup").count()) === 0, "options are listed with no simulation");
+    await runPlan(page);
+    ms = await page.locator(".spl").getAttribute("data-ms");
+    ok(await page.locator("#site-verdict").getAttribute("data-fits") === "yes" && /Everything fits/.test(await page.locator(".sv-title").innerText()), "the opening study is not said to fit");
+    await page.waitForSelector("#site3d canvas");
+    ok((await page.locator("#run-full").count()) === 1 && (await page.locator("#run-smaller, #run-fewer").count()) === 0, "a smaller load is offered when everything fits");
+    ok((await page.locator("#no-run-yet").count()) === 1, "the site plan started a simulation");
+    await showPage(page, "load"); await showPage(page, "site");
+    ok((await page.locator("#site-verdict").count()) === 1, "the plan is lost after a look at another page");
     const dup = () => page.evaluate(() => { const c = {}; document.querySelectorAll("[id]").forEach((e) => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter((k) => c[k] > 1); });
-    for (const v of ["site3d", "onsite", "building", "schedule", "plant", "compare"]) {
+    for (const v of ["onsite", "building", "schedule", "plant", "compare", "site3d"]) {
       await page.locator(`.site-views button[data-view="${v}"]`).click();
       await page.waitForTimeout(400);
       const d = await dup();
       ok(!d.length, `duplicated ids on ${v}: ${d.join(", ")}`);
     }
-    await page.locator(".site-views button[data-view=\"onsite\"]").click();
-    ok(await page.locator("#bd-onsite-noplant").isVisible(), "buildings on the site: no note about the missing plant");
-    ok((await page.locator("#no-run-yet").count()) === 1, "looking at the Site page started a run");
-    ok(errors.length === 0, errors.join(" | "));
-    await page.locator("#run-now").click();
-    await page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
-    await showPage(page, "site");
-    ok((await page.locator("#site-plan").count()) === 0, "the site plan is still on the Site page after the run");
-    await page.getByRole("button", { name: "Open the site plan" }).click();
-    await page.waitForSelector(".site-views");
-    await page.locator('.site-views button[data-view="site3d"]').click(); // the view chosen before the run is kept
-    await page.waitForSelector(".site-details");
-    await openDetails(page);
-    await page.waitForSelector("#site-plan", { state: "visible" });
-    ok((await siteTab(page).getAttribute("aria-selected")) === "true", "the button did not open Results, Site plan");
+    await page.locator("#spl-mweach").fill("100"); await page.locator("#spl-mweach").press("Enter");
+    ok(/Out of date/.test(await page.locator("#site-plan-status").innerText()) && await page.locator("#run-full").isDisabled(), "an old plan can still be run");
     ok(errors.length === 0, errors.join(" | "));
   } finally { await ctx.close(); }
-  return "six views before the run; the Site page points to Results after it";
+  return `plan made in ${ms} ms, no simulation started`;
 });
 
-// "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). A 450 m square at the launch study pin holds
-// its ten buildings only at a smaller size.
-await check("B61. With an outline too small for the typed load, the Site page says what fits before any run; ticked, the run uses the smaller load and the results say so; the typed load is unchanged; unticking makes the results out of date", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(120000);
-  const errors = [];
-  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
-  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+await check("B61. Fourteen buildings do not fit: the page says so and offers the full load, the load that fits and fewer buildings; the load that fits becomes the study's load and starts the simulation; the design and its plan stay as they were; an option of the results can lend its plant", async () => {
+  const { ctx, page, errors } = await freshPage();
   let said = "";
   try {
-    await page.goto(pathToFileURL(FILE).href, { waitUntil: "load" });
-    await page.waitForSelector("#no-run-yet", { state: "attached" });
-    await showPage(page, "site");
-    await page.waitForSelector("#site-plan", { state: "attached" });
-    ok((await page.locator("#fit-load").count()) === 0, "the tick box is shown with no outline");
-    const pin = await page.evaluate(() => { const v = (re) => { const l = [...document.querySelectorAll("label")].find((x) => re.test(x.textContent)); const i = l && (l.control || document.getElementById(l.htmlFor)); return i ? Number(i.value) : null; }; return [v(/latitude/i), v(/longitude/i)]; });
-    ok(Number.isFinite(pin[0]) && pin[0] !== null, "no pin latitude found on the page");
-    const d = 450 / 111320, e = 450 / (111320 * Math.cos(pin[0] * Math.PI / 180));
-    const corners = [[pin[0], pin[1]], [pin[0], pin[1] + e], [pin[0] + d, pin[1] + e], [pin[0] + d, pin[1]]].map((q) => q.map((x) => x.toFixed(6)).join(", ")).join("\n");
-    await page.evaluate(() => document.querySelectorAll(".site details").forEach((x) => { x.open = true; }));
-    const button = page.getByRole("button", { name: "Use these corners as the boundary" });
-    await button.locator("xpath=ancestor::div[.//textarea][1]").locator("textarea").fill(corners);
-    await button.click();
-    await page.waitForFunction(() => /This outline holds/.test((document.getElementById("fit-load-note") || {}).textContent || ""), null, { timeout: 120000, polling: 250 });
-    said = (await page.locator("#fit-load-note").innerText()).replace(/\s+/g, " ");
-    ok(!(await page.locator("#fit-load").isChecked()), "the tick box starts ticked");
-    await page.locator("#fit-load").check();
-    await page.locator("#run-now").click();
-    const ran = () => page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
-    await ran();
-    ok(await page.locator("#fitted-note").isVisible(), "the results do not say the load was fitted");
-    ok((await page.locator("#stale-note").count()) === 0, "the fitted run is shown as out of date");
+    await page.locator("#spl-buildings").fill("14"); await page.locator("#spl-buildings").press("Enter");
+    await runPlan(page);
+    ok(await page.locator("#site-verdict").getAttribute("data-fits") === "no" && /It does not all fit/.test(await page.locator(".sv-title").innerText()), "fourteen buildings are said to fit");
+    const btn = (id) => page.locator(id).innerText();
+    ok(/1,750 MW/.test(await btn("#run-full")), await btn("#run-full"));
+    said = `${await btn("#run-smaller")}; ${await btn("#run-fewer")}`.replace(/\s+/g, " ");
+    const mw = Number(/([\d,.]+) MW/.exec(await btn("#run-smaller"))[1].replace(/,/g, ""));
+    ok(mw > 0 && mw < 1750, said);
+    await page.locator("#run-smaller").click();
+    await page.waitForFunction(() => { const t = (document.querySelector(".status") || {}).textContent || ""; return /Last run/.test(t) && !/Screening options/.test(t); }, null, { timeout: 420000, polling: 250 });
+    ok((await page.locator("#stale-note").count()) === 0, "the results are out of date after the run");
+    ok(await page.locator("#rib-results").getAttribute("aria-selected") === "true", "the results are not shown");
     await showPage(page, "load");
-    ok(/1250|1,250/.test(await page.locator("#ip-load").innerText() + (await page.locator("#ip-load input").evaluateAll((a) => a.map((x) => x.value).join(" ")))), "the typed load changed");
-    await showPage(page, "results");
-    await page.locator("#tab-site").click();
-    await page.locator("#fit-load").uncheck();
-    await page.waitForSelector("#stale-note");
+    const vals = await page.locator("#ip-load input").evaluateAll((a) => a.map((x) => x.value));
+    ok(vals.some((v) => Number(v) === mw) && vals.includes("14"), `the Load page does not hold ${mw} MW and 14 buildings: ${vals.slice(0, 6).join(", ")}`);
+    await showPage(page, "site");
+    ok(await page.locator("#spl-buildings").inputValue() === "14" && await page.locator("#spl-mweach").inputValue() === "125" && /Up to date/.test(await page.locator("#site-plan-status").innerText()), "the design changed with the load");
+    const opt = await page.locator("#spl-plant optgroup option").first().getAttribute("value");
+    await page.locator("#spl-plant").selectOption(opt);
+    await runPlan(page);
+    ok(/The option/.test(await page.locator("#s3-table thead").innerText()), "the option's plant is not drawn");
+    ok((await page.locator("#stale-note").count()) === 0, "the site plan made the results out of date");
     ok(errors.length === 0, errors.join(" | "));
   } finally { await ctx.close(); }
-  return said.slice(0, 140);
+  return said;
 });
 
 // Load graphs (owner, 2026-12-21; OPEN-QUESTIONS 357).

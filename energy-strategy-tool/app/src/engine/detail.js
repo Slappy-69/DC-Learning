@@ -16,7 +16,6 @@ import { hashInputs } from './runlog.js';
 import { cardOptions, byRank } from './cards.js';
 
 export const DETAIL_KEEP = 2000;
-export const isLight = (o) => !!(o && o.light);
 
 // The light record of a (slim or full) option.
 export function lightOption(o) {

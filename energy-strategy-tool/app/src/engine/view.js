@@ -51,7 +51,7 @@ const flagLabel = (id) => (FLAG_FILTERS.find((f) => f[0] === id) || [id, id])[1]
 
 // Site-fit flags belong to the Site tab (Beta): they are shown, counted and offered as filters in the main views
 // only when the Site tab is turned on in the general settings (walkthrough, 2026-10-21). They never enter a score.
-export const isSiteFlagId = (id) => id.startsWith('site-') || id === 'target-landtake';
+const isSiteFlagId = (id) => id.startsWith('site-') || id === 'target-landtake';
 export const isSiteFlag = (f) => f.siteFit === true || isSiteFlagId(f.id);
 export const visibleFlags = (o, siteBeta) => (siteBeta ? o.flags : o.flags.filter((f) => !isSiteFlag(f)));
 export const flagFilters = (siteBeta) => (siteBeta ? FLAG_FILTERS : FLAG_FILTERS.filter(([id]) => !isSiteFlagId(id)));

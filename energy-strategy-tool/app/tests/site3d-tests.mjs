@@ -229,7 +229,7 @@ export async function site3dTests(test, { runT1, runT3 }) {
     assert.ok(done(lim), 'the suggested campus on the small site is not complete');
     assert.equal(lim.buildings.length, L.buildings); assert.equal(lim.beyond.length, 10 - L.buildings, 'the rest of the study beside the site');
     for (const q of lim.beyond) assert.ok(!G.pointInRing([(q.rect.x0 + q.rect.x1) / 2, (q.rect.y0 + q.rect.y1) / 2], lim.boundary), 'a left-out building drawn on the site');
-    assert.equal(lim.notes[0].level, 'flag'); assert.ok(lim.notes[0].text.includes(`${(L.mwIT).toLocaleString('en-GB')} MW of IT, of the 1,250 MW the study asks for`));
+    assert.equal(lim.notes[0].level, 'flag'); assert.ok(lim.notes[0].text.includes(`${(L.mwIT).toLocaleString('en-GB')} MW of IT, of the 1,250 MW designed`));
     // A live option writes the removed bridge's end as an endless month; a saved one as null: both leave at the grid connection.
     for (const endMonth of [Infinity, null]) { const b = optionCompounds({ ...LEADER, sizing: { ...LEADER.sizing, bridge: { ...LEADER.sizing.bridge, endMonth } } }, n0).filter((k) => k.key === 'bridge'); assert.ok(b.length && b.every((k) => k.to === 36), `rented plant with end ${endMonth}: to ${b.map((k) => k.to)}`); }
     // The plant drawn is the option's scaled to the buildings that fit: the standby sets of those buildings, the engines in proportion.

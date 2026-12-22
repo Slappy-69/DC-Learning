@@ -31,7 +31,7 @@ import { STAGE } from './runlog.js';
 
 export const SEARCH_SETTING_LABEL = 'a setting to be tuned';
 // The site fit of a size tried without a layout (the site-fit penalty off: site fit cannot change the ranking).
-export const SEARCH_NOT_LAID_OUT = 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off. The Site tab lays the option out when it shows it.';
+export const SEARCH_NOT_LAID_OUT = 'Not laid out in the run: sized by the search, and site fit does not change the ranking while the site-fit penalty is off. The Site page can draw the option’s plant.';
 
 export function searchCount(inputs) {
   const n = Number(inputs && inputs.settings ? inputs.settings.searchCount : NaN);
@@ -56,7 +56,7 @@ export function mixKeyOf(v) {
 }
 
 // The sizes the search may change for a mix, each a grid from lo to hi in steps.
-export function dimsOf(v, inputs) {
+function dimsOf(v, inputs) {
   const S = steps();
   const d = [];
   if (v.C10 === 'roof' || (v.C10 === 'roofGround' && inputs.site && inputs.site.pvGroundHa > 0)) d.push({ id: 'pv', lo: S.share, hi: 100, step: S.share });
@@ -80,10 +80,10 @@ function readDim(v, id) {
     default: return 0;
   }
 }
-export function pointOf(v, dims) { return dims.map((d) => indexOf(d, readDim(v, d.id))); }
+function pointOf(v, dims) { return dims.map((d) => indexOf(d, readDim(v, d.id))); }
 
 // The choice vector of a grid point: the mix's choices with the sizes of the point.
-export function applyPoint(base, dims, x) {
+function applyPoint(base, dims, x) {
   const v = { ...base };
   let b = bessOf(base.C12);
   const sh = sharesOf(base);
@@ -113,7 +113,7 @@ const order = (a, b) => (a.obj.g !== b.obj.g ? b.obj.g - a.obj.g : Math.abs(a.ob
 
 // The plan: which mixes, from which menu size, with what share of the count limit. From the ranked menu (full or light
 // records: only the choices, the rank and the figures the ranking reads are used).
-export function searchPlan(options, scoring, inputs) {
+function searchPlan(options, scoring, inputs) {
   const S = steps();
   const N = searchCount(inputs);
   const { w } = effectiveWeights(inputs.weights);
@@ -156,7 +156,7 @@ export function recordOf(v, e, modelLabel) {
 }
 
 // The sizes of an option in words (the option detail's "Sizing search" section).
-export function sizeWords(o) {
+function sizeWords(o) {
   const v = o.v, sz = o.sizing || {};
   const out = {};
   const b = bessOf(v.C12);
@@ -209,7 +209,7 @@ function* compass(job, ref, cap, evalAt) {
 }
 
 // Runs one job (one mix): returns the new options among the mix's best few, marked with what the search did.
-export function* searchJobSteps(ctx, plan, job, cap, { dispCache = null, skipLayout = false, rep = null, modelLabel = null } = {}) {
+function* searchJobSteps(ctx, plan, job, cap, { dispCache = null, skipLayout = false, rep = null, modelLabel = null } = {}) {
   const evalAt = (x) => {
     const v = applyPoint(job.base, job.dims, x);
     const e = evaluateOption(ctx, v, { rep, skipLayout, dispCache });
@@ -232,7 +232,7 @@ export function* searchJobSteps(ctx, plan, job, cap, { dispCache = null, skipLay
 }
 
 // Puts the found options in the list (in the order of the plan) and says what the search did.
-export function applySearch(options, plan, results, inputs) {
+function applySearch(options, plan, results, inputs) {
   const have = new Set(options.map((o) => o.id));
   const added = [];
   for (const r of results) for (const o of r.found) if (!have.has(o.id)) { have.add(o.id); options.push(o); added.push(o); }

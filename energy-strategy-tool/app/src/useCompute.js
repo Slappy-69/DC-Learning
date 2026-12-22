@@ -25,9 +25,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   runModelSteps, mergeRuns, startPooledRun, normalizeInputs, hashInputs, verifySteps, refreshAdequacyFlag,
   createProgressTracker, mergeLogs, nowAbs, lightenRun, lightTransferable, partOwners, detailAsks, applyDetail, DETAIL_KEEP,
-  searchMergedSteps, appendLogEvents, viewSetting,
+  searchMergedSteps, appendLogEvents,
 } from './engine/index.js';
-import { makeLeaderSite } from './components/site/leaderSite.js';
 import { IDLE_COMPUTE, computeOnRequest } from './runState.js';
 import { releaseRunCaches } from './runCaches.js';
 
@@ -61,17 +60,6 @@ function runSlice(job) {
   return r;
 }
 const errorText = (err) => String(err && err.stack ? err.stack : err);
-
-// The leader's site (owner, 2026-12-19: "Make the site tab support infrastructure adapt to what the best option rank is and
-// automatically create it during the run"; OPEN-QUESTIONS 350): after the ranking, the run lays out its leader once and keeps
-// it with the run (run.siteLeader), so the Site tab opens on it at once. Space planning only: it feeds nothing back. Only
-// while the Site tab is on (Settings); a layout that fails leaves the run as it is and the Site tab lays the leader out
-// itself, as before.
-export const LEADER_SITE_NOTICE = 'Laying out the leader’s site for the Site tab';
-function attachLeaderSite(run, inputs) {
-  if (viewSetting('siteTabBeta') !== true) return;
-  try { run.siteLeader = makeLeaderSite(run, inputs); } catch (err) { run.siteLeader = { error: String(err && err.message ? err.message : err) }; }
-}
 
 export function useCompute(inputs, computeKey, tag = null) {
   const [state, setState] = useState(IDLE_COMPUTE);
@@ -151,14 +139,8 @@ export function useCompute(inputs, computeKey, tag = null) {
           if (!r.done) { setTimeout(step, 0); return; }
           // Work package 23: full detail for the best 2,000 options only (memory with every combination screened).
           const run = lightTransferable(r.value);
-          // The leader's site, after the ranking (OPEN-QUESTIONS 350); the notice paints first.
-          setState((s) => ({ ...s, notice: LEADER_SITE_NOTICE }));
-          setTimeout(() => {
-            if (id !== reqRef.current) return; // superseded: abandon
-            attachLeaderSite(run, inputs);
-            if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-            setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt, runId: id });
-          }, 0);
+          if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, notice, tag, ranAt: runMeta.startedAt, runId: id });
         } catch (err) {
           setState((s) => ({ ...s, status: 'error', error: errorText(err), progress: tracker.snapshot() }));
         }
@@ -236,14 +218,8 @@ export function useCompute(inputs, computeKey, tag = null) {
           detailPhase.done = true;
           stopPool();
           lightenRun(run); // work package 23: full detail for the best 2,000 options only
-          // The leader's site, after the ranking (OPEN-QUESTIONS 350); the notice paints first.
-          setState((s) => ({ ...s, notice: LEADER_SITE_NOTICE }));
-          setTimeout(() => {
-            if (id !== reqRef.current) return; // superseded by a newer run
-            attachLeaderSite(run, inputs);
-            if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-            setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt, runId: id });
-          }, 0);
+          if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+          setState({ status: 'done', run, error: null, mode, ms: performance.now() - t0, progress: tracker.snapshot(), runMeta: { ...runMeta, inputHash: run.inputHash }, tag, ranAt: runMeta.startedAt, runId: id });
         };
         // The workers sent light records (more options than keep their detail): ask each for the full detail of
         // its options among the best DETAIL_KEEP, then finish. A worker that does not answer in time leaves

@@ -4,7 +4,7 @@ The owner chose **Windows and phone only** (2026-10-21):
 
 | Form | How to get it | State |
 |---|---|---|
-| **Windows program** (Electron 44.9.0) | Download from GitHub (below) | Built on GitHub by the **Desktop builds** workflow |
+| **Windows program** (Electron 44.9.0) | Download from GitHub (below) | Built on GitHub by the **Desktop builds** workflow. Rebuilt from `main` on 2026-12-22 for the planned campus, the new look and the Site page that runs on its own (OPEN-QUESTIONS 360 to 365) |
 | **Phone** | The private Claude artifact link "Concept Energy Optioneering" (https://claude.ai/artifact/KZ5isQcoksrwHY1AqTHU55), published from `app/dist/energy-tool-hosted.html` with the host's `downloads` capability | Dropped 2026-10-21; **asked for again by the owner on 2026-10-30** and republished (version 8) the same day. Opens in the Claude app or a phone browser; private until shared. Saves (PDF, study, run log) go through the host, which asks the viewer to confirm each one |
 
 The model is the same in every form: it runs entirely on the device, with no server, no account and no telemetry.

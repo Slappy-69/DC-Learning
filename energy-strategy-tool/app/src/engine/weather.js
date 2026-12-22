@@ -204,7 +204,7 @@ export function applyWeather(prof, inputs) {
 // One line describing the weather in use (flags, run summary, PDF), and how serious its flag is: a warning (minor)
 // when the station is more than 50 km from the pin, when the design comes from one year's hottest hour, or when
 // humidity was assumed for some hours; otherwise information (R1 F2, R3 M3).
-export const FAR_KM = 50;
+const FAR_KM = 50;
 export function weatherSummary(inputs) {
   if (!hasWeather(inputs)) return null;
   const w = inputs.weather, p = inputs.project;

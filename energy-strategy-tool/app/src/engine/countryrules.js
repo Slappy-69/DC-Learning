@@ -17,7 +17,7 @@
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
 
 export const FLAT_LOAD_MWH_PER_MW = 7450; // 745 GWh a year ÷ 100 MW: the flat load the adders were worked out for
-export const GB_GBP_PER_EUR = 0.8377; // ECB reference rate of 22 Oct 2026 (project.fx)
+const GB_GBP_PER_EUR = 0.8377; // ECB reference rate of 22 Oct 2026 (project.fx)
 
 export const RESEARCH_NOTE = 'docs/research/levies-and-taxes-2026-11.md and grid-capacity-charges-2026-11.md (accessed 2026-11-07)';
 
@@ -98,9 +98,9 @@ export const DC_TAX = {
 // year of the gas price's own date (2026: the July 2026 price), so an entered price keeps its level and follows the
 // forecast's shape. Carbon: from today's price (October 2026) in a straight line to the TYNDP values.
 export const GAS_PATH = [[2026, 45.8], [2027, 36.6], [2030, 33.1], [2035, 35.3], [2040, 37.4]];
-export const GAS_PATH_ANCHOR = 2026;
-export const CARBON_PATH = [[2030, 97.5], [2035, 197.5], [2040, 297.5]];
-export const CARBON_ANCHOR = 2026;
+const GAS_PATH_ANCHOR = 2026;
+const CARBON_PATH = [[2030, 97.5], [2035, 197.5], [2040, 297.5]];
+const CARBON_ANCHOR = 2026;
 function interp(path, year) {
   if (year <= path[0][0]) return path[0][1];
   for (let i = 1; i < path.length; i++) {
@@ -125,7 +125,7 @@ export function carbonPathFactor(year, todayPrice) {
 // `docs/research/plant-connection-takeover-2026-11.md` and `-part2-2026-11.md`). Wording only: no number and no
 // ranking changes. The general line goes on every takeover flag (215).
 export const TAKEOVER_GENERAL = "A plant's grid connection is an export (feed-in) right and a data centre needs an import (offtake) right, so a connection does not simply transfer (OPEN-QUESTIONS 215).";
-export const TAKEOVER_RULE = {
+const TAKEOVER_RULE = {
   ES: 'Looks unavailable: the capacity freed by a closing plant is tendered for new renewables and storage (Spain).',
   PT: 'Looks unavailable: the capacity freed by a closing plant is tendered for new renewables and storage (Portugal).',
   GB: 'Looks unavailable: under the new connection rules a data centre needs its own demand connection (Great Britain).',
@@ -146,7 +146,7 @@ export const takeoverRule = (cc) => TAKEOVER_RULE[cc] || 'Not confirmed: an assu
 // research found the route closed ("looks unavailable", "likely not available") an option that takes a plant's
 // connection over is unlikely to be built as it stands; elsewhere the import right is a condition to confirm with the
 // grid operator. The engineer can tick a plant as confirmed (plants.importConfirmed).
-export const TAKEOVER_UNLIKELY = new Set(['ES', 'PT', 'GB', 'IE', 'NO']);
+const TAKEOVER_UNLIKELY = new Set(['ES', 'PT', 'GB', 'IE', 'NO']);
 export const takeoverOutlook = (cc) => (TAKEOVER_UNLIKELY.has(cc) ? 'unlikely' : 'condition');
 
 // Ireland's large energy user policy (owner 2026-11-07, OPEN-QUESTIONS 198, 210–213): a minor flag on every Irish run.
