@@ -8,7 +8,7 @@ import { buildReport, inputRows, reportFileName, valueText, SITE_BETA_KEYS, REPO
 import { PdfDoc, pdfPageTexts, toWinAnsi, textWidth, wrap } from '../src/report/pdf.js';
 import { tornado, TORNADO_DRIVERS, DEFAULT_DRIVER_IDS } from '../src/engine/sensitivity.js';
 import { topCards } from '../src/engine/cards.js';
-import { getRegistry, LABEL } from '../src/engine/defaults.js';
+import { LABEL } from '../src/engine/defaults.js';
 
 const latin1 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return s; };
 
@@ -93,7 +93,7 @@ export async function reportTests(test, ctxRuns) {
     assert.deepEqual(buildReport(run, { created }).bytes, r2.bytes);
     assert.match(reportFileName(run, created), /^energy-strategy-report-T1-reference-example-2026-10-23\.pdf$/);
     // Offline: the report code imports nothing outside the app (no npm dependency, no fetch).
-    for (const f of ['../src/report/pdf.js', '../src/report/report.js', '../src/engine/recommend.js']) {
+    for (const f of ['pdf.js', 'report.js', 'appendices.js', 'figures.js', 'facts.js', 'inputs.js', 'words.js', 'plain.js'].map((x) => `../src/report/${x}`).concat('../src/engine/recommend.js')) {
       const src = readFileSync(new URL(f, import.meta.url), 'utf8');
       assert.ok(!/\bfetch\(|XMLHttpRequest|https?:\/\//.test(src), `${f} reaches the network`);
       for (const m of src.matchAll(/from '([^']+)'/g)) assert.ok(m[1].startsWith('.'), `${f} imports ${m[1]}`);

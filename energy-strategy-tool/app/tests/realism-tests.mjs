@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { referenceT1, normalizeInputs, TECH, getRegistry, realismOn, plantCandidates, plantTwin } from '../src/engine/defaults.js';
+import { referenceT1, normalizeInputs, TECH, realismOn, plantCandidates, plantTwin } from '../src/engine/defaults.js';
 import { buildContext, ctxFor, contractedCap } from '../src/engine/context.js';
 import { runModel } from '../src/engine/run.js';
 import { generateOptions, RULES, optionName } from '../src/engine/generator.js';

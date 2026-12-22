@@ -11,7 +11,6 @@ DATA = BASE + "/data"
 os.makedirs(OUT, exist_ok=True)
 
 top = json.load(open(DATA + "/t1-top20.json"))
-allopts = json.load(open(DATA + "/t1-all.json"))
 
 CSS = r"""
 :root{--bg:#f6f5f1;--surface:#fff;--surface-2:#efede7;--ink:#1d1f22;--ink-2:#4a4f57;--ink-3:#62676f;--line:#d8d5cc;
@@ -76,9 +75,6 @@ BANNER = '<div class="mock">MOCK-UP · agreed design, not built yet <span>(walkt
 def page(name, body):
     doc = f"<!doctype html><html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{BANNER}<div class='wrap'>{body}</div></body></html>"
     open(f"{OUT}/{name}.html", "w").write(doc)
-
-def eur_m(x):
-    return f"€{x/1e6:,.0f} m"
 
 # ---------------------------------------------------------------- M1 map pin
 roads = []

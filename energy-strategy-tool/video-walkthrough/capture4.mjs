@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { open, ran, fill, sel, fillIn, closeRunDetails } from './lib.mjs';
 const OUT = 'shots4';
 mkdirSync(OUT, { recursive: true });
-const { browser, ctx, page, errors } = await open({ width: 1600, height: 900, dsf: 3 });
+const { browser, page, errors } = await open({ width: 1600, height: 900, dsf: 3 });
 const meta = {};
 const T0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - T0) / 1000).toFixed(0)} s]`, ...a);
@@ -21,7 +21,6 @@ async function cap(name, spec = {}, extra = {}) {
   meta[name] = { boxes: await boxes(spec), ...extra }; save();
   log('shot', name, JSON.stringify(meta[name].boxes));
 }
-async function mapShot(name) { await page.waitForTimeout(250); await page.locator('#map-picker').screenshot({ path: `${OUT}/${name}.png` }); log('map', name); }
 const header = () => page.locator('.hs-item').first().locator('..');
 const hsItem = (i) => page.locator('.hs-item').nth(i);
 const status = () => page.locator('.status');
@@ -162,8 +161,6 @@ await toTop();
 log(await status().innerText());
 await cap('c01-results2', { header: header(), options: hsItem(0), leader: hsItem(1), adequacy: hsItem(2), status: status() }, { status: await status().innerText(), leader: await txt(hsItem(1)), options: await txt(hsItem(0)), adequacy: await txt(hsItem(2)) });
 await page.screenshot({ path: `${OUT}/full-results2.jpg`, type: 'jpeg', quality: 55, fullPage: true, scale: 'css' });
-// info flags block
-const infos = page.locator('.status').locator('xpath=following-sibling::*');
 await scrollTo(page.locator('details.run-summary'), 'start');
 await cap('c02-infos', { minor: page.locator('text=Sampling above cap').first() });
 await scrollTo(page.locator('.sum-panel'), 'start');

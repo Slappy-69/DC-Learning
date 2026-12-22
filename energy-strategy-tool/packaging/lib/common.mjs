@@ -1,7 +1,7 @@
 // Shared helpers for the packaging scripts: paths, the engine version read from the built web app, hashing,
 // Playwright/Chromium resolution and a small static file server for tests.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 export const PACKAGING_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Default input: the app's dist folder next to this packaging folder (../app/dist), as in /home/claude/build and in the repo.
-export const DEFAULT_DIST = resolve(PACKAGING_ROOT, '..', 'app', 'dist');
+const DEFAULT_DIST = resolve(PACKAGING_ROOT, '..', 'app', 'dist');
 export const DEFAULT_SINGLE_FILE = join(DEFAULT_DIST, 'energy-tool-single-file.html');
 export const ICONS_DIR = join(PACKAGING_ROOT, 'icons', 'generated');
 
@@ -101,7 +101,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
 };
-export const contentType = (p) => TYPES[extname(p).toLowerCase()] || 'application/octet-stream';
+const contentType = (p) => TYPES[extname(p).toLowerCase()] || 'application/octet-stream';
 
 /**
  * Static server for tests that mimics GitHub Pages for a project site: files are served under a path prefix
@@ -138,5 +138,3 @@ export function startStaticServer({ root, prefix = '/DC-Learning/', port = 0 } =
     });
   }));
 }
-
-export { createReadStream };

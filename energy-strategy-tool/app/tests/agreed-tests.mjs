@@ -9,7 +9,7 @@ import { TAKEOVER_GENERAL, IE_POLICY } from '../src/engine/countryrules.js';
 import { applyFlagNotes, annotateFlags, optionNoteKey, noteText } from '../src/engine/flagnotes.js';
 import { flagHeadline } from '../src/report/plain.js';
 import { helpFor } from '../src/engine/help.js';
-import { UTILITIES, utilitiesNear, utilityLine, utilitiesText } from '../src/engine/utilities.js';
+import { UTILITIES, utilitiesNear, utilityLine } from '../src/engine/utilities.js';
 import { HELP_T1 } from '../src/data/help-t1.js';
 import { nearbyRenewables, RENEWABLE_SOURCE } from '../src/engine/renewables.js';
 import { RENEWABLE_PLANTS } from '../src/data/renewable-plants.js';

@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { referenceT1, normalizeInputs, COOLING_ID, CHOICE_BY_ID, getRegistry } from '../src/engine/defaults.js';
 import { buildContext, designDayPUE, demandYear, designDemandByMonth } from '../src/engine/context.js';
-import { sizeOption } from '../src/engine/sizing.js';
 import { evaluateOption } from '../src/engine/option.js';
 import { runModel } from '../src/engine/run.js';
 import { readEpw } from '../src/engine/weather.js';

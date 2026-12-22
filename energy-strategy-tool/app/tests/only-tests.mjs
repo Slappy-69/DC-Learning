@@ -17,10 +17,9 @@ async function test(name, fn) {
   try { const info = await fn(); console.log(`PASS  ${name}  (${(performance.now() - t0).toFixed(0)} ms)${info ? `\n      ${info}` : ''}`); }
   catch (e) { failures++; console.log(`FAIL  ${name}\n      ${e.stack}`); }
 }
-const want0 = process.argv.slice(2);
-const runT1 = want0.length && want0.every((x) => x === '50') ? null : runModel(referenceT1({ analysisStart: START }));
-const ctx = { runT1, START };
 const want = process.argv.slice(2);
+const runT1 = want.length && want.every((x) => x === '50') ? null : runModel(referenceT1({ analysisStart: START }));
+const ctx = { runT1, START };
 if (!want.length || want.includes('40')) await layoutScopeTests(test, ctx);
 if (!want.length || want.includes('46')) await monteCarloTests(test, ctx);
 if (!want.length || want.includes('47')) await reviewFixTests(test, ctx);

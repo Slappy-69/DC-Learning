@@ -5,7 +5,7 @@ optionally, qpdf (to optimise the file for fast opening).
 Output: out/Data-Centre-Energy-Strategy-Tool-User-Guide.pdf"""
 import json, re, shutil, subprocess, sys, tarfile, time, html as H
 from bs4 import BeautifulSoup
-from common import SRC, IMG, DATA, BUILD, OUT, TOOLS, FILES, TITLE_FILE
+from common import IMG, DATA, BUILD, OUT, TOOLS, FILES, TITLE_FILE
 from prepare_md import prepare
 
 P = BUILD / "pdf"

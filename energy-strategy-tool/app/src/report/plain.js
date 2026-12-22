@@ -3,17 +3,16 @@
 // for the inputs, and which inputs apply to a run. Pure: no browser APIs.
 
 import { monthLabel, inDisplayCurrency } from '../format.js';
+import { noteText } from '../engine/flagnotes.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthText = (start, m) => { const [y, k] = String(monthLabel(start, Number(m))).split('-').map(Number); return y && k ? `${MON[k - 1]} ${y}` : `month ${m}`; };
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+export const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 const num = (s) => String(s).trim();
 
-// One line for a flag, in plain words, with its figures. start: the analysis start (months are counted from it).
-import { noteText } from '../engine/flagnotes.js';
-
-// The headline of a flag, with the engineer's comment beside it (work package 27, OPEN-QUESTIONS 176).
+// One line for a flag, in plain words, with its figures (start: the analysis start; months are counted from it), and the
+// engineer's comment beside it (work package 27, OPEN-QUESTIONS 176).
 export function flagHeadline(f, start) {
   const h = inDisplayCurrency(flagHeadline0(f, start));
   const n = noteText(f);

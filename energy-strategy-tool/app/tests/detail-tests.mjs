@@ -3,7 +3,7 @@
 // like the full ones and are rebuilt, figure for figure, when opened, compared or put in the PDF.
 
 import assert from 'node:assert/strict';
-import { lightenRun, lightOption, rebuildOption, ensureDetail, detailIds, withDetail, listedOptions, DETAIL_KEEP } from '../src/engine/detail.js';
+import { lightenRun, lightOption, rebuildOption, detailIds, withDetail, listedOptions, DETAIL_KEEP } from '../src/engine/detail.js';
 import { slimOption } from '../src/engine/run.js';
 import { scoreOptions } from '../src/engine/scoring.js';
 import { normalizeInputs } from '../src/engine/defaults.js';

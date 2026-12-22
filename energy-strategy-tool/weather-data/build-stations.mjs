@@ -23,7 +23,7 @@ const VARS = { temp: 'temperature', dew: 'dew_point_temperature', rh: 'relative_
 // 2 suspect, 3 erroneous, 4 and 5 as 0 and 1 from an NCEI source, 6 and 7 as 2 and 3 from an NCEI source, 9 passed gross
 // limits. Kept: empty, 0, 1, 4, 5, 9; dropped: 2, 3, 6, 7 and any other code (the report lists every code seen, with
 // counts). Override with --accept-codes A,B (added to the kept set).
-let ACCEPT = new Set(['', '0', '1', '4', '5', '9']);
+const ACCEPT = new Set(['', '0', '1', '4', '5', '9']);
 
 function args() {
   const a = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
@@ -119,7 +119,8 @@ async function station(s, a, stats) {
   // Recent years first: a station is dropped early when none of the last three years has a file with at least 6
   // usable months (judgement; R2 M3: one poor latest year no longer drops it). Reasons for months left out are counted.
   const years = [];
-  let recentOk = false, perDay = [];
+  const perDay = [];
+  let recentOk = false;
   for (let y = a.y1; y >= a.y0; y--) {
     const obs = await readYear(s.id, y, stats);
     if (obs && obs.pos && Number.isFinite(obs.pos.lat) && Number.isFinite(obs.pos.lon) && !s.posChecked) {
@@ -173,7 +174,7 @@ async function main() {
         // A failed download is retried once with the whole station, so repeated builds give the same set (the first
         // two full builds differed by 16 stations through network errors, 2026-10-31).
         let r;
-        try { r = await station(s, a, stats); } catch (e1) { await new Promise((res) => setTimeout(res, 3000)); r = await station(s, a, stats); }
+        try { r = await station(s, a, stats); } catch { await new Promise((res) => setTimeout(res, 3000)); r = await station(s, a, stats); }
         if (r.rec) out.push(r.rec); else stats.skipped[r.skip.replace(/\d+/g, 'n')] = (stats.skipped[r.skip.replace(/\d+/g, 'n')] || 0) + 1;
       } catch (e) { stats.errors.push(`${s.id}: ${e.message}`); }
       if (++done % 50 === 0) console.log(`${done}/${list.length} stations, ${out.length} usable, ${((Date.now() - t0) / 60000).toFixed(1)} min`);

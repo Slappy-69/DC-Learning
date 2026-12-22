@@ -10,7 +10,7 @@ import { referenceT1, normalizeInputs, getRegistry, CHOICE_BY_ID, TECH } from '.
 import { buildContext } from '../src/engine/context.js';
 import { sizeOption } from '../src/engine/sizing.js';
 import { buildBlocks } from '../src/engine/blocks.js';
-import { RULES, ARCHETYPES, generateOptions, valuesNotGenerated } from '../src/engine/generator.js';
+import { RULES, generateOptions, valuesNotGenerated } from '../src/engine/generator.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 

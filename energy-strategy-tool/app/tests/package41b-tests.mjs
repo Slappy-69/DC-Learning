@@ -9,7 +9,7 @@ import { referenceT1, normalizeInputs } from '../src/engine/defaults.js';
 import { cardOptions, gridAloneITOf } from '../src/engine/cards.js';
 import { axisMetrics } from '../src/engine/scoring.js';
 import { buildReport, programmeLate, bridgeClaim, gapSeries } from '../src/report/report.js';
-import { pdfPageTexts, toWinAnsi } from '../src/report/pdf.js';
+import { pdfPageTexts } from '../src/report/pdf.js';
 import { priceBias } from '../src/engine/pricebias.js';
 import { recommendations } from '../src/engine/recommend.js';
 

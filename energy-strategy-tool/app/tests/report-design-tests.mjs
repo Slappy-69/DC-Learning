@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import { buildReport, gapSeries, REPORT_SECTIONS, monthName, programmeLate } from '../src/report/report.js';
 import { PdfDoc, wrapRich, textWidth, pdfPageTexts, toWinAnsi, FONTS } from '../src/report/pdf.js';
 import { recommendations, gapFacts, runnerUp, CLOSE_POINTS, CLOSE_LCOE } from '../src/engine/recommend.js';
-import { referenceT1, normalizeInputs } from '../src/engine/defaults.js';
+import { normalizeInputs } from '../src/engine/defaults.js';
 import { studyFile, readStudyFile } from '../src/engine/study.js';
 import { tornado, TORNADO_DRIVERS, DEFAULT_DRIVER_IDS } from '../src/engine/sensitivity.js';
 import { breakevens, nearestFlips } from '../src/engine/breakeven.js';
 import { monteCarlo } from '../src/engine/montecarlo.js';
 import { readEpw } from '../src/engine/weather.js';
 import { fakeEpw } from './weather-tests.mjs';
-import { perMWh, money, sig } from '../src/format.js';
+import { perMWh, sig } from '../src/format.js';
 
 const latin1 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return s; };
 const flatOf = (pages) => pages.join(' ').replace(/\s+/g, ' ');
