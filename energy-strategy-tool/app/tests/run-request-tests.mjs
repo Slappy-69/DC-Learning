@@ -79,7 +79,7 @@ export async function runRequestTests(test, ctxRuns) {
     // Work package 45: "Run simulation" also goes to the Results tab of the ribbon.
     assert.match(app, /const runNow = \(\) => \{ requestRun\(inputs\); setPage\('results'\); \};/, '"Run simulation" does not start the run of the inputs as they are');
     // The other run: a load chosen after the site plan (OPEN-QUESTIONS 365).
-    assert.match(app, /setInputs\(next\); requestRun\(next\); setPage\('results'\);\n  \};/, 'a load chosen on the Site page does not start the run');
+    assert.match(app, /setInputs\(next\); requestRun\(next\); setPage\('results'\);\r?\n  \};/, 'a load chosen on the Site page does not start the run');
     assert.match(app, /if \(runReqRef\.current\.key === computeKeyOf\(inputs\)\) requestRun\(next\);/, 'the weather station re-runs after an engineer\'s change');
     assert.match(app, /const update = useCallback\(\(path, val\) => setInputs\(\(cur\) => setIn\(cur, path, val\)\), \[\]\);/, 'the input setter changed');
     assert.equal((app.match(/id="run-now"[^>]*onClick=\{runNow\}/g) || []).length, 1, 'the header button does not call runNow');
