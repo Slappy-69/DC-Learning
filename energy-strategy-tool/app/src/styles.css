@@ -85,7 +85,6 @@ button, input, select { font: inherit; color: inherit; }
 .layout { display: block; flex: 1; min-height: 0; }
 .main { padding: 12px 16px 24px; min-width: 0; }
 .main:focus { outline: none; }
-.panel-toggle { display: none; }
 
 /* Inputs */
 .inputs { padding: 8px 12px 24px; }
@@ -147,11 +146,6 @@ table.mini th[scope=row] { font-weight: 500; color: var(--ink-2); }
 .flag-text { color: var(--bad); }
 
 /* Results */
-.header-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
-.hs-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.hs-k { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
-.hs-v { font-size: 13px; overflow-wrap: anywhere; }
-.hs-sub { font-size: 11px; color: var(--ink-3); }
 .status { min-height: 28px; padding: 6px 2px; font-size: 13px; color: var(--ink-2); }
 .study-msg { margin: 0; padding: 6px 2px 0; font-size: 13px; color: var(--ink-2); }
 .running { display: inline-flex; align-items: center; gap: 8px; }
@@ -213,11 +207,9 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .fc { display: inline-block; min-width: 20px; text-align: center; border-radius: 9px; font-size: 11px; padding: 0 4px; }
 .fc-major { background: var(--bad-bg); color: var(--bad); } .fc-minor { background: var(--warn-bg); color: var(--warn); } .fc-info { background: var(--info-bg); color: var(--info); }
 .row-open > td { background: var(--surface-2); }
-.detail-row > td { background: var(--surface-2); padding: 0; }
 .detail { padding: 12px 16px; }
 .detail-head { display: flex; justify-content: space-between; gap: 10px; }
 .model-badge { font-size: 12px; color: var(--ink-3); margin: 0 0 6px; }
-.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 20px; }
 .sizing { font-size: 12.5px; padding-left: 18px; }
 .sizing li { margin: 3px 0; }
 .flags-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
@@ -347,7 +339,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .lg-step { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .lg-sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
 .lg-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: var(--ttp-3); vertical-align: -1px; }
-.lg-dot.lg-hollow { background: none; border: 1.5px solid var(--ttp-3); }
 .lg-line { display: inline-block; width: 22px; border-top: 2px dashed var(--frontier); vertical-align: middle; }
 .lg-ring { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--pick); vertical-align: -2px; }
 .row-pick > * { background: color-mix(in srgb, var(--pick) 10%, var(--surface)); }
@@ -404,9 +395,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
    select shrinks inside it (min-width: 0), cutting the closed text with an ellipsis; the open list is not limited. */
 .site-head > .site-pick { display: flex; align-items: center; gap: 6px; flex: 1 1 16rem; min-width: 0; max-width: 100%; }
 .site-head > .site-pick select { flex: 1 1 auto; width: 100%; min-width: 0; text-overflow: ellipsis; }
-.site-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 10px; }
-@media (min-width: 1100px) { .site-columns { grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); } }
-.site-plan-wrap { min-width: 0; }
 .site-plan { position: relative; display: block; width: 100%; }
 .site-plan svg { display: block; width: 100%; height: auto; background: var(--plan-ground); border: 1px solid var(--line); border-radius: var(--radius); }
 .sp-edge-label circle { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1; }
@@ -441,14 +429,9 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .sp-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 6px 8px; font-size: 12px; max-width: 260px; line-height: 1.4; }
 .sp-tip strong { display: block; margin-bottom: 2px; overflow-wrap: anywhere; }
 .sp-tip.sp-tip-below { position: static; max-width: none; margin-top: 6px; box-shadow: none; }
-.sp-layers { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; font-size: 12px; }
-.sp-layers label { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; }
-.sp-layers input { width: 16px; height: 16px; }
 .sp-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); margin: 6px 0; }
 .sp-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .sw-svg { color: var(--ink); flex: none; vertical-align: -2px; }
-.site-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
-.site-tools .note { margin: 0; }
 .site-editor details { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 10px; margin: 6px 0; background: var(--surface); }
 .site-editor summary { cursor: pointer; font-weight: 600; min-height: 28px; display: flex; align-items: center; }
 .site-editor textarea { width: 100%; min-height: 88px; font: 12px/1.4 var(--mono); border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 6px; }
@@ -467,29 +450,9 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .import-geo { margin: 8px 0; } .import-geo label { display: block; margin-bottom: 3px; }
 .import-list { margin-top: 6px; }
 .field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 12px; }
-.site-side { min-width: 0; }
-.site-multiples, .site-table { margin-top: 14px; }
-.mult-wait { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 2; background: var(--plan-ground); border-radius: 4px; color: var(--ink-3); }
-.blocks-table tr.on > * { background: color-mix(in srgb, var(--focus) 14%, transparent); }
 .site-facts { margin-top: 10px; }
 .site-facts caption { text-align: left; font-weight: 600; padding: 4px 0; }
 .nowrap { white-space: nowrap; }
-/* Site-fit tables wrap inside their cells, so their minimum width fits a 375 px phone whatever the font (with DejaVu
-   Sans, the Linux default, the five-column separation checklist needed 388 px). Same rule as the site editor's tables. */
-.fit-panel table.mini th, .fit-panel table.mini td { overflow-wrap: anywhere; }
-.fit-panel table.mini td.st-pass { color: var(--ok); } .fit-panel table.mini td.st-relaxed, .fit-panel table.mini td.st-notmet { color: var(--warn); } .fit-panel table.mini td.st-fail { color: var(--bad); }
-.budget-bar { width: 100%; height: 26px; display: block; }
-.budget-bar .bb-100 { stroke: var(--ink); stroke-width: 2; }
-.bb-pat-short line { stroke: var(--bad); stroke-width: 1.5; }
-.blocks-table-wrap { max-height: 420px; overflow: auto; }
-.blocks-table td, .blocks-table th { white-space: nowrap; }
-.blocks-table td.wrap { white-space: normal; min-width: 180px; }
-.multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 6px; }
-@media (max-width: 767px) { .multiples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.multiple { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 4px; text-align: left; cursor: pointer; color: var(--ink); font: inherit; font-size: 11px; }
-.multiple[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.multiple svg { display: block; width: 100%; height: auto; background: var(--plan-ground); border-radius: 4px; }
-.multiple .mt { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-stale { background: var(--warn-bg); color: var(--warn); padding: 6px 8px; border-radius: var(--radius); font-size: 12px; margin: 6px 0; }
 .filters-sep { color: var(--ink-3); }
 @media (max-width: 767px) {
@@ -554,7 +517,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .sc-grid { stroke: var(--line); stroke-width: 1; }
 .sc-zero { stroke: var(--ink-3); stroke-width: 1; }
 .sc-tick, .sc-unit { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
-.sc-mlabel { fill: var(--ink-2); font-size: 11px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
 .sc-marker { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 2; }
 /* 2 px surface gap between stacked bands (dataviz mark spec): identity also reads from position in the stack. */
 .sc-band { stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; }
@@ -613,10 +575,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .rp-copy-fallback { display: grid; gap: 6px; margin: 8px 0; }
 .rp-copy-fallback textarea { width: 100%; box-sizing: border-box; font: 12px/1.4 var(--mono); background: var(--surface); color: var(--ink); border: 1px solid var(--control-border); border-radius: var(--radius); }
 
-/* Site tab (Beta) and general settings (walkthrough, 2026-10-21; BRIEF §12.12) */
-.beta-badge { display: inline-block; font-size: 0.72em; font-weight: 600; letter-spacing: 0.02em; padding: 0 0.45em; border-radius: 999px; border: 1px solid var(--info); color: var(--info); background: var(--info-bg); vertical-align: 0.1em; }
-.beta-mini { font-size: 0.75em; opacity: 0.85; }
-
 /* Power adequacy (OPEN-QUESTIONS 38, 2026-10-22) */
 .rank-table tr.adequacy-divider th { text-align: left; font-weight: 600; font-size: 12px; color: var(--bad); background: var(--bad-bg); padding: 6px 8px; border-top: 2px solid var(--bad); }
 .adequacy-divider-text { position: sticky; left: 8px; display: inline-block; max-width: min(900px, 80vw); white-space: normal; }
@@ -632,11 +590,9 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .tc-rank { font-weight: 700; color: var(--ink-2); }
 .tc-name { flex: 1; text-align: left; font-weight: 600; }
 .tc-score { font-weight: 700; font-size: 18px; }
-.tc-axes { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--ink-2); }
 .tc-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; margin: 0; font-size: 12.5px; }
 .tc-figs dt { color: var(--ink-2); } .tc-figs dd { margin: 0; font-weight: 600; }
 .tc-figs > div { display: flex; justify-content: space-between; gap: 6px; }
-.tc-pc { display: grid; gap: 2px; }
 .tc-pros li span { color: var(--ok); font-weight: 700; } .tc-cons li span { color: var(--bad); font-weight: 700; }
 
 /* Sensitivity driver tick boxes (work package 9) */
@@ -802,13 +758,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
   .panel { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
 .rp-saved { font-size: 12px; color: var(--ink-2); }
-/* The inputs drawer (below 1280 px): its own head with "Done", and a backdrop that closes it when tapped. */
-.panel-head, .panel-backdrop { display: none; }
-@media (max-width: 1279px) {
-  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 2; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .panel-head-title { font-weight: 600; }
-  .panel-backdrop { display: block; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .3); }
-}
 /* Run summary: its wide tables (shortfall, grid periods, phasing) scroll inside their own section on a phone. */
 .rs-grid > * { min-width: 0; }
 .rs-wide { overflow-x: auto; max-width: 100%; }
@@ -856,22 +805,6 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 
 /* Realism rebuild (2026-11-11): late badge, tier, conditions, plan check. */
 .badge-late { background: var(--bad); color: var(--bg); font-weight: 600; }
-/* The header's late line: the full sentence on a wide page, the building and its months on a phone (the summary and the cards below carry the sentence). */
-.hs-late-short, .hs-plan-short { display: none; }
-@media (max-width: 767px) {
-  .hs-late-long, .hs-plan-long, .hs-plan .hs-k { display: none; }
-  .hs-late-short, .hs-plan-short { display: inline; }
-  /* One line: the late start first, then what the leader powers and its tier (cut with "…" if the line is too long). */
-  .hs-plan { flex-direction: row; flex-wrap: nowrap; align-items: baseline; column-gap: 8px; white-space: nowrap; overflow: hidden; }
-  .hs-plan .hs-sub { order: -1; flex: 0 0 auto; }
-  .hs-plan .hs-v { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* Room for the plan line on a phone: the tab bar and the first content stay in the first 1,000 px (browser check B19,
-     which GitHub runs with a wider font than most machines). Each item's label sits on the line of its value. */
-  .header-strip { gap: 6px; padding: 8px; }
-  .hs-item:not(.hs-plan) { display: block; }
-  .hs-item:not(.hs-plan) .hs-k { margin-right: 6px; }
-  .hs-item:not(.hs-plan) .hs-sub { display: block; }
-}
 .badge-tier { font-weight: 600; }
 .badge-step { background: var(--surface-2); color: var(--ink); border: 1px solid var(--control-border); font-weight: 600; }
 .tc-kind { margin: 0 0 0.35rem; }
@@ -1593,7 +1526,6 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 
 /* The building design on the site plan (owner, 2026-12-14; OPEN-QUESTIONS 307). */
 .sp-fence { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 7 3; }
-.sp-road { fill: none; stroke: var(--ink-3); stroke-width: 1; }
 .bd-onsite .site-plan { display: block; margin-top: 6px; }
 .bd-fit { border-left: 3px solid var(--ok); background: var(--ok-bg); padding: 6px 10px; margin: 0 0 6px; }
 .bd-fit.bad { border-left-color: var(--bad); background: var(--bad-bg, transparent); }
@@ -1720,7 +1652,7 @@ details.od-sec > :last-child { margin-bottom: 10px; }
 /* The fields flow in columns across the page; groups and tables keep together; wide blocks span every column. */
 .ip-body { column-width: 340px; column-gap: 32px; padding: 0; }
 .ip-body > * { break-inside: avoid; }
-.ip-body > .wide, .ip-body > .choices, .ip-body > .tech-ticks, .ip-body > .eq-panel, .ip-body > .equipment, .ip-body > .plants-field { column-span: all; }
+.ip-body > .wide, .ip-body > .choices, .ip-body > .tech-ticks, .ip-body > .equipment, .ip-body > .plants-field { column-span: all; }
 .ip-body .field, .ip-body .row2, .ip-body fieldset, .ip-body details { break-inside: avoid; }
 .ip-lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 44%); gap: 16px; align-items: start; margin-bottom: 14px; }
 @media (max-width: 899px) { .ip-lead { grid-template-columns: minmax(0, 1fr); } }
@@ -1934,11 +1866,11 @@ summary:hover { color: var(--accent); }
 .tab.on, .tab.on:hover { color: var(--accent); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* Small labels in sentence case, as written. */
-.hs-k, .vd-kicker, .vd-fig dt, .run-facts dt, .tc-sup-h, .od-kicker, .od-figs dt, .od-mix-h, .od-rest-h, .pc-split-h, .cmp-diff tr.cmp-group th, .sp-group, .ov-rank { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.vd-kicker, .vd-fig dt, .run-facts dt, .tc-sup-h, .od-kicker, .od-figs dt, .od-mix-h, .od-rest-h, .pc-split-h, .cmp-diff tr.cmp-group th, .sp-group, .ov-rank { text-transform: none; letter-spacing: 0; font-size: 12px; }
 .pc-split-h, .tc-sup-h, .od-mix-h, .od-rest-h, .cmp-diff tr.cmp-group th, .sp-group { font-weight: 600; color: var(--ink-2); }
 
 /* Badges and tags: small square-ish labels, not pills. */
-.badge, .tag, .fc, .rl-tag, .rl-mk, .active-chip, .beta-badge { border-radius: 4px; }
+.badge, .tag, .fc, .rl-tag, .rl-mk, .active-chip { border-radius: 4px; }
 .badge { font-weight: 500; }
 .chip { border-radius: var(--radius); }
 
