@@ -14,6 +14,7 @@
 // - Data centre tax rules are flags naming the local website (OPEN-QUESTIONS 204); where the rate depends on conditions
 //   (France, Great Britain) the normal rate is used until the engineer ticks that the conditions are met (233).
 
+import { LEGACY_PRICES } from './prices-2026-12-data.js';
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
 
 export const FLAT_LOAD_MWH_PER_MW = 7450; // 745 GWh a year ÷ 100 MW: the flat load the adders were worked out for
@@ -97,7 +98,8 @@ export const DC_TAX = {
 // straight lines between the years given, flat after 2040. The factor is the forecast in a year over the forecast in the
 // year of the gas price's own date (2026: the July 2026 price), so an entered price keeps its level and follows the
 // forecast's shape. Carbon: from today's price (October 2026) in a straight line to the TYNDP values.
-export const GAS_PATH = [[2026, 45.8], [2027, 36.6], [2030, 33.1], [2035, 35.3], [2040, 37.4]];
+export const GAS_PATH = LEGACY_PRICES ? [[2026, 45.8], [2027, 36.6], [2030, 33.1], [2035, 35.3], [2040, 37.4]]
+  : [[2026, 58.0], [2027, 53.4], [2028, 38.2], [2030, 33.1], [2035, 35.3], [2040, 37.4]]; // World Bank, October 2026
 const GAS_PATH_ANCHOR = 2026;
 const CARBON_PATH = [[2030, 97.5], [2035, 197.5], [2040, 297.5]];
 const CARBON_ANCHOR = 2026;

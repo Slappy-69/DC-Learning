@@ -3,10 +3,10 @@
 // like the full ones and are rebuilt, figure for figure, when opened, compared or put in the PDF.
 
 import assert from 'node:assert/strict';
-import { lightenRun, lightOption, rebuildOption, detailIds, withDetail, listedOptions, DETAIL_KEEP } from '../src/engine/detail.js';
+import { presetIdSteps, sameRankRules, lightenRun, lightOption, rebuildOption, detailIds, withDetail, listedOptions, DETAIL_KEEP } from '../src/engine/detail.js';
 import { slimOption } from '../src/engine/run.js';
 import { scoreOptions } from '../src/engine/scoring.js';
-import { normalizeInputs } from '../src/engine/defaults.js';
+import { normalizeInputs, PRESETS } from '../src/engine/defaults.js';
 import { buildReport } from '../src/report/report.js';
 import { identicalResults, byRank } from '../src/engine/cards.js';
 
@@ -101,5 +101,27 @@ export async function detailTests(test, ctxRuns) {
     out.push(`the PDF from a run with ${lr2.options.filter((o) => o.light).length} light options is byte for byte the same (${p1.pages} pages)`);
     assert.equal(lightOption(lightOnes[0]), lightOnes[0]);
     return out.join('; ') + '.';
+  });
+
+  // Known issue 81 (2026-12-22): the first "Lowest cost" rebuilt some fifty options on the page's own thread.
+  await test('162. A weight preset needs no rebuilt option after a run (known issue 81), and a re-score that keeps the rank keys gives exactly the figures of a full one', () => {
+    const base = slimRun(ctxRuns.runT1), I = normalizeInputs(base.inputs), keep = 60;
+    const steps = presetIdSteps(base, base.inputs); let s = steps.next(), n = 0;
+    while (!s.done) { n++; s = steps.next(); }
+    const also = s.value, lr = lightenRun({ ...base, options: base.options.slice() }, keep, also), plain = lightenRun({ ...base, options: base.options.slice() }, keep);
+    assert.ok(n >= Object.keys(PRESETS).length && also.size > keep);
+    let before = 0;
+    for (const [name, weights] of Object.entries(PRESETS)) {
+      const scored = (run, opts) => { const r = { ...run, options: run.options.map((o) => ({ ...o })) }; scoreOptions(r.options, { ...I, weights }, opts); return r; };
+      const quick = scored(lr, { keepDominance: true, keepRanks: true }), full = scored(lr, {});
+      for (const k of ['rank', 'score', 'orderScore', 'groupRank', 'rankNote', 'rankKeys', 'metrics', 'axisScores', 'dominatedBy']) assert.deepEqual(quick.options.map((o) => o[k]), full.options.map((o) => o[k]), `${name}: ${k}`);
+      assert.ok(withDetail(quick) === quick, `${name} rebuilds options`);
+      const was = scored(plain, {});
+      if (withDetail(was) !== was) before++;
+    }
+    assert.ok(before > 0);
+    const late = { ...I, requirements: { ...I.requirements, lateAllowanceM: 3 } };
+    assert.ok(sameRankRules(I, { ...I, weights: PRESETS['Lowest cost'] }) && !sameRankRules(I, late));
+    return `${also.size} options kept in full for ${n} rankings, besides the best ${keep}; no preset rebuilds one.`;
   });
 }

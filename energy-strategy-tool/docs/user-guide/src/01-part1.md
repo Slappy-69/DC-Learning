@@ -155,6 +155,10 @@ Under them, **Run details** is one closed line: the stages done, the options scr
 
 On a phone-width screen "Why it leads" and "Watch out" fold into one line each (the line says how many major flags the leader has).
 
+**Streets** (22 December 2026). The built-in map shows main roads only. For streets, buildings and names, select **Load street pack…** under the map and open a street pack: one file per country, kept on your computer. The map goes to your site, and you can zoom in to single buildings and place the pin on the exact spot. **Streets** switches them off and on. Load the pack again each time you open the app. No internet is used, and the streets change no figure. The data is from OpenStreetMap, which volunteers make: check anything that matters.
+
+**The pictures at the top of the input pages** (22 December 2026) say in one sentence and a drawing what the inputs on the page mean. They follow the inputs as you change them. "Hide the picture" folds them on every page.
+
 **The full-screen map** ("Full-screen map" under the map) opens zoomed to the site, so roads, towns and the grid near it show at once; "All of Europe" zooms out. Its layers and key stay closed until you select "Layers and key", in the card and in full screen, and the sources are behind "About this map". The site is marked with rings in dark ink (red until 9 December 2026, which read as a problem); the grid voltages keep their usual map colours, as the key says (work package 40, item 14).
 
 ![The results after the T1 run (18 December 2026): the tabs along the top with Results selected, the Run details line, the results views with Overview selected, the top three strategies side by side and the supply diagram of the first. The picture of the first screen before work package 45, with the verdict beside the map, was `s01-results-first-screen.png`.](img/s35-overview.png)

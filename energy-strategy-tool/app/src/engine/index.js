@@ -9,7 +9,7 @@ export { searchOn, searchCount, mixKeyOf, searchRunFlagText, SEARCH_SETTING_LABE
 export { bessOf, sharesOf, MENU_BESS } from './sizeparts.js';
 export { verifySteps, verifyTop, FULL_MODEL } from './verify.js';
 export * from './runlog.js';
-export { DETAIL_KEEP, lightOption, lightenRun, rebuildOption, ensureDetail, detailIds, withDetail, lightPart, detailPart, lightTransferable, partOwners, detailAsks, applyDetail } from './detail.js';
+export { DETAIL_KEEP, lightOption, lightenRun, rebuildOption, ensureDetail, detailIds, withDetail, lightPart, detailPart, lightTransferable, partOwners, detailAsks, applyDetail, presetIdSteps, sameRankRules } from './detail.js';
 export { getProfiles, PROFILE_LABEL, nearestCountry, H } from './profiles.js';
 export { buildContext, demandYear, gridCapByMonth, contractedCap, contractLimit, countryFromPin, pinCountryInfo, displayCurrencyCode, resolveCountry, ctxFor } from './context.js';
 export { sizeOption, techAvailMonth, bridgeActive } from './sizing.js';

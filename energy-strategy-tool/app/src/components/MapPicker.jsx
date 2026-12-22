@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { DETAIL_SOURCES } from '../data/europe-detail.js';
 import { pinCountryInfo } from '../engine/context.js';
 import { COUNTRIES } from '../engine/defaults.js';
+import { openPack, forgetPack, covers, CREDIT, STREETS_FROM } from './streets.js';
+import StreetMap from './StreetMap.jsx';
 import { paths, eachPath, places, countryLabels, substations, pointLL, nearest, kvClass } from './mapdetail.js';
 
 // Map pin (work package 1; BRIEF §5.1, AC 17), with the detail of 2026-11-12 (owner: "improve the visual look of the
@@ -12,28 +14,32 @@ import { paths, eachPath, places, countryLabels, substations, pointLL, nearest, 
 // zoom (scroll alone in full screen), click or tap to place the pin. The full-screen map opens zoomed to the pin (work
 // package 40, item 14). With the map focused the arrow keys move the pin
 // (0.1°, with Shift 1°), + and − zoom, Escape leaves full screen.
+// Streets (owner, 2026-12-22; OPEN-QUESTIONS 372): "Load street pack" opens a file of streets kept on this computer and
+// draws it under the pin (streets.js, StreetMap.jsx). With streets on, the map zooms in to single buildings.
 
 const EUROPE = { lon: 7, lat: 52.5 };
 const WIDE = 72; // degrees of longitude across the map at zoom 1
 const BOX = { w: -32, e: 46, s: 33, n: 72 };
 const ZMAX = 512;
+const STREET_WZ = 15.2, STREET_WZ_MAX = 19; // web-map zoom levels: where streets open, and the closest view
+let PACKS = []; // the packs opened since the app started
 const RINGS = [5, 10, 25];
 // Layers, each with its own switch and its symbol (owner, 2026-11-12: "I want legend and being able to turn off
 // layers"). [key, label, on at first, group, swatch].
 const LAYERS = [
-  ['towns', 'Towns and cities', true, 'Places', 'town'], ['countries', 'Country names', true, 'Places', 'country'],
-  ['g380', 'Grid 380–750 kV', true, 'Power grid (2022, schematic)', 'v380'], ['g220', 'Grid 220–330 kV', true, 'Power grid (2022, schematic)', 'v220'],
-  ['g132', 'Grid 110–150 kV (from close in)', true, 'Power grid (2022, schematic)', 'v132'], ['gdc', 'HVDC links', true, 'Power grid (2022, schematic)', 'dc'],
-  ['guc', 'Lines under construction in 2022 (dashed)', true, 'Power grid (2022, schematic)', 'uc'], ['subs', 'Substations (from close in)', true, 'Power grid (2022, schematic)', 'sub'],
-  ['gas', 'Gas plants (filled: in the search)', true, 'Nearby plants', 'gas'], ['wind', 'Wind farms', true, 'Nearby plants', 'wind'],
-  ['solar', 'Solar farms', true, 'Nearby plants', 'solar'], ['hydro', 'Hydro plants', true, 'Nearby plants', 'hydro'],
-  ['roadsMain', 'Motorways and main roads', true, 'Land', 'road0'], ['roadsMinor', 'Other roads', true, 'Land', 'road2'],
-  ['rail', 'Railways', false, 'Land', 'rail'], ['water', 'Rivers and lakes', true, 'Land', 'water'],
-  ['urban', 'Built-up areas', true, 'Land', 'urban'], ['regions', 'Regions', true, 'Land', 'region'],
-  ['rings', 'Distance rings (5, 10, 25 km)', true, 'Site', 'ring'],
+  ['towns', 'Towns and cities', false, 'Places', 'town'], ['countries', 'Country names', false, 'Places', 'country'],
+  ['g380', 'Grid 380–750 kV', false, 'Power grid (2022, schematic)', 'v380'], ['g220', 'Grid 220–330 kV', false, 'Power grid (2022, schematic)', 'v220'],
+  ['g132', 'Grid 110–150 kV (from close in)', false, 'Power grid (2022, schematic)', 'v132'], ['gdc', 'HVDC links', false, 'Power grid (2022, schematic)', 'dc'],
+  ['guc', 'Lines under construction in 2022 (dashed)', false, 'Power grid (2022, schematic)', 'uc'], ['subs', 'Substations (from close in)', false, 'Power grid (2022, schematic)', 'sub'],
+  ['gas', 'Gas plants (filled: in the search)', false, 'Nearby plants', 'gas'], ['wind', 'Wind farms', false, 'Nearby plants', 'wind'],
+  ['solar', 'Solar farms', false, 'Nearby plants', 'solar'], ['hydro', 'Hydro plants', false, 'Nearby plants', 'hydro'],
+  ['roadsMain', 'Motorways and main roads', false, 'Land', 'road0'], ['roadsMinor', 'Other roads', false, 'Land', 'road2'],
+  ['rail', 'Railways', false, 'Land', 'rail'], ['water', 'Rivers and lakes', false, 'Land', 'water'],
+  ['urban', 'Built-up areas', false, 'Land', 'urban'], ['regions', 'Regions', false, 'Land', 'region'],
+  ['rings', 'Distance rings (5, 10, 25 km)', false, 'Site', 'ring'],
 ];
 const GROUPS = [...new Set(LAYERS.map((l) => l[3]))];
-const KEY = 'estool.mapLayers';
+const KEY = 'estool.mapLayers2'; // 2: every layer starts off (owner, 2026-12-22)
 function initialLayers() {
   const on = Object.fromEntries(LAYERS.map(([k, , v]) => [k, v]));
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') for (const k of Object.keys(on)) if (typeof s[k] === 'boolean') on[k] = s[k]; } catch { /* storage unavailable */ }
@@ -42,6 +48,7 @@ function initialLayers() {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const kOf = (lat) => Math.cos((clamp(lat, 30, 72) * Math.PI) / 180);
 const nice = (x) => { const p = 10 ** Math.floor(Math.log10(x)); const m = x / p; return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p; };
+const fmtMB = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${Math.max(0.1, b / 1e6).toFixed(b >= 1e8 ? 0 : 1)} MB`);
 const fmtPop = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : n >= 1e3 ? `${Math.round(n / 1e3).toLocaleString('en-GB')},000` : String(n));
 
 // The symbol of a layer, drawn with the map's own styles (so it follows the light and dark themes).
@@ -86,6 +93,13 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const [hint, setHint] = useState('');
   const drag = useRef(null);
   const cache = useRef(null);
+  // Street packs.
+  const [packs, setPacksState] = useState(PACKS);
+  const setPacks = (p) => { PACKS = p; setPacksState(p); };
+  const [streets, setStreets] = useState(false);
+  const [street, setStreet] = useState({ state: '' }); // what the last drawing showed
+  const [packMsg, setPackMsg] = useState(null);
+  const packInput = useRef(null);
 
   // Size of the drawing, for a crisp scale at any width.
   useEffect(() => {
@@ -112,6 +126,11 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const u = vbW / size.w; // map units per screen pixel
   const degPx = u; // degrees of latitude per pixel
   const wz = Math.log2(360 / (((WIDE / zoom) / size.w) * 256)); // the web-map zoom level the view matches
+  const zoomFor = (z) => (WIDE * 256 * 2 ** z) / (360 * size.w);
+  const zMax = streets ? Math.max(ZMAX, zoomFor(STREET_WZ_MAX)) : ZMAX;
+  const drawn = streets && packs.length > 0 && wz >= STREETS_FROM;
+  // Close in, the drawing over the streets counts from a point near the view: the browser rounds larger numbers.
+  const ox = drawn ? center.lon * K : 0, oy = drawn ? -center.lat : 0;
   const view = [vb.x / K, -(vb.y + vb.h), (vb.x + vb.w) / K, -vb.y]; // [w, s, e, n] in degrees
 
   // Geometry for the area around the view, rebuilt when the view leaves it or the zoom band changes.
@@ -139,7 +158,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const P = (m, k) => m.get(k) || '';
 
   // Points and labels in the view, placed in screen pixels without overlaps.
-  const sx = (lo) => lo * K, sy = (la) => -la;
+  const sx = (lo) => lo * K - ox, sy = (la) => -la - oy;
   const inView = (lo, la, m = 0) => lo >= view[0] - m && lo <= view[2] + m && la >= view[1] - m && la <= view[3] + m;
   const labels = useMemo(() => {
     const out = []; const boxes = [];
@@ -166,7 +185,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
       for (const p of places()) {
         if (n >= lim) break;
         if (p.pop < minPop && !(p.cap === 2 && wz >= 2.5) && !(p.cap === 1 && wz >= 4.5)) { if (p.pop < minPop / 20) break; continue; }
-        if (!inView(p.lon, p.lat)) continue;
+        if (!inView(p.lon, p.lat) || (drawn && packs.some((q) => covers(q, p.lon, p.lat)))) continue; // the pack names its own towns
         const big = p.cap === 2 || p.pop >= 500000 || (wz >= 6 && p.pop >= 100000);
         const [x, y] = pxOf(p.lon, p.lat); const w = p.name.length * (big ? 7.2 : 6.3) + 10;
         if (!free(x - 3, y - 8, w, 16)) continue;
@@ -175,7 +194,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
       }
     }
     return out;
-  }, [K, vb.x, vb.y, u, wz, on.towns, on.countries, on.rings, lat, lon, size.w]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [K, vb.x, vb.y, u, wz, on.towns, on.countries, on.rings, lat, lon, size.w, drawn, packs]); // eslint-disable-line react-hooks/exhaustive-deps
   const subOn = { v380: on.g380, v220: on.g220, v132: on.g132, dc: on.gdc };
   const subs = on.subs && wz >= 5.2 ? substations().filter((s) => subOn[kvClass(s[0], s[2])] && (!s[1] || on.guc) && (s[0] >= 380 || s[2] || wz >= 6.2) && inView(s[3] / 1000, s[4] / 1000, 0.05)) : [];
 
@@ -186,7 +205,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
     return [-y, x / K];
   };
   const zoomAt = (factor, cx, cy) => {
-    const nz = clamp(zoom * factor, 1, ZMAX); if (nz === zoom) return;
+    const nz = clamp(zoom * factor, 1, zMax); if (nz === zoom) return;
     let c = center;
     if (cx != null) {
       const [la, lo] = toLL(cx, cy);
@@ -219,7 +238,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
     pts.current.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.current.size === 2 && d.pinch) {
       const [a, b] = [...pts.current.values()]; const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      const nz = clamp(d.pinch.z * (dist / Math.max(1, d.pinch.d)), 1, ZMAX);
+      const nz = clamp(d.pinch.z * (dist / Math.max(1, d.pinch.d)), 1, zMax);
       if (Math.abs(nz - zoom) / zoom > 0.02) zoomAt(nz / zoom, d.pinch.mx, d.pinch.my);
       d.moved = true; return;
     }
@@ -237,7 +256,8 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
     drag.current = null;
     if (!d || d.moved) return;
     const [la, lo] = toLL(e.clientX, e.clientY);
-    onPick(Math.round(clamp(la, -90, 90) * 100) / 100, Math.round(clamp(lo, -180, 180) * 100) / 100);
+    const q = close ? 1e6 : 1e4; // about 0.1 m close in, about 10 m otherwise
+    onPick(Math.round(clamp(la, -90, 90) * q) / q, Math.round(clamp(lo, -180, 180) * q) / q);
   };
 
   const pick = (la, lo) => {
@@ -245,8 +265,8 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
     if (!inView(lo, la, -0.02 * (view[2] - view[0]))) setCenter({ lon: lo, lat: la });
   };
   const onKey = (e) => {
-    const step = e.shiftKey ? 1 : 0.1;
-    const r = (x) => Math.round(x * 100) / 100;
+    const step = (e.shiftKey ? 10 : 1) * (close ? 0.0001 : 0.1), rq = close ? 1e4 : 100;
+    const r = (x) => Math.round(x * rq) / rq;
     if (e.key === 'ArrowUp') pick(r(lat + step), lon);
     else if (e.key === 'ArrowDown') pick(r(lat - step), lon);
     else if (e.key === 'ArrowLeft') pick(lat, r(lon - step));
@@ -256,13 +276,33 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
     else return;
     e.preventDefault();
   };
-  const toSite = () => { if (Number.isFinite(lat) && Number.isFinite(lon)) { setCenter({ lon: clamp(lon, BOX.w, BOX.e), lat: clamp(lat, BOX.s, BOX.n) }); setZoom(48); } };
+  const toSite = () => { if (Number.isFinite(lat) && Number.isFinite(lon)) { setCenter({ lon: clamp(lon, BOX.w, BOX.e), lat: clamp(lat, BOX.s, BOX.n) }); setZoom(streets && packs.some((q) => covers(q, lon, lat)) ? zoomFor(STREET_WZ) : 48); } };
+  // Streets on: to the site when a pack holds it, else to the middle of the pack, with a word about it.
+  const showStreets = (list) => {
+    setStreets(true);
+    const own = pinOk && list.find((q) => covers(q, lon, lat)), q = own || list[list.length - 1];
+    if (own) { if (wz < STREET_WZ - 1.5) { setCenter({ lon, lat }); setZoom(zoomFor(STREET_WZ)); } setPackMsg(null); }
+    else { setCenter({ lon: q.middle[0], lat: q.middle[1] }); setZoom(clamp((0.8 * WIDE) / (q.bounds[2] - q.bounds[0]), zoomFor(STREETS_FROM + 1.5), zoomFor(STREET_WZ))); setPackMsg({ text: `The site is outside this street pack (${q.area}). The map shows the middle of the pack.` }); }
+  };
+  const hideStreets = () => { setStreets(false); setPackMsg(null); setStreet({ state: '' }); setZoom((z) => Math.min(z, ZMAX)); };
+  const loadPacks = async (e) => {
+    const files = [...(e.target.files || [])]; e.target.value = '';
+    if (!files.length) return;
+    setPackMsg({ text: 'Opening the street pack…' });
+    try {
+      const list = PACKS.slice();
+      for (const f of files) { const p = await openPack(f), i = list.findIndex((q) => q.file === p.file); if (i >= 0) { forgetPack(list[i].id); list.splice(i, 1); } list.push(p); }
+      setPacks(list); showStreets(list);
+    } catch (err) { setPackMsg({ bad: true, text: `${err && err.message ? err.message : err} The map stays as it was.` }); }
+  };
+  const dropPack = (p) => { const list = PACKS.filter((q) => q !== p); forgetPack(p.id); setPacks(list); if (!list.length) hideStreets(); };
 
+  const close = drawn && zoom > ZMAX;
   const info = pinCountryInfo(lat, lon);
   const where = info.inside
     ? `${info.mapName}${info.via === 'coast' ? ` (nearest coast, ${info.km.toFixed(1)} km)` : ''}${info.nearBorder ? `; ${info.nearBorder.km.toFixed(1)} km from ${info.nearBorder.name}, check the country` : ''}`
     : `${info.mapName ? `${info.mapName} (no built-in profile)` : 'at sea or outside the map'}; nearest built-in country ${COUNTRIES[info.code].name}`;
-  const latTxt = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}`, lonTxt = `${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
+  const latTxt = `${Math.abs(lat).toFixed(close ? 5 : 2)}° ${lat >= 0 ? 'N' : 'S'}`, lonTxt = `${Math.abs(lon).toFixed(close ? 5 : 2)}° ${lon >= 0 ? 'E' : 'W'}`;
   const near = useMemo(() => nearest(Number(lat), Number(lon)), [lat, lon]);
   const pinOk = Number.isFinite(lat) && Number.isFinite(lon);
 
@@ -276,24 +316,37 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => { setPanelOpen(false); }, [full]); // closed again on entering or leaving full screen
 
+  // The bundled map: in the main drawing, or under the streets when they are on (it shows where the pack ends).
+  const baseEl = (
+    <>
+      <rect x={vb.x - vb.w} y={vb.y - vb.h} width={vb.w * 3} height={vb.h * 3} className="map-sea" />
+      <g transform={`scale(${K} 1)`}>
+        {g.land.map(({ f, d }, i) => <path key={i} d={d} className={f.iso ? 'map-land map-builtin' : 'map-land'} fillRule="evenodd" />)}
+        {g.urban.size ? <path d={P(g.urban, '')} className="map-urban" /> : null}
+        {g.lakes.size ? <path d={P(g.lakes, '')} className="map-lake" fillRule="evenodd" /> : null}
+        {['r3', 'r2', 'r1'].map((k) => (g.rivers.has(k) ? <path key={k} d={P(g.rivers, k)} className={`map-river map-river-${k}`} /> : null))}
+        {g.regions.size ? <path d={P(g.regions, '')} className="map-region" /> : null}
+        <path d={P(g.borders, '')} className="map-border" />
+        {g.rail.size ? <path d={P(g.rail, '')} className="map-rail" /> : null}
+        {['c3', 'c2', 'c1', 'c0'].map((k) => (g.roads.has(k) ? <path key={`k${k}`} d={P(g.roads, k)} className={`map-road-case map-road-${k}`} /> : null))}
+        {['c3', 'c2', 'c1', 'c0'].map((k) => (g.roads.has(k) ? <path key={k} d={P(g.roads, k)} className={`map-road map-road-${k}`} /> : null))}
+      </g>
+    </>
+  );
+
   const body = (
     <div className={`map-picker${full ? ' map-full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full ? 'true' : undefined} aria-label={full ? 'Full-screen site location map' : undefined}>
       {full ? <div className="map-full-bar"><strong>Site location</strong><span className="small">Drag to move, scroll or pinch to zoom, click to place the pin. Escape closes.</span></div> : null}
-      <div className="map-wrap">
-        <svg ref={svgRef} id="map-picker" className={`map-svg map-tier-${wz < 3.8 ? 1 : wz < 5.5 ? 2 : 3}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet"
-          role="application" tabIndex={0} aria-label={`Location map. Pin at ${latTxt}, ${lonTxt}: ${where}. Arrow keys move the pin by 0.1 degree, with Shift 1 degree; plus and minus zoom.`}
+      <div className={`map-wrap${drawn ? ' map-wrap-streets' : ''}`}>
+        {drawn ? <>
+          <svg className={`map-under map-tier-${wz < 3.8 ? 1 : wz < 5.5 ? 2 : 3}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">{baseEl}</svg>
+          <StreetMap packs={packs} vb={vb} u={u} K={K} wz={wz} size={size} pin={pinOk ? [lon, lat] : null} onState={setStreet} />
+        </> : null}
+        <svg ref={svgRef} id="map-picker" className={`map-svg map-tier-${wz < 3.8 ? 1 : wz < 5.5 ? 2 : 3}`} viewBox={`${vb.x - ox} ${vb.y - oy} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet"
+          role="application" tabIndex={0} aria-label={`Location map. Pin at ${latTxt}, ${lonTxt}: ${where}. Arrow keys move the pin by ${close ? '0.0001 degree (about 10 m), with Shift 0.001 degree' : '0.1 degree, with Shift 1 degree'}; plus and minus zoom.`}
           aria-describedby={`${uid}-src`} onKeyDown={onKey} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-          <rect x={vb.x - vb.w} y={vb.y - vb.h} width={vb.w * 3} height={vb.h * 3} className="map-sea" />
-          <g transform={`scale(${K} 1)`}>
-            {g.land.map(({ f, d }, i) => <path key={i} d={d} className={f.iso ? 'map-land map-builtin' : 'map-land'} fillRule="evenodd" />)}
-            {g.urban.size ? <path d={P(g.urban, '')} className="map-urban" /> : null}
-            {g.lakes.size ? <path d={P(g.lakes, '')} className="map-lake" fillRule="evenodd" /> : null}
-            {['r3', 'r2', 'r1'].map((k) => (g.rivers.has(k) ? <path key={k} d={P(g.rivers, k)} className={`map-river map-river-${k}`} /> : null))}
-            {g.regions.size ? <path d={P(g.regions, '')} className="map-region" /> : null}
-            <path d={P(g.borders, '')} className="map-border" />
-            {g.rail.size ? <path d={P(g.rail, '')} className="map-rail" /> : null}
-            {['c3', 'c2', 'c1', 'c0'].map((k) => (g.roads.has(k) ? <path key={`k${k}`} d={P(g.roads, k)} className={`map-road-case map-road-${k}`} /> : null))}
-            {['c3', 'c2', 'c1', 'c0'].map((k) => (g.roads.has(k) ? <path key={k} d={P(g.roads, k)} className={`map-road map-road-${k}`} /> : null))}
+          {drawn ? null : baseEl}
+          <g transform={`translate(${-ox} ${-oy}) scale(${K} 1)`}>
             {[...g.grid.keys()].sort().map((k) => <path key={k} d={P(g.grid, k)} className={`map-grid map-grid-${k.replace(' ', ' map-grid-')}`} />)}
           </g>
           {subs.map((s, i) => { const w = (s[0] >= 380 ? 6 : 4.5) * u; return <rect key={i} x={sx(s[3] / 1000) - w / 2} y={sy(s[4] / 1000) - w / 2} width={w} height={w} className={`map-sub map-grid-${kvClass(s[0], s[2])}${s[1] ? ' map-sub-uc' : ''}`}><title>{`Substation, ${s[2] ? 'HVDC converter' : `${s[0]} kV`}${s[1] ? ', under construction in 2022' : ''} (schematic position)`}</title></rect>; })}
@@ -301,8 +354,8 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
           {shownMarkers.length ? <g className="map-markers" aria-hidden="true">{shownMarkers.map((m) => <circle key={m.id} cx={sx(m.lon)} cy={sy(m.lat)} r={(wz >= 6 ? 5.5 : 4) * u} className={`map-marker map-marker-${m.kind}`}><title>{m.title}</title></circle>)}</g> : null}
           <g className="map-labels" aria-hidden="true">
             {labels.map((l, i) => (l.kind === 'country'
-              ? <text key={i} x={l.x} y={l.y} fontSize={fs(11)} strokeWidth={fs(3)} textAnchor="middle" className="map-label map-label-country">{l.name}</text>
-              : <g key={i}><circle cx={l.x} cy={l.y} r={(l.kind === 'city' ? 2.6 : 2) * u} className="map-town-dot" /><text x={l.x + 4.5 * u} y={l.y + 3.6 * u} fontSize={fs(l.kind === 'city' ? 12 : 10.5)} strokeWidth={fs(3)} className={`map-label map-label-${l.kind}`}>{l.name}</text></g>))}
+              ? <text key={i} x={l.x - ox} y={l.y - oy} fontSize={fs(11)} strokeWidth={fs(3)} textAnchor="middle" className="map-label map-label-country">{l.name}</text>
+              : <g key={i}><circle cx={l.x - ox} cy={l.y - oy} r={(l.kind === 'city' ? 2.6 : 2) * u} className="map-town-dot" /><text x={l.x - ox + 4.5 * u} y={l.y - oy + 3.6 * u} fontSize={fs(l.kind === 'city' ? 12 : 10.5)} strokeWidth={fs(3)} className={`map-label map-label-${l.kind}`}>{l.name}</text></g>))}
           </g>
           {pinOk ? (
             <g className="map-pin" aria-hidden="true">
@@ -311,7 +364,8 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
             </g>
           ) : null}
         </svg>
-        <div className="map-scale" aria-hidden="true"><span style={{ width: `${barPx}px` }} />{barKm >= 1 ? `${barKm.toLocaleString('en-GB')} km` : `${barKm * 1000} m`}</div>
+        <div className="map-scale" aria-hidden="true"><span style={{ width: `${barPx}px` }} />{barKm >= 1 ? `${barKm.toLocaleString('en-GB')} km` : `${Math.round(barKm * 1000)} m`}</div>
+        {drawn && street.state === 'drawn' ? <div className="map-credit">{CREDIT}</div> : null}
         {hint ? <div className="map-hint" role="status">{hint}</div> : null}
         <div className={`map-panel${panelOpen ? ' open' : ''}`}>
           <button type="button" className="chip-btn map-panel-toggle" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? 'Hide layers and key' : 'Layers and key'}</button>
@@ -320,7 +374,6 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
               <div className="btn-row map-panel-all">
                 <button type="button" className="chip-btn" onClick={() => setOn(Object.fromEntries(LAYERS.map(([k]) => [k, true])))}>All on</button>
                 <button type="button" className="chip-btn" onClick={() => setOn(Object.fromEntries(LAYERS.map(([k]) => [k, false])))}>All off</button>
-                <button type="button" className="chip-btn" onClick={() => setOn(Object.fromEntries(LAYERS.map(([k, , v]) => [k, v])))}>As first shown</button>
               </div>
               {GROUPS.map((gname) => (
                 <fieldset key={gname} className="map-panel-group">
@@ -340,7 +393,17 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
         <button type="button" className="chip-btn" onClick={() => zoomAt(0.5)} aria-label="Zoom out">−</button>
         <button type="button" className="chip-btn" onClick={toSite} disabled={!pinOk}>Zoom to the site</button>
         <button type="button" className="chip-btn" onClick={() => { setZoom(1); setCenter(EUROPE); }}>All of Europe</button>
+        {packs.length ? <button type="button" className="chip-btn map-streets-btn" id="streets-toggle" aria-pressed={streets} onClick={() => (streets ? hideStreets() : showStreets(packs))}>Streets</button> : null}
+        <button type="button" className={`chip-btn${packs.length ? '' : ' map-streets-btn'}`} id="street-pack-load" onClick={() => packInput.current && packInput.current.click()}>{packs.length ? 'Add a street pack…' : 'Load street pack…'}</button>
+        <input ref={packInput} id="street-pack-file" type="file" accept=".pmtiles" multiple hidden onChange={loadPacks} aria-label="Street pack file to open" />
         <button type="button" className="chip-btn" aria-pressed={full} onClick={() => { if (!full && pinOk) toSite(); setFull((f) => !f); }}>{full ? 'Close full screen' : 'Full-screen map'}</button>
+      </div>
+      <div className="map-packs small" role="status">
+        {packMsg ? <p className={packMsg.bad ? 'warn-text' : undefined}>{packMsg.bad ? <span aria-hidden="true">▲ </span> : null}{packMsg.text}</p> : null}
+        {streets && !drawn && packs.length ? <p>Zoom in to see the streets.</p> : null}
+        {drawn && street.state === 'outside' && !packMsg ? <p>No streets here: this part of the map is outside the street pack.</p> : null}
+        {drawn && street.state === 'failed' ? <p className="warn-text"><span aria-hidden="true">▲ </span>The street pack could not be read. If the file was moved or changed, load it again.</p> : null}
+        {packs.map((p) => <p key={p.id}>Street pack: <strong>{p.area}</strong>{p.date ? `, map data of ${p.date}` : ''}, {fmtMB(p.bytes)}. <button type="button" className="link-btn" onClick={() => dropPack(p)} aria-label={`Close the street pack ${p.area}`}>Close it</button></p>)}
       </div>
       <p className="small map-where"><span aria-live="polite">Pin {latTxt}, {lonTxt}: <strong>{where}</strong></span></p>
       {near ? (
@@ -352,7 +415,10 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
       {/* Visual rework (work packages 37 and 40, item 14): the sources sit behind "About this map", one click away. */}
       <details className="map-about"><summary>About this map</summary>
       <p id={`${uid}-src`} className="note">
-        Map bundled with the program, no internet needed. {DETAIL_SOURCES.map((s) => `${s.layers[0].toUpperCase()}${s.layers.slice(1)}: ${s.name} (${s.licence}).`).join(' ')} Grid positions follow the ENTSO-E map, which favours a clear drawing over exact positions, and lines built since 2022 are missing. Detail to about 200 m: type the coordinates for a precise location.
+        Map bundled with the program, no internet needed. {DETAIL_SOURCES.map((s) => `${s.layers[0].toUpperCase()}${s.layers.slice(1)}: ${s.name} (${s.licence}).`).join(' ')} Grid positions follow the ENTSO-E map, which favours a clear drawing over exact positions, and lines built since 2022 are missing. Detail to about 200 m; a street pack shows the exact place.
+      </p>
+      <p className="note">
+        Street packs add streets, paths, railways, water, buildings and names. A pack is one file per country, kept on this computer: load it once each time the app is opened. Packs are made by “Street packs” on the project's GitHub page. It is read from the disk, so no internet is used, and it changes no figure. Street data: {CREDIT}, Open Database Licence (openstreetmap.org/copyright), from the free Protomaps builds. OpenStreetMap is made by volunteers: check anything that matters on site or with the utility.
       </p>
       </details>
     </div>

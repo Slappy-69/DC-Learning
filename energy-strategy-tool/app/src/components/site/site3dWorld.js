@@ -17,6 +17,8 @@ const paint = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 export const onPhone = () => Math.min(window.screen ? window.screen.width : 1000, window.screen ? window.screen.height : 1000) < 700;
 // Materials of flat surfaces, which cast no shadow.
 const FLAT = new Set(['grass', 'campus', 'concrete', 'gravel', 'asphalt', 'paving', 'line', 'pad', 'water', 'bank', 'mark', 'dash', 'dashS', 'kerb', 'path', 'verge', 'road', 'securityFence', 'meadow', 'bed']);
+// Drawn greenery, hidden while the engineer's satellite picture is the ground: the picture has its own.
+const GREEN = new Set(['grass', 'campus', 'meadow', 'bed', 'verge', 'leaf', 'reed', 'hedge', 'tree', 'tree2', 'trunk']);
 // The scene's middle and its longer side.
 export const extentOf = (E) => ({ span: Math.max(E.x1 - E.x0, E.y1 - E.y0), cx: (E.x0 + E.x1) / 2, cy: (E.y0 + E.y1) / 2 });
 
@@ -61,7 +63,7 @@ export function addParts(world, scene, { geo, mat }, small) {
   const plain = (m) => !(SURFACE_OF[m] || ['mesh', 'water', 'glass', 'reed'].includes(m)), stuff = (m) => (plain(m) ? (FLAT.has(m) ? 'whiteFlat' : 'white') : m);
   const groups = new Map();
   const shapeOf = (p) => (p.s === 'cyl' && Math.max(p.dx, p.dy) < 2.8 ? 'post' : p.s), tint = new THREE.Color();
-  parts.forEach((p) => { const k = `${shapeOf(p)}|${stuff(p.m)}|${p.l}|${p.from}|${p.to}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
+  parts.forEach((p) => { const k = `${shapeOf(p)}|${stuff(p.m)}|${p.l}|${p.from}|${p.to}|${GREEN.has(p.m) ? 'g' : ''}`; const g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]); });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
   groups.forEach((ps) => {
     const p0 = ps[0], mesh = new THREE.InstancedMesh(geo(shapeOf(p0)), mat(stuff(p0.m)), ps.length);
@@ -76,18 +78,19 @@ export function addParts(world, scene, { geo, mat }, small) {
     });
     mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false;
     mesh.castShadow = !FLAT.has(p0.m) && p0.m !== 'mesh' && p0.m !== 'reed' && !(small && p0.l === 'around'); mesh.receiveShadow = p0.m !== 'mesh';
-    mesh.userData = { layer: p0.l, from: p0.from, to: p0.to, items: ps.map((p) => p.i), named: ps.some((p) => p.i >= 0) };
+    mesh.userData = { layer: p0.l, veg: GREEN.has(p0.m), from: p0.from, to: p0.to, items: ps.map((p) => p.i), named: ps.some((p) => p.i >= 0) };
     world.add(mesh); meshes.push(mesh);
   });
   return meshes;
 }
 
-// The grass far round the site.
+// The grass far round the site. Gives its mesh.
 export function addGround(world, scene, extra) {
   const { span, cx, cy } = extentOf(scene.extent);
   const field = new THREE.PlaneGeometry(span * 14, span * 14); extra.push(field);
   const fm = grain(new THREE.MeshLambertMaterial({ color: paint(0x97a47a) }), 'grass'); extra.push(fm);
   const fieldMesh = new THREE.Mesh(field, fm); fieldMesh.rotation.x = -Math.PI / 2; fieldMesh.position.set(cx, -1, -cy); fieldMesh.receiveShadow = true; world.add(fieldMesh);
+  return fieldMesh;
 }
 
 // The fields round the site, as one shape: two triangles each, with their colour and the way their rows run.
@@ -129,7 +132,7 @@ export function addSky(world, extra) {
   return sky;
 }
 
-// The site's own ground, and its red line. Gives the lines, whose width follows the distance.
+// The site's own ground, and its red line. Gives the ground, and the lines, whose width follows the distance.
 export function addSite(world, scene, { mat }, extra) {
   const shape = new THREE.Shape(scene.boundary.map(([u, v]) => new THREE.Vector2(u, v))), sg = new THREE.ShapeGeometry(shape); extra.push(sg);
   const siteMesh = new THREE.Mesh(sg, mat('grass')); siteMesh.rotation.x = -Math.PI / 2; siteMesh.receiveShadow = true; world.add(siteMesh);
@@ -145,7 +148,29 @@ export function addSite(world, scene, { mat }, extra) {
     world.add(l);
     red.push(l);
   });
-  return red;
+  return { red, siteMesh };
+}
+
+// The engineer's picture as the ground (owner, 2026-12-22): shown unlit, so its colours stay as uploaded, with the
+// buildings' shadows on a clear sheet just above it. A plain dark ground runs on past its edges. field: the shape of the
+// ground far round the site. Gives what to show with the picture, and the function that loads it; ready is called then.
+export function addPicture(world, scene, picture, renderer, field, extra, ready) {
+  const { cx, cy } = extentOf(scene.extent);
+  const [nw, ne, se, sw] = picture.uv, at = (q) => [q[0], -0.12, -q[1]], g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([nw, sw, ne, ne, sw, se].flatMap(at), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0], 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([0, 1, 0]).flat(), 3));
+  const tx = new THREE.Texture(), img = new Image();
+  tx.encoding = THREE.sRGBEncoding; tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  img.onload = () => { tx.image = img; tx.needsUpdate = true; ready(); };
+  const pm = new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, transparent: picture.opacity < 1, opacity: picture.opacity, toneMapped: false, fog: false });
+  const under = new THREE.MeshBasicMaterial({ color: paint(0x2c332c), toneMapped: false }), sm = new THREE.ShadowMaterial({ opacity: 0.38, depthWrite: false });
+  extra.push(g, tx, pm, under, sm);
+  const flat = new THREE.Mesh(g, pm), shadows = new THREE.Mesh(g, sm), base = new THREE.Mesh(field, under);
+  shadows.position.y = 0.05; shadows.receiveShadow = true; base.rotation.x = -Math.PI / 2; base.position.set(cx, -1, -cy);
+  const meshes = [base, flat, shadows];
+  meshes.forEach((m) => world.add(m));
+  return { meshes, load: () => { img.src = picture.src; } };
 }
 
 // Soft shade on the ground close to buildings and tall plant: their outlines, blurred, on one sheet over the site. It is

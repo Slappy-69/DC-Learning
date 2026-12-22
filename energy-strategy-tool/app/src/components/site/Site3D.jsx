@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { LAYERS_3D, ARRANGEMENTS } from './siteScene.js';
 import {
-  HAZE, shownAt, onPhone, extentOf, addLights, sharedKit, addParts, addGround, addFields, addSky, addSite, groundShade, fitCamera, placeLabels,
+  HAZE, shownAt, onPhone, extentOf, addLights, sharedKit, addParts, addGround, addFields, addSky, addSite, addPicture, groundShade, fitCamera, placeLabels,
 } from './site3dWorld.js';
 
 // The whole site in 3D (owner, 2026-12-15). siteScene.js works out every part; this file (the
@@ -20,10 +20,12 @@ function monthDate(m, first) {
   const t = y * 12 + (mo - 1) + (m - first.month); return `${MONTHS[((t % 12) + 12) % 12]} ${Math.floor(t / 12)}`;
 }
 
-export default function Site3D({ scene, first = null, height = 560, idPrefix = 'site3d' }) {
+// picture: the site picture as the ground, { src, opacity, uv: its NW, NE, SE and SW corners in the scene's frame }, or null.
+export default function Site3D({ scene, first = null, height = 560, idPrefix = 'site3d', picture = null }) {
+  const picKey = picture ? `${picture.src.length}|${picture.src.slice(-64)}|${picture.opacity}|${picture.uv.flat().map((q) => q.toFixed(1)).join()}` : '';
   const last = scene.months.length ? scene.months[scene.months.length - 1] : 0;
   const [month, setMonth] = useState(last);
-  const [layers, setLayers] = useState(() => Object.fromEntries(LAYERS.map(([k]) => [k, true])));
+  const [layers, setLayers] = useState(() => Object.fromEntries([...LAYERS, ['picture']].map(([k]) => [k, true])));
   const [tip, setTip] = useState(null);
   const [noWebGL, setNoWebGL] = useState(false);
   const [viewKey, setViewKey] = useState('all');
@@ -48,11 +50,18 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
     const small = onPhone(), sun = addLights(world, small), kit = sharedKit(small), extra = [], { span } = extentOf(scene.extent);
     const camera = new THREE.PerspectiveCamera(32, 1, 10, 12000);
     const meshes = addParts(world, scene, kit, small);
-    addGround(world, scene, extra);
+    const ground = addGround(world, scene, extra);
     const fields = addFields(world, scene, extra); if (fields) meshes.push(fields);
-    const sky = addSky(world, extra), red = addSite(world, scene, kit, extra), shade = groundShade(world, scene, extra);
-    const v = { renderer, world, camera, sun, meshes, span, pending: 0 };
+    const sky = addSky(world, extra), { red, siteMesh } = addSite(world, scene, kit, extra);
+    // Shown with the satellite picture as the ground, and without it.
+    const v = { renderer, world, camera, sun, meshes, span, pending: 0, onPicture: [], offPicture: [ground, siteMesh] };
+    if (picture) {
+      const p = addPicture(world, scene, picture, renderer, ground.geometry, extra, () => { if (V.current === v) v.draw(); });
+      v.onPicture = p.meshes; v.load = p.load;
+    }
+    const shade = groundShade(world, scene, extra);
     V.current = v;
+    if (v.load) v.load();
     if (!cam.current) { const a = scene.views[0]; cam.current = { az: a.az, el: a.el, x: (a.rect.x0 + a.rect.x1) / 2, y: (a.rect.y0 + a.rect.y1) / 2, d: null, rect: a.rect }; }
     const fit = (rect, el, az) => fitCamera(camera, rect, el, az);
     const draw = () => {
@@ -66,7 +75,9 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       world.fog.near = c.d + span * 0.35; world.fog.far = c.d + span * 5.5; sky.position.copy(camera.position); sky.scale.setScalar(camera.near * 4);
       red.forEach((l) => { l.scale.z = Math.max(0.5, Math.min(6, c.d * 0.0017)); }); // about the same on the screen near and far
       const s = state.current;
-      for (const m of meshes) { const u = m.userData; m.visible = !!s.layers[u.layer] && shownAt(u, s.month); }
+      const onPic = v.onPicture.length > 0 && s.layers.picture;
+      v.onPicture.forEach((m) => { m.visible = onPic; }); v.offPicture.forEach((m) => { m.visible = !onPic; });
+      for (const m of meshes) { const u = m.userData; m.visible = !!s.layers[u.layer] && shownAt(u, s.month) && !(onPic && (u.veg || u.layer === 'around')); }
       // The sun's shadow follows the part of the site in view, so it stays sharp close up.
       const half = Math.min(span * 0.72, c.d * 0.75), key = `${Math.round(c.x)},${Math.round(c.y)},${Math.round(half)},${s.month},${JSON.stringify(s.layers)}`;
       if (key !== v.shadowKey) {
@@ -112,7 +123,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
       // only about 16 contexts, dropping the oldest with a warning.
       renderer.dispose(); renderer.forceContextLoss(); if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement); V.current = null;
     };
-  }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scene, picKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (V.current) V.current.draw(); }, [month, layers]);
 
@@ -221,7 +232,7 @@ export default function Site3D({ scene, first = null, height = 560, idPrefix = '
           <div className="s3-months" role="group" aria-label="Months when something changes">{scene.months.map((m) => <button key={m} type="button" className="chip-btn" aria-pressed={m === month} onClick={() => setMonth(m)}>{m}</button>)}</div>
         </div>
       ) : null}
-      <fieldset className="s3-layers"><legend>Show</legend>{LAYERS.map(([k, l]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>)}</fieldset>
+      <fieldset className="s3-layers"><legend>Show</legend>{(picture ? [['picture', 'Satellite picture'], ...LAYERS.filter(([k]) => !(layers.picture && k === 'around'))] : LAYERS).map(([k, l]) => <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} /> {l}</label>)}</fieldset>
       <p className="small">Drag to turn. Shift and drag, or the right button, to move. Click the picture, then use the wheel to zoom. On a touch screen, one finger turns it and two fingers zoom and move it. Point at anything, or tap it, to see what it is.</p>
     </div>
   );

@@ -98,6 +98,7 @@ import { buildingTests } from './building-tests.mjs';
 import { sitePictureTests } from './sitepicture-tests.mjs';
 import { site3dTests } from './site3d-tests.mjs';
 import { leaderSiteTests } from './leader-site-tests.mjs';
+import { pricesTests } from './prices-tests.mjs';
 import { review48Tests } from './review-48-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
@@ -278,6 +279,8 @@ await sitePictureTests(test);
 await site3dTests(test, siteRuns);
 // 145 to 149. The leader's site, made by the run (leader-site-tests.mjs; OPEN-QUESTIONS 350 to 354).
 await leaderSiteTests(test, siteRuns);
+// 200. The researched prices of December 2026 (prices-tests.mjs).
+await pricesTests(test);
 // 111. The program version 1.0 (version-tests.mjs).
 await versionTests(test);
 // 112 to 115. The sizing search (work package 44) (search-tests.mjs).
@@ -288,6 +291,8 @@ await lookTests(test, siteRuns);
 await review48Tests(test, siteRuns);
 // 150. Faults in the words of the screens (tests/fault-tests.mjs).
 await faultTests(test, siteRuns);
+const { streetTests } = await import('./streets-tests.mjs');
+await streetTests(test);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

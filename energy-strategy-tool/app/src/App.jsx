@@ -8,6 +8,7 @@ import InputsPanel, { mapMarkers } from './components/InputsPanel.jsx';
 import MapPicker from './components/MapPicker.jsx';
 import Verdict from './components/Verdict.jsx';
 import Overview from './components/Overview.jsx';
+import { SiteSteps } from './components/guide/PageGuide.jsx';
 import RankedList from './components/RankedList.jsx';
 import RunSummary from './components/RunSummary.jsx';
 import RunProgress from './components/RunProgress.jsx';
@@ -27,7 +28,7 @@ import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
 import { computeKeyOf, runState, studyRunNote } from './runState.js';
-import { withDetail, rebuildOption } from './engine/detail.js';
+import { withDetail, rebuildOption, sameRankRules } from './engine/detail.js';
 import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, COUNTRIES, weightedPick, defaultView, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo, displayCurrencyCode, FX } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
 import { ResolveContext } from './components/Realism.jsx';
@@ -230,7 +231,7 @@ export default function App() {
     const keepDominance = rs.costMetric === inputs.settings.costMetric && rs.carbonMetric === inputs.settings.carbonMetric && compute.run.options.every((o) => 'dominatedBy' in o);
     // The engineer's comments on flags (work package 27): applied to copies, a lowered permitting flag moves deliverability.
     const nf = applyFlagNotes(r.options, inputs.flagNotes, normalizeInputs(inputs));
-    r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf });
+    r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf, keepRanks: keepDominance && !nf && sameRankRules(compute.run.inputs, normalizeInputs(inputs)) });
     r.sortedFigures = sortedFigures;
     r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst } };
     return r;
@@ -453,7 +454,6 @@ export default function App() {
     penaltyOn ? 'site-fit penalty in deliverability' : null,
   ].filter(Boolean);
   const pinInfo = pinCountryInfo(inputs.project.lat, inputs.project.lon);
-  const coords = `${Number(inputs.project.lat).toFixed(3)}°, ${Number(inputs.project.lon).toFixed(3)}°`;
   const placeName = pinInfo && pinInfo.mapName ? pinInfo.mapName : '';
   const normIn = useMemo(() => normalizeInputs(inputs), [inputs]);
   const markers = useMemo(() => mapMarkers(inputs, normIn), [inputs, normIn]);
@@ -516,10 +516,11 @@ export default function App() {
           {/* The Site page (owner, 2026-12-22; OPEN-QUESTIONS 365): designed, run and read here, before or after a simulation. */}
           {page === 'site' && siteBeta ? (
             <div className="site-on-page">
+              <SiteSteps />
               <SiteView run={run} inputs={inputs} update={update} optionId={siteOptionId} setOptionId={setSiteOptionId} planner={sitePlan} onRunPlan={runSitePlan} onRunLoad={runWithSiteLoad} simulating={compute.status === 'running'} focusPlan={focusPlan} onPlanFocused={() => setFocusPlan(false)} />
             </div>
           ) : null}
-          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} coords={coords} placeName={placeName} onRun={runNow} running={runningCurrent} />
+          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} placeName={placeName} onGo={(id) => { setPage(id); setTimeout(() => { document.getElementById(`rib-${id}`)?.focus(); window.scrollTo(0, 0); }, 0); }} />
         </div>
 
         <main id="results" className="main" tabIndex={-1} role="tabpanel" aria-labelledby="rib-results" hidden={page !== 'results'}>
@@ -604,7 +605,7 @@ export default function App() {
 
       <footer className="footer">
         <p>{GUARDRAIL}</p>
-        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, map tiles and underlays, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. PPA settlement counts only on PPA energy delivered over the grid connection. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
+        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. PPA settlement counts only on PPA energy delivered over the grid connection. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
       </footer>
     </div>
     </ResolveContext.Provider>

@@ -287,8 +287,8 @@ export async function agreedTests(test, ctxRuns) {
       const mw = JSON.parse(JSON.stringify(i)); mw.load.itMW = 100; mw.load.maxDemandBasis = 'mw'; mw.load.maxDemandMW = 140;
       console.log(JSON.stringify({ techs: i.techs, C2: v('C2'), C4: v('C4'), C16: v('C16'), C4on: v('C4', no), C2on: v('C2', no), C16on: v('C16', no), C10off: v('C10', nf), C12off: v('C12', nf), C1off: v('C1', nf), C5off: v('C5', nf), pueMax: normalizeInputs(mw).load.pueMax }));`;
     const r = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env }).toString());
-    for (const k of ['grid', 'gensets', 'gasEngines', 'solar', 'battery']) assert.equal(r.techs[k], true, k);
-    for (const k of ['wind', 'fuelCells', 'hydrogen', 'smr', 'heatReuse', 'flexibility']) assert.equal(r.techs[k], false, k);
+    for (const k of ['grid', 'gensets', 'gasEngines', 'battery']) assert.equal(r.techs[k], true, k);
+    for (const k of ['solar', 'wind', 'fuelCells', 'hydrogen', 'smr', 'heatReuse', 'flexibility']) assert.equal(r.techs[k], false, k); // solar off by default (owner, 2026-12-22)
     assert.ok(!r.C2.includes('fuelCell') && !r.C4.includes('fuelCell') && r.C2.includes('gasRecip'), 'fuel cells off, gas engines on');
     assert.deepEqual(r.C16, ['off']);
     assert.ok(r.C4on.includes('smr') && r.C4on.includes('hydrogen') && r.C4on.includes('fuelCell') && r.C2on.includes('fuelCell') && r.C16on.includes('on'), 'ticked in');

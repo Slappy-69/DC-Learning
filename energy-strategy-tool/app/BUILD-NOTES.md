@@ -2863,6 +2863,50 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 
 **Test runs:** full Node suite 172/172. Opening study: fits, 1.7 s; 14 buildings of 125 MW: 11 fit (1,375 MW), or 14 of 99 MW (1,386 MW); 0.1 to 6 s for the designs tried. Browser checks B14 to B21, B25, B30, B55, B57 to B61 and B63 were rewritten for the new page and pass here (17 of 17; B55 after a fix to the check itself). The other browser checks were not run here before the merge: GitHub runs them all.
 
+## The owner's walkthrough (2026-12-22, branch feature/owner-walkthrough-2026-12-22; OPEN-QUESTIONS 366 to 371)
+
+- Dark: `data-theme="dark"` set in `index.html` and `main.jsx`. Map layers all off; storage key `estool.mapLayers2`.
+- Site picture as the 3D ground: `Site3D` `picture` prop (unlit textured quad, shadows on a clear sheet above it); also drawn in `CampusPlan`. `PICTURE_MAX_PX` 4096.
+- `engine/study.js`: `siteDesign` is kept whole on opening a study (its `plan` was dropped as unknown).
+- Graphs: `components/charts.jsx`, `LoadCharts.jsx` (day profiles), `GridPrices.jsx`; data `src/data/grid-prices.js` made by `tools/make-grid-prices.py` (Ember, CC BY 4.0, accessed 2026-12-22). Display only.
+- Solar tick default false. Test 63 changed to match; the other Node tests run unchanged. Browser checks B36, B45 and B62 changed, B63 added.
+
+## Street packs, and a picture on each input page (2026-12-22, branch feature/client-visuals; OPEN-QUESTIONS 372 and 373)
+
+**Street packs.**
+- A pack is a PMTiles v3 file of vector map squares in the Protomaps layout (roads, buildings, water, landuse, places). `components/packfile.js` reads it with `File.slice` (our own short reader: the `pmtiles` library carries web-fetch and download code, which test 14 caught); `components/streets.js` turns squares into paths; `components/StreetMap.jsx` draws them on a canvas between the bundled map and the pin. The drawing is a third larger than the map on each side; a drag slides it, a zoom or an edge draws it again. At most 30 squares a pack at a time, 160 kept in memory. Moving over central London held 60 frames a second here.
+- No network: Node test 34 now covers the street files; B64 fails on any request. Nothing in `packaging/` changed; the page was opened under the Windows program's own CSP and read a pack.
+- With streets on, the map zooms to web level 19 (512 × before), a click places the pin to 0.000001 degree and the arrow keys move it 0.0001 degree. The overlay counts from a point near the view, because browsers round large SVG coordinates. Below level 6.5, and outside the pack, the bundled map shows.
+- Packs are not remembered between sessions: a browser does not let a page reopen a file by itself.
+- `tools/make-street-pack.mjs` copies the wanted squares out of the Protomaps daily world build (140 GB) with range requests: an outline from `europe-map.js` with a margin of 0.03 degree, or a box. Measured on build 20261222: Portugal to level 15, 568,100,249 bytes, made in 10 s here; to level 14, 300.8 MB of squares; United Kingdom to level 14, 1,297.2 MB, to level 15, 2,614.3 MB (from the index). Leaving out points of interest was tried: about 4 % smaller, not kept. Only recent daily builds stay online. Behind a proxy, set `NODE_USE_ENV_PROXY=1`.
+- New packages, exact versions: `@mapbox/vector-tile` 2.0.3 and `pbf` 4.0.1 in the app; `pmtiles` 4.5.0 for test 162 only (all BSD-3-Clause). The single file grows by about 50 kB.
+- `tests/fixtures/pego-streets.pmtiles` (258 kB): a small pack round the Pego power station for the tests. © OpenStreetMap contributors, ODbL.
+
+**Pictures.** `components/guide/PageGuide.jsx` and `icons.jsx`; `Section` takes a `guide`, drawn only on the page shown. Figures are the inputs or the engine's own small sums (`itInstalledByMonth`, `gridCapByMonth`); the hottest-day need is IT × (maximum PUE + load outside the PUE), as in `sizing.js`; running costs are discounted at the end of the year, as in the ledger. Lead times are planning + procurement + building from the Equipment figures, entered ones included. The technology ticks are tiles with the same tick boxes. The count of combinations is now worked out once for the page, not once per place it shows. "Hide the picture" is kept in the browser (`estool.hideGuides`).
+
+**Also fixed:** the price tiles on the Grid page had a paragraph inside a definition list, a serious axe finding.
+
+**Checks:** Node suite 174/174 (new tests 162 and 163). Browser checks B64 and B65 are new; they, B2, B26, B41, B45, B52, B53 and both B63 pass. Screens looked at: every input page at 1400 and 390 px, the phone width again with DejaVu Sans, and the map over Pego, Abrantes, Lisbon and London.
+
+**GitHub's checks on the parent branch** (`feature/owner-walkthrough-2026-12-22`, run 51081993469): 62 of 64 browser checks passed. The two that failed are put right on this branch: B63 (the axe finding above), and B43, whose own steps were out of date (it looked for a "Save" button by a name it does not have, and opening a study now clears the results). B43 passes here.
+GitHub run 51050084037 on 6fa7752 (2026-12-22): Node suite, build and installable web app passed; 62 of 63 browser checks passed. B9 (speed of a weight change) failed: see the next section. "Desktop builds" run 51050083900 passed and made the Windows program.
+
+## Quicker weight changes (2026-12-22, branch feature/faster-weights, not merged)
+
+Known issue 81. `engine/detail.js` `presetIdSteps`: after the ranking, the options the results screens would read in full under each preset and with all the weight on one axis; `useCompute.js` asks the workers for them with the best 2,000 (`detailAsks`, `also`), one ranking per time slice; the main-thread run keeps them too. `scoreOptions` `keepRanks` (with `sameRankRules`): measures, rank keys, groups and notes are kept when only the weights changed. `applyFlagNotes` passes over options with no comment. No figure, rank or word changes: test 162 compares a quick re-score with a full one, field by field, for every preset.
+## Researched prices, December 2026 (branch feature/researched-prices, not merged)
+
+Owner, 2026-12-22: plant costs follow European prices; "Adopt the new research prices". Applied from
+`app/src/engine/prices-2026-12-data.js` (prices and costs only; lead times, lives, grid wait and other figures are not
+applied). Labelled "sourced — not independently checked": no person has checked them. Claude's readings, open to change:
+- "Prices" means money values: equipment costs and running costs, connection costs, grid adders (11 countries),
+  per-MW grid charges (PL, CZ), power prices (9 countries), wind and hybrid PPA, and the World Bank October 2026 gas path.
+- Gas price today stays at 55.1 (owner, 2026-12-21).
+- Gas turbine capex stays at 2,050 (checked against a United States source only; needs a European check).
+- The gas path is relative to 2026, so a higher 2026 forecast makes later years cheaper for the same price today. Owner, 2026-12-22: "Leave it as is".
+- Spain's adder leaves out adjustment services (17.8 €/MWh). Open.
+The Node suite pins the earlier prices (`ESTOOL_LEGACY_PRICES=1`); test 200 checks the new ones. 173/173 pass.
+
 ## Code clean-up (2026-12-22, branch feature/code-cleanup; not merged)
 
 A clean-up only: unused code removed, copied code shared, very long functions and files split. No figure, rank, flag, text, default or saved-file format is meant to change.

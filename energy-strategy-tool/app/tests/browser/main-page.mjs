@@ -4,7 +4,7 @@
 
 import { readFileSync as readFileBytes } from 'node:fs';
 import {
-  check, ok, AXE, openPage, tradeoffsTab, showPage, selectView, showView, reveal, clickPreset, active, liveText,
+  check, ok, AXE, openPage, tradeoffsTab, showPage, selectView, showView, reveal, clickPreset, active, liveText, pinLat,
   axisValues, runAxe, axeLine, serious, verifyNeedsReviewContrast, reviewLine, report,
 } from './harness.mjs';
 
@@ -320,6 +320,9 @@ await check(`B9. A weight preset moves the pick without a re-run; repaint assert
   report.weightMs = med;
   await reveal(page.locator('.preset-row')); // section 6 starts closed (work package 40)
   await page.locator('.preset-row button', { hasText: 'Balanced' }).click();
+  // The first change after a run once took 2.7 s, hidden by the median (known issue 81): it has a bound of its own,
+  // clear of the browser's own memory clean-up (0.6 s about once in 14 changes, measured on this sandbox).
+  ok(Math.max(...samples) <= 2000, `one change took ${Math.max(...samples).toFixed(0)} ms (samples ${samples.map((x) => x.toFixed(0)).join(', ')} ms)`);
   ok(med <= B9_BOUND_MS, `median repaint ${med.toFixed(0)} ms is above the ${B9_BOUND_MS} ms regression bound (samples ${samples.map((x) => x.toFixed(0)).join(', ')} ms)`);
   return `"${preset}": pick "${before.slice(0, 40)}…" → "${after.slice(0, 40)}…"; click to repaint of the pick line ${samples.map((x) => x.toFixed(0)).join(', ')} ms, median ${med.toFixed(0)} ms ≤ ${B9_BOUND_MS} ms (asserted); §17 target ≤ 100 ms on the 4-core reference machine: ${med <= 100 ? 'also met on this sandbox' : `not met on this 2-core sandbox (median ${(med - 100).toFixed(0)} ms over; open performance item)`}; no re-run; verdict leader (on Options) = pick after (yes).`;
 });
@@ -557,7 +560,7 @@ await check('B35. Dispatch for any period (work package 8, AC 25): a start day a
   return `days 100–102: ${rows} hourly rows; back to the week view.`;
 });
 
-await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1° and the latitude field follows; the results are out of date while the pin is moved and up to date again when it is back, with no run (work package 42); the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
+await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin; arrow keys on the map move it by 0.1°; the results are out of date while the pin is moved and up to date again when it is back, with no run (work package 42); the country under the pin is named; the results are shown in the country currency (pounds for T1)', async () => {
   const { page, errors } = main;
   // Work package 45: the map is on the Project page of the ribbon (it was beside the verdict on the results).
   await showPage(page, 'project');
@@ -565,12 +568,11 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   ok(await map.count() === 1 && (await map.getAttribute('role')) === 'application', 'no map');
   ok((await page.locator('#map-picker path').count()) > 30, 'map outlines missing');
   ok(/United Kingdom/.test(await page.locator('.map-picker [aria-live]').innerText()), 'pin country not named');
-  const lat = page.getByLabel(/^Latitude/);
-  const before = Number(await lat.inputValue());
+  const before = await pinLat(page);
   await map.focus();
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(200);
-  const after = Number(await lat.inputValue());
+  const after = await pinLat(page);
   ok(Math.abs(after - before - 0.1) < 1e-9, `latitude ${before} → ${after}`);
   // Work package 42: the moved pin makes the results out of date and starts no run; moved back, the notice goes.
   const pillOut = await page.locator('.run-pill.pill-stale').count();
@@ -579,7 +581,7 @@ await check('B36. Map pin (work package 1, AC 17): the bundled map shows the pin
   await page.waitForTimeout(500);
   ok(!/Screening options/.test(await page.locator('.status').innerText()), 'a pin move started a run');
   ok(await page.locator('#stale-note').count() === 0 && await page.locator('.run-pill.pill-ok').count() === 1, 'the notice stayed with the pin back where the run had it');
-  ok(Number(await lat.inputValue()) === before, 'pin did not return');
+  ok(await pinLat(page) === before, 'pin did not return');
   await showView(page, 'options');
   const lcoe = await page.locator('.top5 dd').first().innerText();
   ok(/^£[\d.,]+\/MWh$/.test(lcoe), `card LCOE "${lcoe}"`);

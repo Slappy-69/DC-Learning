@@ -1,0 +1,45 @@
+# Street packs: makes the files of streets, buildings and names that the map on the Project page opens from the computer
+# (owner, 2026-12-22; OPEN-QUESTIONS 372). By hand only: Actions, "Street packs", "Run workflow". Free data (Protomaps
+# builds of OpenStreetMap), no key and no account. Each pack is kept as a download of the run for 30 days; nothing is
+# committed, released or published.
+name: Street packs
+on:
+  workflow_dispatch:
+    inputs:
+      build: { description: 'Date of the map build, YYYYMMDD (blank = the newest)', default: '', required: false }
+permissions:
+  contents: read
+concurrency:
+  group: street-packs
+  cancel-in-progress: true
+jobs:
+  pack:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Measured on the build of 2026-12-22: Portugal to level 15 is 568 MB; the United Kingdom is 1.30 GB to level 14
+        # and 2.61 GB to level 15, over the 2 GiB limit of one file. Level 14 joins neighbouring buildings into blocks.
+        include:
+          - { country: PT, name: portugal, maxzoom: 15 }
+          - { country: GB, name: united-kingdom, maxzoom: 14 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Install
+        working-directory: energy-strategy-tool/app
+        run: npm ci --no-audit --no-fund
+      - name: Make the pack
+        working-directory: energy-strategy-tool/app
+        env:
+          BUILD: ${{ inputs.build }}
+        run: node tools/make-street-pack.mjs --country ${{ matrix.country }} --maxzoom ${{ matrix.maxzoom }} ${BUILD:+--build "$BUILD"} --out "$RUNNER_TEMP/packs/streets-${{ matrix.name }}.pmtiles"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streets-${{ matrix.name }}
+          path: ${{ runner.temp }}/packs/*.pmtiles
+          compression-level: 0
+          retention-days: 30

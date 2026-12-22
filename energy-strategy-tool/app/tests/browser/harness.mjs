@@ -2,7 +2,7 @@
 // runs one check at a time and prints its result, opens the built page and drives it as a user would.
 
 import { createRequire } from 'node:module';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 
@@ -123,6 +123,15 @@ export async function openPage({ width = 1400, height = 900, colorScheme = 'ligh
   if (siteBeta) await enableSiteBeta(page);
   if (tab) await showView(page, tab);
   return { ctx, page, errors, loadS: (Date.now() - t0) / 1000, status };
+}
+// The pin's latitude as the map names it (the latitude and longitude fields went on 2026-12-22, owner).
+export const pinLat = async (page) => { const m = /Pin at ([\d.]+)° ([NS])/.exec(await page.locator('#map-picker').getAttribute('aria-label')); return (m[2] === 'S' ? -1 : 1) * Number(m[1]); };
+// Places the pin exactly, through a saved study with the new position opened again.
+export async function setPin(page, lat, lon) {
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#save-study').click()]);
+  const study = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+  study.inputs.project.lat = lat; study.inputs.project.lon = lon; study.result = null;
+  await page.locator('#open-study-file').setInputFiles({ name: 'pin.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(study)) });
 }
 export const tradeoffsTab = (page) => page.getByRole('tab', { name: 'Trade-offs', exact: true });
 // Work package 45: the ribbon (tabs along the top) shows one page at a time: an input section, or Results.

@@ -13,6 +13,7 @@ import { defaultAnalysisStart, addMonths, monthsBetween } from './dates.js';
 import { makeProjection, meanLatLon, validateRing } from './geometry.js';
 import { nearbyPlants, mergeDuplicates, plantValue, parsePlantValue, PLANT_SOURCE } from './plants.js';
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
+import { PRICE_ITEMS, PRICE_ADDERS, PRICE_WHOLESALE, PRICE_PER_MW, LEGACY_PRICES } from './prices-2026-12-data.js';
 import { RESEARCH_NOTE } from './countryrules.js';
 import { renewCandidates, renewChoiceValues, renewLabel } from './renewplants.js';
 import { offMenuLabel } from './sizeparts.js';
@@ -42,7 +43,7 @@ const SRC = {
   acerPipe: { source: 'ACER, Unit Investment Cost Indicators (24 April 2026), Table I.4: onshore pipelines of 12–16 inch, median €2.08 m/km (n = 4; gas, hydrogen and biomethane blending pipelines)', year: '2026-04-24', url: 'https://www.acer.europa.eu/documents/official-documents/acts-of-the-agency', accessed: '2026-11-07', approved: '2026-11-07' },
   wbGas: { source: 'World Bank Commodity Price Data ("Pink Sheet"), series "Natural gas, Europe" (TTF): July 2026 US$18.06/mmbtu, as reported by APA (5 Aug 2026); the World Bank file itself could not be opened in the session, and later months were not read. At 0.293071 MWh/mmbtu and 1.1181 $/€: €55.1/MWh_th. 2025 average for comparison: €42.9/MWh_th', year: '2026-07', url: 'https://en.apa.az/energy-and-industry/world-bank-releases-natural-gas-price-data-for-europe-and-the-us-519077', accessed: '2026-11-08', approved: '2026-11-07' },
   dea: { source: 'Danish Energy Agency, Technology Data for Generation of Electricity and District Heating, sheet 06 (spark ignition engine, natural gas, 1–10 MWe), 2020 column, in 2015 € (not escalated: OPEN-QUESTIONS 231)', year: '2015 €', url: 'https://ens.dk/media/3283/download', accessed: '2026-11-08', approved: '2026-11-07' },
-  escalation: { source: 'World Bank, Commodity Markets Outlook (April 2026): natural gas Europe US$15.0/mmbtu in 2026 and 12.0 in 2027 (€45.8 and €36.6/MWh); then ENTSOG and ENTSO-E, TYNDP 2026 scenarios methodology (June 2026), Table 6, 2024 money: gas €33.1/MWh in 2030, €35.3 in 2035, €37.4 in 2040; CO2 €97.5/t in 2030, €197.5 in 2035, €297.5 in 2040', year: '2026', url: 'https://www.worldbank.org/en/research/commodity-markets', accessed: '2026-11-07', approved: '2026-11-07' },
+  escalation: { source: 'World Bank, Commodity Markets Outlook (October 2026): natural gas Europe US$19.0/mmbtu in 2026, 17.5 in 2027 and 12.5 in 2028 (€58.0, €53.4 and €38.2/MWh); then ENTSOG and ENTSO-E, TYNDP 2026 scenarios methodology (June 2026), Table 6, 2024 money: gas €33.1/MWh in 2030, €35.3 in 2035, €37.4 in 2040; CO2 €97.5/t in 2030, €197.5 in 2035, €297.5 in 2040', year: '2026', url: 'https://www.worldbank.org/en/research/commodity-markets', accessed: '2026-11-07', approved: '2026-11-07' },
   // Realism rebuild (2026-11-11): found by Claude on 2026-11-11 and adopted under the owner's carte blanche of that day
   // (OPEN-QUESTIONS 249); not independently checked. Mostly United States figures.
   leadEngines: { source: 'economy.ac (28 Aug 2026), lead times of large gas engines in the second quarter of 2026: Wärtsilä 34SG 18–24 months, 50SG 24–30 months, MAN 51/60G 22–28 months', year: '2026-Q2', url: 'https://economy.ac/news/2026/08/202608289699', accessed: '2026-11-11', approved: '2026-11-11' },
@@ -314,7 +315,7 @@ export function renewPlants(inputs) {
 // both speeds and "rented temporary generation" both fuels, so the new high-speed engines and rented HVO start ticked;
 // heavy-duty combined-cycle turbines (units of 90 MW and more, four to six years to deliver) start unticked.
 export const TECH_TICKS = [
-  ['grid', 'Grid connection', true], ['gensets', 'Backup gensets', true], ['gasEngines', 'On-site gas engines, medium-speed', true], ['gasEnginesHs', 'On-site gas engines, high-speed', !LEGACY_EQUIPMENT], ['solar', 'Solar', true], ['battery', 'Battery storage', true],
+  ['grid', 'Grid connection', true], ['gensets', 'Backup gensets', true], ['gasEngines', 'On-site gas engines, medium-speed', true], ['gasEnginesHs', 'On-site gas engines, high-speed', !LEGACY_EQUIPMENT], ['solar', 'Solar', false], ['battery', 'Battery storage', true],
   ['gasTurbines', 'Gas turbines, aeroderivative', true], ['gasTurbinesCc', 'Gas turbines, combined cycle (firm only)', false], ['dieselPrime', 'HVO-diesel prime (bridging)', true], ['rented', 'Rented generation, gas', true], ['rentedHvo', 'Rented generation, HVO', !LEGACY_EQUIPMENT], ['chp', 'Gas CHP-trigen', true],
   ['wind', 'Wind', false], ['fuelCells', 'Fuel cells', false], ['hydrogen', 'Hydrogen', false], ['smr', 'Small nuclear (SMR)', false], ['heatReuse', 'Heat reuse', false], ['flexibility', 'Demand flexibility', false],
 ];
@@ -1209,6 +1210,31 @@ export const NOX = {
   turbineLcp: rec('nox.limit.turbineLcp', 30, 'mg/Nm³ at 15 % O₂, yearly average, gas turbines above 50 MWth', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'Top of the 10–30 BAT range for new combined-cycle plant above 50 MWth (LCP BAT conclusions, Environment Agency Keadby assessment); a 15 ppm dry low-NOx turbine (about 31) misses it. The IED Annex V limit is 50.' }),
 };
 
+// Research of December 2026 (owner, 2026-12-22: European plant costs, adopt the new research prices). Prices and costs
+// only: lead times, lives and other figures of that research are not applied. After the earlier blocks, so it wins.
+const setPrice = (path, e, value = e.value) => {
+  Object.assign(REGISTRY[path], { value, low: e.low ?? REGISTRY[path].low, high: e.high ?? REGISTRY[path].high, note: e.note, basis: 'source' });
+  applySource(REGISTRY[path], { source: e.source, year: e.year, url: e.url, accessed: e.accessed });
+};
+if (!LEGACY_PRICES) {
+  for (const [path, e] of Object.entries(PRICE_ITEMS)) {
+    const [kind, a, b, c] = path.split('.');
+    if (kind === 'tech') TECH[a].p[b] = e.value;
+    else if (kind === 'existing') EXISTING_TYPES[b][c] = e.value;
+    else if (kind === 'fuel') FUEL[a] = e.value;
+    else continue; // PPA prices are set where they are defined
+    setPrice(path, e);
+  }
+  EXISTING_TYPES.engines.vomPerMWh = TECH.gasRecip.p.vomPerMWh;
+  for (const [cc, e] of Object.entries(PRICE_ADDERS)) {
+    COUNTRIES[cc].adder = e.value;
+    if (GRID_CHARGE_DATA[cc]) Object.assign(GRID_CHARGE_DATA[cc], { adder: e.value, adderHow: e.source, adderReduced: null });
+    setPrice(`country.adder.${cc}`, e);
+  }
+  for (const [cc, e] of Object.entries(PRICE_PER_MW)) if (GRID_CHARGE_DATA[cc]) GRID_CHARGE_DATA[cc].perMW = e.value;
+  for (const [cc, e] of Object.entries(PRICE_WHOLESALE)) COUNTRIES[cc].price = e.value;
+}
+
 // The equipment classes the engineer can edit (work package 36, OPEN-QUESTIONS 267): every figure of each class, in the
 // Equipment section of the inputs (inputs.equipment = { class: { figure: value } }), folded shut by default. The engine
 // starts each run from these defaults and puts the engineer's figures on top (applyEquipment, called by buildContext);
@@ -1253,6 +1279,12 @@ export const PPA = {
 // ---------------------------------------------------------------------------
 // Inputs (BRIEF §5). R = required (example values only), D = default, A = derived.
 // ---------------------------------------------------------------------------
+if (!LEGACY_PRICES) for (const k of ['wind', 'hybrid']) {
+  const e = PRICE_ITEMS[`ppa.strike.${k}`];
+  PPA.strike[k] = e.value;
+  setPrice(`ppa.strike.${k}`, { ...e, low: e.low ?? REGISTRY[`ppa.strike.${k}`].low, high: e.high ?? REGISTRY[`ppa.strike.${k}`].high });
+}
+
 export const PRESETS = {
   Balanced: { cost: 35, carbon: 25, ttp: 25, deliverability: 15 },
   'Lowest cost': { cost: 70, carbon: 10, ttp: 10, deliverability: 10 },

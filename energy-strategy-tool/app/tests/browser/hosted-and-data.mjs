@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fakeEpw } from '../weather-tests.mjs';
 import {
   ROOT, FILE, check, ok, AXE, browser, watchErrors, runEnded, startRunIfIdle, openPage, showPage, selectView, runNow,
-  reveal, runAxe, axeLine, serious,
+  reveal, runAxe, axeLine, serious, pinLat, setPin,
 } from './harness.mjs';
 
 const HOSTED_FILE = join(ROOT, 'dist', 'energy-tool-hosted.html');
@@ -182,9 +182,12 @@ await check('B43. Existing gas plants (work packages 19 and 28): with the pin at
   page.on('request', (r) => { if (/^https?:/.test(r.url())) outside.push(r.url()); });
   // Work package 42: each change makes the results out of date; "Run simulation" runs it.
   const ran = async () => { await page.waitForSelector('#stale-note', { timeout: 10000, state: 'attached' }); await runNow(page); };
-  for (const [label, v] of [[/^Latitude/, '53.425'], [/^Longitude/, '6.875']]) { const f = page.getByLabel(label); await reveal(f); await f.fill(v); await f.press('Tab'); }
+  await setPin(page, 53.425, 6.875);
+  // Opening a study clears the results, so the first run here has no out-of-date notice before it (2026-12-22).
+  await page.waitForSelector('#no-run-yet', { state: 'attached' });
+  await runNow(page);
+  await selectView(page, 'options');
   await page.waitForFunction(() => /Magnum Centrale/.test((document.querySelector('.nearby-plants') || {}).textContent || ''), null, { timeout: 30000 });
-  await ran();
   await page.locator('.nearby-plants > summary').click();
   const box = (await page.locator('.nearby-plants').innerText()).replace(/\s+/g, ' ');
   ok(/powerplantmatching, PyPSA \(CC BY 4\.0\)/.test(box), 'credit missing');
@@ -339,6 +342,13 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       const map = page.locator('#map-picker');
       await map.scrollIntoViewIfNeeded();
       const vb0 = await map.getAttribute('viewBox');
+      // Every layer starts off (owner, 2026-12-22): turn them all on for the checks below.
+      await page.getByRole('button', { name: 'Zoom to the site' }).click();
+      await page.waitForTimeout(150);
+      ok(await page.locator('#map-picker path.map-road').count() === 0 && await page.locator('#map-picker .map-label-town').count() === 0, 'a layer is on at first');
+      await page.getByRole('button', { name: 'Layers and key' }).click();
+      await page.locator('.map-panel-body').getByRole('button', { name: 'All on' }).click();
+      await page.getByRole('button', { name: 'Hide layers and key' }).click();
       // Zoom to the site: the grid, roads and towns are drawn.
       await page.getByRole('button', { name: 'Zoom to the site' }).click();
       await page.waitForTimeout(150);
@@ -347,15 +357,14 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       const near = await page.locator('.map-near').innerText();
       ok(/Nearest town in the map data: .+ km\. Nearest substation of 220 kV or more: .+ km/.test(near), near);
       // Drag: the view moves, the pin stays.
-      const lat = page.getByLabel(/^Latitude/);
-      const lat0 = await lat.inputValue();
+      const lat0 = await pinLat(page);
       const vb1 = await map.getAttribute('viewBox');
       const b = await map.boundingBox();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
       for (let i = 1; i <= 8; i++) await page.mouse.move(b.x + b.width / 2 - i * 10, b.y + b.height / 2 - i * 6);
       await page.mouse.up();
       const vb2 = await map.getAttribute('viewBox');
-      ok(vb2 !== vb1 && (await lat.inputValue()) === lat0, `drag: ${vb1} → ${vb2}, latitude ${lat0} → ${await lat.inputValue()}`);
+      ok(vb2 !== vb1 && (await pinLat(page)) === lat0, `drag: ${vb1} → ${vb2}, latitude ${lat0} → ${await pinLat(page)}`);
       // Ctrl + scroll zooms; scroll alone does not (a hint says how).
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.wheel(0, 200);
@@ -372,7 +381,7 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       const bc = await map.boundingBox();
       await page.mouse.click(bc.x + bc.width * 0.3, bc.y + bc.height * 0.3);
       await page.waitForTimeout(200);
-      ok((await lat.inputValue()) !== lat0, 'the click did not move the pin');
+      ok((await pinLat(page)) !== lat0, 'the click did not move the pin');
       // Full screen: over the whole page; Escape closes.
       await page.getByRole('button', { name: 'Full-screen map' }).click();
       const full = page.locator('.map-picker.map-full');
@@ -405,7 +414,7 @@ await check('B45. The detailed map (owner, 2026-11-12: "improve the visual look 
       ok(await n('path.map-grid-v380') >= 1, 'the 380 kV lines did not come back');
       await panel.getByRole('button', { name: 'All off' }).click();
       ok(await n('path.map-grid') === 0 && await n('path.map-road') === 0 && await n('.map-label') === 0 && await n('.map-marker') === 0, 'All off left layers on');
-      await panel.getByRole('button', { name: 'As first shown' }).click();
+      await panel.getByRole('button', { name: 'All on' }).click();
       ok(await n('path.map-grid') >= 1 && await n('path.map-road') >= 1, 'the layers did not come back');
       // Inline, the panel starts folded and opens with its button.
       await page.keyboard.press('Escape');
