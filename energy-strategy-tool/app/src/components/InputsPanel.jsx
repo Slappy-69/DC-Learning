@@ -5,9 +5,12 @@ import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLIC
 import { nearbyRenewables } from '../engine/renewables.js';
 import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS } from '../engine/defaults.js';
 import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge, FX } from '../engine/index.js';
-import LoadCharts from './LoadCharts.jsx';
+import DayCharts, { RampChart } from './LoadCharts.jsx';
+import GridPrices from './GridPrices.jsx';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
+import PageGuide from './guide/PageGuide.jsx';
+import { Icon, TECH_ICON } from './guide/icons.jsx';
 import EquipmentPanel, { equipmentSummary } from './EquipmentPanel.jsx';
 
 const YM = '^\\d{4}-(0[1-9]|1[0-2])$';
@@ -24,15 +27,19 @@ function carbonPathHint(p0, country) {
 // Work package 45, item 1: each section is a page of its own under a tab of the ribbon (App.jsx), filling the screen
 // below it. `page` is the tab shown; the other pages stay in the document, hidden, so a field keeps its draft and its
 // place. The map and the first-run inputs are on the Project page.
-export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, page = 'project', mapEl = null, coords = '', placeName = '', onRun = null, running = false }) {
-  const pg = (id) => ({ page: id, active: page === id });
+export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, page = 'project', mapEl = null, coords = '', placeName = '', onRun = null, running = false, onGo = () => {} }) {
   const set = (path) => (val) => update(path, val);
   const norm = useMemo(() => normalizeInputs(inputs), [inputs]);
   const countryAuto = countryFromPin(inputs.project.lat, inputs.project.lon);
   const pin = pinCountryInfo(inputs.project.lat, inputs.project.lon);
   const countryNow = inputs.project.country && COUNTRIES[inputs.project.country] ? inputs.project.country : countryAuto;
+  // Demand flexibility is off by default and its inputs stay out of the way until it is searched (owner, 2026-12-22).
+  const c16 = inputs.choices && inputs.choices.C16;
+  const flexOn = techTicked(inputs, 'flexibility') === true || !!(c16 && c16.state !== 'locked' && (c16.values || []).includes('on')) || !!(c16 && (c16.values || []).length === 1 && c16.values[0] === 'on');
   const countryOptions = [['', `From location (${COUNTRIES[countryAuto].name})`], ...Object.entries(COUNTRIES).map(([k, c]) => [k, c.name])];
   const { w, equal } = effectiveWeights(inputs.weights);
+  const count = useCount(norm), cap = norm.settings.generationCap * (count.plant > 0 ? PLANT_DEFAULTS.capMultiplier : 1); // OPEN-QUESTIONS 130
+  const pg = (id) => ({ page: id, active: page === id, guide: page === id ? <PageGuide page={id} inputs={inputs} norm={norm} country={countryNow} count={count} cap={cap} all={screensAll(norm, count)} onGo={onGo} /> : null });
   // The main values each closed section shows (work package 40, item 13).
   const sums = {
     project: `${norm.project.name || 'Untitled'} · ${COUNTRIES[countryNow].name} · from ${norm.project.analysisStart}`,
@@ -49,36 +56,38 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
       <p className="unv-key"><span><span className="unv-ring" aria-hidden="true" /> default not yet verified (indicative — unverified; the source shows on hover)</span><span><span className="unv-ring unv-sourced" aria-hidden="true" /> sourced — not independently checked</span><span>? = what the input is and how the calculation uses it</span></p>
       <Section title="Project and location" sum={sums.project} {...pg('project')}>
         <div className="ip-lead wide">
-          <FirstRun inputs={inputs} norm={norm} set={set} update={update} onRun={onRun} running={running} />
+          <FirstRun inputs={inputs} norm={norm} set={set} update={update}
+            head={<>
+              <TextField label="Project name" value={inputs.project.name} onCommit={set('project.name')} path="project.name" inputs={inputs} />
+              <div className="row2">
+                <TextField label="Analysis start (YYYY-MM)" value={inputs.project.analysisStart} onCommit={set('project.analysisStart')} pattern={YM} path="project.analysisStart" inputs={inputs} />
+                <SelectField label="Country profile" value={inputs.project.country || ''} options={countryOptions}
+                  onCommit={(v) => update('project.country', v || null)} path="project.country" inputs={inputs}
+                  hint={`From the pin: ${pin.inside ? COUNTRIES[countryAuto].name : `${pin.mapName ? `${pin.mapName} has no built-in profile` : 'the pin is at sea or outside the map'}, so the nearest built-in country, ${COUNTRIES[countryAuto].name}, is used and flagged`}.`} />
+              </div>
+            </>}>
+            <details className="project-more">
+              <summary>Weather file, seed and report details</summary>
+              <WeatherField inputs={inputs} update={update} />
+              <NumberField label="Seed" value={inputs.project.seed} onCommit={(v) => update('project.seed', Math.round(v))} path="project.seed" inputs={inputs} step={1} />
+              {onReport ? (
+                <div className="report-details">
+                  <p className="small">For the PDF report's front page only; saved with the study. They change no figure.</p>
+                  <TextField label="Question the report answers" value={report.question || ''} placeholder="e.g. Which options keep the programme through the grid delay?" onCommit={(v) => onReport({ ...report, question: v })} />
+                  <TextField label="Prepared for" value={report.preparedFor || ''} placeholder="Client or reader" onCommit={(v) => onReport({ ...report, preparedFor: v })} />
+                  <TextField label="Prepared by" value={report.preparedBy || ''} placeholder="Author or team" onCommit={(v) => onReport({ ...report, preparedBy: v })} />
+                </div>
+              ) : null}
+              <p className="note">The currency shown is in Settings (⚙ in the top bar).</p>
+            </details>
+          </FirstRun>
           {mapEl ? (
             <section className="card map-card" aria-labelledby="map-card-h">
-              <div className="mc-head"><h3 id="map-card-h">Location{placeName ? ` · ${placeName}` : ''}</h3><span className="mc-sub">{coords}</span></div>
+              <div className="mc-head"><h3 id="map-card-h">Location{placeName ? ` · ${placeName}` : ''}</h3><span className="mc-sub">Click the map to place the site</span></div>
               {mapEl}
             </section>
           ) : null}
         </div>
-        <TextField label="Project name" value={inputs.project.name} onCommit={set('project.name')} path="project.name" inputs={inputs} />
-        {onReport ? (
-          <details className="report-details">
-            <summary>Report details (PDF only)</summary>
-            <p className="small">Printed on the PDF report's front page; saved with the study. They change no figure, so editing them never asks for a new run.</p>
-            <TextField label="Question the report answers" value={report.question || ''} placeholder="e.g. Which options keep the programme through the grid delay?" onCommit={(v) => onReport({ ...report, question: v })} />
-            <TextField label="Prepared for" value={report.preparedFor || ''} placeholder="Client or reader" onCommit={(v) => onReport({ ...report, preparedFor: v })} />
-            <TextField label="Prepared by" value={report.preparedBy || ''} placeholder="Author or team" onCommit={(v) => onReport({ ...report, preparedBy: v })} />
-          </details>
-        ) : null}
-        <p className="note">Click the map above to move the pin, or type the coordinates here.</p>
-        <div className="row2">
-          <NumberField label="Latitude" unit="°" value={inputs.project.lat} onCommit={set('project.lat')} required min={-90} max={90} />
-          <NumberField label="Longitude" unit="°" value={inputs.project.lon} onCommit={set('project.lon')} required min={-180} max={180} />
-        </div>
-        <SelectField label="Country profile" value={inputs.project.country || ''} options={countryOptions}
-          onCommit={(v) => update('project.country', v || null)} path="project.country" inputs={inputs}
-          hint={`Selects the synthetic country profile and price, carbon and gas defaults. From the pin: ${pin.inside ? `${COUNTRIES[countryAuto].name} (the pin is inside its outline)` : `${pin.mapName ? `${pin.mapName} has no built-in profile` : 'the pin is at sea or outside the map'}, so the nearest built-in country, ${COUNTRIES[countryAuto].name}, is used and flagged`}.`} />
-        <p className="note">The currency shown is in Settings (⚙ in the top bar), with the other settings that are not inputs.</p>
-        <TextField label="Analysis start (YYYY-MM)" value={inputs.project.analysisStart} onCommit={set('project.analysisStart')} pattern={YM} path="project.analysisStart" inputs={inputs} />
-        <NumberField label="Seed" value={inputs.project.seed} onCommit={(v) => update('project.seed', Math.round(v))} path="project.seed" inputs={inputs} step={1} />
-        <WeatherField inputs={inputs} update={update} />
       </Section>
 
       <Section title="Site" sum={sums.site} {...pg('site')}>
@@ -117,13 +126,14 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
       </Section>
 
       <Section title="Load and building" sum={sums.load} {...pg('load')}>
+        <div className="load-lead wide">
+          <div>
         <div className="row2 wide-row">
           <NumberField label="IT load at full build" unit="MW" value={inputs.load.itMW} onCommit={(v) => update('load.itMW', v)} path="load.itMW" inputs={inputs} nullable min={1} max={2000}
             placeholder={`Not known (estimate ${norm.load.itMW} MW)`} hint={norm.assumedInputs && norm.assumedInputs['load.itMW'] ? `Blank = not known: ${norm.assumedInputs['load.itMW']}. Every option is flagged "assumed" while it is blank.` : 'Blank = not known: estimated from the site area and flagged "assumed" on every option.'} />
           <BuildingsField inputs={inputs} norm={norm} update={update} />
         </div>
         <PhasesEditor inputs={inputs} norm={norm} update={update} />
-        {page === 'load' ? <LoadCharts norm={norm} /> : null}
         <div className="row2">
           <NumberField label="Ramp: share at energisation" unit="%" scale={100} value={inputs.load.rampStart} onCommit={set('load.rampStart')} path="load.rampStart" inputs={inputs} min={0} max={1} />
           <NumberField label="Ramp duration" unit="months" value={inputs.load.rampMonths} onCommit={set('load.rampMonths')} path="load.rampMonths" inputs={inputs} min={0} />
@@ -156,6 +166,11 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           </div>
         </> : null}
         {inputs.load.shape === 'aiTraining' || inputs.load.shape === 'aiInference' ? <p className="note">The model is hourly, so swings shorter than an hour (training steps, checkpoints of seconds) cannot be shown. They matter for UPS and battery sizing, which this concept tool does not model. The AI profile defaults are indicative — unverified, to research.</p> : null}
+          </div>
+          {page === 'load' ? <RampChart norm={norm} /> : null}
+        </div>
+        {page === 'load' ? <div className="wide"><DayCharts norm={norm} /></div> : null}
+        {flexOn ? (
         <fieldset className="subgroup">
           <legend>Demand flexibility <span className="legend-note">(generated when choice C16 includes On)</span></legend>
           <div className="row2">
@@ -185,6 +200,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
           </div> : null}
           <p className="note">Flexibility acts in trigger hours and as the last step against a shortfall, within the same limits. IT shed against a shortfall counts as unmet for power adequacy. Values are indicative — unverified.</p>
         </fieldset>
+        ) : null}
         {/* Work package 20 (owner 2026-11-02): the PUE is entered directly, in place of the cooling types. */}
         <div className="row2">
           <NumberField label="Annual PUE" value={inputs.load.pueAnnual} onCommit={set('load.pueAnnual')} path="load.pueAnnual" inputs={inputs} min={1} max={3} step={0.01} hint="Facility energy ÷ IT energy over the year; covers cooling, electrical losses and offices." />
@@ -203,6 +219,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
       </Section>
 
       <Section title="Utilities and grid" sum={sums.grid} {...pg('grid')}>
+        {page === 'grid' ? <GridPrices country={countryNow} /> : null}
         <div className="row2">
           <NumberField label="Grid import now" unit="MW" value={inputs.grid.nowMW} onCommit={set('grid.nowMW')} path="grid.nowMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.nowMW})`} />
           <NumberField label="Grid import at full connection" unit="MW" value={inputs.grid.fullMW} onCommit={set('grid.fullMW')} path="grid.fullMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.fullMW})`} />
@@ -540,9 +557,11 @@ const COUNT_LIMIT = 1000000;
 const countKey = (norm) => JSON.stringify({ ...norm, weights: null, deliverability: null, project: { ...norm.project, name: null } });
 function useCount(norm) {
   const key = countKey(norm);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => countCombinations(norm, COUNT_LIMIT), [key]);
+  // Three parts of the page show the count: it is worked out once and kept until the inputs it depends on change.
+  if (lastCount.key !== key) lastCount = { key, count: countCombinations(norm, COUNT_LIMIT) };
+  return lastCount.count;
 }
+let lastCount = { key: null, count: null };
 // Work package 23: whether the run will screen every combination (no more than the screen-all limit).
 const screensAll = (norm, c) => !c.truncated && Number(norm.settings.screenAllBelow) > 0 && c.total <= Number(norm.settings.screenAllBelow);
 function ProjectedCount({ norm }) {
@@ -687,9 +706,10 @@ function TechTicks({ inputs, update }) {
     <fieldset className="subgroup tech-ticks" id="tech-ticks">
       <legend>Technologies in the search <span className="legend-note">(a starter set is ticked; tick more to explore)</span></legend>
       <div className="tick-grid">
-        {TECH_TICKS.map(([k, label]) => (
-          <label key={k} className="tick"><input type="checkbox" checked={techTicked({ techs: cur }, k) !== false} onChange={(e) => update('techs', { ...cur, [k]: e.target.checked })} /> {label}</label>
-        ))}
+        {TECH_TICKS.map(([k, label]) => {
+          const on = techTicked({ techs: cur }, k) !== false;
+          return <label key={k} className={`tick${on ? ' on' : ''}`}><input type="checkbox" checked={on} onChange={(e) => update('techs', { ...cur, [k]: e.target.checked })} /><Icon name={TECH_ICON[k]} size={26} /> <span>{label}</span></label>;
+        })}
       </div>
       <p className="note">The offsite PPA (Grid tab) and nearby plants (the results) have their own ticks. Unticking a technology leaves it out of every choice's default values.</p>
     </fieldset>
@@ -699,15 +719,15 @@ function TechTicks({ inputs, update }) {
 // The simple first run (work package 31; owner 2026-11-07, OPEN-QUESTIONS 181, 185–187): the few inputs to enter before
 // the first run; everything else runs on defaults, each flagged as assumed on the options that use it. Work package 45:
 // at the top of the Project tab, with the number of buildings beside the IT load and a Run button.
-function FirstRun({ inputs, norm, set, update, onRun = null, running = false }) {
+function FirstRun({ inputs, norm, set, update, head = null, children = null }) {
   const L = inputs.load, G = inputs.grid;
   const byMW = L.maxDemandBasis === 'mw';
   const it = norm.load.itMW;
   return (
     <section className="first-run" aria-labelledby="first-run-title">
-      <h3 className="first-run-title" id="first-run-title">First run: enter these, then run</h3>
-      <p className="note">The location (the map pin), the IT load and the number of buildings, the PUE, the maximum demand, and the grid date and capacity. Everything else starts on defaults, each flagged as assumed; only the technologies ticked on the Choices tab are searched. Run, then come back to the other tabs to explore.</p>
-      <p className="note">Location: {Number(inputs.project.lat).toFixed(3)}°, {Number(inputs.project.lon).toFixed(3)}° (move the pin on the map).</p>
+      <h3 className="first-run-title" id="first-run-title">Project</h3>
+      {head}
+      <p className="note">Enter the IT load, buildings, PUE, maximum demand and grid connection, then press Run simulation at the top. Everything else starts on defaults, each flagged as assumed.</p>
       <div className="row2">
         <NumberField label="IT load, full build" unit="MW" value={L.itMW} onCommit={set('load.itMW')} path="load.itMW" inputs={inputs} nullable min={0} placeholder={`${it} (estimated)`} />
         {phasingMode(L) === 'hand'
@@ -726,8 +746,8 @@ function FirstRun({ inputs, norm, set, update, onRun = null, running = false }) 
       </div>
       <div className="row2">
         <NumberField label="Grid capacity, full connection" unit="MW" value={G.fullMW ?? null} onCommit={set('grid.fullMW')} path="grid.fullMW" inputs={inputs} nullable min={0} placeholder={`${norm.grid.fullMW} (not known)`} />
-        {onRun ? <div className="field fr-run"><button type="button" className="btn-primary" id="first-run-run" onClick={onRun} disabled={running}><span aria-hidden="true">▶ </span>{running ? 'Running…' : 'Run simulation'}</button></div> : null}
       </div>
+      {children}
     </section>
   );
 }

@@ -10,7 +10,7 @@
 // Pure functions: no imports, no drawing (engine/, so the study file can check a picture). The site is the site model (engine/site.js buildSiteModel): xy are local
 // metres, x east and y north, and site.toXY / site.toLatLon convert [lat, lon].
 
-export const PICTURE_MAX_PX = 2400; // the longer side after the upload shrinks it (judgement: sharp enough to trace)
+export const PICTURE_MAX_PX = 4096; // the longer side after the upload shrinks it (judgement: sharp enough to be the 3D view's ground)
 export const PICTURE_MAX_CHARS = 12e6; // about 9 MB of picture in a study file at most
 // The picture's width on the ground, as its width field allows (judgement: a 10 m to 50 km view); a two-point scale
 // that would give a width outside it is refused with the reason (Sonnet review N-11 (c), 2026-12-18).

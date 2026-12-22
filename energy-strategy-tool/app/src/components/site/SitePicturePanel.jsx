@@ -20,7 +20,7 @@ export async function readPictureFile(file) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   cv.getContext('2d').drawImage(img, 0, 0, w, h);
-  return { src: cv.toDataURL('image/jpeg', 0.85), w, h, name: file.name || 'site picture' };
+  return { src: cv.toDataURL('image/jpeg', 0.9), w, h, name: file.name || 'site picture' };
 }
 
 // A number field that keeps what is typed and commits on Enter or when it loses focus.

@@ -315,7 +315,7 @@ export function renewPlants(inputs) {
 // both speeds and "rented temporary generation" both fuels, so the new high-speed engines and rented HVO start ticked;
 // heavy-duty combined-cycle turbines (units of 90 MW and more, four to six years to deliver) start unticked.
 export const TECH_TICKS = [
-  ['grid', 'Grid connection', true], ['gensets', 'Backup gensets', true], ['gasEngines', 'On-site gas engines, medium-speed', true], ['gasEnginesHs', 'On-site gas engines, high-speed', !LEGACY_EQUIPMENT], ['solar', 'Solar', true], ['battery', 'Battery storage', true],
+  ['grid', 'Grid connection', true], ['gensets', 'Backup gensets', true], ['gasEngines', 'On-site gas engines, medium-speed', true], ['gasEnginesHs', 'On-site gas engines, high-speed', !LEGACY_EQUIPMENT], ['solar', 'Solar', false], ['battery', 'Battery storage', true],
   ['gasTurbines', 'Gas turbines, aeroderivative', true], ['gasTurbinesCc', 'Gas turbines, combined cycle (firm only)', false], ['dieselPrime', 'HVO-diesel prime (bridging)', true], ['rented', 'Rented generation, gas', true], ['rentedHvo', 'Rented generation, HVO', !LEGACY_EQUIPMENT], ['chp', 'Gas CHP-trigen', true],
   ['wind', 'Wind', false], ['fuelCells', 'Fuel cells', false], ['hydrogen', 'Hydrogen', false], ['smr', 'Small nuclear (SMR)', false], ['heatReuse', 'Heat reuse', false], ['flexibility', 'Demand flexibility', false],
 ];

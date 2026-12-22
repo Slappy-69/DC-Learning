@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import Site3D, { Site3DNotes } from './Site3D.jsx';
+import { pictureForPlan } from './SitePicturePanel.jsx';
 import CampusPlan from './CampusPlan.jsx';
 import { PLAN_LIMITS, PLAN_PLANTS, planInputs, planKeyOf, planSpecOf, plantNeedMW } from './sitePlan.js';
 import { BUILDING_INPUTS } from '../../engine/building.js';
@@ -79,6 +80,9 @@ export default function SitePlanPanel({ inputs, update, site, run, option, optio
     return ph && ph.date && m != null ? { date: ph.date, month: m } : null;
   }, [plan && plan.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // The plan, in the site's own frame (metres east and north); room round the site to draw a bigger one.
+  // The site picture, in the plan's frame and (for the 3D view) the scene's.
+  const picOn = useMemo(() => pictureForPlan(inputs, shown), [inputs.siteImage, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pic3d = picOn && planSite ? (() => { const p = pictureForPlan(inputs, planSite); return { src: p.src, opacity: p.opacity, uv: p.corners.map((q) => planSite.toUV(q)) }; })() : null;
   const xy = shown.boundary.xy, ext = xy.reduce((m, [x, y]) => ({ x0: Math.min(m.x0, x), x1: Math.max(m.x1, x), y0: Math.min(m.y0, y), y1: Math.max(m.y1, y) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
   const half = Math.max(300, 0.85 * Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0)), cx = (ext.x0 + ext.x1) / 2, cy = (ext.y0 + ext.y1) / 2;
   const finish = () => {
@@ -125,7 +129,7 @@ export default function SitePlanPanel({ inputs, update, site, run, option, optio
       </div>
         </div>
         <div className="spl-map">
-          <CampusPlan scene={sameSite ? scene : null} toXY={(q) => shown.toXYfromUV(q)} boundary={xy} poc={site.points.poc ? site.points.poc.xy : null} label={planLabel} testId="site3d-plan"
+          <CampusPlan scene={sameSite ? scene : null} toXY={(q) => shown.toXYfromUV(q)} boundary={xy} picture={picOn} poc={site.points.poc ? site.points.poc.xy : null} label={planLabel} testId="site3d-plan"
             base={{ x0: cx - half, x1: cx + half, y0: cy - half, y1: cy + half }} drawing={drawing} onAdd={(q) => setDrawing((d) => [...(d || []), q])} />
           {drawing ? (
             <>
@@ -152,7 +156,8 @@ export default function SitePlanPanel({ inputs, update, site, run, option, optio
         <>
           <Verdict plan={plan} stale={stale} working={working} onRunLoad={onRunLoad} simulating={simulating} />
           <dl className="s3-facts">{facts.map(([a, b]) => <div key={b}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
-          <Site3D key={plan.key} scene={scene} first={first} />
+          <Site3D key={plan.key} scene={scene} first={first} picture={pic3d} />
+          {pic3d ? null : <p className="small">To draw this over a satellite picture of the site, upload one under “Site details” below.</p>}
           <Site3DNotes scene={scene} caption="What is drawn, against the design" own={!!(plan.option && plan.option.own)} />
         </>
       ) : null}

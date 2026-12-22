@@ -1370,6 +1370,8 @@ await lookTests(test, siteRuns);
 await review48Tests(test, siteRuns);
 // 150. Faults in the words of the screens (tests/fault-tests.mjs).
 await faultTests(test, siteRuns);
+const { streetTests } = await import('./streets-tests.mjs');
+await streetTests(test);
 
 const passed = results.filter((r) => r.ok).length;
 console.log(`\n${passed}/${results.length} tests passed.`);

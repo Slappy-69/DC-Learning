@@ -9,6 +9,7 @@ import InputsPanel, { mapMarkers } from './components/InputsPanel.jsx';
 import MapPicker from './components/MapPicker.jsx';
 import Verdict from './components/Verdict.jsx';
 import Overview from './components/Overview.jsx';
+import { SiteSteps } from './components/guide/PageGuide.jsx';
 import RankedList from './components/RankedList.jsx';
 import RunSummary from './components/RunSummary.jsx';
 import RunProgress from './components/RunProgress.jsx';
@@ -564,10 +565,11 @@ export default function App() {
           {/* The Site page (owner, 2026-12-22; OPEN-QUESTIONS 365): designed, run and read here, before or after a simulation. */}
           {page === 'site' && siteBeta ? (
             <div className="site-on-page">
+              <SiteSteps />
               <SiteView run={run} inputs={inputs} update={update} optionId={siteOptionId} setOptionId={setSiteOptionId} planner={sitePlan} onRunPlan={runSitePlan} onRunLoad={runWithSiteLoad} simulating={compute.status === 'running'} focusPlan={focusPlan} onPlanFocused={() => setFocusPlan(false)} />
             </div>
           ) : null}
-          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} coords={coords} placeName={placeName} onRun={runNow} running={runningCurrent} />
+          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} coords={coords} placeName={placeName} onRun={runNow} running={runningCurrent} onGo={(id) => { setPage(id); setTimeout(() => { document.getElementById(`rib-${id}`)?.focus(); window.scrollTo(0, 0); }, 0); }} />
         </div>
 
         <main id="results" className="main" tabIndex={-1} role="tabpanel" aria-labelledby="rib-results" hidden={page !== 'results'}>
@@ -672,7 +674,7 @@ export default function App() {
 
       <footer className="footer">
         <p>{GUARDRAIL}</p>
-        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, map tiles and underlays, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. PPA settlement counts only on PPA energy delivered over the grid connection. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
+        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. PPA settlement counts only on PPA energy delivered over the grid connection. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
       </footer>
     </div>
     </ResolveContext.Provider>
