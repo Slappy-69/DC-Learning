@@ -7,8 +7,7 @@ import { placeCampusOnSite } from './campusOnSite.js';
 import { roofGrid, setPositions, standbyOf } from './siteScene.js';
 import { widenExtent } from '../../engine/sitepicture.js';
 import { SOURCE_LABEL } from '../../engine/index.js';
-import { rebuildOption } from '../../engine/detail.js';
-import { sceneKey, sceneOf, madeScene, plantOnPlan } from './leaderSite.js';
+import { sceneOf, plantOnPlan } from './leaderSite.js';
 import { Site3DNotes } from './Site3D.jsx';
 
 // The Site tab's building designer (work package 43; OPEN-QUESTIONS 291 to 297; docs/planning/SITE-TAB-DESIGN-NOTE.md):
@@ -83,18 +82,19 @@ function groupLine(group, rs) {
 
 function DesignerInputs({ model, design, update }) {
   const [askType, setAskType] = useState(null);
+  const setDesign = (d) => { for (const k of ['type', 'values']) update(`siteDesign.${k}`, d[k]); }; // the site plan's own inputs stay
   const setValue = (p, raw) => {
     const values = { ...design.values };
     const preset = BUILDING_PRESETS[design.type][p.key];
     const num = p.options ? raw : raw === '' ? '' : Number(raw);
     const v = p.options ? raw : (Number.isFinite(num) ? num : raw);
     if (String(v) === String(preset)) delete values[p.key]; else values[p.key] = v;
-    update('siteDesign', { type: design.type, values });
+    setDesign({ type: design.type, values });
   };
   const chooseType = (t) => {
     if (t === design.type) return;
     if (model.changed > 0 || Object.keys(design.values).length) setAskType(t);
-    else update('siteDesign', { type: t, values: {} });
+    else setDesign({ type: t, values: {} });
   };
   const typeName = (t) => DESIGN_TYPES.find(([k]) => k === t)[1];
   return (
@@ -109,13 +109,13 @@ function DesignerInputs({ model, design, update }) {
         <div className="bd-confirm" role="group" aria-labelledby="bd-confirm-t">
           <p id="bd-confirm-t">Change to {typeName(askType)}? Your {Object.keys(design.values).length} changed value{Object.keys(design.values).length === 1 ? '' : 's'} are dropped and the {typeName(askType)} preset is used.</p>
           <div className="btn-row">
-            <button type="button" className="chip-btn" onClick={() => { update('siteDesign', { type: askType, values: {} }); setAskType(null); }}>Change the type</button>
+            <button type="button" className="chip-btn" onClick={() => { setDesign({ type: askType, values: {} }); setAskType(null); }}>Change the type</button>
             <button type="button" className="chip-btn" onClick={() => setAskType(null)}>Keep {typeName(design.type)}</button>
           </div>
         </div>
       ) : null}
-      <p className="small">One type for every building (OPEN-QUESTIONS 293). The IT load, the campus load and the site area come from the main inputs, one building per phase. {model.changed ? `${model.changed} value${model.changed === 1 ? '' : 's'} changed from the preset. ` : ''}
-        {Object.keys(design.values).length ? <button type="button" className="chip-btn" onClick={() => update('siteDesign', { type: design.type, values: {} })}>Use the preset values</button> : null}
+      <p className="small">One type for every building (OPEN-QUESTIONS 293). The number of buildings, the IT load of each and the site come from the "Site" view. {model.changed ? `${model.changed} value${model.changed === 1 ? '' : 's'} changed from the preset. ` : ''}
+        {Object.keys(design.values).length ? <button type="button" className="chip-btn" onClick={() => setDesign({ type: design.type, values: {} })}>Use the preset values</button> : null}
       </p>
       {DESIGN_GROUPS.map((g) => {
         const rs = model.records.filter((r) => r.input.group === g);
@@ -492,7 +492,7 @@ function CompareTool({ model, run }) {
   const rows = [
     ['Site needed for the campus', `${f2(model.needHa)} ha`, `${f2(model.toolTodayHa)} ha`, 'The artifact’s reading of today’s rules: 733 m² of building and 68 m² of standby yard per MW IT, the substation (GIS 0.4 ha, AIS 1.2 ha), a 10 m setback, 15 % held back, a square site.'],
     ['Building and yards per MW IT', `${f0(b.block.buildingAndYardsM2 / model.P.itMW)} m²`, '801 m²', 'Today: 733 m² of building (1.5 kW/m², gross-up 2.2, 2 storeys) and 68 m² of yard (T1’s leader).'],
-    ['Buildings', `${model.campus.buildings} × ${f1(model.campus.mwEach)} MW IT, ${f0(b.building.lengthM)} × ${f0(b.building.depthM)} m, ${b.building.storeys} storeys`, 'one block per phase, sized by the site layout', 'Both read the phases of the main inputs.'],
+    ['Buildings', `${model.campus.buildings} × ${f1(model.campus.mwEach)} MW IT, ${f0(b.building.lengthM)} × ${f0(b.building.depthM)} m, ${b.building.storeys} storeys`, 'one block per phase, sized by the site layout', 'The number of buildings is the one designed on the "Site" view.'],
     ['Substation', `${f2(model.campus.substation.ha)} ha (${model.P.subType})`, model.P.subType === 'AIS' ? '1.2 ha' : '0.4 ha', 'Today’s figure at 110 to 150 kV.'],
   ];
   return (
@@ -511,21 +511,12 @@ function CompareTool({ model, run }) {
 
 const ONSITE_PARTS = [['building', 'Building (data halls)'], ['diesel', 'Generator yard'], ['cooling', 'Heat rejection on the ground'], ['fuel', 'Parking, fuel and extras'], ['grid', 'Campus substation']];
 
-// The supporting infrastructure of one option (the leader unless another is chosen) round the designed campus (owner,
-// 2026-12-19: "Make the site tab support infrastructure adapt to what the best option rank is and automatically create it
-// during the run"; OPEN-QUESTIONS 350): its plant on the land the fenced campus leaves, the engines in yards, as the
-// "Site in 3D" view places them with the campus as one block; its standby sets in the building design's yards; the
-// drainage ponds. The leader's comes with the run. Space planning only.
-function OnSite({ model, site, picture = null, planEdit = null, plant = null, run = null, design = null, nInputs = null }) {
+// The site plan's power plant round the designed campus, with the campus as one block (OPEN-QUESTIONS 350, and 365: it
+// is the plan's own plant, or the option chosen there). Drawn once a site plan has been run and is up to date.
+function OnSite({ model, site, picture = null, planEdit = null, plant = null }) {
   const pl0 = useMemo(() => placeCampusOnSite(site, model), [site, model]);
-  const picked = plant && plant.option ? plant.option : null, fit = plant ? plant.fit : null;
-  const option = useMemo(() => {
-    const o = picked && picked.light && run ? rebuildOption(run, picked) : picked;
-    return o && fit && o.siteFit !== fit ? { ...o, siteFit: fit } : o;
-  }, [picked, run, fit]);
-  const key = useMemo(() => (option && site ? sceneKey({ site, nInputs, design, optionId: option.id, fitStatus: option.siteFit ? option.siteFit.status : '', engines: 'yards', layout: 'campus' }) : null), [site, nInputs, design, option]);
-  const fromRun = !!(key && madeScene(run, key));
-  const scene = useMemo(() => (!option || !pl0 || !plant || !plant.nRun ? null : madeScene(run, key) || sceneOf({ site, model, option, nInputs: plant.nRun, engines: 'yards', layout: 'campus' })), [run, key, site, model, option, pl0, plant && plant.nRun]); // eslint-disable-line react-hooks/exhaustive-deps
+  const option = plant && plant.option ? plant.option : null, tag = option && !option.own ? `#${option.rank}` : 'the site plan';
+  const scene = useMemo(() => (option && pl0 ? sceneOf({ site, model, option, nInputs: plant.nInputs, engines: 'yards', layout: 'campus' }) : null), [site, model, option, pl0, plant && plant.nInputs]); // eslint-disable-line react-hooks/exhaustive-deps
   const pl = useMemo(() => (scene ? plantOnPlan(pl0, scene, site, { model, option, standby: standbyOf(model, option) }) : pl0), [pl0, scene, site, model, option]);
   // The plan takes in the fence, the site picture (OPEN-QUESTIONS 310) and any plant drawn beside the site, however far they reach.
   const ext = useMemo(() => (pl ? widenExtent(planExtent(site), [...pl.outlines[0].xy, ...(picture ? picture.corners : []), ...(pl.extraXY || [])]) : null), [site, pl, picture]);
@@ -546,19 +537,16 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
     if (p.overHeight) list.add(`the building above the ${p.heightLimitM} m height limit`);
     byBuilding.set(k, list);
   }
-  const label = `Site plan with the building design: ${n} building${n === 1 ? '' : 's'} of ${f1(model.campus.mwEach)} MW IT and the campus substation inside a fence of ${f0(pl.lengthM)} by ${f0(pl.widthM)} m; ${pl.fits ? 'it fits inside the buildable area' : `it does not fit: about ${f2(pl.outsideHa)} ha lies outside the buildable area`}${scene ? `; the plant of option #${option.rank}: ${pl.plant.length} compounds${off ? `, ${off} with no room on the site, drawn beside it` : ', all on the site'}` : ''}.`;
+  const label = `Site plan with the building design: ${n} building${n === 1 ? '' : 's'} of ${f1(model.campus.mwEach)} MW IT and the campus substation inside a fence of ${f0(pl.lengthM)} by ${f0(pl.widthM)} m; ${pl.fits ? 'it fits inside the buildable area' : `it does not fit: about ${f2(pl.outsideHa)} ha lies outside the buildable area`}${scene ? `; the plant of ${tag}: ${pl.plant.length} compounds${off ? `, ${off} with no room on the site, drawn beside it` : ', all on the site'}` : ''}.`;
   const phases = model.main.buildings;
   return (
-    <div className="bd-onsite" data-from-run={fromRun ? 'yes' : 'no'}>
-      {option ? (
-        <label className="small site-pick">Supporting infrastructure of{' '}
-          <select id="onsite-option" value={option.id} onChange={(e) => plant.setOptionId(e.target.value)} title={`#${option.rank} ${option.name}`}>{plant.optionList}</select>
-        </label>
-      ) : <p className="note" id="bd-onsite-noplant">No run yet, so only the building design is drawn. Run the simulation to add the leader's supporting infrastructure (grid substation, generation, batteries, fuel and gas).</p>}
+    <div className="bd-onsite">
+      {option ? <p className="note">Power plant: {option.own ? option.name : `#${option.rank} ${option.name}`}, as chosen on the "Site" view.</p>
+        : <p className="note" id="bd-onsite-noplant">Only the building design is drawn. Press "Run site plan" on the "Site" view to add the power plant (grid substation, generation, batteries, fuel and gas).</p>}
       {scene ? (
         <p className={`bd-fit ${off ? 'bad' : 'ok'}`} id="bd-onsite-plant">
           <span aria-hidden="true">{off ? '▲ ' : '✓ '}</span>
-          {option.rank === 1 ? 'The leader' : `Option #${option.rank}`}'s supporting infrastructure: {pl.plant.length} compound{pl.plant.length === 1 ? '' : 's'} round the campus{off ? <>, <strong>{off} with no room on the site</strong>, drawn beside it and flagged (never resized)</> : ', all on the site'}; its standby sets stand in the building design's yards.{option.rank === 1 ? ' Laid out by the run, after the ranking.' : ''}
+          Power plant: {pl.plant.length} compound{pl.plant.length === 1 ? '' : 's'} round the campus{off ? <>, <strong>{off} with no room on the site</strong>, drawn beside it and flagged (never resized)</> : ', all on the site'}; its standby sets stand in the building design's yards.
         </p>
       ) : null}
       <p className={`bd-fit ${pl.fits ? 'ok' : 'bad'}`} id="bd-onsite-fit">
@@ -582,7 +570,7 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
       <p id="bd-site-plan-desc" className="note">Arrow keys move between the buildings and their parts; the focused or hovered part shows its size. North up. The site, its setbacks, exclusions and points are the main inputs'; the buildings are the building design's (the inputs on the left).</p>
       <div className="sp-legend" role="group" aria-label="Plan legend">
         {ONSITE_PARTS.filter(([s]) => parts.has(s)).map(([s, l]) => <span key={s}><SourceSwatch src={s} /> {l}</span>)}
-        {plantSrc.filter((s) => !parts.has(s) || s === 'grid').map((s) => <span key={`p-${s}`}><SourceSwatch src={s} /> {s === 'grid' ? 'Grid substation' : SOURCE_LABEL[s] || s} ({option ? `#${option.rank}` : 'option'})</span>)}
+        {plantSrc.filter((s) => !parts.has(s) || s === 'grid').map((s) => <span key={`p-${s}`}><SourceSwatch src={s} /> {s === 'grid' ? 'Grid substation' : SOURCE_LABEL[s] || s} ({tag})</span>)}
         {pl.scene && (pl.scene.ponds || []).length ? <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-pond" /></svg> Drainage ponds</span> : null}
         <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-fence" /></svg> Fence</span>
         <span><svg className="sw-svg" width="18" height="13" aria-hidden="true" focusable="false"><rect x="1" y="1" width="16" height="11" className="sp-road-ring" /></svg> Roads{pl.road && pl.road.widthM > 0 ? ` (${f1(pl.road.widthM)} m round each building, ${f1(pl.road.clearM)} m clear of its faces)` : ''}</span>
@@ -599,7 +587,7 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
           })}
         </tbody>
       </table>
-      {pl.scene ? <Site3DNotes scene={pl.scene} tableId="bd-onsite-plant-t" caption={`What is drawn, against option #${option.rank}`} plan /> : null}
+      {pl.scene ? <Site3DNotes scene={pl.scene} tableId="bd-onsite-plant-t" caption="What is drawn, against the design" own={!!option.own} plan /> : null}
       <p className="small">Space planning only: this drawing changes no cost, score, rank or PDF page. The run's own layout of each option still sets the land for ground solar and the site-fit statuses (OPEN-QUESTIONS 296).</p>
     </div>
   );
@@ -626,7 +614,7 @@ export default function BuildingDesigner({ inputs, nInputs, update, view, run = 
               <p>The building design needs {Object.keys(model.errors).length === 1 ? 'one input' : `${Object.keys(model.errors).length} inputs`} corrected:</p>
               <ul>{Object.entries(model.errors).map(([k, m]) => <li key={k}>{(BUILDING_INPUTS.find((p) => p.key === k) || { label: k }).label}: {m}</li>)}</ul>
             </div>
-          ) : view === 'onsite' ? <OnSite model={model} site={site} picture={picture} planEdit={planEdit} plant={plant} run={run} design={design} nInputs={nInputs} />
+          ) : view === 'onsite' ? <OnSite model={model} site={site} picture={picture} planEdit={planEdit} plant={plant} />
           : view === 'building' ? (
             <>
               <p className="bd-tiles">

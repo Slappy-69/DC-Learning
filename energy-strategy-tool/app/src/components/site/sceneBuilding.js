@@ -471,7 +471,8 @@ function drawStandby(pen, { P, b, tag, from, W, S, N, ring, link, setW }, { pos,
   const item = pen.thing({
     name: `${tag}: standby sets`, kind: 'standby', from,
     lines: [
-      `${plural(sets, 'set')} of ${f1(setMW)} MW in the option (the building design works out ${f0(g.sets)} of ${f1(P.genMWe)} MW)`,
+      `${plural(sets, 'set')} of ${f1(setMW)} MW ${sets === g.sets && setMW === P.genMWe
+        ? '' : ` in the option (the building design works out ${f0(g.sets)} of ${f1(P.genMWe)} MW)`}`,
       `${f1(P.pitch)} m apart, flues ${f1(g.flueHeightM)} m high`,
     ],
   });

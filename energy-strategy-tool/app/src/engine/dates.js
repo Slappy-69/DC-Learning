@@ -1,9 +1,6 @@
 // Month arithmetic. The model clock is in hours from the analysis start date.
 // One model year = 8760 h; one model month = 730 h (8760 / 12).
 
-export const HOURS_PER_YEAR = 8760;
-export const HOURS_PER_MONTH = 730;
-
 // 'YYYY-MM' -> { y, m } (m 1..12)
 export function parseYM(s) {
   const m = /^(\d{4})-(\d{1,2})/.exec(String(s || ''));
@@ -11,7 +8,7 @@ export function parseYM(s) {
   return { y: Number(m[1]), m: Number(m[2]) };
 }
 
-export function formatYM(y, m) {
+function formatYM(y, m) {
   return `${y}-${String(m).padStart(2, '0')}`;
 }
 

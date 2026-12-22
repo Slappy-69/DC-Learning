@@ -18,7 +18,7 @@
 import {
   makeProjection, meanLatLon, validateRing, orientRing, edgeIndexAfterOrient, ringArea, rotateRing, rotatePoint,
   bbox, minAreaRect, offsetRingInward, regionDifference, regionArea, pointInRing, distPointSegment, distSegmentBox,
-  distBoxRing, nearestPointOnRing, pointInRegion, distPointRing, distPointBox,
+  distBoxRing, pointInRegion, distPointRing, distPointBox,
 } from './geometry.js';
 import { EXCLUSION_TYPES } from './defaults.js';
 
@@ -305,6 +305,3 @@ export function siteSummary(m) {
   };
 }
 const round1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
-
-// Nearest point of the boundary to a point (xy), with the edge index (counter-clockwise ring).
-export function nearestBoundaryPoint(m, xy) { return nearestPointOnRing(xy, m.boundary.xy); }

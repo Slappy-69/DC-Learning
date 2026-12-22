@@ -14,7 +14,7 @@
 
 import { hashString } from './prng.js';
 
-export const LOG_SCHEMA = 'dc-energy-run-log/1';
+const LOG_SCHEMA = 'dc-energy-run-log/1';
 
 export const STAGES = [
   { id: 'input-normalisation', label: 'Input normalisation' },
@@ -52,10 +52,10 @@ export const STAGE = Object.freeze({
   search: 'sizing-search',
 });
 
-export const STAGE_INDEX = Object.freeze(Object.fromEntries(STAGES.map((s, i) => [s.id, i])));
+const STAGE_INDEX = Object.freeze(Object.fromEntries(STAGES.map((s, i) => [s.id, i])));
 export const STAGE_LABEL = Object.freeze(Object.fromEntries(STAGES.map((s) => [s.id, s.label])));
-export const EVENT_TYPES = ['start', 'progress', 'end', 'warning'];
-export const EVENT_FIELDS = ['seq', 'stage', 'event', 't_ms', 'count', 'total', 'detail'];
+const EVENT_TYPES = ['start', 'progress', 'end', 'warning'];
+const EVENT_FIELDS = ['seq', 'stage', 'event', 't_ms', 'count', 'total', 'detail'];
 
 // Absolute high-resolution clock shared by the main thread and workers (performance.timeOrigin
 // is an epoch timestamp in both), so worker events can be expressed relative to the run start.
@@ -100,7 +100,7 @@ export function createRunLog({ source = 'main', t0Abs = null, onEvent = null, se
 }
 
 // Deterministic JSON with sorted object keys (input hash must not depend on key insertion order).
-export function stableStringify(x) {
+function stableStringify(x) {
   if (x === null || typeof x !== 'object') return JSON.stringify(x === undefined ? null : x);
   if (Array.isArray(x)) return `[${x.map((v) => (v === undefined || typeof v === 'function' ? 'null' : stableStringify(v))).join(',')}]`;
   const keys = Object.keys(x).filter((k) => x[k] !== undefined && typeof x[k] !== 'function').sort();

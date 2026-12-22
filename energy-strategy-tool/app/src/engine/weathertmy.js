@@ -16,7 +16,7 @@
 //  4. Design conditions from all usable hours of all years (0.4 % dry bulb and 0.4 % wet bulb), not from the typical year.
 //  5. A station is usable when every calendar month has at least minYears usable years (default 10, judgement).
 
-import { HOURS, humidityRatio, wetBulb, pressureAtElevation, exceeded } from './weather.js';
+import { HOURS, humidityRatio, wetBulb, pressureAtElevation } from './weather.js';
 
 const DAYS_BEFORE = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -24,7 +24,7 @@ export const MONTH_HOURS = MONTH_DAYS.map((d) => d * 24);
 const r1 = (x) => Math.round(x * 10) / 10;
 
 // Local standard time offset (hours from UTC) of the tool's 31 countries; no daylight saving, as in EPW files.
-export const STANDARD_OFFSET = {
+const STANDARD_OFFSET = {
   GB: 0, IE: 0, PT: 0, IS: 0,
   FI: 2, EE: 2, LV: 2, LT: 2, RO: 2, BG: 2, GR: 2, CY: 2,
 };
@@ -119,7 +119,7 @@ export function prepareYear(hourly, elevationM, maxGap = 2, minShare = 0.8) {
   const pStd = pressureAtElevation(elevationM || 0);
   const months = [];
   months.reasons = [];
-  let perDay = [];
+  const perDay = [];
   for (let m = 0; m < 12; m++) {
     const a = DAYS_BEFORE[m] * 24, b = a + MONTH_HOURS[m];
     const t = hourly.temp.slice(a, b);

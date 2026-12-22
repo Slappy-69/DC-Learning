@@ -46,7 +46,7 @@ export function sceneRows(s) {
         rows.push({
           what,
           drawn: `${plural(drawnUnits(key), 'unit')} in ${plural(yards.filter((c) => !c.off).length, 'yard')}, ${f1(drawnHa(key))} ha`,
-          option: `${asked}; the run allows ${f1(runHa(key))} ha`,
+          option: `${asked}; the tool's own figure is ${f1(runHa(key))} ha`,
           basis: ARRANGEMENTS[yards[0].shape.arr].title, arr: yards[0].shape.arr, ok: drawnUnits(key) === plant.units,
         });
       }
@@ -73,8 +73,8 @@ export function sceneRows(s) {
         drawn: fuel.off
           ? 'no room on the site'
           : `${plural(fuel.shape.tanks, 'tank')} in ${plural(fuel.shape.bunds, 'bund')}, ${f1((fuel.shape.w * fuel.shape.h) / 1e4)} ha`,
-        option: `${f0(sz.backup.fuelM3)} m³; the run allows ${f1(fuel.runM2 / 1e4)} ha`, basis: ARRANGEMENTS.tankFarm.title,
-        arr: 'tankFarm', ok: !fuel.off,
+        option: `${f0(sz.backup.fuelM3)} m³; the tool's own figure is ${f1(fuel.runM2 / 1e4)} ha`,
+        basis: ARRANGEMENTS.tankFarm.title, arr: 'tankFarm', ok: !fuel.off,
       });
     }
   }
@@ -162,7 +162,7 @@ function layoutNotes({ model, pl, plan, tidy }, note, flag) {
   if (pl.tall.length) flag(`${pl.tall.length === 1 ? `Building ${pl.tall[0]} is` : `Buildings ${pl.tall.join(', ')} are`} above a height limit.`);
 }
 
-function enginesBesideText({ model, plan, beside, where }) {
+function enginesBesideText({ model, option, plan, beside, where }) {
   const own = beside.filter((c) => c.arr === 'engineYard'), bays = model.block.halls.perRow * plan.sides.length;
   const distinct = (list) => [...new Set(list)].sort((a, b) => a - b);
   const range = (a) => (a.length > 1 ? `${a[0]} ${a.length === 2 && a[1] === a[0] + 1 ? 'or' : 'to'} ${a[a.length - 1]}` : `${a[0]}`);
@@ -172,7 +172,8 @@ function enginesBesideText({ model, plan, beside, where }) {
   return `The ${f0(own.reduce((t, c) => t + c.units, 0))} engines stand beside the halls they serve, shared evenly: `
     + `${range(perBuilding)} at each building, in groups of ${range(perHall)} centred on the halls.`
     + (plan.rented ? ' The rented engines stand on the same strips first, at the buildings already running.' : '')
-    + ' The run treats them as one plant. Engines this close to the halls need their own noise, exhaust and gas-safety checks, which this view does not make.'
+    + (option.own ? '' : ' The run treats them as one plant.')
+    + ' Engines this close to the halls need their own noise, exhaust and gas-safety checks, which this view does not make.'
     + (stackM < roofM ? ` Their stacks are drawn ${f0(stackM)} m high, below the ${f0(roofM)} m roof with its coolers, so taller stacks may be needed.` : '');
 }
 

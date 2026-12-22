@@ -406,7 +406,7 @@ function groundForLaterBay(pen, x0, x1, y0, y1, halfW, mvY) {
   for (let y = y0 + 2; y < mvY - 3; y += 18) pen.box(cx - 1.5, cx + 1.5, y, y + 3, 0, 0.4, 'bund');
   const a = x0 + 2, c = cx - 4, b = Math.max(y0 + 2, y1 - 26), d = y1 - 2;
   if (c - a < 12 || d - b < 14) return;
-  const item = pen.thing({ name: 'Ground kept for a later transformer bay', kind: 'grid', lines: ['Empty: not part of the option or the building design', 'Judgement'] });
+  const item = pen.thing({ name: 'Ground kept for a later transformer bay', kind: 'grid', lines: ['Empty: not part of the plan', 'Judgement'] });
   pen.with({ item }, () => {
     const posts = Math.ceil((c - a) / 4);
     for (let i = 0; i <= posts; i++) {

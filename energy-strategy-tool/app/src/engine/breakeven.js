@@ -65,7 +65,7 @@ export function breakevenCompetitors(run, n = breakevenCompetitorCount()) {
 // The order key of a re-run option: adequacy, compliance (when the setting is on), score.
 const key = (s) => [s.adequate ? 1 : 0, s.group, s.line];
 // > 0 when the leader stays ahead, < 0 when the competitor is ahead (ties go to the lower option code, as in the ranking).
-function lead(sL, sC, idL, idC, compliantFirst) {
+function lead(sL, sC, idL, idC) {
   const a = key(sL), b = key(sC);
   for (let i = 0; i < 2; i++) if (a[i] !== b[i]) return a[i] - b[i];
   const d = a[2] - b[2];
@@ -78,7 +78,6 @@ function lead(sL, sC, idL, idC, compliantFirst) {
 export function* breakevenSteps(run, { site = null } = {}) {
   const inputs = normalizeInputs(run.inputs);
   const weights = run.scoring.weights, ranges = run.scoring.ranges, settings = inputs.settings;
-  const compliantFirst = !!(run.inputs.settings && run.inputs.settings.rankCompliantFirst);
   const byRank = run.options.slice().sort((a, b) => a.rank - b.rank);
   const L = byRank[0];
   const comps = breakevenCompetitors(run);
@@ -168,7 +167,7 @@ export function* breakevenSteps(run, { site = null } = {}) {
     const width = Math.abs(hi - lo) || 1;
     const cells = [];
     for (const C of comps) {
-      const sign = (x) => lead(at.get(x).get(L.id), at.get(x).get(C.id), L.id, C.id, compliantFirst);
+      const sign = (x) => lead(at.get(x).get(L.id), at.get(x).get(C.id), L.id, C.id);
       const flips = {};
       for (const [side, path] of [['down', [b0, xs[1], lo]], ['up', [b0, xs[3], hi]]]) {
         const pts = path.filter((x, i) => i === 0 || x !== path[i - 1]);
@@ -188,7 +187,7 @@ export function* breakevenSteps(run, { site = null } = {}) {
           done += 2;
           if (done > total - 2) total = done + 20;
           yield { done, total, label: `${d.label}: #1 against #${C.rank} near ${d.text(m)}` };
-          if (Math.sign(lead(sL, sC, L.id, C.id, compliantFirst)) === sa) a = m; else b = m;
+          if (Math.sign(lead(sL, sC, L.id, C.id)) === sa) a = m; else b = m;
         }
         flips[side] = { from: a, to: b, at: whole ? b : (a + b) / 2, text: d.text(whole ? b : (a + b) / 2), leaderAheadBefore: sa > 0 };
       }
@@ -214,7 +213,7 @@ export function breakevens(run, opts = {}) {
 }
 
 // Words for one flip: "#7 leads if the grid full-connection date slips by more than 9 months (2031-04)".
-export function flipText(row, cell, flip, compRank, side) {
+function flipText(row, cell, flip, compRank, side) {
   const who = flip.leaderAheadBefore ? `#${compRank} would lead` : `#1 would lead #${compRank}`;
   if (row.id === 'grid-date') {
     const m = Math.abs(flip.at);

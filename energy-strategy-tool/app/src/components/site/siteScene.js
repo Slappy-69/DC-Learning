@@ -272,7 +272,7 @@ function campusOf(model, N) {
     main: { ...model.main, campusMW: P.campusMW, buildings: (model.main.buildings || []).slice(0, N) },
   };
 }
-function optionFor(option, N, want) {
+export function optionFor(option, N, want) {
   if (!option || !option.sizing || N === want) return option;
   const z = option.sizing, k = N / want, r = (x) => Math.round((x || 0) * k);
   const steps = (list, total) => {
@@ -330,6 +330,10 @@ function searchCampus({ site, model, option, nInputs, engines }) {
     site, model: campusOf(model, N), option: optionFor(option, N, want), nInputs, engines, quick, tries: N === want ? TRIES : TRIES_FEWER,
   });
   let N = want, c = at(N), last = c, shown = want; // shown: the buildings on the campus that is drawn
+  if (!c.complete) { // what the quick count says fits is always drawn as fitting
+    const q = at(N, true);
+    if (q.complete) c = q;
+  }
   if (!c.complete) {
     const top = Math.min(want - 1, c.pl ? c.pl.placed : 0);
     let t = null;
@@ -368,21 +372,28 @@ function searchCampus({ site, model, option, nInputs, engines }) {
   return { ...scene, limit, notes: [limitNote(limit), ...scene.notes] };
 }
 
-// What the picture says first: how many of the study's buildings the site holds with everything they need.
+// What the picture says first: how many of the buildings the site holds with everything they need.
 function limitNote({ buildings: N, most, atLeast, wanted, mwIT, wantedMW }) {
-  const needs = 'with all the infrastructure they need on it (plant and drainage ponds)', asked = `${f0(wantedMW)} MW the study asks for`;
+  const needs = 'with all the infrastructure they need on it (plant and drainage ponds)', asked = `${f0(wantedMW)} MW designed`;
   if (N === wanted) {
     const more = most > wanted
-      ? `It would hold ${atLeast ? 'at least ' : ''}${most} such buildings, ${f0(mwIT)} MW of IT, with the plant scaled to them. That is land only: the run has not checked the power for more than the study's ${f0(wantedMW)} MW.`
+      ? `It would hold ${atLeast ? 'at least ' : ''}${most} such buildings, ${f0(mwIT)} MW of IT, with the plant scaled to them. That is land only.`
       : `It would not hold one more: ${f0(mwIT)} MW of IT is its limit.`;
-    return { level: 'note', text: `This site holds all ${wanted} buildings of the study ${needs}. ${more}` };
+    return { level: 'note', text: `This site holds all ${wanted} buildings ${needs}. ${more}` };
   }
-  if (N === 0) return { level: 'flag', text: `This site holds no building of the study with all the infrastructure it needs on it: 0 MW of IT, of the ${asked}.` };
+  if (N === 0) return { level: 'flag', text: `This site holds no building of this size with all the infrastructure it needs on it: 0 MW of IT, of the ${asked}.` };
   const others = wanted - N === 1 ? 'The other building is' : `The other ${wanted - N} buildings are`;
   return {
     level: 'flag',
-    text: `This site holds ${N} of the study's ${wanted} buildings ${needs}: ${f0(mwIT)} MW of IT, of the ${asked}. ${others} drawn beside the site, on red ground. The plant shown is the option's, scaled to ${plural(N, 'building')}.`,
+    text: `This site holds ${N} of the ${wanted} buildings ${needs}: ${f0(mwIT)} MW of IT, of the ${asked}. ${others} drawn beside the site, on red ground. The plant shown is scaled to ${plural(N, 'building')}.`,
   };
+}
+
+// Whether every building of the design fits with all its plant and ponds: the quick count, nothing drawn.
+export function fitsAll({ site, model, option = null, nInputs, engines = 'halls', layout = 'each' }) {
+  if (layout === 'each') return !!eachOn({ site, model, option, nInputs, engines, quick: true }).complete;
+  const c = siteScene({ site, model, option, nInputs, engines, layout });
+  return !!(c.ok && c.fits && c.pondsDone && !c.compounds.some((q) => q.off));
 }
 
 // The option's standby sets, as the plans draw them (OPEN-QUESTIONS 350): how many at each building, their size and kind;

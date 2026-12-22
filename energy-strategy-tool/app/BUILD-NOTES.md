@@ -2852,3 +2852,13 @@ An Opus review compared 93 outlines with the version before: no count fell. Fixe
 Test runs: full Node suite 172/172 before the last merge (bounded search, test 161); the site tests again after it. Browser checks here: only some of the look's (B2 to B7, B11 to B13, B19, B48); GitHub runs them all.
 
 GitHub run 50937391480 on 8306e9f, 2026-12-22: Node suite, build, installable web app tests and browser checks all passed.
+
+## The Site page runs on its own (2026-12-22, branch feature/site-run; merged into `main` on 2026-12-22 with the owner's yes)
+
+OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `inputs.siteDesign.plan`, its own power plant, the plan, the checks and the loads that fit), `useSitePlan.js` (a worker of its own; the page's thread when there is none), `SitePlanPanel.jsx` (design, "Run site plan", verdict, load buttons). `SiteView.jsx` is on the ribbon's Site page only. **Removed:** `useFit.js`, `fitLoad.js`, `Site3DPanel.jsx`, the leader's site laid out by `useCompute.js` (`run.siteLeader`), the Results tab "Site plan" and the fitted-load lines in the results and the PDF. The sections above that describe them are history.
+
+**Separation.** The design is not in the key of a run (`computeKeyOf` leaves `siteDesign` out), so changing it does not make results out of date; the outline and site area are shared inputs, so they do. A load button writes the load into the study (`studyWithLoad`: IT load and number of buildings with automatic phasing, or the phases by hand) and starts the simulation; the design keeps its own numbers. The simulation keeps the study's grid connection: the panel says so when the design has another.
+
+**Defaults, all judgement:** plant size left blank = IT × the building design's overhead factor, less the grid connection, with one spare unit in ten; extra buildings beyond the study's phases follow at the last step between phases (6 months when there is none). "The load that fits" is found by bisection in 0.5 MW steps per building, plant and batteries scaled with it.
+
+**Test runs:** full Node suite 172/172. Opening study: fits, 1.7 s; 14 buildings of 125 MW: 11 fit (1,375 MW), or 14 of 99 MW (1,386 MW); 0.1 to 6 s for the designs tried. Browser checks B14 to B21, B25, B30, B55, B57 to B61 and B63 were rewritten for the new page and pass here (17 of 17; B55 after a fix to the check itself). The other browser checks were not run here before the merge: GitHub runs them all.

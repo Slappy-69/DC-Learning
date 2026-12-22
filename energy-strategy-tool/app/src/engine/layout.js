@@ -34,7 +34,7 @@
 
 import { integralImage, rectSum, pointInRing, distPointRing } from './geometry.js';
 
-export const LAYOUT_LEVELS = [
+const LAYOUT_LEVELS = [
   { id: 0, sep: 'default', height: 'strict', soft: false, label: 'default rules' },
   { id: 1, sep: 'min', height: 'strict', soft: false, label: 'separations at minimum' },
   { id: 2, sep: 'default', height: 'relaxed', soft: false, label: 'height limit exceeded' },
@@ -68,7 +68,7 @@ export function distRectPoint(r, p) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 // Everything the placement of a block depends on (no names): used for prefix sharing and the layout key.
-export function blockSig(b) {
+function blockSig(b) {
   const r = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
   return JSON.stringify([b.type, b.group, r(b.w), r(b.h), r(b.heightM), r(b.stackM), r(b.clearanceM), r(b.clearanceMinM), b.relaxable === false ? 0 : 1,
     r(b.boundaryM), r(b.boundaryMinM), b.anchor, r(b.maxDistBuildingM), b.pair ? b.pair : null, b.usesGas ? 1 : 0, r(b.areaM2)]);

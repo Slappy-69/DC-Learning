@@ -11,7 +11,6 @@ import { CHOICES, choiceLabel, TECH, getRegistry, LABEL, normalizeInputs } from 
 import { NA, noDutyRole } from './generator.js';
 import { sameFigures } from './cards.js';
 import { nearestFlips } from './breakeven.js';
-import { shortFlag } from './summary.js';
 import { weatherSummary } from './weather.js';
 import { flagHeadline } from '../report/plain.js';
 import { sig, money, monthLabel, perMWh } from '../format.js';
@@ -25,7 +24,7 @@ const lower = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : 
 export const CLOSE_POINTS = 3;
 export const CLOSE_LCOE = 0.02;
 // The grid margin is "thin" when the design load at full build takes this share of the grid import or more (judgement).
-export const THIN_MARGIN = 0.95;
+const THIN_MARGIN = 0.95;
 
 const plural = (n, w, p = `${w}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? w : p}`;
 const listText = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -52,7 +51,7 @@ export function gasNeed(o) {
 }
 
 // The choices on which two options differ, as "C2 bridging technology: rented temporary generation against gas turbines".
-export function choiceDifferences(a, b) {
+function choiceDifferences(a, b) {
   return CHOICES.filter((c) => a.v[c.id] !== b.v[c.id] && a.v[c.id] !== undefined && b.v[c.id] !== undefined)
     .map((c) => ({ id: c.id, name: c.name, a: a.v[c.id] === NA ? 'n/a' : choiceLabel(c.id, a.v[c.id]), b: b.v[c.id] === NA ? 'n/a' : choiceLabel(c.id, b.v[c.id]) }));
 }
