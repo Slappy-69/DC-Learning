@@ -2911,11 +2911,11 @@ The Node suite pins the earlier prices (`ESTOOL_LEGACY_PRICES=1`); test 200 chec
 
 A clean-up only: unused code removed, copied code shared, very long functions and files split. No figure, rank, flag, text, default or saved-file format is meant to change.
 
-- **Engine:** long functions in `option.js`, `sizing.js`, `run.js` and `summary.js` split; unused names and exports removed. The hourly loop in `dispatch.js` and the records in `defaults.js` were left alone on purpose.
+- **Engine:** long functions in `evaluate.js`, `sizing.js`, `run.js` and `summary.js` split; unused names and exports removed. The hourly loop in `dispatch.js` and the records in `defaults.js` were left alone on purpose.
 - **Site:** `siteScene.js` is now eight files (`sceneData`, `sceneKit`, `sceneBuilding`, `scenePlant`, `sceneCompounds`, `sceneReport`, `sceneRoom` beside it); `Site3D.jsx` is three (`site3dShapes`, `site3dWorld`); `siteGeometry.js` holds the shared geometry.
-- **Screens:** shared parts in `components/`: `stepChart.jsx`, `useSteppedRun.js`, `RunStatus.jsx`, `Pager.jsx`, `statusBadge.jsx`, `useMediaQuery.js`. About 45 unused style classes removed.
+- **Screens:** shared parts in `components/`: `stepChart.jsx`, `useSteppedRun.js`, `RunStatus.jsx`, `Pager.jsx`, `statusBadge.jsx`, `useMediaQuery.js`. 48 unused style classes removed, and declarations that a later rule replaces.
 - **Report:** `report.js` split into `appendices`, `facts`, `figures`, `inputs` and `words`.
-- **Tests:** `core-tests.mjs`, `runlog-tests.mjs` and `pareto-tests.mjs` taken out of `run-tests.mjs`; the browser checks are in `tests/browser/`, run by `browser-tests.mjs`. All 2,646 assertions were kept, with the same text. Two tests were changed because of the clean-up or this computer: 115 reads `appendices.js` (the text moved there), 102 accepts Windows line endings.
+- **Tests:** `core-tests.mjs`, `runlog-tests.mjs` and `pareto-tests.mjs` taken out of `run-tests.mjs`; the browser checks are in `tests/browser/`, run by `browser-tests.mjs`. No assertion was removed. Two tests were changed because of the clean-up or this computer: 115 reads `appendices.js` (the text moved there), 102 accepts Windows line endings.
 
 **Checked (Windows 10, 2 cores):** fingerprints of the options, ranking, run log, PDF bytes, site plan and most screens for three studies, 112 in all, are the same as on `main` at 6fa7752. They do not see styling, 3D drawing or live behaviour. Full Node suite on c3e46fe: 171/172 (115 failed on the moved text; corrected since, the full suite not run again). Browser checks on c3e46fe: 61/63 (B9 at 304 ms and B38 at 312 ms against 300 ms; known issue 81). Packaging, user guide, weather and video scripts: syntax only.
 
