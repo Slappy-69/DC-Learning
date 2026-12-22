@@ -2894,3 +2894,15 @@ GitHub run 51050084037 on 6fa7752 (2026-12-22): Node suite, build and installabl
 ## Quicker weight changes (2026-12-22, branch feature/faster-weights, not merged)
 
 Known issue 81. `engine/detail.js` `presetIdSteps`: after the ranking, the options the results screens would read in full under each preset and with all the weight on one axis; `useCompute.js` asks the workers for them with the best 2,000 (`detailAsks`, `also`), one ranking per time slice; the main-thread run keeps them too. `scoreOptions` `keepRanks` (with `sameRankRules`): measures, rank keys, groups and notes are kept when only the weights changed. `applyFlagNotes` passes over options with no comment. No figure, rank or word changes: test 162 compares a quick re-score with a full one, field by field, for every preset.
+## Researched prices, December 2026 (branch feature/researched-prices, not merged)
+
+Owner, 2026-12-22: plant costs follow European prices; "Adopt the new research prices". Applied from
+`app/src/engine/prices-2026-12-data.js` (prices and costs only; lead times, lives, grid wait and other figures are not
+applied). Labelled "sourced — not independently checked": no person has checked them. Claude's readings, open to change:
+- "Prices" means money values: equipment costs and running costs, connection costs, grid adders (11 countries),
+  per-MW grid charges (PL, CZ), power prices (9 countries), wind and hybrid PPA, and the World Bank October 2026 gas path.
+- Gas price today stays at 55.1 (owner, 2026-12-21).
+- Gas turbine capex stays at 2,050 (checked against a United States source only; needs a European check).
+- The gas path is relative to 2026, so a higher 2026 forecast makes later years cheaper for the same price today. Owner, 2026-12-22: "Leave it as is".
+- Spain's adder leaves out adjustment services (17.8 €/MWh). Open.
+The Node suite pins the earlier prices (`ESTOOL_LEGACY_PRICES=1`); test 200 checks the new ones. 173/173 pass.

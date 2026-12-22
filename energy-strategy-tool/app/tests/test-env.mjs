@@ -15,3 +15,5 @@ process.env.ESTOOL_LEGACY_EQUIPMENT = process.env.ESTOOL_LEGACY_EQUIPMENT ?? '1'
 // so the sizing search is switched off for it (settings.sizingMethod defaults to 'menu'); tests/search-tests.mjs checks the
 // search on its own, with the method set on its inputs.
 process.env.ESTOOL_LEGACY_SIZING = process.env.ESTOOL_LEGACY_SIZING ?? '1';
+// Research of December 2026 (2026-12-22): the pinned figures were set with the earlier prices; tests/prices-tests.mjs checks the new ones.
+process.env.ESTOOL_LEGACY_PRICES = process.env.ESTOOL_LEGACY_PRICES ?? '1';
