@@ -2862,3 +2862,16 @@ OPEN-QUESTIONS 365. **Parts:** `components/site/sitePlan.js` (pure: the design `
 **Defaults, all judgement:** plant size left blank = IT × the building design's overhead factor, less the grid connection, with one spare unit in ten; extra buildings beyond the study's phases follow at the last step between phases (6 months when there is none). "The load that fits" is found by bisection in 0.5 MW steps per building, plant and batteries scaled with it.
 
 **Test runs:** full Node suite 172/172. Opening study: fits, 1.7 s; 14 buildings of 125 MW: 11 fit (1,375 MW), or 14 of 99 MW (1,386 MW); 0.1 to 6 s for the designs tried. Browser checks B14 to B21, B25, B30, B55, B57 to B61 and B63 were rewritten for the new page and pass here (17 of 17; B55 after a fix to the check itself). The other browser checks were not run here before the merge: GitHub runs them all.
+
+## Researched prices, December 2026 (branch feature/researched-prices, not merged)
+
+Owner, 2026-12-22: plant costs follow European prices; "Adopt the new research prices". Applied from
+`app/src/engine/prices-2026-12-data.js` (prices and costs only; lead times, lives, grid wait and other figures are not
+applied). Labelled "sourced — not independently checked": no person has checked them. Claude's readings, open to change:
+- "Prices" means money values: equipment costs and running costs, connection costs, grid adders (11 countries),
+  per-MW grid charges (PL, CZ), power prices (9 countries), wind and hybrid PPA, and the World Bank October 2026 gas path.
+- Gas price today stays at 55.1 (owner, 2026-12-21).
+- Gas turbine capex stays at 2,050 (checked against a United States source only; needs a European check).
+- The gas path is relative to 2026, so a higher 2026 forecast makes later years cheaper for the same price today. Open.
+- Spain's adder leaves out adjustment services (17.8 €/MWh). Open.
+The Node suite pins the earlier prices (`ESTOOL_LEGACY_PRICES=1`); test 200 checks the new ones. 173/173 pass.
