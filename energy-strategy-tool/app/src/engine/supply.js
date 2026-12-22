@@ -2,6 +2,7 @@
 // time-to-power (evaluate.js), the energise schedule (energise.js) and the Dispatch tab's timeline (inspect.js).
 // Pure: no UI, no browser APIs.
 
+import { TECH } from './defaults.js';
 import { contractedCap } from './context.js';
 
 export function bridgeActive(v, m, T) {
@@ -38,9 +39,17 @@ export function supplyByMonth(ctx, v, sz) {
   for (let m = 0; m < n; m++) {
     let s = v.C1 === 'islanded' ? 0 : cc[m];
     s += sz.firmByMonth[m];
+    // Bridging battery counts from its supply-available month, like every other source; the same month sizing records
+    // (sz.bridgeBess.availMonth) and dispatch uses (port of e1161ce).
     if (v.C2 === 'bessSolar' && bridgeActive(v, m, sz.T) && m >= sz.bridgeBess.availMonth) s += sz.bridgeBess.mw;
     if (sz.shortfallBess && sz.shortfallBess.rechargeOK && m >= sz.T && m >= sz.shortfallBess.availMonth) s += sz.shortfallBess.mw;
     supply[m] = s;
   }
   return supply;
+}
+
+// Whether an option burns gas on the campus: firm, bridging or backup plant on gas (an existing plant beside the campus
+// does not count: it has its own gas connection).
+export function burnsGasOnSite({ prime, bridge, backup }) {
+  return [prime, bridge].some((p) => p && TECH[p.tech].fuel === 'gas' && !TECH[p.tech].offsite) || !!(backup.tech && TECH[backup.tech].fuel === 'gas');
 }

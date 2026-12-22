@@ -9,7 +9,7 @@
 import { ctxFor, buildContext, contractedCap } from './context.js';
 import { normalizeInputs } from './defaults.js';
 import { siteKey } from './site.js';
-import { bridgeActive, bridgeMWAt, primeMWAt } from './sizing.js';
+import { bridgeActive, bridgeMWAt, primeMWAt } from './supply.js';
 import { SOURCE_OF_TECH } from './blocks.js';
 import { evaluateOption } from './option.js';
 import { H } from './profiles.js';
