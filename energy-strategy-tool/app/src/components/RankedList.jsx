@@ -179,8 +179,214 @@ function ResBadge({ s }) {
   return <span className={`badge badge-${resCls(s)}`}><span aria-hidden="true">{resMk(s)}</span> {s}</span>;
 }
 
+// Facts true of every option on the page, said once above the compact table (and on hover in each row). plans: planFacts
+// of each row.
+function factsOfPage(plans) {
+  if (plans.length < 2 || plans.some((x) => !x)) return null;
+  // The badge, the worst building's line and any building not built, alike on every row; a second late building
+  // that only some rows have is counted, and stays on those rows' marks.
+  const core = (x) => `${x.word}|${x.worst}|${x.notBuiltText}`;
+  const sameCore = plans.every((x) => core(x) === core(plans[0]));
+  const sameIt = plans.every((x) => x.it === plans[0].it);
+  if (!sameCore && !sameIt) return null;
+  let plan = null;
+  if (sameCore) {
+    const nMore = plans.filter((x) => x.more).length;
+    const moreSaid = plans.every((x) => x.more === plans[0].more);
+    const extra = moreSaid ? plans[0].more : `${nMore} of the ${plans.length} also have a later building late.`;
+    plan = { ...plans[0], moreSaid, line: [plans[0].word ? `${plans[0].word}.` : '', plans[0].worst, plans[0].notBuiltText, extra].filter(Boolean).join(' ') };
+  }
+  return { plan, it: sameIt ? plans[0].it : null };
+}
+
+// The cells of a row. In them and in the rows, `t` is what every row of the table reads besides its option: start,
+// realism, AX (the axis names), allowance, siteBeta, carbonMetric, planOf and pageFacts (above), nameById, sameAs,
+// shownCols, openId and onOpen.
+const axisBars = (o, AX) => (
+  <span className="axis-bars" role="img" aria-label={`Axis scores: cost ${o.axisScores.cost.toFixed(0)}, carbon ${o.axisScores.carbon.toFixed(0)}, ${AX.ttp.toLowerCase()} ${o.axisScores.ttp.toFixed(0)}, ${AX.deliverability.toLowerCase()} ${o.axisScores.deliverability.toFixed(0)}`}>
+    {['cost', 'carbon', 'ttp', 'deliverability'].map((k) => (
+      <span key={k} className={`axis-bar ax-${k}`} title={`${k} ${o.axisScores[k].toFixed(0)}`}><span style={{ width: `${o.axisScores[k]}%` }} /></span>
+    ))}
+  </span>
+);
+const unmetCell = (o) => <td className={`num ${o.unmet.mwh > 0 ? 'flag-text' : ''}`}>{o.unmet.mwh > 0 ? sig(o.unmet.mwh, 2) : '0'}{o.unmet.hours ? <div className="sub">{o.unmet.hours.toLocaleString('en-GB')} h</div> : null}</td>;
+const landCell = (o) => <td className="num">{o.siteFit && !o.siteFit.skipped ? sig(o.siteFit.landTakeHa, 3) : '—'}{o.siteFit && o.siteFit.offsiteHa > 0 ? <div className="sub">+{sig(o.siteFit.offsiteHa, 2)} off site</div> : null}</td>;
+const fitCell = (o) => <td><SiteFitBadge s={o.siteFit ? o.siteFit.status : null} />{o.siteFit && o.siteFit.status === 'Does not fit' ? <div className="sub">{o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short</div> : null}</td>;
+// In compact rows the site fit is a mark with its words on hover, as the other status marks (2026-12-14: with the Site
+// tab on by default the full badge's column left T1's twelve rows at 966 px on a 900 px screen; browser check B48).
+const fitMarkCell = (o) => {
+  const s = o.siteFit ? o.siteFit.status : null;
+  const cls = !s || s === 'Not laid out' ? 'info' : s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : 'bad';
+  const mark = !s ? 'i' : s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
+  const word = `Site fit: ${s || 'not assessed'}`;
+  const short = s === 'Does not fit' && o.siteFit.unplacedM2 != null ? `${o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short` : '';
+  return <td><RowMark cls={cls} mark={mark} word={short ? `${word}, ${short}` : word} /></td>;
+};
+const carbonCell = (o, t) => <td className="num">{sig(o.metrics.carbon, 2)}{t.carbonMetric === 'cfe' ? '' : ' g'}</td>;
+
+// The cells of a compact row, by column (the columns of OPT_COLS below).
+const COMPACT_CELL = {
+  axes: (o, t) => <td className="axis-cell">{axisBars(o, t.AX)}</td>,
+  lcoe: (o) => <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>,
+  capex: (o) => <td className="num">{money(o.eco.capex, 2)}</td>,
+  carbon: carbonCell,
+  cfe: (o) => <td className="num">{pct(o.carbon.cfePct)}</td>,
+  dates: (o, t) => <td className="rl-dates">{monthLabel(t.start, o.ttp.firstPowerM)}<span aria-hidden="true"> → </span><span className="sr-only"> first power, last building at full load </span>{lastFullText(o, t.start)}</td>,
+  unmet: unmetCell,
+  status: (o, t) => <td><StatusMarks o={o} plan={t.planOf.get(o.id)} realism={t.realism} itSaid={!!(t.pageFacts && t.pageFacts.it)} /></td>,
+  landTake: landCell,
+  siteFit: fitMarkCell,
+  flags: (o, t) => {
+    const c = sevCounts(visibleFlags(o, t.siteBeta).filter((f) => !f.assumed));
+    return (
+      <td className="num">
+        <span className="flag-counts rl-fc" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>
+          {c.major ? <span className="fc fc-major"><span className="mk" aria-hidden="true">✕</span>{c.major}<span className="sr-only"> major</span></span> : null}
+          {c.minor ? <span className="fc fc-minor"><span className="mk" aria-hidden="true">▲</span>{c.minor}<span className="sr-only"> minor</span></span> : null}
+          <span className="fc fc-info"><span className="mk" aria-hidden="true">i</span>{c.info}<span className="sr-only"> information</span></span>
+        </span>
+      </td>
+    );
+  },
+};
+
+function CompactRow({ o, t }) {
+  const { realism, nameById, sameAs, pageFacts, onOpen } = t;
+  const open = t.openId === o.id;
+  const { strategy, variant } = splitOptionName(o);
+  const dom = o.dominatedBy ? nameById.get(o.dominatedBy) : null;
+  const same = sameAs.has(o.id) ? sameAs.get(o.id) : null;
+  // A late start in words on the page, never only on hover (owner, 2026-11-11): the worst building's line under the
+  // name, unless the sentence above the table says it for every row (then only a later late building, if any).
+  const plan = realism ? t.planOf.get(o.id) : null;
+  const said = pageFacts && pageFacts.plan;
+  const lateWords = !plan || plan.cls === 'ok' ? '' : said ? (said.moreSaid ? '' : plan.more) : plan.text;
+  return (
+    <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
+      <td className="num">{o.rank}</td>
+      <td className="name-cell rl-name">
+        <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => onOpen(o.id)}>
+          <span className="rl-strategy">{strategy}</span>{variant ? <><span className="rl-sep"> · </span><span className="rl-variant">{variant}</span></> : null}
+        </button>
+        {/* The tags and the late start share one line under the name (work package 36: twelve rows within a screen). */}
+        {o.archetype || o.search || same || dom || lateWords ? (
+          <span className="rl-sub">
+            {o.archetype || o.search || same || dom ? (
+              <span className="rl-tags">
+                {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
+                {/* Work package 44: a size found by the sizing search, with the menu option it started from. */}
+                {o.search ? <span className="rl-tag rl-tag-search" title={searchTitle(o)}>sized by search<span className="sr-only">: {searchTitle(o)}</span></span> : null}
+                {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
+                {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
+              </span>
+            ) : null}
+            {lateWords ? <span className={`rl-late rl-late-${plan.cls}`}>{lateWords}</span> : null}
+          </span>
+        ) : null}
+        {/* Sonnet review N-2 (2026-12-09): a failed power check in words on the page too, with the unmet energy. */}
+        {o.adequacy && !o.adequacy.adequate ? <span className="rl-late rl-late-bad"><span aria-hidden="true">✕ </span>Power not adequate: {adequacyReasons(o.adequacy)}; unmet {sig(o.unmet.mwh, 2)} MWh in the dispatched years.</span> : null}
+      </td>
+      <td className="num strong">{o.score.toFixed(1)}</td>
+      {t.shownCols.map((id) => <React.Fragment key={id}>{COMPACT_CELL[id](o, t)}</React.Fragment>)}
+    </tr>
+  );
+}
+
+// A "Full" row: the table as it was before the compact rows.
+function FullRow({ o, t }) {
+  const { start, realism, siteBeta, nameById, sameAs } = t;
+  const c = sevCounts(visibleFlags(o, siteBeta).filter((f) => !f.assumed));
+  const open = t.openId === o.id;
+  const dom = o.dominatedBy ? nameById.get(o.dominatedBy) : null;
+  const domText = o.dominatedBy ? `Dominated by #${dom?.rank} ${dom?.name}` : '';
+  return (
+    <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
+      <td className="num">{o.rank}</td>
+      <td className="name-cell">
+        <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => t.onOpen(o.id)}>{o.name}</button>
+        <div className="row-tags">
+          {realism ? <><TierBadge o={o} /> <ItBadge o={o} /></> : null}
+          {o.archetype ? <span className="badge badge-arch">{o.archetype} {o.archetypeName}</span> : null}
+          {o.search ? <span className="badge badge-arch badge-search" title={searchTitle(o)}>Sized by the search</span> : null}
+          {sameAs.has(o.id) ? <span className="badge badge-arch" title="Every figure equals a better-ranked option's: the choices that differ change no number">Same results as #{sameAs.get(o.id).rank}</span> : null}
+          {domText ? <span className="badge badge-dom" title={domText}>{domText}</span> : null}
+        </div>
+        {realism && o.sizing.energise && o.sizing.energise.shifted ? <LateBlock o={o} start={start} allowance={t.allowance} /> : null}
+      </td>
+      <td className="num strong">{o.score.toFixed(1)}</td>
+      <td className="num axis-cell">{axisBars(o, t.AX)}</td>
+      <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>
+      <td className="num">{money(o.eco.capex, 2)}</td>
+      {carbonCell(o, t)}
+      <td className="num">{pct(o.carbon.cfePct)}</td>
+      <td>{monthLabel(start, o.ttp.firstPowerM)}</td>
+      <td>{lastFullText(o, start)}</td>
+      <td><AdequacyBadge a={o.adequacy} />{o.adequacy && !o.adequacy.adequate ? <div className="sub">{adequacyReasons(o.adequacy)}</div> : null}</td>
+      {unmetCell(o)}
+      {siteBeta ? landCell(o) : null}
+      {siteBeta ? fitCell(o) : null}
+      <td><ResBadge s={o.resilience.status} /></td>
+      <td className="num"><span className="flag-counts" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>{c.major ? <span className="fc fc-major">{c.major}</span> : null}{c.minor ? <span className="fc fc-minor">{c.minor}</span> : null}<span className="fc fc-info">{c.info}</span></span></td>
+    </tr>
+  );
+}
+
+const toggleIn = (arr, x) => (arr.includes(x) ? arr.filter((y) => y !== x) : [...arr, x]);
+
+// The "Filters" panel. change(patch) sets fields of the view and goes back to the first page.
+function ViewFilters({ view, change, siteBeta }) {
+  const flagChoices = flagFilters(siteBeta);
+  const hideByDefault = defaultView().hideDominated;
+  return (
+    <div className="filters" role="group" aria-label="View filters (never change score or rank)">
+      <span className="filters-label">View filters</span>
+      {RES_STATUSES.map((s) => (
+        <button key={s} type="button" className={`chip ${view.resilience.includes(s) ? 'on' : ''}`} aria-pressed={view.resilience.includes(s)}
+          onClick={() => change({ resilience: toggleIn(view.resilience, s) })}>{s}</button>
+      ))}
+      {siteBeta ? <>
+        <span className="filters-sep" aria-hidden="true">·</span>
+        {FIT_STATUSES.map((s) => (
+          <button key={s} type="button" className={`chip ${(view.siteFit || []).includes(s) ? 'on' : ''}`} aria-pressed={(view.siteFit || []).includes(s)}
+            onClick={() => change({ siteFit: toggleIn(view.siteFit || [], s) })}>{s}</button>
+        ))}
+        <LandTakeFilter value={view.landTakeCeilingHa ?? null} onCommit={(v) => change({ landTakeCeilingHa: v })} />
+      </> : null}
+      <label className="inline-select">
+        <span>Show only</span>
+        <select value="" onChange={(e) => { if (e.target.value) { change({ flagIds: toggleIn(view.flagIds, e.target.value) }); } }}>
+          <option value="">options with flag…</option>
+          {flagChoices.map(([id, l]) => <option key={id} value={id}>{view.flagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
+        </select>
+      </label>
+      <label className="inline-select">
+        <span>Hide</span>
+        <select value="" onChange={(e) => { if (e.target.value) { change({ hideFlagIds: toggleIn(view.hideFlagIds, e.target.value) }); } }}>
+          <option value="">options with flag…</option>
+          {flagChoices.map(([id, l]) => <option key={id} value={id}>{view.hideFlagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
+        </select>
+      </label>
+      <CapexFilter value={view.capexCeiling} onCommit={(v) => change({ capexCeiling: v })} />
+      <label className="inline-select">
+        <span>Dominance</span>
+        <select value={view.dominated} onChange={(e) => change({ dominated: e.target.value })}>
+          <option value="all">All options</option>
+          <option value="non">Non-dominated only</option>
+          <option value="only">Dominated only</option>
+        </select>
+      </label>
+      <button type="button" className={`chip ${view.archetypesOnly ? 'on' : ''}`} aria-pressed={view.archetypesOnly} onClick={() => change({ archetypesOnly: !view.archetypesOnly })}>Archetypes only</button>
+      <label className="inline-check">
+        <input type="checkbox" checked={view.hideDominated} onChange={(e) => change({ hideDominated: e.target.checked })}
+          aria-describedby={view.hideDominated === hideByDefault ? 'ranked-hd-basis' : undefined} />
+        <span>Hide dominated options</span>
+        {view.hideDominated === hideByDefault ? <UnverifiedTag path="settings.hideDominated" compact descId="ranked-hd-basis" /> : null}
+      </label>
+    </div>
+  );
+}
+
 export default function RankedList({ run, view, setView, start, onShowSite, onShowDispatch = null, siteBeta = false, onCompare = null, compareIds = [], summary = null, openRequest = null, tableMode = null, onTableMode = null }) {
-  const FLAG_FILTERS = flagFilters(siteBeta);
   const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState(null);
   // Realism rebuild (OPEN-QUESTIONS 251): "One row per strategy" keeps the best-ranked option of each permanent supply
@@ -214,7 +420,6 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     setOpenId(openRequest.id);
   }, [openRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const PAGE = tablePageSize();
-  const hdDefault = defaultView().hideDominated;
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const p = Math.min(page, pages - 1);
   const rows = list.slice(p * PAGE, p * PAGE + PAGE);
@@ -240,27 +445,8 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const shownCols = OPT_COLS.map(([id]) => id).filter(colOn);
   const cols = compact ? 3 + shownCols.length : siteBeta ? 16 : 14;
 
-  // Facts true of every option on the page, said once above the compact table (and on hover in each row).
   const planOf = useMemo(() => new Map(rows.map((o) => [o.id, realism ? planFacts(o, start, allow) : null])), [rows, realism, start, allow]);
-  const pageFacts = useMemo(() => {
-    if (!compact || !realism || rows.length < 2) return null;
-    const ps = rows.map((o) => planOf.get(o.id));
-    if (ps.some((x) => !x)) return null;
-    // The badge, the worst building's line and any building not built, alike on every row; a second late building
-    // that only some rows have is counted, and stays on those rows' marks.
-    const core = (x) => `${x.word}|${x.worst}|${x.notBuiltText}`;
-    const sameCore = ps.every((x) => core(x) === core(ps[0]));
-    const sameIt = ps.every((x) => x.it === ps[0].it);
-    if (!sameCore && !sameIt) return null;
-    let plan = null;
-    if (sameCore) {
-      const nMore = ps.filter((x) => x.more).length;
-      const moreSaid = ps.every((x) => x.more === ps[0].more);
-      const extra = moreSaid ? ps[0].more : `${nMore} of the ${ps.length} also have a later building late.`;
-      plan = { ...ps[0], moreSaid, line: [ps[0].word ? `${ps[0].word}.` : '', ps[0].worst, ps[0].notBuiltText, extra].filter(Boolean).join(' ') };
-    }
-    return { plan, it: sameIt ? ps[0].it : null };
-  }, [compact, realism, rows, planOf]);
+  const pageFacts = useMemo(() => (compact && realism ? factsOfPage(rows.map((o) => planOf.get(o.id))) : null), [compact, realism, rows, planOf]);
 
   const sortBy = (k) => setView({ ...view, sortKey: k, sortDir: view.sortKey === k ? -view.sortDir : 1 });
   const th = (k, label, cls = '') => (
@@ -268,7 +454,6 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
       <button type="button" className="sort-btn" onClick={() => sortBy(k)}>{label}{view.sortKey === k ? (view.sortDir === 1 ? ' ▲' : ' ▼') : ''}</button>
     </th>
   );
-  const toggleIn = (arr, x) => (arr.includes(x) ? arr.filter((y) => y !== x) : [...arr, x]);
   const which = oneRow ? 'one' : view.dominated === 'non' ? 'non' : view.dominated === 'all' ? 'all' : null;
   const setWhich = (w) => { setPage(0); setOneRow(w === 'one'); setView({ ...view, dominated: w === 'non' ? 'non' : 'all' }); };
   // The Filters menu counts what it holds (the search box and the switch beside it show their own state).
@@ -299,53 +484,6 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
       <OptionDetail o={openOpt} run={run} start={start} dominator={openOpt.dominatedBy ? nameById.get(openOpt.dominatedBy) : null} onClose={() => setOpenId(null)} onShowSite={siteBeta ? onShowSite : null} onShowDispatch={onShowDispatch} siteBeta={siteBeta} onCompare={onCompare} inCompare={compareIds.includes(openOpt.id)} />
     </DetailPanel>
   ) : null;
-  const axisBars = (o) => (
-    <span className="axis-bars" role="img" aria-label={`Axis scores: cost ${o.axisScores.cost.toFixed(0)}, carbon ${o.axisScores.carbon.toFixed(0)}, ${AX.ttp.toLowerCase()} ${o.axisScores.ttp.toFixed(0)}, ${AX.deliverability.toLowerCase()} ${o.axisScores.deliverability.toFixed(0)}`}>
-      {['cost', 'carbon', 'ttp', 'deliverability'].map((k) => (
-        <span key={k} className={`axis-bar ax-${k}`} title={`${k} ${o.axisScores[k].toFixed(0)}`}><span style={{ width: `${o.axisScores[k]}%` }} /></span>
-      ))}
-    </span>
-  );
-  const unmetCell = (o) => <td className={`num ${o.unmet.mwh > 0 ? 'flag-text' : ''}`}>{o.unmet.mwh > 0 ? sig(o.unmet.mwh, 2) : '0'}{o.unmet.hours ? <div className="sub">{o.unmet.hours.toLocaleString('en-GB')} h</div> : null}</td>;
-  const landCell = (o) => <td className="num">{o.siteFit && !o.siteFit.skipped ? sig(o.siteFit.landTakeHa, 3) : '—'}{o.siteFit && o.siteFit.offsiteHa > 0 ? <div className="sub">+{sig(o.siteFit.offsiteHa, 2)} off site</div> : null}</td>;
-  const fitCell = (o) => <td><SiteFitBadge s={o.siteFit ? o.siteFit.status : null} />{o.siteFit && o.siteFit.status === 'Does not fit' ? <div className="sub">{o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short</div> : null}</td>;
-  // In compact rows the site fit is a mark with its words on hover, as the other status marks (2026-12-14: with the Site
-  // tab on by default the full badge's column left T1's twelve rows at 966 px on a 900 px screen; browser check B48).
-  const fitMarkCell = (o) => {
-    const s = o.siteFit ? o.siteFit.status : null;
-    const cls = !s || s === 'Not laid out' ? 'info' : s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : 'bad';
-    const mark = !s ? 'i' : s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
-    const word = `Site fit: ${s || 'not assessed'}`;
-    const short = s === 'Does not fit' && o.siteFit.unplacedM2 != null ? `${o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short` : '';
-    return <td><RowMark cls={cls} mark={mark} word={short ? `${word}, ${short}` : word} /></td>;
-  };
-  const carbonCell = (o) => <td className="num">{sig(o.metrics.carbon, 2)}{run.inputs.settings.carbonMetric === 'cfe' ? '' : ' g'}</td>;
-
-  // Compact cells and headings, by column.
-  const CELL = {
-    axes: (o) => <td className="axis-cell">{axisBars(o)}</td>,
-    lcoe: (o) => <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>,
-    capex: (o) => <td className="num">{money(o.eco.capex, 2)}</td>,
-    carbon: carbonCell,
-    cfe: (o) => <td className="num">{pct(o.carbon.cfePct)}</td>,
-    dates: (o) => <td className="rl-dates">{monthLabel(start, o.ttp.firstPowerM)}<span aria-hidden="true"> → </span><span className="sr-only"> first power, last building at full load </span>{lastFullText(o, start)}</td>,
-    unmet: unmetCell,
-    status: (o) => <td><StatusMarks o={o} plan={planOf.get(o.id)} realism={realism} itSaid={!!(pageFacts && pageFacts.it)} /></td>,
-    landTake: landCell,
-    siteFit: fitMarkCell,
-    flags: (o) => {
-      const c = sevCounts(visibleFlags(o, siteBeta).filter((f) => !f.assumed));
-      return (
-        <td className="num">
-          <span className="flag-counts rl-fc" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>
-            {c.major ? <span className="fc fc-major"><span className="mk" aria-hidden="true">✕</span>{c.major}<span className="sr-only"> major</span></span> : null}
-            {c.minor ? <span className="fc fc-minor"><span className="mk" aria-hidden="true">▲</span>{c.minor}<span className="sr-only"> minor</span></span> : null}
-            <span className="fc fc-info"><span className="mk" aria-hidden="true">i</span>{c.info}<span className="sr-only"> information</span></span>
-          </span>
-        </td>
-      );
-    },
-  };
   const HEAD = {
     axes: () => <th scope="col" className="rl-axes-h" title={`The four axis scores: ${AX.cost.toLowerCase()}, carbon, ${AX.ttp.toLowerCase()}, ${AX.deliverability.toLowerCase()}`}>{AX.cost} · Carbon<br />{AX.ttpShort} · {AX.delivShort}</th>,
     lcoe: () => th('lcoe', `LCOE ${cur().trim()}/MWh`, 'num'),
@@ -360,82 +498,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     flags: () => th('flags', 'Flags', 'num'),
   };
 
-  const compactRow = (o) => {
-    const open = openId === o.id;
-    const { strategy, variant } = splitOptionName(o);
-    const dom = o.dominatedBy ? nameById.get(o.dominatedBy) : null;
-    const same = sameAs.has(o.id) ? sameAs.get(o.id) : null;
-    // A late start in words on the page, never only on hover (owner, 2026-11-11): the worst building's line under the
-    // name, unless the sentence above the table says it for every row (then only a later late building, if any).
-    const plan = realism ? planOf.get(o.id) : null;
-    const said = pageFacts && pageFacts.plan;
-    const lateWords = !plan || plan.cls === 'ok' ? '' : said ? (said.moreSaid ? '' : plan.more) : plan.text;
-    return (
-      <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
-        <td className="num">{o.rank}</td>
-        <td className="name-cell rl-name">
-          <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => setOpenId(o.id)}>
-            <span className="rl-strategy">{strategy}</span>{variant ? <><span className="rl-sep"> · </span><span className="rl-variant">{variant}</span></> : null}
-          </button>
-          {/* The tags and the late start share one line under the name (work package 36: twelve rows within a screen). */}
-          {o.archetype || o.search || same || dom || lateWords ? (
-            <span className="rl-sub">
-              {o.archetype || o.search || same || dom ? (
-                <span className="rl-tags">
-                  {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
-                  {/* Work package 44: a size found by the sizing search, with the menu option it started from. */}
-                  {o.search ? <span className="rl-tag rl-tag-search" title={searchTitle(o)}>sized by search<span className="sr-only">: {searchTitle(o)}</span></span> : null}
-                  {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
-                  {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
-                </span>
-              ) : null}
-              {lateWords ? <span className={`rl-late rl-late-${plan.cls}`}>{lateWords}</span> : null}
-            </span>
-          ) : null}
-          {/* Sonnet review N-2 (2026-12-09): a failed power check in words on the page too, with the unmet energy. */}
-          {o.adequacy && !o.adequacy.adequate ? <span className="rl-late rl-late-bad"><span aria-hidden="true">✕ </span>Power not adequate: {adequacyReasons(o.adequacy)}; unmet {sig(o.unmet.mwh, 2)} MWh in the dispatched years.</span> : null}
-        </td>
-        <td className="num strong">{o.score.toFixed(1)}</td>
-        {shownCols.map((id) => <React.Fragment key={id}>{CELL[id](o)}</React.Fragment>)}
-      </tr>
-    );
-  };
-
-  // Today's row ("Full"), unchanged.
-  const fullRow = (o) => {
-    const c = sevCounts(visibleFlags(o, siteBeta).filter((f) => !f.assumed));
-    const open = openId === o.id;
-    return (
-      <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
-        <td className="num">{o.rank}</td>
-        <td className="name-cell">
-          <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => setOpenId(o.id)}>{o.name}</button>
-          <div className="row-tags">
-            {realism ? <><TierBadge o={o} /> <ItBadge o={o} /></> : null}
-            {o.archetype ? <span className="badge badge-arch">{o.archetype} {o.archetypeName}</span> : null}
-            {o.search ? <span className="badge badge-arch badge-search" title={searchTitle(o)}>Sized by the search</span> : null}
-            {sameAs.has(o.id) ? <span className="badge badge-arch" title="Every figure equals a better-ranked option's: the choices that differ change no number">Same results as #{sameAs.get(o.id).rank}</span> : null}
-            {o.dominatedBy ? (() => { const d = nameById.get(o.dominatedBy); const t = `Dominated by #${d?.rank} ${d?.name}`; return <span className="badge badge-dom" title={t}>{t}</span>; })() : null}
-          </div>
-          {realism && o.sizing.energise && o.sizing.energise.shifted ? <LateBlock o={o} start={start} allowance={allowance} /> : null}
-        </td>
-        <td className="num strong">{o.score.toFixed(1)}</td>
-        <td className="num axis-cell">{axisBars(o)}</td>
-        <td className="num">{sig(o.eco.lcoe * displayCurrency().rate)}</td>
-        <td className="num">{money(o.eco.capex, 2)}</td>
-        {carbonCell(o)}
-        <td className="num">{pct(o.carbon.cfePct)}</td>
-        <td>{monthLabel(start, o.ttp.firstPowerM)}</td>
-        <td>{lastFullText(o, start)}</td>
-        <td><AdequacyBadge a={o.adequacy} />{o.adequacy && !o.adequacy.adequate ? <div className="sub">{adequacyReasons(o.adequacy)}</div> : null}</td>
-        {unmetCell(o)}
-        {siteBeta ? landCell(o) : null}
-        {siteBeta ? fitCell(o) : null}
-        <td><ResBadge s={o.resilience.status} /></td>
-        <td className="num"><span className="flag-counts" title={`${c.major} major, ${c.minor} minor, ${c.info} info`}>{c.major ? <span className="fc fc-major">{c.major}</span> : null}{c.minor ? <span className="fc fc-minor">{c.minor}</span> : null}<span className="fc fc-info">{c.info}</span></span></td>
-      </tr>
-    );
-  };
+  const rowContext = { start, realism, AX, allowance, siteBeta, carbonMetric: run.inputs.settings.carbonMetric, planOf, pageFacts, nameById, sameAs, shownCols, openId, onOpen: setOpenId };
 
   return (
     <div className="ranked">
@@ -459,51 +522,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
             {realism ? <button type="button" aria-pressed={which === 'one'} onClick={() => setWhich('one')}>One per strategy {fmt(strategyCount)}</button> : null}
           </div>
           <DropPanel className="rl-filters" label={<>Filters{nFilters ? <span className="rl-count"> · {nFilters} on</span> : null}</>}>
-            <div className="filters" role="group" aria-label="View filters (never change score or rank)">
-              <span className="filters-label">View filters</span>
-              {RES_STATUSES.map((s) => (
-                <button key={s} type="button" className={`chip ${view.resilience.includes(s) ? 'on' : ''}`} aria-pressed={view.resilience.includes(s)}
-                  onClick={() => { setPage(0); setView({ ...view, resilience: toggleIn(view.resilience, s) }); }}>{s}</button>
-              ))}
-              {siteBeta ? <>
-                <span className="filters-sep" aria-hidden="true">·</span>
-                {FIT_STATUSES.map((s) => (
-                  <button key={s} type="button" className={`chip ${(view.siteFit || []).includes(s) ? 'on' : ''}`} aria-pressed={(view.siteFit || []).includes(s)}
-                    onClick={() => { setPage(0); setView({ ...view, siteFit: toggleIn(view.siteFit || [], s) }); }}>{s}</button>
-                ))}
-                <LandTakeFilter value={view.landTakeCeilingHa ?? null} onCommit={(v) => { setPage(0); setView({ ...view, landTakeCeilingHa: v }); }} />
-              </> : null}
-              <label className="inline-select">
-                <span>Show only</span>
-                <select value="" onChange={(e) => { if (e.target.value) { setPage(0); setView({ ...view, flagIds: toggleIn(view.flagIds, e.target.value) }); } }}>
-                  <option value="">options with flag…</option>
-                  {FLAG_FILTERS.map(([id, l]) => <option key={id} value={id}>{view.flagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
-                </select>
-              </label>
-              <label className="inline-select">
-                <span>Hide</span>
-                <select value="" onChange={(e) => { if (e.target.value) { setPage(0); setView({ ...view, hideFlagIds: toggleIn(view.hideFlagIds, e.target.value) }); } }}>
-                  <option value="">options with flag…</option>
-                  {FLAG_FILTERS.map(([id, l]) => <option key={id} value={id}>{view.hideFlagIds.includes(id) ? '✓ ' : ''}{l}</option>)}
-                </select>
-              </label>
-              <CapexFilter value={view.capexCeiling} onCommit={(v) => { setPage(0); setView({ ...view, capexCeiling: v }); }} />
-              <label className="inline-select">
-                <span>Dominance</span>
-                <select value={view.dominated} onChange={(e) => { setPage(0); setView({ ...view, dominated: e.target.value }); }}>
-                  <option value="all">All options</option>
-                  <option value="non">Non-dominated only</option>
-                  <option value="only">Dominated only</option>
-                </select>
-              </label>
-              <button type="button" className={`chip ${view.archetypesOnly ? 'on' : ''}`} aria-pressed={view.archetypesOnly} onClick={() => { setPage(0); setView({ ...view, archetypesOnly: !view.archetypesOnly }); }}>Archetypes only</button>
-              <label className="inline-check">
-                <input type="checkbox" checked={view.hideDominated} onChange={(e) => { setPage(0); setView({ ...view, hideDominated: e.target.checked }); }}
-                  aria-describedby={view.hideDominated === hdDefault ? 'ranked-hd-basis' : undefined} />
-                <span>Hide dominated options</span>
-                {view.hideDominated === hdDefault ? <UnverifiedTag path="settings.hideDominated" compact descId="ranked-hd-basis" /> : null}
-              </label>
-            </div>
+            <ViewFilters view={view} change={(patch) => { setPage(0); setView({ ...view, ...patch }); }} siteBeta={siteBeta} />
             <p className="small rl-pop-note">Filters change only what is shown, never a score or a rank. Each filter that is on shows as a chip under these tools, with its own remove button.</p>
           </DropPanel>
           {compact ? (
@@ -575,7 +594,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
               {rows.map((o, i) => (
                 <React.Fragment key={o.id}>
                   {dividers(o, i)}
-                  {compact ? compactRow(o) : fullRow(o)}
+                  {compact ? <CompactRow o={o} t={rowContext} /> : <FullRow o={o} t={rowContext} />}
                 </React.Fragment>
               ))}
             </tbody>
