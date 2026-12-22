@@ -14,7 +14,7 @@ const mcCache = new Map();
 let latest = null;
 // Let go when a new run starts (known issue 78).
 onRunRelease('monte carlo', () => { const n = mcCache.size + (latest ? 1 : 0); mcCache.clear(); latest = null; return n; });
-export const mcKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
+const mcKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
 // The finished Monte Carlo for the run on screen, if there is one (header, summary, PDF).
 export function latestMonteCarlo(run) {
   if (!latest || !run || latest.key !== mcKey(run) || !latest.result.complete) return null;

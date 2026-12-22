@@ -22,9 +22,8 @@ const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
 // same sorting, paging and view filters. Every badge of a full row is still there in a compact row, as a mark with its
 // words on hover and for screen readers; a fact that is true of every row on the page is said once above the table.
 
-// Re-renders when the viewport crosses the query (the same helper as App.jsx).
 // Work package 44: what the sizing search did for an option, in one line (the tag's tooltip and its screen-reader text).
-export function searchTitle(o) {
+function searchTitle(o) {
   const s = o.search;
   if (!s) return '';
   const ch = (s.changes || []).map((c) => `${c.what.toLowerCase()} ${c.from} → ${c.to}`).join('; ');
@@ -155,7 +154,7 @@ function LandTakeFilter({ value, onCommit }) {
   );
 }
 
-export function SiteFitBadge({ s }) {
+function SiteFitBadge({ s }) {
   if (!s) return <span className="badge badge-arch"><span aria-hidden="true">i</span> not assessed</span>;
   const cls = s === 'Fits' ? 'ok' : s === 'Fits with flags' ? 'warn' : s === 'Not laid out' ? 'arch' : 'bad';
   const icon = s === 'Fits' ? '✓' : s === 'Fits with flags' ? '▲' : s === 'Not laid out' ? '–' : '✕';
@@ -193,14 +192,14 @@ function sevCounts(flags) {
 }
 
 // Power adequacy (OPEN-QUESTIONS 38, 2026-10-22): adequate options rank above every option that is not.
-export function AdequacyBadge({ a }) {
+function AdequacyBadge({ a }) {
   if (!a) return <span className="badge badge-arch"><span aria-hidden="true">i</span> not assessed</span>;
   return a.adequate
     ? <span className="badge badge-ok"><span aria-hidden="true">✓</span> Adequate</span>
     : <span className="badge badge-bad"><span aria-hidden="true">✕</span> Not adequate</span>;
 }
 const ADQ_REASON = { unmet: 'unmet load', exceed: 'above grid capacity', gap: 'power gap', shed: 'IT shed for a shortfall' };
-export const adequacyReasons = (a) => (a && !a.adequate ? a.reasons.map((r) => ADQ_REASON[r]).join(', ') : '');
+const adequacyReasons = (a) => (a && !a.adequate ? a.reasons.map((r) => ADQ_REASON[r]).join(', ') : '');
 
 function ResBadge({ s }) {
   const cls = s === 'Meets' ? 'ok' : s === 'Meets with flags' ? 'warn' : 'bad';

@@ -6,7 +6,7 @@ import { fitForSite } from './components/site/fitLoad.js';
 import { buildSiteModel, normalizeInputs } from './engine/index.js';
 
 // Everything the fit reads; null when there is no outline to test.
-export function fitKeyOf(inputs) {
+function fitKeyOf(inputs) {
   const s = inputs && inputs.site;
   if (!s || !s.boundary) return null;
   const { fitLoad, fitted, ...site } = s;
@@ -29,7 +29,7 @@ export function useFit(inputs, on) {
       setTick((n) => n + 1);
     };
     // Without a worker (some browsers on file://) the same work is done here, and the page waits for it.
-    const here = () => { try { finish(fitForSite(inputs, buildSiteModel(normalizeInputs(inputs)))); } catch (e) { finish(null); } };
+    const here = () => { try { finish(fitForSite(inputs, buildSiteModel(normalizeInputs(inputs)))); } catch { finish(null); } };
     const timer = setTimeout(() => {
       try {
         worker = createWorker();
@@ -38,7 +38,7 @@ export function useFit(inputs, on) {
         const { siteImage, ...lean } = inputs; // the picture is not read, and can be large
         void siteImage;
         worker.postMessage({ type: 'fit', inputs: lean });
-      } catch (e) { here(); }
+      } catch { here(); }
     }, 400);
     return () => { live = false; clearTimeout(timer); if (worker) worker.terminate(); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps

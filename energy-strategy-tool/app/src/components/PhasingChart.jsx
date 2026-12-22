@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sig } from '../format.js';
 import { useWidth, niceTicks, ChartSwatch } from './StackChart.jsx';
+import { tightestMonth } from './phasing.js';
 
 // Phasing chart, alternative A (visual rework, work package 37; OPEN-QUESTIONS 272;
 // docs/visual-rework/shots/01-phasing-chart-A-stacked-supply.png). Drawing only: every number is the option's
@@ -10,7 +11,7 @@ import { useWidth, niceTicks, ChartSwatch } from './StackChart.jsx';
 //    it is spare (pale). Names and MW sit on the blocks where they fit; the key underneath names every block.
 //  - The design load is a step line. A power gap is a red block between the supply and the load, with a mark.
 //  - The tightest month (least spare while there is load) is called out with its spare, worked out from the table's
-//    own supply and load columns (tightestMonth below).
+//    own supply and load columns (phasing.js tightestMonth, which the PDF report uses too).
 //  - Two lanes under the time axis: supply events (a block arriving, changing or leaving) and buildings (planned date,
 //    start, the late start as an arrow, amber inside the latest acceptable start and red beyond it; a building that is
 //    not built is a red mark).
@@ -27,11 +28,6 @@ export function yearOf(start, m) {
   const [y, mo] = String(start).split('-').map(Number);
   return Math.floor((y * 12 + (mo - 1) + Math.round(m)) / 12);
 }
-
-// tightestMonth and buildPeriod live in phasing.js, so the PDF report (plain JS, run in Node too) can use them
-// (work package 40, item 12).
-import { tightestMonth, buildPeriod } from './phasing.js';
-export { tightestMonth, buildPeriod };
 
 const f1 = (v) => (Math.round(v * 10) / 10).toString();
 function bandPath(x, y, base, top, n) {
@@ -253,7 +249,7 @@ export default function PhasingChart({
   };
   const onKey = (e) => {
     const step = e.shiftKey ? Math.max(1, Math.round(n / 12)) : 1;
-    let next = null;
+    let next;
     if (e.key === 'ArrowRight') next = hover == null ? 0 : Math.min(n - 1, hover + step);
     else if (e.key === 'ArrowLeft') next = hover == null ? n - 1 : Math.max(0, hover - step);
     else if (e.key === 'Home') next = 0;

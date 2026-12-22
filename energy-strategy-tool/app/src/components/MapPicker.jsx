@@ -273,9 +273,8 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const fs = (px) => px * u;
   const shownMarkers = markers.filter((m) => on[m.kind === 'gas-in' ? 'gas' : m.kind] !== false);
   // Work package 40 (item 14): the layers and key stay closed until asked for, in the card and in full screen.
-  const [panel, setPanel] = useState(false);
-  const panelOpen = panel;
-  useEffect(() => { setPanel(false); }, [full]); // closed again on entering or leaving full screen
+  const [panelOpen, setPanelOpen] = useState(false);
+  useEffect(() => { setPanelOpen(false); }, [full]); // closed again on entering or leaving full screen
 
   const body = (
     <div className={`map-picker${full ? ' map-full' : ''}`} role={full ? 'dialog' : undefined} aria-modal={full ? 'true' : undefined} aria-label={full ? 'Full-screen site location map' : undefined}>
@@ -315,7 +314,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
         <div className="map-scale" aria-hidden="true"><span style={{ width: `${barPx}px` }} />{barKm >= 1 ? `${barKm.toLocaleString('en-GB')} km` : `${barKm * 1000} m`}</div>
         {hint ? <div className="map-hint" role="status">{hint}</div> : null}
         <div className={`map-panel${panelOpen ? ' open' : ''}`}>
-          <button type="button" className="chip-btn map-panel-toggle" aria-expanded={panelOpen} onClick={() => setPanel(!panelOpen)}>{panelOpen ? 'Hide layers and key' : 'Layers and key'}</button>
+          <button type="button" className="chip-btn map-panel-toggle" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)}>{panelOpen ? 'Hide layers and key' : 'Layers and key'}</button>
           {panelOpen ? (
             <div className="map-panel-body">
               <div className="btn-row map-panel-all">

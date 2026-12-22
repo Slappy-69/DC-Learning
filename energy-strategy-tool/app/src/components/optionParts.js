@@ -11,7 +11,7 @@ import { parsePlantValue } from '../engine/plants.js';
 export const SHORT = { gasRecip: 'Medium-speed gas engines', gasRecipHs: 'High-speed gas engines', gasTurbine: 'Aeroderivative turbines', gasTurbineCc: 'Combined-cycle turbines', chp: 'Gas CHP', fuelCell: 'Fuel cells', dieselPrime: 'HVO-diesel gensets', rented: 'Rented gas generation', rentedHvo: 'Rented HVO generation', smr: 'SMR', hydrogen: 'Hydrogen plant' };
 const STANDBY = { backupHvo: 'HVO', backupDiesel: 'diesel', backupGas: 'gas' };
 export const techShort = (t) => SHORT[t] || (TECH[t] ? TECH[t].name : String(t));
-export const sourceOf = (t) => SOURCE_OF_TECH[t] || 'gas';
+const sourceOf = (t) => SOURCE_OF_TECH[t] || 'gas';
 const fuelOf = (t) => (TECH[t] && TECH[t].fuel) || 'fuel';
 // The words for plant not in place at the end of the timeline (the cards and the option detail say it the same way).
 export const laterWhen = (it, name) => (it.noFuel ? `no ${it.fuel} supply at these inputs: does not run` : `${it.stopped ? 'stopped from' : 'from'} ${name(it.month)}`);
@@ -60,8 +60,7 @@ export function supplyAt(o, run, m) {
   const s = o && o.sizing;
   if (!s) return null;
   const v = o.v || {};
-  const { n, gridCap } = timelineOf(run);
-  void n;
+  const { gridCap } = timelineOf(run);
   const supply = [], later = [], standby = [];
   const islanded = v.C1 === 'islanded';
   if (!islanded) {

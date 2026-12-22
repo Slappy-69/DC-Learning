@@ -28,8 +28,8 @@ self.onmessage = (e) => {
   }
   // What fits on the drawn site (OPEN-QUESTIONS 356): its own message, its own worker (useFit.js).
   if (e.data && e.data.type === 'fit') {
-    let fit = null;
-    try { fit = fitForSite(e.data.inputs, buildSiteModel(normalizeInputs(e.data.inputs))); } catch (err) { fit = null; }
+    let fit;
+    try { fit = fitForSite(e.data.inputs, buildSiteModel(normalizeInputs(e.data.inputs))); } catch { fit = null; }
     self.postMessage({ type: 'fit', fit });
     return;
   }

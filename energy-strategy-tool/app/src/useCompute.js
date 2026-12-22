@@ -64,10 +64,8 @@ function attachLeaderSite(run, inputs) {
   try { run.siteLeader = makeLeaderSite(run, inputs); } catch (err) { run.siteLeader = { error: String(err && err.message ? err.message : err) }; }
 }
 
-const IDLE = IDLE_COMPUTE;
-
 export function useCompute(inputs, computeKey, tag = null) {
-  const [state, setState] = useState(IDLE);
+  const [state, setState] = useState(IDLE_COMPUTE);
   const workersRef = useRef([]);
   const reqRef = useRef(0);
   const liveRef = useRef(null); // { bySource: Map(source -> events[]), meta }
@@ -90,8 +88,8 @@ export function useCompute(inputs, computeKey, tag = null) {
     const t0 = performance.now();
     const t0Abs = nowAbs();
     const startedAt = new Date();
-    let inputHash = null;
-    try { inputHash = hashInputs(normalizeInputs(inputs)); } catch (e) { inputHash = 'unhashed'; }
+    let inputHash;
+    try { inputHash = hashInputs(normalizeInputs(inputs)); } catch { inputHash = 'unhashed'; }
     const runMeta = { startedAt: startedAt.toISOString(), startedAtMs: startedAt.getTime(), inputHash, mode: null };
     const live = { bySource: new Map(), meta: runMeta };
     liveRef.current = live;
@@ -167,7 +165,7 @@ export function useCompute(inputs, computeKey, tag = null) {
       const n = poolSize();
       try {
         for (let i = 0; i < n; i++) workers.push(createWorker());
-      } catch (e) {
+      } catch {
         workers.forEach((w) => w.terminate());
         workers = [];
       }
@@ -267,7 +265,7 @@ export function useCompute(inputs, computeKey, tag = null) {
                   };
                   detailPhase.timer = setTimeout(complete, WORKER_SILENCE_MS);
                   for (const k of pending) {
-                    try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch (err) { pending.delete(k); }
+                    try { workers[k].postMessage({ type: 'detail', id, ids: asks[k] }); } catch { pending.delete(k); }
                   }
                   if (!pending.size) complete();
                 };
@@ -345,7 +343,7 @@ export function useCompute(inputs, computeKey, tag = null) {
       for (let i = 0; i < n && !failed; i++) {
         try {
           workers[i].postMessage({ id, inputs, sliceIndex: i, sliceCount: n, t0Abs, lightAbove: DETAIL_KEEP });
-        } catch (err) {
+        } catch {
           failPool('could not be started');
         }
       }

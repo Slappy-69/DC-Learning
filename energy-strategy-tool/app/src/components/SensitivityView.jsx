@@ -31,9 +31,8 @@ function useWidth(ref, initial) {
   return w;
 }
 
-const lcoeText = (x) => (Number.isFinite(x) ? perMWh(x, 3) : 'not finite (no delivered energy)');
 // A value of the chosen measure as text (work package 9: LCOE, NPV, carbon or score).
-export function measureText(m, x) {
+function measureText(m, x) {
   if (!Number.isFinite(x)) return 'not finite';
   if (m.id === 'lcoe') return perMWh(x, 3);
   if (m.id === 'npv') return money(x, 4);
@@ -60,7 +59,7 @@ function shortValue(m, v) {
   return sig(v, 4);
 }
 // The finding for the title: the drivers with the largest swing.
-export function tornadoFinding(rows, m) {
+function tornadoFinding(rows, m) {
   const moving = rows.filter((r) => r.measureSwing > 0);
   if (!moving.length) return `no driver moves the ${m.id === 'score' ? 'weighted score' : m.label}`;
   const top = moving.slice(0, 3).map((r) => lcFirst(r.label));
@@ -107,7 +106,7 @@ export function TornadoChart({ result, rows: rowsIn = null, measure = 'score', i
   const axisLabel = m.id === 'score' ? "Weighted score (0–100, base run's axis ranges)" : m.id === 'npv' ? `${m.label} (${cur().trim()} m)` : `${m.label} (${curUnit(m.unit)})`;
   const swingHead = m.id === 'npv' ? `Swing ${cur().trim()} m` : m.id === 'score' ? 'Swing, points' : `Swing ${curUnit(m.unit)}`;
   const onKey = (e) => {
-    let n = null;
+    let n;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') n = active == null ? 0 : Math.min(rows.length - 1, active + 1);
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') n = active == null ? 0 : Math.max(0, active - 1);
     else if (e.key === 'Home') n = 0;

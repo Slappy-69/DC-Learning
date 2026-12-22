@@ -4,7 +4,7 @@ import { HelpButton } from './Help.jsx';
 import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLICY, carbonPathFactor } from '../engine/countryrules.js';
 import { nearbyRenewables } from '../engine/renewables.js';
 import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS } from '../engine/defaults.js';
-import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge, FX } from '../engine/index.js';
+import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge } from '../engine/index.js';
 import LoadCharts from './LoadCharts.jsx';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
@@ -458,7 +458,7 @@ function BuildingsField({ inputs, norm, update }) {
   if (hand) {
     return (
       <div className="field">
-        <div className="field-top"><span className="field-label"><span className="field-name">Data centre buildings</span><span className="field-hint">Set by the phasing table while "Edit the phases by hand" is ticked: one building per phase.</span></span><HelpButtonInline path="load.buildings" label="Data centre buildings" /></div>
+        <div className="field-top"><span className="field-label"><span className="field-name">Data centre buildings</span><span className="field-hint">Set by the phasing table while "Edit the phases by hand" is ticked: one building per phase.</span></span><HelpButton path="load.buildings" label="Data centre buildings" /></div>
         <p className="bld-count" id="buildings-count">{norm.load.phases.length}</p>
       </div>
     );
@@ -470,7 +470,6 @@ function BuildingsField({ inputs, norm, update }) {
   );
 }
 const sigMW = (x) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString('en-GB') : String(Math.round(x * 10) / 10));
-function HelpButtonInline({ path, label }) { return <HelpButton path={path} label={label} />; }
 
 function PhasesEditor({ inputs, norm, update }) {
   const L = inputs.load;

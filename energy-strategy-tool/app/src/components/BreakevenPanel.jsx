@@ -15,7 +15,7 @@ const beCache = new Map();
 let latest = null;
 // Let go when a new run starts (known issue 78).
 onRunRelease('breakevens', () => { const n = beCache.size + (latest ? 1 : 0); beCache.clear(); latest = null; return n; });
-export const breakevenKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
+const breakevenKey = (run) => `${run.inputHash || ''}|${JSON.stringify(run.scoring.weights)}|${run.inputs.settings.costMetric}|${run.inputs.settings.carbonMetric}|${run.inputs.settings.rankCompliantFirst ? 1 : 0}`;
 // The breakevens for the run on screen, if they were run for it (for the summary and the PDF).
 export function latestBreakevens(run) {
   if (!latest || !run || latest.key !== breakevenKey(run)) return null;

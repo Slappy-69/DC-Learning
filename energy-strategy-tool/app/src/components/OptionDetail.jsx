@@ -55,7 +55,7 @@ function SiteFitSummary({ o, onShowSite }) {
 // Power adequacy (OPEN-QUESTIONS 37–41, 2026-10-22): serves the load in every hour, no import above the grid
 // capacity, and firm supply at or above the design load (full contracted IT at design-day PUE plus ancillary) in
 // every month. No tolerance. Not adequate ranks below every adequate option; it is never hidden.
-export function AdequacySummary({ a }) {
+function AdequacySummary({ a }) {
   return (
     <div className={`detail-adequacy ${a.adequate ? 'ok' : 'bad'}`}>
       <h4>Power adequacy: {a.status}</h4>
@@ -74,7 +74,7 @@ export function AdequacySummary({ a }) {
 
 // Permitting outlook (OPEN-QUESTIONS 46, 2026-10-22): plant held by the IED or Seveso, its outlook (judgement by
 // technology, indicative — unverified), and whether it is ready when first needed.
-export function PermitOutlook({ items, start }) {
+function PermitOutlook({ items, start }) {
   return (
     <div className="detail-permit">
       <h4>Permitting outlook</h4>
@@ -97,7 +97,7 @@ export function PermitOutlook({ items, start }) {
 
 // PPA hedge (owner decision 2026-10-18): settlement on contracted PPA volume that is not delivered physically,
 // reported next to the economics but never in the ledger, LCOE, NPV or score (evaluate.js economics).
-export function PpaHedgeRow({ h }) {
+function PpaHedgeRow({ h }) {
   const und = h.undeliveredMWh;
   // The present value names its own sign when it differs from the total's (Opus review 2026-10-18).
   const word = (x) => (x >= 0 ? 'income' : 'cost');

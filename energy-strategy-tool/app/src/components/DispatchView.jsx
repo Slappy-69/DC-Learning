@@ -3,7 +3,8 @@ import { inspectOption, weekPresets, weekRange, WEEKS_PER_YEAR, compareWithRun }
 import { normalizeInputs, TECH } from '../engine/defaults.js';
 import { sig, money, monthLabel, lastFullText } from '../format.js';
 import StackChart, { fmtMW } from './StackChart.jsx';
-import PhasingChart, { buildPeriod, tightestMonth, monthName, yearOf } from './PhasingChart.jsx';
+import PhasingChart, { monthName, yearOf } from './PhasingChart.jsx';
+import { buildPeriod, tightestMonth } from './phasing.js';
 import { lateInfo } from '../engine/labels.js';
 import { SHORT } from './optionParts.js';
 import { Mk } from './Realism.jsx';
@@ -36,7 +37,7 @@ function storeInspection(key, v) {
   inspCache.set(key, v);
   while (inspCache.size > 4) inspCache.delete(inspCache.keys().next().value);
 }
-export function runInspection(run, option) {
+function runInspection(run, option) {
   const nIn = normalizeInputs(run.inputs);
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   const I = inspectOption(nIn, option.v, { site: siteFor(nIn) });
@@ -70,13 +71,13 @@ function firmGroups(plants) {
   return groups.map((g) => ({ ...g, label: SOURCE_NAME[g.source] || g.source, color: SRC(g.source), hatch: g.source }));
 }
 
-export default function DispatchView({ run, optionId = null, setOptionId = () => {}, initial = null }) {
+export default function DispatchView({ run, optionId = null, setOptionId = () => {} }) {
   // Screening runs (work package 8, BRIEF §12.13): dispatch views only for options verified with the full year.
   const screened = !!run.verification;
   const ranked = useMemo(() => run.options.filter((o) => !screened || o.verified).sort((a, b) => a.rank - b.rank), [run.options, screened]);
   const option = (optionId != null && ranked.find((o) => o.id === optionId)) || ranked[0] || null;
   const key = option ? `${run.inputHash || ''}|${option.id}` : null;
-  const [state, setState] = useState(() => (initial && option ? { key, ...initial } : { key: null }));
+  const [state, setState] = useState({ key: null });
   // With every combination screened (work package 23) the list offers the best 2,000 and the option shown.
   const listed = useMemo(() => listedOptions(ranked, option), [ranked, option]);
   const optionList = useMemo(() => listed.map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name}</option>), [listed]);

@@ -200,7 +200,7 @@ export default function ParetoChart({ model, selectedId, onSelect, forceSvg = fa
       const i = arr.findIndex((g) => g.p.id === cur);
       return arr[Math.max(0, Math.min(arr.length - 1, i + d))].p.id;
     };
-    let next = null;
+    let next;
     if (e.key === 'ArrowRight') next = step(byX, 1);
     else if (e.key === 'ArrowLeft') next = step(byX, -1);
     else if (e.key === 'ArrowUp') next = step(byY, 1); // up the screen = higher y value

@@ -77,7 +77,7 @@ function StagePanel({ st, stages, start, ppa }) {
   );
 }
 
-export default function SupplyDiagram({ option: o, run, start, title = true }) {
+export default function SupplyDiagram({ option: o, run, start }) {
   const stages = useMemo(() => (o && run ? supplyStages(o, run) : []), [o, run]);
   const ppa = useMemo(() => {
     const p = String((o && o.name) || '').split(' · ').find((x) => /^PPA /.test(x));
@@ -85,8 +85,8 @@ export default function SupplyDiagram({ option: o, run, start, title = true }) {
   }, [o]);
   if (!o) return null;
   return (
-    <section className="supply-diagram" aria-labelledby={title ? `sd-h-${o.id}` : undefined}>
-      {title ? <h3 id={`sd-h-${o.id}`} className="sd-title">How it is supplied, stage by stage</h3> : null}
+    <section className="supply-diagram" aria-labelledby={`sd-h-${o.id}`}>
+      <h3 id={`sd-h-${o.id}`} className="sd-title">How it is supplied, stage by stage</h3>
       {stages.length ? (
         <>
           <p className="note sd-key"><span className="sd-k sd-k-firm" aria-hidden="true" /> supplies the campus <span className="sd-k sd-k-sb" aria-hidden="true" /> standby only (backup) · units × unit size = MW · a battery outlined in dashes is not counted as firm supply</p>

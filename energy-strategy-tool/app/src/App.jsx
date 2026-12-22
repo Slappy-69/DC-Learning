@@ -27,7 +27,7 @@ import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
 import { computeKeyOf, runState, studyRunNote } from './runState.js';
 import { withDetail } from './engine/detail.js';
-import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo } from './engine/index.js';
+import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, getRegistry, LABEL, COUNTRIES, weightedPick, defaultView, activeFilterCount, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo, displayCurrencyCode, FX } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
 import { ResolveContext } from './components/Realism.jsx';
 import NearbyPlantsBox from './components/NearbyPlantsBox.jsx';
@@ -36,7 +36,6 @@ import SettingsPanel from './components/SettingsPanel.jsx';
 import { scoreOptions, effectiveWeights, applyView } from './engine/scoring.js';
 import { describeWeightChange } from './engine/cards.js';
 import { GUARDRAIL, sig, setDisplayCurrency, inDisplayCurrency } from './format.js';
-import { displayCurrencyCode, FX } from './engine/index.js';
 
 // The inputs that only affect scoring and ranking, and need no run, are listed in runState.js (computeKeyOf).
 function setIn(obj, path, val) {

@@ -23,7 +23,7 @@ function betterShare(options, get, x) {
   return n ? k / n : 0;
 }
 
-export function leaderChips(run, L, start, siteBeta = false) {
+function leaderChips(run, L, start, siteBeta = false) {
   const chips = [];
   const ad = L.adequacy;
   chips.push(ad ? (ad.adequate ? ['ok', 'Power adequate'] : ['bad', 'Not adequate']) : ['arch', 'Power adequacy not assessed']);

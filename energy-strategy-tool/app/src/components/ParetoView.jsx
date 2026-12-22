@@ -12,7 +12,7 @@ import { UnverifiedTag, unverifiedTip } from './Field.jsx';
 
 // Trade-offs tab (§12.2 Pareto scatter). Uses HOOKS.paretoView; never scores, ranks or dispatches.
 // The view state (filters, "Hide dominated options") is shared with the ranking table.
-export const CHART_ID = 'tradeoffs-chart'; // target of the "Skip to trade-offs chart" link
+const CHART_ID = 'tradeoffs-chart'; // target of the "Skip to trade-offs chart" link
 
 // Class edges at 2 significant figures, more where two edges would otherwise print the same
 // (for example 30 and 30.4 months both print "30" at 2 s.f.).

@@ -60,23 +60,22 @@ export function LateBlock({ o, start, allowance = null, full = false }) {
 // The resolver (work package 35): the inputs and the update function, so a condition can be ticked as resolved.
 export const ResolveContext = createContext(null);
 
-// Conditions and "unlikely" findings of an option. max: how many to list before "+n more".
-export function ConditionList({ o, max = 99 }) {
+// Conditions and "unlikely" findings of an option.
+function ConditionList({ o }) {
   if (!isRealismOption(o)) return null;
   const u = o.deliv.unlikely, c = o.deliv.conditions;
   if (!u.length && !c.length) return <p className="small">No conditions: nothing in this option waits on someone else's decision beyond the standard consents.</p>;
   const all = [...u.map((x) => ({ ...x, kind: 'Unlikely' })), ...c.map((x) => ({ ...x, kind: 'Condition' }))];
   return (
     <ul className="plain small cond-list">
-      {all.slice(0, max).map((x, i) => <li key={i} className={x.kind === 'Unlikely' ? 'flag-text' : ''}><strong>{x.kind}:</strong> {x.text}.{x.source ? <span className="sub"> Source: {x.source}.</span> : null}<ResolveButton cond={x} /></li>)}
-      {all.length > max ? <li>+{all.length - max} more (option detail).</li> : null}
+      {all.map((x, i) => <li key={i} className={x.kind === 'Unlikely' ? 'flag-text' : ''}><strong>{x.kind}:</strong> {x.text}.{x.source ? <span className="sub"> Source: {x.source}.</span> : null}<ResolveButton cond={x} /></li>)}
     </ul>
   );
 }
 
 // A tier B condition that a tick in the inputs resolves (decision of 2026-11-12). Since work package 42 the tick only
 // changes the input: the results say they are out of date until "Run simulation" (OPEN-QUESTIONS 300).
-export function ResolveButton({ cond }) {
+function ResolveButton({ cond }) {
   const ctx = useContext(ResolveContext);
   if (!ctx || cond.kind !== 'Condition') return null;
   const r = resolutionFor(cond, ctx.inputs);
@@ -132,7 +131,7 @@ function lateInfoDate(start, m) {
 const plural = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
 const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const buildingsText = (bs) => `building${bs.length === 1 ? '' : 's'} ${andList(bs.map((b) => String(b.building)))}`;
-export function planCheckTitle(pc) {
+function planCheckTitle(pc) {
   const late = pc.buildings.filter((b) => b.earliestM != null && b.late > 0);
   const none = pc.buildings.filter((b) => b.earliestM == null);
   const parts = [];

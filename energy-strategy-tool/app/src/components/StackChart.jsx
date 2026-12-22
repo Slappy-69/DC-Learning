@@ -178,7 +178,7 @@ export default function StackChart({
   };
   const onKey = (e) => {
     const step = e.shiftKey ? Math.max(1, Math.round(n / 12)) : 1;
-    let next = null;
+    let next;
     if (e.key === 'ArrowRight') next = hover == null ? 0 : Math.min(n - 1, hover + step);
     else if (e.key === 'ArrowLeft') next = hover == null ? n - 1 : Math.max(0, hover - step);
     else if (e.key === 'Home') next = 0;
