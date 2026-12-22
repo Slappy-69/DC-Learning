@@ -2,7 +2,7 @@
 //   node tools/site-page/build.mjs <out.html>            uses the leader kept in option.json
 //   node --max-old-space-size=6000 tools/site-page/build.mjs <out.html> --run   runs the opening study again first and keeps its leader
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 

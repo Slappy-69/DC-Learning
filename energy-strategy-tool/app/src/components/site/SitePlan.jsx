@@ -83,7 +83,7 @@ export function planExtent(site, extra = []) {
 }
 
 // Placed block rectangle (uv) -> plan polygon (xy).
-export function rectXY(site, r) {
+function rectXY(site, r) {
   return [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map((p) => site.toXYfromUV(p));
 }
 
@@ -139,7 +139,7 @@ export default function SitePlan({
     if (mode === 'draw' || mode === 'place') {
       const step = e.shiftKey ? 10 : 1;
       const c0 = cross || [(ext.x0 + ext.x1) / 2, (ext.y0 + ext.y1) / 2];
-      let c1 = null;
+      let c1;
       if (e.key === 'ArrowLeft') c1 = [c0[0] - step, c0[1]];
       else if (e.key === 'ArrowRight') c1 = [c0[0] + step, c0[1]];
       else if (e.key === 'ArrowUp') c1 = [c0[0], c0[1] + step];
@@ -154,7 +154,7 @@ export default function SitePlan({
       return;
     }
     if (!blocks.length) return;
-    let n = null;
+    let n;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = active == null ? 0 : Math.min(blocks.length - 1, active + 1);
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = active == null ? 0 : Math.max(0, active - 1);
     else if (e.key === 'Home') n = 0;
@@ -265,7 +265,7 @@ export default function SitePlan({
             <path className="sp-block-pat" d={path(poly)} fill={`url(#${pid('pat-solar')})`} />
           </g>
         )) : null}
-        {L.blocks ? blocks.map((x, i) => {
+        {L.blocks ? blocks.map((x) => {
           const pk = PATTERNS[x.b.source];
           const wpx = x.w * k, hpx = x.h * k;
           const showLabel = !small && Math.min(wpx, hpx) >= 14 && Math.max(wpx, hpx) >= 30;

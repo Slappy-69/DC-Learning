@@ -41,7 +41,7 @@ const addMonths = (date, m) => { const [y, mo, d] = String(date).split('-').map(
 const monthsBetween = (a, b) => { const [y0, m0] = String(a).split('-').map(Number), [y1, m1] = String(b).split('-').map(Number); return (y1 - y0) * 12 + (m1 - m0); };
 
 // The study's phases for another number of buildings: the first ones kept with their dates; more follow at the last step.
-export function phasesFor(phases, count, mwEach) {
+function phasesFor(phases, count, mwEach) {
   const list = (phases || []).filter((p) => Number(p.itMW) > 0), out = [];
   const last = list[list.length - 1] || {}, before = list[list.length - 2];
   const step = last.date && before && before.date ? Math.max(1, monthsBetween(before.date, last.date)) : 6; // 6 months: a judgement, with one phase or none
@@ -72,7 +72,7 @@ export function plantNeedMW(spec, model) {
   return spec.plantMW != null ? spec.plantMW : Math.max(0, spec.itMW * model.P.facFactor - spec.gridMW);
 }
 // The power plant of the design, in the shape the drawing reads an option in. own: it is not an option of a run.
-export function ownOption(spec, model, nInputs) {
+function ownOption(spec, model, nInputs) {
   const n = spec.buildings, sets = model.block.generators.sets, needMW = plantNeedMW(spec, model), t = needMW > 0 ? TECH[spec.plant] : null;
   const dates = ((nInputs.load && nInputs.load.phases) || []).map((p) => p.date), starts = Array.from({ length: n }, (_, i) => (dates[0] && dates[i] ? Math.max(0, monthsBetween(dates[0], dates[i])) : 0));
   let prime = null;
@@ -149,7 +149,7 @@ export function makeSitePlan(inputs0, { option = null, optionIT = null, optionId
 
 const STEP_MW = 0.5;
 // The largest size, to 0.5 MW, below the one designed at which everything fits; 0 when none does.
-export function largestThatFits(mwEach, ok) {
+function largestThatFits(mwEach, ok) {
   let lo = Math.round(PLAN_LIMITS.mwEach[0] / STEP_MW), hi = Math.ceil(mwEach / STEP_MW - 1e-9);
   if (lo >= hi || !ok(lo * STEP_MW)) return 0;
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid * STEP_MW)) lo = mid; else hi = mid; }
