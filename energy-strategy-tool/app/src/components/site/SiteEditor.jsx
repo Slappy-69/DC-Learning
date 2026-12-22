@@ -118,7 +118,9 @@ function SetbackInput({ edge, value, uniform, onCommit }) {
 function TextCell({ value, label, onCommit }) {
   const [draft, setDraft] = useState(value || '');
   useEffect(() => setDraft(value || ''), [value]);
-  return <input type="text" value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== (value || '')) onCommit(draft); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+  return <input type="text" value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={() => {
+    if (draft !== (value || '')) onCommit(draft);
+  }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 function NumCell({ value, label, onCommit, min = 0 }) {
   const shown = value == null ? '' : String(value);
@@ -270,7 +272,10 @@ export default function SiteEditor({ inputs, site, update, startEdit, editing })
         ) : null}
         <div className="btn-row">
           <button type="button" className="chip-btn" disabled={dis} onClick={() => draw({ kind: 'boundary', shape: 'polygon', label: 'the site boundary', initial: site.boundary.llUser.map(fmtLL).join('\n') })}>Draw boundary on the plan</button>
-          {!site.boundary.fromArea ? <button type="button" className="chip-btn" disabled={dis} onClick={() => { update('site.setbackByEdge', null); update('site.boundary', null); }}>Use an area rectangle instead</button> : null}
+          {!site.boundary.fromArea ? <button type="button" className="chip-btn" disabled={dis} onClick={() => {
+            update('site.setbackByEdge', null);
+            update('site.boundary', null);
+          }}>Use an area rectangle instead</button> : null}
         </div>
         <TypedCoords shape="polygon" initial={site.boundary.llUser.map(fmtLL).join('\n')} buttonText="Use these corners as the boundary"
           label="Boundary corners, one &quot;lat, lon&quot; per line (decimal degrees); edit and apply"
@@ -317,7 +322,11 @@ export default function SiteEditor({ inputs, site, update, startEdit, editing })
                   <tr key={i}>
                     <td><TextCell value={e.name} label={`Name of exclusion ${i + 1}`} onCommit={(v) => setAt('site.exclusions', exList, i, { name: v })} /></td>
                     <td><select value={EXCLUSION_TYPES[e.type] ? e.type : 'other'} aria-label={`Type of exclusion ${i + 1}`} onChange={(ev) => setAt('site.exclusions', exList, i, { type: ev.target.value })}>{Object.values(EXCLUSION_TYPES).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></td>
-                    <td><select value={typeof e.hard === 'boolean' ? String(e.hard) : 'default'} aria-label={`Hard or soft, exclusion ${i + 1}`} onChange={(ev) => { const v = ev.target.value; const { hard, ...rest } = e; update('site.exclusions', exList.map((x, k) => (k === i ? (v === 'default' ? rest : { ...rest, hard: v === 'true' }) : x))); }}>
+                    <td><select value={typeof e.hard === 'boolean' ? String(e.hard) : 'default'} aria-label={`Hard or soft, exclusion ${i + 1}`} onChange={(ev) => {
+                      const v = ev.target.value;
+                      const { hard, ...rest } = e;
+                      update('site.exclusions', exList.map((x, k) => (k === i ? (v === 'default' ? rest : { ...rest, hard: v === 'true' }) : x)));
+                    }}>
                       <option value="default">Type default ({(EXCLUSION_TYPES[e.type] || EXCLUSION_TYPES.other).hard ? 'hard' : 'soft'})</option><option value="true">Hard</option><option value="false">Soft</option>
                     </select></td>
                     <td className="num">{m ? `${(m.areaM2 / 10000).toFixed(2)} ha` : <span className="flag-text">not used</span>}</td>

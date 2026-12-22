@@ -42,7 +42,10 @@ function Page() {
   const L = scene && scene.ok ? scene.limit : null, z = (L ? L.option : option).sizing, mwEach = model.campus.mwEach;
   const use = (ring) => {
     const test = siteFrom(ring);
-    if (test.site.boundary.fromArea) { setProblem(`That outline cannot be used${test.site.boundary.errors && test.site.boundary.errors.length ? ` (${test.site.boundary.errors.join('; ')})` : ''}. Draw it again without crossing lines.`); return false; }
+    if (test.site.boundary.fromArea) {
+      setProblem(`That outline cannot be used${test.site.boundary.errors && test.site.boundary.errors.length ? ` (${test.site.boundary.errors.join('; ')})` : ''}. Draw it again without crossing lines.`);
+      return false;
+    }
     setOutline(ring); setProblem(null); return true;
   };
   const finish = () => { if (drawing && drawing.length >= 3 && use(drawing)) setDrawing(null); };

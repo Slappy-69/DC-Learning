@@ -516,7 +516,10 @@ const ONSITE_PARTS = [['building', 'Building (data halls)'], ['diesel', 'Generat
 function OnSite({ model, site, picture = null, planEdit = null, plant = null, run = null, design = null, nInputs = null }) {
   const pl0 = useMemo(() => placeCampusOnSite(site, model), [site, model]);
   const picked = plant && plant.option ? plant.option : null, fit = plant ? plant.fit : null;
-  const option = useMemo(() => { const o = picked && picked.light && run ? rebuildOption(run, picked) : picked; return o && fit && o.siteFit !== fit ? { ...o, siteFit: fit } : o; }, [picked, run, fit]);
+  const option = useMemo(() => {
+    const o = picked && picked.light && run ? rebuildOption(run, picked) : picked;
+    return o && fit && o.siteFit !== fit ? { ...o, siteFit: fit } : o;
+  }, [picked, run, fit]);
   const key = useMemo(() => (option && site ? sceneKey({ site, nInputs, design, optionId: option.id, fitStatus: option.siteFit ? option.siteFit.status : '', engines: 'yards', layout: 'campus' }) : null), [site, nInputs, design, option]);
   const fromRun = !!(key && madeScene(run, key));
   const scene = useMemo(() => (!option || !pl0 || !plant || !plant.nRun ? null : madeScene(run, key) || sceneOf({ site, model, option, nInputs: plant.nRun, engines: 'yards', layout: 'campus' })), [run, key, site, model, option, pl0, plant && plant.nRun]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -535,7 +538,9 @@ function OnSite({ model, site, picture = null, planEdit = null, plant = null, ru
     const k = p.building == null ? 'Campus substation' : `Building ${p.building}`;
     const list = byBuilding.get(k) || new Set();
     const placedRule = p.outsideShare > 0 ? 'partly outside the buildable area' : null;
-    if (placedRule) list.add(`${p.kind === 'building' ? 'the building' : p.kind === 'yard' ? 'a generator yard' : p.kind === 'hr' ? 'the heat rejection yard' : p.kind === 'west' ? 'the parking, fuel and extras zone' : 'the substation'} ${placedRule}`);
+    if (placedRule) {
+      list.add(`${p.kind === 'building' ? 'the building' : p.kind === 'yard' ? 'a generator yard' : p.kind === 'hr' ? 'the heat rejection yard' : p.kind === 'west' ? 'the parking, fuel and extras zone' : 'the substation'} ${placedRule}`);
+    }
     if (p.soft) list.add(`${p.kind === 'building' ? 'the building' : 'a part'} on a soft exclusion`);
     if (p.overHeight) list.add(`the building above the ${p.heightLimitM} m height limit`);
     byBuilding.set(k, list);
