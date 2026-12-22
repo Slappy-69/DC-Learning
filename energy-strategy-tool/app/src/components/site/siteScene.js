@@ -937,9 +937,9 @@ export function siteScene({ site, model, option = null, nInputs, engines = 'hall
 // packed the same way round; then packed any way round, so that a site never holds fewer than it did. The engines beside
 // the halls are tried before the yards. quick: any complete arrangement will do (campusForSite counting buildings).
 // Returns what drawSite draws, with complete (OPEN-QUESTIONS 326).
-const TRIES = 64; // planned arrangements checked for one number of buildings: a fixed bound on the work, not a clock
+const TRIES = 56, TRIES_FEWER = 24; // planned arrangements checked for the study's buildings, and for fewer: a fixed bound on the work, not a clock
 const ENOUGH = 9, PATIENCE = 8; // complete arrangements compared before the best is drawn; tries after the best so far
-function eachOn({ site, model, option, nInputs, engines = 'halls', quick = false }) {
+function eachOn({ site, model, option, nInputs, engines = 'halls', quick = false, tries: most = TRIES }) {
   const all = optionCompounds(option, nInputs), sz = (option && option.sizing) || null;
   const plan = engines === 'halls' ? enginesByHall(all, model, sz && sz.energise && sz.energise.starts ? sz.energise.starts : null, setsAt(model, sz)) : null;
   const none = (args, pl) => ({ ...args, pl, at: { none: [] }, complete: false });
@@ -966,7 +966,7 @@ function eachOn({ site, model, option, nInputs, engines = 'halls', quick = false
     if (enough) for (const pl of plannedOnSite(site, m, { needM2, most: 48 })) {
       if (pick && pl.plan.setBackM < pick.pl.plan.setBackM) break; // one with a wide green front has been found
       if (pick && pick.bad <= pl.plan.tidy) continue; // no plant could make it the better one
-      if ((pick && ++since > PATIENCE) || ++tries > TRIES) break;
+      if ((pick && ++since > PATIENCE) || ++tries > most) break;
       const c = tryOne(pl); if (!c.complete) continue; whole++;
       // The tidiest arrangement, with the grid substation near the grid connection and little land taken by odd corners.
       c.bad = pl.plan.bad + 0.06 * c.at.gridM; if (!pick || c.bad < pick.bad) { pick = c; since = 0; }
@@ -1037,14 +1037,16 @@ export function campusForSite(q) {
 function searchCampus({ site, model, option, nInputs, engines }) {
   const want = model.campus.buildings, mwEach = model.campus.mwEach;
   // Where everything goes for N buildings; only the campus that is kept is drawn.
-  const at = (N, quick = false) => eachOn({ site, model: campusOf(model, N), option: optionFor(option, N, want), nInputs, engines, quick });
+  const at = (N, quick = false) => eachOn({ site, model: campusOf(model, N), option: optionFor(option, N, want), nInputs, engines, quick, tries: N === want ? TRIES : TRIES_FEWER });
   let N = want, c = at(N), last = c;
   if (!c.complete) {
-    const top = c.pl ? c.pl.placed : 0; c = null; let shown = want;
-    for (N = Math.min(want - 1, top); N >= 1; N--) {
-      // The quick count first; the search for the tidiest arrangement only for the number that is drawn.
-      const t = at(N, true); shown = N; if (!t.complete) { if (N === 1) last = at(1); continue; }
-      const u = at(N); c = u.complete ? u : { ...t, why: t.plan ? null : u.why || null }; break;
+    const top = Math.min(want - 1, c.pl ? c.pl.placed : 0); c = null; let shown = want, t = null;
+    // The quick count first, from the most down; then the full search once for one more than that, and else for that number.
+    for (N = top; N >= 1; N--) { t = at(N, true); if (t.complete) break; }
+    for (const M of [N + 1, N]) {
+      if (M < 1 || M > top) continue;
+      const u = at(M); last = u; shown = M;
+      if (u.complete || M === N) { c = u.complete ? u : { ...t, why: t.plan ? null : u.why || null }; N = M; break; }
     }
     if (!c) { N = 0; c = last; }
     c = drawSite({ ...c, layout: 'each', beyond: want - shown });
