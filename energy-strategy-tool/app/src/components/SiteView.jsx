@@ -2,21 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SitePlan, { planExtent } from './site/SitePlan.jsx';
 import SiteEditor, { TypedCoords } from './site/SiteEditor.jsx';
 import BuildingDesigner, { DESIGN_VIEWS } from './site/BuildingDesigner.jsx';
-import Site3DPanel from './site/Site3DPanel.jsx';
+import SitePlanPanel from './site/SitePlanPanel.jsx';
+import { planInputs, planKeyOf } from './site/sitePlan.js';
 import SitePicturePanel, { pictureForPlan } from './site/SitePicturePanel.jsx';
 import { cleanSitePicture, scaleByTwoPoints, twoPointScaleProblem, widenExtent, PICTURE_MAX_WIDTH_M } from '../engine/sitepicture.js';
 import { normalizeInputs, buildSiteModel, siteKey, EXCLUSION_TYPES, geometry as G } from '../engine/index.js';
 import { listedOptions } from '../engine/detail.js';
 import SiteCloseUp from './site/SiteCloseUp.jsx';
 import SiteFacts from './site/SiteFacts.jsx';
-import { withFittedLoad } from './site/fitLoad.js';
 
-// Site tab (owner, 2026-12-21: "Yes remove the old plan / I also want the logic of the site tab in the app to be more like
-// the artifact"; OPEN-QUESTIONS 360). One page, as the "Advanced site planning" page works: the most IT the site holds, the
-// plan to draw the outline on, and the site in 3D (Site3DPanel.jsx). Under it, folded, the site details: the picture to
-// trace, the close-up map, the connection points, exclusions, height zones and receptors. Then the building designer's
-// views (the building, the area schedule, the plant and checks, the comparison with today's tool). Space planning only:
-// nothing here changes a result. The flat block plan that was "Campus layout" is gone.
+// Site page (owner, 2026-12-22: "I want the site tab to run independent from the rest of the simulation"; OPEN-QUESTIONS
+// 365). The first view designs the campus, runs the site plan and gives the verdict (SitePlanPanel.jsx). Under it, folded,
+// the site details: the picture to trace, the close-up map, the connection points, exclusions, height zones and receptors.
+// Then the building designer's views. Space planning only: nothing here changes a result until a load is sent to the
+// simulation. The flat block plan that was "Campus layout" is gone (OPEN-QUESTIONS 360).
 const SITE_VIEWS = [['site3d', 'Site'], ...DESIGN_VIEWS];
 
 function ViewNav({ view, setView }) {
@@ -93,12 +92,6 @@ function DrawBanner({ edit, draft, onFinish, onUndo, onCancel, onTyped, error, o
   );
 }
 
-// The site fit drawn with an option: the leader's was made after the ranking when the run skipped it (work package 13).
-function fitOf(run, o) {
-  const made = run && run.siteLeader && run.siteLeader.optionId === o.id && run.siteLeader.layout ? run.siteLeader.layout.siteFit : null;
-  return made || o.siteFit;
-}
-
 // The Site tab's own state, kept while the tab is away (Sonnet review N-4, 2026-12-18). A run takes the results tabs
 // away until it finishes (the last run's results are let go when it starts), and choosing another tab does too, so the
 // view, a drawing in progress (a site outline, a point or the picture's two-point scale) and the
@@ -107,40 +100,15 @@ function fitOf(run, o) {
 // plan of the site they were drawn on.
 const kept = { view: 'site3d', details: false, edit: null, draft: [], drawError: '', notice: '', dist: '', siteKey: null };
 
-// "Run with the IT load that fits" (owner, 2026-12-21; OPEN-QUESTIONS 356). Shown once the site has an outline.
-function FitLoad({ inputs, update, fit, pending }) {
-  if (!inputs.site || !inputs.site.boundary) return null;
-  const on = inputs.site.fitLoad === true;
-  const mw = (v) => v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
-  const n = fit ? `${fit.count} building${fit.count === 1 ? '' : 's'}` : '';
-  return (
-    <div className="fit-load">
-      <label><input type="checkbox" id="fit-load" checked={on} onChange={(e) => update('site.fitLoad', e.target.checked ? true : undefined)} /> Run with the IT load that fits</label>
-      <p className="small" role="status" id="fit-load-note">
-        {pending ? 'Working out what fits on this outline…'
-          : !fit ? 'What fits could not be worked out for this outline, so a run uses your typed load.'
-            : fit.fits ? `All ${n} of your ${mw(fit.typedMW)} MW of IT fit on this outline.`
-              : fit.fittedMW > 0 ? <><strong>This outline holds {mw(fit.fittedMW)} MW of IT: {n} of {mw(fit.mwEach)} MW each. You typed {mw(fit.typedMW)} MW</strong> ({mw(fit.typedEach)} MW each). {on ? 'The next run uses the smaller load; your typed load is not changed.' : 'Ticked, the next run uses the smaller load.'}</>
-                : `No building size fits all ${n} on this outline, so a run uses your typed ${mw(fit.typedMW)} MW.`}
-        {fit && !pending ? ' Buildings, campus substation and drainage ponds only: the power plant is checked after the run.' : ''}
-      </p>
-    </div>
-  );
-}
-
-export default function SiteView({ fit = null, fitPending = false, run, inputs, update, optionId, setOptionId, computing, focusPlan = false, onPlanFocused = null }) {
-  // With no run the "run" site is the one being edited: nothing is out of date, and there is no option to show.
-  const nRun = useMemo(() => normalizeInputs(run ? run.inputs : inputs), [run ? run.inputs : inputs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const runSite = useMemo(() => siteFor(nRun), [nRun]);
-  // With the tick box on, the buildings are drawn at the size the next run will use (OPEN-QUESTIONS 356).
-  const nCur = useMemo(() => normalizeInputs(withFittedLoad(inputs, fit)), [inputs, fit]);
-  const fitBox = <FitLoad inputs={inputs} update={update} fit={fit} pending={fitPending} />;
+export default function SiteView({ run, inputs, update, optionId = null, setOptionId = () => {}, planner, onRunPlan = () => {}, onRunLoad = () => {}, simulating = false, focusPlan = false, onPlanFocused = null }) {
+  // The design's own number of buildings, load and grid connection, on the study's site.
+  const nCur = useMemo(() => normalizeInputs(planInputs(inputs)), [inputs]);
   const editSite = useMemo(() => siteFor(nCur), [nCur]);
-  const stale = !!run && editSite.key !== runSite.key;
-
   const ranked = useMemo(() => (run ? run.options.slice().sort((a, b) => a.rank - b.rank) : []), [run && run.options]); // eslint-disable-line react-hooks/exhaustive-deps
-  const option = (optionId != null && ranked.find((o) => o.id === optionId)) || ranked[0] || null;
-  const optionList = useMemo(() => listedOptions(ranked, option).map((o) => <option key={o.id} value={o.id}>#{o.rank} {o.name}</option>), [ranked, option]);
+  const option = (optionId != null && ranked.find((o) => o.id === optionId)) || null; // a simulation's option whose plant to draw
+  const optionList = useMemo(() => listedOptions(ranked, option), [ranked, option]);
+  const plan = planner && planner.plan && planner.plan.ok ? planner.plan : null;
+  const planNow = plan && plan.key === planKeyOf(inputs, optionId) ? plan : null; // the plan, while it is up to date
   const sameSite = kept.siteKey === editSite.key; // the kept drawing belongs to this site's plan
   const [edit, setEdit] = useState(() => (sameSite ? kept.edit : null)); // { kind, shape, label, meta, initial }
   const [draft, setDraft] = useState(() => (sameSite ? kept.draft : []));
@@ -173,7 +141,7 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
     const zs = Array.isArray(s.heightZones) ? s.heightZones : [];
     const rs = Array.isArray(s.receptors) ? s.receptors : [];
     switch (e.kind) {
-      case 'boundary': update('site.setbackByEdge', null); update('site.boundary', { points: ll, source: e.typed ? 'typed' : 'drawn' }); return run ? 'Site boundary set. All options are re-screened.' : 'Site boundary set.';
+      case 'boundary': update('site.setbackByEdge', null); update('site.boundary', { points: ll, source: e.typed ? 'typed' : 'drawn' }); return 'Site boundary set.';
       case 'exclusion': update('site.exclusions', [...ex, { name: `${EXCLUSION_TYPES[e.meta.type].label} ${ex.length + 1}`, type: e.meta.type, points: ll }]); return 'Exclusion added.';
       case 'zone': update('site.heightZones', [...zs, { name: `Height zone ${zs.length + 1}`, limitM: e.meta.limitM, points: ll }]); return 'Height zone added.';
       case 'receptorArea': update('site.receptors', [...rs, { name: `Receptor ${rs.length + 1}`, points: ll }]); return 'Receptor area added.';
@@ -219,11 +187,10 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
     const planLabel = edit ? `Site plan, ${edit.shape === 'polygon' ? 'drawing' : 'placing'} ${edit.label}` : 'Site plan: outline, constraints and connection points';
     return (
       <section className="site" aria-labelledby="site-h">
-        <div className="site-head"><h2 id="site-h">Site</h2></div>
+        <div className="site-head"><h2 id="site-h">Site plan</h2></div>
         <ViewNav view={view} setView={setView} />
-        {fitBox}
-        <p className="small bd-intro">Draw your site outline and each building finds its own place inside it, with the most IT the site holds. Space planning only: it changes no cost, score, rank or PDF page.</p>
-        <Site3DPanel inputs={inputs} nCur={nCur} nRun={nRun} run={run} site={editSite} option={option} optionList={optionList} setOptionId={setOptionId} stale={stale} computing={computing} update={update} />
+        <p className="small bd-intro">Design the site and press Run site plan: it draws the whole campus in 3D and says whether everything fits. It needs no simulation. Space planning only: it changes no cost, score, rank or PDF page.</p>
+        <SitePlanPanel inputs={inputs} update={update} site={editSite} run={run} option={option} optionList={optionList} optionId={optionId} setOptionId={setOptionId} planner={planner} onRunPlan={onRunPlan} onRunLoad={onRunLoad} simulating={simulating} />
         <details className="site-details" open={detailsOpen || !!edit} onToggle={(e) => { kept.details = e.currentTarget.open; setDetailsOpen(e.currentTarget.open); }}>
           <summary>Site details: picture, map, connection points and exclusions</summary>
           {notice ? <p className="small" role="status">{notice}</p> : null}
@@ -245,14 +212,12 @@ export default function SiteView({ fit = null, fitPending = false, run, inputs, 
     <section className="site" aria-labelledby="site-h">
       <div className="site-head"><h2 id="site-h">Site: building design</h2></div>
       <ViewNav view={view} setView={setView} />
-      {fitBox}
-      <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no run (OPEN-QUESTIONS 296 and 355).</p>
-      {view === 'onsite' && stale ? <p className="site-stale" role="status">The site inputs changed. The drawing follows them now; the results update {computing ? 'when the run finishes (running now)' : 'after the next run: press Run simulation'}.</p> : null}
+      <p className="small bd-intro">Space planning only: the building design changes no cost, score, rank or PDF page. It needs no simulation (OPEN-QUESTIONS 296 and 355).</p>
       {view === 'onsite' && notice ? <p className="small" role="status">{notice}</p> : null}
       {view === 'onsite' ? <SitePicturePanel inputs={inputs} site={editSite} update={update} startEdit={startEdit} editing={edit} idPrefix="pic-onsite" /> : null}
       {view === 'onsite' ? banner : null}
       <BuildingDesigner inputs={inputs} nInputs={nCur} update={update} view={view} run={run} site={editSite} picture={picPlan} planEdit={planEdit} siteAreaHa={editSite.areas && editSite.areas.grossM2 > 0 ? editSite.areas.grossM2 / 1e4 : null}
-        plant={view === 'onsite' && option ? { option, fit: fitOf(run, option), optionList, setOptionId, nRun, stale, computing } : null} />
+        plant={view === 'onsite' && planNow ? { option: planNow.option, nInputs: nCur } : null} />
     </section>
   );
 }

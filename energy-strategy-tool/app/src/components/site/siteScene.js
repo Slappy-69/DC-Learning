@@ -388,7 +388,7 @@ function drawBuilding(pen, no, model, sets, setMW, months, plan = null) {
     if (lk > 0) pen.with({ layer: 'roads' }, () => pen.flat(-W - lk, -W, y0, y1, 'asphalt', 0.12));
   };
   pen.with({ layer: 'standby', from: null }, () => { yard(1, g.north); if (g.twoYards) yard(-1, g.south); });
-  const git = pen.thing({ name: `${tag}: standby sets`, kind: 'standby', from: months.from, lines: [`${plural(sets, 'set')} of ${f1(setMW)} MW in the option (the building design works out ${f0(g.sets)} of ${f1(P.genMWe)} MW)`, `${f1(P.pitch)} m apart, flues ${f1(g.flueHeightM)} m high`] });
+  const git = pen.thing({ name: `${tag}: standby sets`, kind: 'standby', from: months.from, lines: [`${plural(sets, 'set')} of ${f1(setMW)} MW ${sets === g.sets && setMW === P.genMWe ? '' : ` in the option (the building design works out ${f0(g.sets)} of ${f1(P.genMWe)} MW)`}`, `${f1(P.pitch)} m apart, flues ${f1(g.flueHeightM)} m high`] });
   pen.with({ layer: 'standby', item: git, from: months.from }, () => {
     const w = setW;
     pos.forEach((q, i) => {
@@ -704,7 +704,7 @@ export function gasCompound() {
 function later(pen, x0, x1, y0, y1, hb, my) {
   const cx = x1 - 3.5; pen.box(cx - 0.9, cx + 0.9, y0 - 8.4, my - 0.2, 0, 0.18, 'kerb'); for (let y = y0 + 2; y < my - 3; y += 18) pen.box(cx - 1.5, cx + 1.5, y, y + 3, 0, 0.4, 'bund');
   const a = x0 + 2, c = cx - 4, b = Math.max(y0 + 2, y1 - 26), d = y1 - 2; if (c - a < 12 || d - b < 14) return;
-  const item = pen.thing({ name: 'Ground kept for a later transformer bay', kind: 'grid', lines: ['Empty: not part of the option or the building design', 'Judgement'] });
+  const item = pen.thing({ name: 'Ground kept for a later transformer bay', kind: 'grid', lines: ['Empty: not part of the plan', 'Judgement'] });
   pen.with({ item }, () => {
   for (let x = a, n = Math.ceil((c - a) / 4), i = 0; i <= n; i++, x = a + ((c - a) * i) / n) for (const y of [b, d]) pen.box(x - 0.06, x + 0.06, y - 0.06, y + 0.06, 0, 1.2, 'steel');
   for (const [p, q, e, f] of [[a, c, b - 0.03, b + 0.03], [a, c, d - 0.03, d + 0.03], [a - 0.03, a + 0.03, b, d], [c - 0.03, c + 0.03, b, d]]) for (const z of [0.55, 1.1]) pen.box(p, q, e, f, z, z + 0.08, 'bollard');
@@ -1042,6 +1042,7 @@ function searchCampus({ site, model, option, nInputs, engines }) {
   // Where everything goes for N buildings; only the campus that is kept is drawn.
   const at = (N, quick = false) => eachOn({ site, model: campusOf(model, N), option: optionFor(option, N, want), nInputs, engines, quick, tries: N === want ? TRIES : TRIES_FEWER });
   let N = want, c = at(N), last = c;
+  if (!c.complete) { const q = at(N, true); if (q.complete) c = q; } // what the quick count says fits is always drawn as fitting
   if (!c.complete) {
     const top = Math.min(want - 1, c.pl ? c.pl.placed : 0); c = null; let shown = want, t = null;
     // The quick count first, from the most down; then the full search once for one more than that, and else for that number.
@@ -1059,11 +1060,18 @@ function searchCampus({ site, model, option, nInputs, engines }) {
   if (N === want && at(2 * want, true).complete) { most = 2 * want; atLeast = true; } else if (N === want) { for (let M = want + 1; M < 2 * want; M++) { if (!at(M, true).complete) break; most = M; } }
   const limit = { buildings: N, most, atLeast, wanted: want, mwEach, mwIT: most * mwEach, wantedMW: want * mwEach, complete: N === want, option: N > 0 ? optionFor(option, N, want) : option };
   const say = N === want
-    ? { level: 'note', text: `This site holds all ${want} buildings of the study with all the infrastructure they need on it (plant and drainage ponds). ${most > want ? `It would hold ${atLeast ? 'at least ' : ''}${most} such buildings, ${f0(limit.mwIT)} MW of IT, with the plant scaled to them. That is land only: the run has not checked the power for more than the study's ${f0(limit.wantedMW)} MW.` : `It would not hold one more: ${f0(limit.mwIT)} MW of IT is its limit.`}` }
+    ? { level: 'note', text: `This site holds all ${want} buildings with all the infrastructure they need on it (plant and drainage ponds). ${most > want ? `It would hold ${atLeast ? 'at least ' : ''}${most} such buildings, ${f0(limit.mwIT)} MW of IT, with the plant scaled to them. That is land only.` : `It would not hold one more: ${f0(limit.mwIT)} MW of IT is its limit.`}` }
     : N > 0
-      ? { level: 'flag', text: `This site holds ${N} of the study's ${want} buildings with all the infrastructure they need on it (plant and drainage ponds): ${f0(limit.mwIT)} MW of IT, of the ${f0(limit.wantedMW)} MW the study asks for. ${want - N === 1 ? 'The other building is' : `The other ${want - N} buildings are`} drawn beside the site, on red ground. The plant shown is the option's, scaled to ${plural(N, 'building')}.` }
-      : { level: 'flag', text: `This site holds no building of the study with all the infrastructure it needs on it: 0 MW of IT, of the ${f0(limit.wantedMW)} MW the study asks for.` };
+      ? { level: 'flag', text: `This site holds ${N} of the ${want} buildings with all the infrastructure they need on it (plant and drainage ponds): ${f0(limit.mwIT)} MW of IT, of the ${f0(limit.wantedMW)} MW designed. ${want - N === 1 ? 'The other building is' : `The other ${want - N} buildings are`} drawn beside the site, on red ground. The plant shown is scaled to ${plural(N, 'building')}.` }
+      : { level: 'flag', text: `This site holds no building of this size with all the infrastructure it needs on it: 0 MW of IT, of the ${f0(limit.wantedMW)} MW designed.` };
   return { ...c, limit, notes: [say, ...c.notes] };
+}
+
+// Whether every building of the design fits with all its plant and ponds: the quick count, nothing drawn.
+export function fitsAll({ site, model, option = null, nInputs, engines = 'halls', layout = 'each' }) {
+  if (layout === 'each') return !!eachOn({ site, model, option, nInputs, engines, quick: true }).complete;
+  const c = siteScene({ site, model, option, nInputs, engines, layout });
+  return !!(c.ok && c.fits && c.pondsDone && !c.compounds.some((q) => q.off));
 }
 
 // The option's standby sets, as the plans draw them (OPEN-QUESTIONS 350): how many at each building, their size and kind;
@@ -1274,10 +1282,10 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   rows.push({ what: 'Buildings', drawn: `${n} × ${f1(model.campus.mwEach)} MW IT${each && pl.unplaced ? `, ${f0(pl.placed)} on the site` : ''}`, option: `${f0(model.main.campusMW)} MW IT`, basis: each ? `The building design; each placed on its own, ${f0(pl.gapM)} m apart` : 'The building design', ok: !each || !pl.unplaced });
   if (sz) {
     if (bk && bk.tech) rows.push({ what: TECH[bk.tech].name, drawn: plural(setsDrawn, 'set'), option: `${plural(setsWant, 'set')} of ${f1(bk.unitMW)} MW`, basis: `The building design's yard, ${f1(P.pitch)} m apart`, ok: setsDrawn === setsWant });
-    for (const [key, plant, what] of [['prime', sz.prime, 'Top-up plant'], ['bridge', sz.bridge, 'Bridging plant']]) if (plant && plant.units > 0 && beside.some((c) => c.key === key)) { const at = beside.filter((c) => c.key === key), got = at.reduce((s, c) => s + c.units, 0), where = new Set(at.map((c) => c.building)); rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(got, 'unit')} beside the halls of ${plural(where.size, 'building')}`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW`, basis: `${ARRANGEMENTS[at[0].arr].title}; the strip of ${STRIP_M} m is a judgement`, arr: at[0].arr, ok: got === plant.units }); } else if (plant && plant.units > 0 && list.some((c) => c.key === key)) { const ha = area(key) / 1e4; rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(drawnBy(key), 'unit')} in ${plural(list.filter((c) => c.key === key && !c.off).length, 'yard')}, ${f1(ha)} ha`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW; the run allows ${f1(sumBy(key, (c) => c.runM2 || 0) / 1e4)} ha`, basis: ARRANGEMENTS[list.find((c) => c.key === key).shape.arr].title, arr: list.find((c) => c.key === key).shape.arr, ok: drawnBy(key) === plant.units }); }
+    for (const [key, plant, what] of [['prime', sz.prime, 'Top-up plant'], ['bridge', sz.bridge, 'Bridging plant']]) if (plant && plant.units > 0 && beside.some((c) => c.key === key)) { const at = beside.filter((c) => c.key === key), got = at.reduce((s, c) => s + c.units, 0), where = new Set(at.map((c) => c.building)); rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(got, 'unit')} beside the halls of ${plural(where.size, 'building')}`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW`, basis: `${ARRANGEMENTS[at[0].arr].title}; the strip of ${STRIP_M} m is a judgement`, arr: at[0].arr, ok: got === plant.units }); } else if (plant && plant.units > 0 && list.some((c) => c.key === key)) { const ha = area(key) / 1e4; rows.push({ what: `${what}: ${TECH[plant.tech].name}`, drawn: `${plural(drawnBy(key), 'unit')} in ${plural(list.filter((c) => c.key === key && !c.off).length, 'yard')}, ${f1(ha)} ha`, option: `${plural(plant.units, 'unit')} of ${f1(plant.unitMW)} MW; the tool's own figure is ${f1(sumBy(key, (c) => c.runM2 || 0) / 1e4)} ha`, basis: ARRANGEMENTS[list.find((c) => c.key === key).shape.arr].title, arr: list.find((c) => c.key === key).shape.arr, ok: drawnBy(key) === plant.units }); }
     const b = list.filter((c) => c.key === 'bess'); if (b.length) rows.push({ what: 'Battery storage', drawn: `${plural(drawnBy('bess'), 'container')}, ${f1(area('bess') / 1e4)} ha`, option: `${f0(((sz.storage && sz.storage.mwh) || 0) + ((sz.backup && sz.backup.bessMWh) || 0))} MWh`, basis: ARRANGEMENTS.bessYard.title, arr: 'bessYard', ok: !b.some((c) => c.off) });
     const gsub = list.find((c) => c.key === 'gridSub'); if (gsub) rows.push({ what: gsub.title, drawn: gsub.off ? 'no room on the site' : `${f0(gsub.shape.w)} × ${f0(gsub.shape.h)} m`, option: `${f0(nInputs.grid.fullMW)} MW`, basis: ARRANGEMENTS[gsub.shape.arr].title, arr: gsub.shape.arr, ok: !gsub.off });
-    const fu = list.find((c) => c.key === 'fuel'); if (fu) rows.push({ what: fu.title, drawn: fu.off ? 'no room on the site' : `${plural(fu.shape.tanks, 'tank')} in ${plural(fu.shape.bunds, 'bund')}, ${f1((fu.shape.w * fu.shape.h) / 1e4)} ha`, option: `${f0(sz.backup.fuelM3)} m³; the run allows ${f1(fu.runM2 / 1e4)} ha`, basis: ARRANGEMENTS.tankFarm.title, arr: 'tankFarm', ok: !fu.off });
+    const fu = list.find((c) => c.key === 'fuel'); if (fu) rows.push({ what: fu.title, drawn: fu.off ? 'no room on the site' : `${plural(fu.shape.tanks, 'tank')} in ${plural(fu.shape.bunds, 'bund')}, ${f1((fu.shape.w * fu.shape.h) / 1e4)} ha`, option: `${f0(sz.backup.fuelM3)} m³; the tool's own figure is ${f1(fu.runM2 / 1e4)} ha`, basis: ARRANGEMENTS.tankFarm.title, arr: 'tankFarm', ok: !fu.off });
   }
   rows.push({ what: 'Drainage ponds', drawn: `${f1(pondM2 / 1e4)} ha of land, ${f1(pondRects.reduce((s, r) => s + pondWaterM2(r), 0) / 1e4)} ha of it water`, option: `${f1(pondWant / 1e4)} ha held by the building design`, basis: `${f1(P.suds)} % of the site needed`, ok: each ? pondsDone : pondM2 >= pondWant * 0.9 });
 
@@ -1292,7 +1300,7 @@ function drawSite({ site, model, option, nInputs, plan, why = null, layout = 'ca
   if (none.length) notes.push({ level: 'flag', text: `No room on the site for ${none.length === 1 ? none[0].title.toLowerCase() : `${none.length} compounds (${[...new Set(none.map((c) => c.title.toLowerCase()))].join(', ')})`}: drawn beside it, with a red edge.` });
   if (beside.length) {
     const own = beside.filter((c) => c.arr === 'engineYard'), each = [...new Set(plan.own.map((q) => q.length))].sort((a, b) => a - b), bays = model.block.halls.perRow * plan.sides.length, per = [...new Set(plan.own.flatMap((q) => evenly(q.length, bays)))].sort((a, b) => a - b), range = (a) => (a.length > 1 ? `${a[0]} ${a.length === 2 && a[1] === a[0] + 1 ? 'or' : 'to'} ${a[a.length - 1]}` : `${a[0]}`), roofM = model.block.building.heightM, stackM = Math.min(...all.filter((c) => c.shape.arr === 'engineYard').map((c) => c.shape.stackM));
-    notes.push({ level: 'note', text: `The ${f0(own.reduce((s, c) => s + c.units, 0))} engines stand beside the halls they serve, shared evenly: ${range(each)} at each building, in groups of ${range(per)} centred on the halls.${plan.rented ? ' The rented engines stand on the same strips first, at the buildings already running.' : ''} The run treats them as one plant. Engines this close to the halls need their own noise, exhaust and gas-safety checks, which this view does not make.${stackM < roofM ? ` Their stacks are drawn ${f0(stackM)} m high, below the ${f0(roofM)} m roof with its coolers, so taller stacks may be needed.` : ''}` });
+    notes.push({ level: 'note', text: `The ${f0(own.reduce((s, c) => s + c.units, 0))} engines stand beside the halls they serve, shared evenly: ${range(each)} at each building, in groups of ${range(per)} centred on the halls.${plan.rented ? ' The rented engines stand on the same strips first, at the buildings already running.' : ''}${option.own ? '' : ' The run treats them as one plant.'} Engines this close to the halls need their own noise, exhaust and gas-safety checks, which this view does not make.${stackM < roofM ? ` Their stacks are drawn ${f0(stackM)} m high, below the ${f0(roofM)} m roof with its coolers, so taller stacks may be needed.` : ''}` });
   }
   if (why) notes.push({ level: 'note', text: `The engines are drawn in yards, not beside the halls they serve: ${why}.` });
   if (dry) notes.push({ level: 'note', text: 'The yards and the parking have no clear space for the sprinkler tanks, pump house and tanker stand, so they are not drawn.' });
