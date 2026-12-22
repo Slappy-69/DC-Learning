@@ -24,9 +24,9 @@
 // and the project's label (`buildingRecord`). None is presented as verified.
 // The arithmetic follows the artifact line for line, in the same order, so the rounding comes out the same.
 
-// The artifact's labels. Sourced: read in a cited document. Calculated: worked from sourced figures. Inference: reasoned
-// from evidence but stated nowhere. Judgement: no source found yet. Your input: an example value for the engineer to
-// replace. Engineer's value: an input changed from its preset.
+// The artifact's labels. Sourced: read in a document it cites; Calculated: worked from sourced figures; Inference:
+// reasoned from evidence but stated nowhere; Judgement: no source found yet; Your input: an example value for the
+// engineer to replace; Engineer's value: an input changed from its preset.
 export const BUILDING_KIND = { S: 'Sourced', C: 'Calculated', I: 'Inference', J: 'Judgement', U: 'Your input', E: "Engineer's value" };
 export const BUILDING_NOT_VERIFIED = 'Not independently checked. The source check is a later, separate step.';
 
