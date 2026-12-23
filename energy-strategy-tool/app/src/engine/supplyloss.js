@@ -12,7 +12,6 @@
 
 import { TECH } from './defaults.js';
 import { contractedCap } from './context.js';
-import { techAvailMonth } from './sizing.js';
 import { bridgeActive, primeMWAt, hireMWAt } from './supply.js';
 
 const EPS = 1e-6;
@@ -103,12 +102,8 @@ export function supplySources(ctx, v, sz) {
     const r = sz.replacementBackup;
     sources.push({ name: TECH[r.tech].name, needs: needsOf(TECH[r.tech]), mw: byMonth((m) => (m >= r.fromMonth ? r.nUnits * r.unitMW : 0)) });
   }
-  // A battery counts for what it can hold for the whole autonomy asked for, from the month it is ready.
-  if (sz.storage && sz.storage.mw > 0) {
-    const ready = techAvailMonth(ctx, TECH.bess), h = Math.max(0, req.autonomyH || 0);
-    const mw = h > 0 ? Math.min(sz.storage.mw, sz.storage.mwh / h) : sz.storage.mw;
-    sources.push({ name: 'the battery', needs: null, mw: byMonth((m) => (m >= ready ? mw : 0)) });
-  }
+  // The campus battery (C12) is not counted: it is cycled every day to cut the peak, so it may be empty when a supply fails
+  // (review of work package 50, R-09). A battery bought as standby is the backup itself, above.
   return { critical, sources };
 }
 

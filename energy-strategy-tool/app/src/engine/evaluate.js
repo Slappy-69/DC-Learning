@@ -207,7 +207,7 @@ function openBooks(ctx, v, sz, disp) {
     capexLines.push({ item, year, amount });
     ledger[year].capex += amount;
     ledger[year].contingency += amount * cont;
-    if (life) assets.push({ year, amount, life, removeYear, tech });
+    if (life) assets.push({ item, year, amount, life, removeYear, tech });
   };
   // Stacks (fuel cells) replaced within the plant's life: a replacement cost only, no capex line.
   const addStackReplacement = (t, year, mw) => {
@@ -433,7 +433,11 @@ function bookReplacementsAndResiduals({ inputs, E, N, cont, ledger, assets }) {
     }
     const remainingFrac = Math.max(0, 1 - (endYear - last) / a.life);
     if (a.removeYear !== null && a.removeYear <= N) {
-      ledger[a.removeYear].residual -= a.amount * (1 + cont) * remainingFrac * E.salvageFraction;
+      // Only what can be driven away has a buyer (review of work package 50, R-03): the machine, not its foundations, building,
+      // pipework, connection work or NOx clean-up, and no buyer pays the contingency. Before, one year of use of a bought
+      // engine cost less than hiring it, so campuses bought hundreds of engines for twelve months.
+      const sold = realismOn(inputs) ? (/^NOx clean-up/.test(a.item) ? 0 : a.amount * E.resaleShare) : a.amount * (1 + cont);
+      ledger[a.removeYear].residual -= sold * remainingFrac * E.salvageFraction;
     } else {
       ledger[N].residual -= a.amount * (1 + cont) * remainingFrac;
       residualEnd += a.amount * (1 + cont) * remainingFrac;

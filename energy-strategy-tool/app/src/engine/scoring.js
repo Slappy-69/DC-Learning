@@ -91,10 +91,13 @@ export function scoreLikeRun(o, scoring, inputs) {
 //   carbon: from 0 (100) to a fixed top (0), 500 g/kWh; the carbon-free share from all to none;
 //   delay: from none (100) to the latest acceptable start (0); buildability: its own 0 to 100.
 function fixedRanges(range, scaleSet, inputs) {
-  let best = Infinity;
-  for (const o of scaleSet) if (Number.isFinite(o.metrics.cost) && o.metrics.cost < best) best = o.metrics.cost;
+  let best = Infinity, plain = Infinity; // plain: without the value of delay, which must not stretch the scale
+  for (const o of scaleSet) if (Number.isFinite(o.metrics.cost)) {
+    if (o.metrics.cost < best) best = o.metrics.cost;
+    const x = o.metrics.costPlain ?? o.metrics.cost; if (x < plain) plain = x;
+  }
   const f = Number(registryValue('scoring.costTop'));
-  if (Number.isFinite(best)) range.cost = { lo: best, hi: best > 0 ? best * f : best + (f - 1) * Math.max(1, Math.abs(best)), fixed: true };
+  if (Number.isFinite(best)) range.cost = { lo: best, hi: best + (f - 1) * (plain > 0 ? plain : Math.max(1, Math.abs(plain))), fixed: true };
   range.carbon = { lo: 0, hi: inputs.settings.carbonMetric === 'cfe' ? 1 : Number(registryValue('scoring.carbonTop')), fixed: true };
   // No delay = 100 and an average delay equal to the latest acceptable start = 0 (min to max over a narrow spread made
   // three months on one building of nine worth as much as €28/MWh at Pego); the buildability score is used as it is.
@@ -140,10 +143,14 @@ export function scoreOptions(options, inputs, opts = {}) {
   // Realism rebuild (OPEN-QUESTIONS 251): the rank keys of every option, and the axis scales taken over the options
   // that can lead (the best group), so that an option that could never lead no longer stretches a scale.
   const R = realismOn(inputs) && options.some((o) => o.deliv && o.deliv.buildability);
-  // An entered value of delay turns the delay into money on the cost axis, so its weight goes to cost.
+  // An entered value of delay turns the delay into money on the cost axis.
   const value = R ? delayValueOf(inputs) : null;
   const delay = value === null ? null : { value, wacc: inputs.economics ? inputs.economics.wacc : 0 };
-  const w = delay ? { ...w0, cost: w0.cost + w0.ttp, ttp: 0 } : w0;
+  // Its weight is shared between the other three in proportion, so what a euro is worth against a gram of carbon or a point
+  // of buildability does not change: typing in the value the weights imply gives the order they gave (review of work package
+  // 50, R-06; before, all of it went to cost).
+  const rest = 1 - w0.ttp;
+  const w = delay && rest > 1e-9 ? { cost: w0.cost / rest, carbon: w0.carbon / rest, ttp: 0, deliverability: w0.deliverability / rest } : delay ? { cost: 1, carbon: 0, ttp: 0, deliverability: 0 } : w0;
   const kept = !!opts.keepRanks && options.every((o) => o.metrics && o.rankKeys && Number.isFinite(o.groupRank) && o.rankNote !== undefined);
   if (!kept) for (const o of options) o.metrics = axisMetrics(o, inputs.settings, delay);
   let scaleSet = options;

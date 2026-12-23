@@ -324,14 +324,14 @@ export const PRICE_ADDERS = {
   "note": "Eurostat component data: network cost plus taxes, fees and levies, without VAT. Inside the November range of 25 to 35. The band includes energy-intensive users with discounts a data centre may not get."
  },
  "ES": {
-  "value": 26.9,
+  "value": 24.8,
   "low": 7.4,
-  "high": 27,
-  "source": "Red Electrica, Boletin mensual, July 2026, p. 24: adjustment services EUR 17.77/MWh; regulated charges EUR 4.65; electricity tax 5.11 % of the bill (Agencia Tributaria)",
-  "year": "2026",
-  "url": "https://www.ree.es/sites/default/files/publication/2026/08/downloadable/boletin-mensual-julio-2026.pdf",
-  "accessed": "2026-12-22",
-  "note": "Regulated charges 4.65 + adjustment services 17.77 + electricity tax 4.5. Was 22.4, without the tax (work package 50: one definition for every country). Adjustment services are for one month: PwC (from ESIOS) gives 11.30 for December 2024 and 14.20 for December 2025; no yearly average was found. Eurostat 2025 gives 7.4 for network and taxes only."
+  "high": 31.4,
+  "source": "Red Electrica, Informe del Sistema Electrico 2025: adjustment services EUR 15.78/MWh; regulated charges EUR 4.65 (Boletin mensual, July 2026, p. 24); electricity tax 5.11 % of the bill (Agencia Tributaria)",
+  "year": "2025",
+  "url": "https://www.sistemaelectrico-ree.es/en/spanish-electricity-system/markets/ancillary-services",
+  "accessed": "2026-12-23",
+  "note": "Regulated charges 4.65 + adjustment services 15.78 (the 2025 average) + electricity tax 4.4. Was 22.4, without the tax and with one month of 2026 (17.77). About 22 in the first ten months of 2026. Eurostat 2025 gives 7.4 for network and taxes only."
  }
 };
 export const PRICE_WHOLESALE = {
