@@ -730,3 +730,44 @@ await check('B55. The Site tab\'s building designer (work package 43): the Site 
   }
   return out.join('\n      ');
 });
+
+await check('B70. Work package 50 (owner, 2026-12-23): the tick box "Also show options that do not power the whole campus (N)" is off when the results open and always shows its number; off, the options table and the trade-off chart leave those options out; ticked by keyboard, they come in below every option that powers the campus, on all views at once, with no new run; and the table still draws in full rows with "Not dominated" on', async () => {
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 }); // the launch study: a grid that cannot carry every building
+  const num = (t) => Number(String(t).replace(/[^\d]/g, ''));
+  const box = () => page.locator('.campus-tick input').first();
+  const total = async () => num(await page.getByRole('group', { name: 'Which options to list' }).getByRole('button', { name: /^All / }).innerText());
+  const chart = async () => { await selectView(page, 'tradeoffs'); await page.waitForSelector('#tradeoffs-chart'); return num(/([\d,]+) of [\d,]+|([\d,]+) options/.exec((await page.locator('section.pareto').innerText()).replace(/\s+/g, ' '))?.[0].split(' ')[0] || 0); };
+  try {
+    ok(!(await box().isChecked()), 'the box is ticked when the results open');
+    const N = num(/\(([\d,]+)\)$/.exec((await page.locator('.campus-tick label').first().innerText()).trim())[1]);
+    ok(N > 0, 'the case has no option that leaves a building without power');
+    const off = await total(), ranks = () => page.locator('table.rank-table tbody tr[data-row-id]').evaluateAll((trs) => trs.map((r) => [Number(r.children[0].textContent), /of \d+ buildings|Not built/.test(r.textContent)]));
+    const run0 = await page.locator('.run-pill').first().innerText();
+    await selectView(page, 'overview');
+    ok(!(await box().isChecked()), 'ticked on the Overview');
+    await box().focus(); await page.keyboard.press('Space');
+    ok(await box().isChecked(), 'the space bar did not tick the box');
+    await selectView(page, 'options');
+    ok(await box().isChecked(), 'the box is not shared between the views');
+    const on = await total();
+    ok(on === off + N, `${off} options without the box, ${on} with it, but it says ${N}`);
+    // The last page: the options it brought in, ranked below all the others.
+    const pager = page.getByRole('navigation', { name: 'Pages' });
+    const last = () => page.evaluate(() => { const b = [...document.querySelectorAll('nav[aria-label="Pages"] button')].find((x) => x.textContent.trim() === 'Next'); return !b || b.disabled; });
+    for (let k = 0; k < 200 && !(await last()); k++) await pager.getByRole('button', { name: 'Next' }).click();
+    const end = await ranks();
+    ok(end.length && end.every(([r, part]) => part && r > off), `the last page: ${JSON.stringify(end.slice(0, 3))}, ${off} options power the campus`);
+    ok((await page.locator('.run-pill').first().innerText()) === run0, 'the box started a run');
+    const c1 = await chart();
+    await box().click();
+    const c0 = await chart();
+    ok(!(await box().isChecked()) && (c1 === 0 || c0 < c1), `the chart: ${c1} points with the box, ${c0} without`);
+    await selectView(page, 'options');
+    ok(await total() === off, 'the table did not go back');
+    await page.getByRole('group', { name: 'Which options to list' }).getByRole('button', { name: /^Not dominated/ }).click();
+    await page.getByRole('group', { name: 'Rows: compact or full' }).getByRole('button', { name: 'Full', exact: true }).click();
+    ok(await page.locator('table.rank-table tbody tr[data-row-id]').count() > 0, 'no full rows with "Not dominated" on');
+    ok(errors.length === 0, errors.join(' | '));
+    return `${off.toLocaleString('en-GB')} options power the campus, ${N} do not; with the box ${on.toLocaleString('en-GB')}, the last page ranks #${end[0][0]} to #${end[end.length - 1][0]}; chart ${c0} → ${c1}`;
+  } finally { await ctx.close(); }
+});

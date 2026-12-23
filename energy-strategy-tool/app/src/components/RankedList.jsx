@@ -215,7 +215,8 @@ const axisBars = (o, AX) => (
 );
 const unmetCell = (o) => <td className={`num ${o.unmet.mwh > 0 ? 'flag-text' : ''}`}>{o.unmet.mwh > 0 ? sig(o.unmet.mwh, 2) : '0'}{o.unmet.hours ? <div className="sub">{o.unmet.hours.toLocaleString('en-GB')} h</div> : null}</td>;
 const landCell = (o) => <td className="num">{o.siteFit && !o.siteFit.skipped ? sig(o.siteFit.landTakeHa, 3) : '—'}{o.siteFit && o.siteFit.offsiteHa > 0 ? <div className="sub">+{sig(o.siteFit.offsiteHa, 2)} off site</div> : null}</td>;
-const fitCell = (o) => <td><SiteFitBadge s={o.siteFit ? o.siteFit.status : null} />{o.siteFit && o.siteFit.status === 'Does not fit' ? <div className="sub">{o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short</div> : null}</td>;
+// A light record may hold the status without the shortfall: the row then says the status alone (it blanked the page).
+const fitCell = (o) => <td><SiteFitBadge s={o.siteFit ? o.siteFit.status : null} />{o.siteFit && o.siteFit.status === 'Does not fit' && o.siteFit.unplacedM2 != null ? <div className="sub">{o.siteFit.unplacedM2.toLocaleString('en-GB')} m² short</div> : null}</td>;
 // In compact rows the site fit is a mark with its words on hover, as the other status marks (2026-12-14: with the Site
 // tab on by default the full badge's column left T1's twelve rows at 966 px on a 900 px screen; browser check B48).
 const fitMarkCell = (o) => {

@@ -152,6 +152,13 @@ export function stageCaption(stages, k) {
   return bits.length ? `${bits.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()) : 'The same supplies.';
 }
 
+// The same machine as bridging and as firm plant is one line in the story: 331 engines, not 43 and 288.
+const sameTogether = (xs) => xs.reduce((out, i) => {
+  const t = out.find((x) => x.tech === i.tech && x.unitMW === i.unitMW && x.units && i.units);
+  if (t) { t.units += i.units; t.mw += i.mw; } else out.push({ ...i });
+  return out;
+}, []);
+
 // The plain line on what an option is (the top three cards): the supply at first power and how it ends.
 export function supplyStory(o, run, monthName, start) {
   const stages = supplyStages(o, run);
@@ -164,7 +171,7 @@ export function supplyStory(o, run, monthName, start) {
   if (stages.length === 1) return then ? `${head}${then}` : `${head} The same to the end of the timeline.`;
   // After a hire the campus's own engines carry it until the grid does: the story says so.
   const own = first.supply.some((i) => i.key === 'hire') ? stages.slice(1, -1).find((st) => st.supply.some((i) => i.key === 'bridge') && !st.supply.some((i) => i.key === 'hire')) : null;
-  const mid = own ? ` From ${monthName(start, own.from)}: ${join(own.supply.filter((i) => i.key === 'bridge').map(itemText))} in place of the hired sets.` : '';
+  const mid = own ? ` From ${monthName(start, own.from)}: ${join(sameTogether(own.supply.filter((i) => i.key === 'bridge' || i.key === 'prime')).map(itemText))} in place of the hired sets.` : '';
   const fin = last.supply.filter((i) => !['solar', 'wind', 'renew'].includes(i.key));
   const sb = last.standby.filter((i) => i.key !== 'backup');
   return `${head}${mid} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.${then}`;

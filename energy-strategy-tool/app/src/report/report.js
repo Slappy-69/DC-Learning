@@ -294,10 +294,10 @@ function againstThePlan(R) {
   const itS = en.powered === en.buildings ? `all ${plural(en.buildings, 'building')} (${sig(en.poweredIT, 3)} MW IT)` : `${en.powered} of ${en.buildings} buildings (${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT)`;
   const lateS = li.onPlan ? 'Every building starts on its planned date.' : `${li.late.length ? `**Late against the plan:** ${li.late.map((x) => lateLine(x).replace(/ \([^()]*MW units\)/g, '')).join('. ')}.` : ''}${li.notBuilt ? ` **Not built:** building${li.notBuilt.to > li.notBuilt.from ? `s ${li.notBuilt.from} to ${li.notBuilt.to}` : ` ${li.notBuilt.from}`}: ${li.notBuilt.why}.` : ''}`;
   const tierS = d.tier === 'A' ? 'Tier A: buildable with no conditions beyond the standard consents.' : d.tier === 'B' ? `Tier B: buildable with ${plural(d.conditions.length, 'condition')}, each someone else's decision: ${d.conditions.map((c) => c.text).join('; ')}.` : `Tier C: unlikely to be built as it stands: ${d.unlikely.map((c) => c.text).join('; ')}.`;
-  P(`**Against the plan.** The leading option powers ${itS}. ${lateS}`, { size: 10, lead: 1.4, gap: 6 });
+  P(`**Against the plan.** The leading option powers ${itS}. ${lateS}`, { size: 9.6, lead: 1.35, gap: 6 });
   // The hire held at its limit is said in the answer, with the building that waits.
   const near = nearLimitsOf(lead).filter((x) => x.id !== 'hire-held');
-  P(`**Buildability.** ${tierS.replace(/ \([^()]*MW units\)/g, '')}`, { size: 10, lead: 1.4, gap: near.length ? 6 : 10 });
+  P(`**Buildability.** ${tierS.replace(/ \([^()]*MW units\)/g, '')}`, { size: 9.6, lead: 1.35, gap: near.length ? 6 : 10 });
   if (near.length) P(`**Close to a limit.** ${near.slice(0, 3).map((x) => x.text.replace(/\.?$/, '.')).join(' ')}${near.length > 3 ? ` And ${near.length - 3} more in section 6.` : ''}`, { size: 10, lead: 1.4, gap: 10 });
 }
 

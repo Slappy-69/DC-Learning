@@ -15,6 +15,7 @@
 // View settings (default axes, time-to-power classes, Canvas threshold, first display) are read
 // from the §18 registry at the point of use (view.js / registryValue), never from a local copy.
 
+import { campusOptions } from './delivery.js';
 import { applyView, isRequirementCompliant, isAdequate } from './scoring.js';
 import { defaultView, viewSetting } from './view.js';
 
@@ -158,7 +159,9 @@ export function paretoView(run, axes, view = defaultView()) {
   if (!X || !Y) throw new Error(`Unknown Pareto axes ${ax.x} / ${ax.y}`);
   const sgnX = X.better === 'higher' ? -1 : 1, sgnY = Y.better === 'higher' ? -1 : 1;
 
-  const frontier = paretoFrontier(opts.map((o) => ({ id: o.id, x: sgnX * X.get(o), y: sgnY * Y.get(o) })));
+  // Over the options the view starts from: with the tick box off, an option that leaves a building without power is not on the
+  // chart, so it does not shape the frontier either (work package 50, decision 2).
+  const frontier = paretoFrontier(campusOptions(opts, view.showPartial === true).map((o) => ({ id: o.id, x: sgnX * X.get(o), y: sgnY * Y.get(o) })));
   const onFrontier = new Set(frontier);
   const pick = weightedPick(opts);
   const top = highestWeightedScore(opts);
@@ -220,7 +223,7 @@ export function paretoView(run, axes, view = defaultView()) {
     points, // visible options, in rank order; plotted === false when x or y is not finite
     plottedCount: plotted.length,
     notPlotted: points.filter((p) => !p.plotted).map((p) => p.id),
-    frontier, // ids on the 2-D frontier over the whole scoring set, sorted along the frontier
+    frontier, // ids on the 2-D frontier over the options the view starts from (campusOptions), sorted along it
     frontierXY: frontier.map((id) => { const o = byId.get(id); return { id, x: X.get(o), y: Y.get(o), visible: shownIds.has(id) }; }),
     // Weighted pick = rank 1 = the header leader (AC5).
     pickId: pick ? pick.id : null,

@@ -40,11 +40,11 @@ export default function Overview({ run, start, view = {}, setView = () => {}, on
   return (
     <div className="overview" id="overview">
       <div className="ov-head">
-        <h2 className="ov-title">The top three of {n.toLocaleString('en-GB')} option{n === 1 ? '' : 's'} screened</h2>
+        <h2 className="ov-title">The top {['one', 'two', 'three'][cards.length - 1] || 'three'} of {n.toLocaleString('en-GB')} option{n === 1 ? '' : 's'} screened</h2>
         <CampusTick run={run} view={view} setView={setView} onChange={() => setPick(0)} />
       </div>
       <CampusNote run={run} onDetail={onDetail} />
-      <p className="note ov-sub">Three different strategies, best first. Each is the best-ranked option of its strategy under your weights{cards.some((c) => c.cheapest) ? '; one of them is always the cheapest that could be built' : ''}.{ticked && !cards.some((c) => !powersAll(c.o)) ? ` The options that do not power the whole campus rank below: none is in the top three, and they are in the options table.` : ''} The options table, the trade-offs and every check are one click away, in the views above.</p>
+      <p className="note ov-sub">{cards.length === 3 ? 'Three different strategies, best first.' : cards.length === 2 ? 'Two different strategies, best first: no third one costs less than 1.5 times the best.' : 'One strategy: no other costs less than 1.5 times the best.'} Each is the best-ranked option of its strategy under your weights{cards.some((c) => c.cheapest) ? '; one of them is always the cheapest that could be built' : ''}.{ticked && !cards.some((c) => !powersAll(c.o)) ? ` The options that do not power the whole campus rank below: none is in the top three, and they are in the options table.` : ''} The options table, the trade-offs and every check are one click away, in the views above.</p>
       <ol className="ov-cards">
         {cards.map((c, i) => {
           const o = c.o;

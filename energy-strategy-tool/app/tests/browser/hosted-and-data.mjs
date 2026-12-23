@@ -308,7 +308,8 @@ await check('B44. Realism rebuild (owner 2026-11-11, OPEN-QUESTIONS 247 to 254):
         const lb = (await c.locator('.late-block').innerText()).replace(/\s+/g, ' ');
         ok(/On plan|Late · up to \d+ months?|Not built: building/.test(lb), `card ${k + 1}: ${lb.slice(0, 80)}`);
         if (/Late · /.test(lb)) { late++; ok(/Building \d+ starts \d+ months? late, in \d{4}-\d{2} \(planned \d{4}-\d{2}\): \S/.test(lb), `card ${k + 1}, late start in words: ${lb.slice(0, 160)}`); }
-        if (await c.locator('.tc-kind').count()) { kinds++; const kt = await c.locator('.tc-kind').innerText(); ok(/Step down|Stands on its own/.test(kt), `card ${k + 1}: kind`); if (/Step down/.test(kt)) steps++; }
+        if (await c.locator('.tc-kind').count()) { kinds++; const kt = await c.locator('.tc-kind').innerText(); // Work package 50, decision 5: one card is always the cheapest workable strategy, with its own label.
+          ok(/Step down|Stands on its own|Cheapest workable strategy/.test(kt), `card ${k + 1}: kind "${kt}"`); if (/Step down/.test(kt)) steps++; }
       }
       // Work package 41, part 2 (known issue 53, OPEN-QUESTIONS 288 (a), 2026-12-09): a step-down card is shown only when
       // its plant powers more IT than the grid alone. T1's step-down was three buildings on the grid alone, so it has none.
