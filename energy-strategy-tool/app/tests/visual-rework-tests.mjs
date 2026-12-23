@@ -48,7 +48,10 @@ export async function visualReworkTests(test, ctxRuns) {
   });
 
   await test('95. Visual rework, package 40 (item 12): the PDF report uses the screens\' technology colours (grid blue, PPA green, gas orange; the old grey-blue grid and pale-green PPA gone), draws the status marks as shapes with the word kept (a tick stroked in the status green; no control character in the text), and has the leader\'s phasing figure with the tightest month the Dispatch tab\'s rule gives', async () => {
-    const run = runModel(realism(referenceT1({ analysisStart: START }), 400));
+    // Since work package 50 a PPA loss counts and a blank price is no lower than the market pays, so no PPA leads T1; a cheap
+    // quote is entered here so that the leader's figures hold one.
+    const inp95 = realism(referenceT1({ analysisStart: START }), 400); inp95.utilities.ppaPrice = 25;
+    const run = runModel(inp95);
     const rep = buildReport(run, { created: new Date('2026-12-09T12:00:00Z') });
     const raw = Buffer.from(rep.bytes).toString('latin1');
     const has = (c) => raw.includes(`${c} rg`);
