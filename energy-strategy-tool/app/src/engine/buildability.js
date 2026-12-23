@@ -137,14 +137,14 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   // salvage fraction), which assumes a buyer.
   if (bridge && v.C1 === 'bridge' && v.C3 === 'remove' && bridge.units > 0 && onSite(bridge) && !TECH[bridge.tech].lease) {
     const months = Math.max(0, sz.T - bridge.availMonth);
-    C('resale', `${TECH[bridge.tech].name} (${bridge.units} units, ${r0(bridge.mw)} MW) is bought to bridge for ${months} months and sold when the grid arrives: the figures credit ${Math.round((inputs.economics.salvageFraction ?? 0) * 100)} % of its remaining book value, which assumes a buyer`);
+    C('resale', `${TECH[bridge.tech].name} (${bridge.units} units, ${r0(bridge.mw)} MW) is bought to bridge for ${months} months and sold when the grid arrives: the figures credit ${Math.round((inputs.economics.salvageFraction ?? 0) * 100)} % of its remaining book value, which assumes a buyer${months < req.ownedShortUseM ? `. Plant used for less than ${req.ownedShortUseM} months is rarely bought new: the points lost rise as the use gets shorter` : ''}`, { tech: bridge.tech, points: rampPoints(req.ownedShortUseM - months, 0, req.ownedShortUseM, inputs.deliverability) });
   }
 
   // 4. Number of running units.
   // Engines and turbines the campus owns (rented sets and fuel-cell modules are built to be many).
   const counted = [prime, bridge].filter((p) => onSite(p) && TECH[p.tech].combustion && !TECH[p.tech].rental);
   const units = counted.reduce((a, p) => a + (p.units || 0), 0);
-  if (units > req.unitCountCondition) C('unit-count', `${units} engines or turbines on site (${counted.map((p) => `${p.units} × ${p.unitMW} MW ${TECH[p.tech].name}`).join(', ')}): a plant of more than ${req.unitCountCondition} units is rare`);
+  if (units > req.unitCountCondition) C('unit-count', `${units} engines or turbines on site (${counted.map((p) => `${p.units} × ${p.unitMW} MW ${TECH[p.tech].name}`).join(', ')}): a plant of more than ${req.unitCountCondition} units is rare, and the points lost rise with their number`, { points: rampPoints(units, req.unitCountCondition, req.unitCountUnlikely, inputs.deliverability) });
 
   // 5. Gas supply as a capacity.
   let gasMWth = 0;
@@ -216,12 +216,33 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   const runMWth = [prime, bridge].filter(onSite).reduce((a, p) => a + p.mw / (TECH[p.tech].p.eff || 1), 0);
   if (runMWth > 20) S('ets', `Carbon market permit: ${r0(runMWth)} MW (thermal) of running plant on site, above 20 MW (its carbon cost is in the figures)`);
 
+  const share = bridgeShare(v, sz);
+  if (share < 1) for (const c of conditions) if (BRIDGE_CONDITIONS.has(c.id)) c.points = (c.points ?? inputs.deliverability.conditionPenalty) * share;
+
   const tier = unlikely.length ? 'C' : conditions.length ? 'B' : 'A';
   return { tier, unlikely, conditions, standard, nearLimits: nearLimits(ctx, sz, { units, hireMonths }) };
 }
 
 // The hired plant of an option: the sets of a staged bridge, or rented bridging plant.
 const hiredPlant = (sz) => sz.hire || (sz.bridge && sz.bridge.units > 0 && TECH[sz.bridge.tech] && TECH[sz.bridge.tech].rental ? sz.bridge : null);
+
+// Points lost that rise in a straight line from those of a condition (at `from`) to those of an "unlikely" finding (at `to`
+// and past it): no jump, so one engine or one month never turns an answer over.
+export function rampPoints(x, from, to, P) {
+  const share = to > from ? Math.max(0, Math.min(1, (x - from) / (to - from))) : 0;
+  return P.conditionPenalty + share * (P.unlikelyPenalty - P.conditionPenalty);
+}
+
+// Conditions that belong to plant that only bridges the wait for the grid and then leaves. They put at risk the buildings
+// that would start before the grid, not the whole campus, so their points count by that share of the planned IT (review
+// of work package 50, finding A-09: delay is averaged over the whole campus, these points were not, so a campus of 800 MW
+// refused the bridge that one of 300 MW bought for the same delay avoided).
+const BRIDGE_CONDITIONS = new Set(['eia', 'permit-running', 'dco', 'rental-long', 'rental-size', 'resale', 'unit-count', 'gas-supply']);
+function bridgeShare(v, sz) {
+  const en = sz.energise; // the planned dates, not the dates this option reaches
+  if (v.C1 !== 'bridge' || v.C3 !== 'remove' || onSite(sz.prime) || !(sz.T > 0) || !en || !(en.plannedIT > 0)) return 1;
+  return en.planned.reduce((a, m, k) => a + (m < sz.T ? en.it[k] : 0), 0) / en.plannedIT;
+}
 
 // Points lost for the length of a hire: 0 at the condition length, the points of an "unlikely" finding at rentalUnlikelyM,
 // a straight line through both.
@@ -259,6 +280,9 @@ export function nearLimits(ctx, sz, { units = 0, hireMonths = null } = {}) {
   add('hire-mw-condition', hired, req.rentalConditionMW, 'MW', hired > req.rentalConditionMW, { what: 'Hired fleet', over: 'At or below it, the size of the hire is not a condition', under: 'Above the line the size of the hire is a condition and delivery takes longer' });
   add('hire-months', hireMonths, req.rentalAbsurdM, 'months', hireMonths > req.rentalAbsurdM, { what: 'Length of the hire', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
   add('hire-months-condition', hireMonths, req.rentalConditionM, 'months', hireMonths > req.rentalConditionM, { what: 'Length of the hire', over: 'At or below it, the length of the hire is not a condition', under: 'Above the line the length of the hire is a condition' });
+  // The latest acceptable start puts an option in another rank group (review of work package 50, R-01).
+  const late = sz.energise ? sz.energise.maxLate : 0, allow = req.lateAllowanceM;
+  if (late > 0 && allow > 0 && Math.abs(late - allow) <= 3) out.push({ id: 'late-start', value: late, limit: allow, unit: 'months', above: late > allow, text: `Latest building: ${late} months late, ${late === allow ? 'exactly at' : 'close to'} the latest acceptable start of ${allow} months. ${late > allow ? 'At or below it, the option would rank with those that start in time' : 'Above it, the option ranks below every one that starts in time'}` });
   add('unit-count', units, req.unitCountCondition, 'units', units > req.unitCountCondition, { what: 'Engines or turbines on site', over: 'At or below it, the number of units is not a condition', under: 'Above the line the number of units is a condition' });
   return out;
 }

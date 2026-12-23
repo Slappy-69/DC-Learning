@@ -15,6 +15,16 @@
 - **Why here**: for the first, how far it leads the next card and on which axis most (in its own units, for example so many g/kWh less carbon); for the others, how far behind the first, on which axis, and where it does better;
 - **Show its supply**, **Detail ▸** (its full detail, on Options) and a Compare tick.
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged).
+
+- **The whole campus first.** Options that leave a building without power rank below every option that powers them all. The tick box **Also show options that do not power the whole campus (N)** brings them into Overview, Options and Trade-offs. It is one setting for all three, off by default, always shows how many there are, and starts no run. If no option powers the whole campus, every one is shown and a sentence says so. If the leader powers it all but is unlikely to be built, a sentence names the best option that could be built.
+- **Cheapest workable strategy.** When the first two cards do not show it, the third card goes to the cheapest option that powers the whole campus, is tier A or B and meets resilience, with a green label. It may rank far down; "Why here" says why.
+- **Hire** stands beside the capex: what the option pays to hire plant in all.
+- **Two costs per MWh** show where a PPA loses money: with the loss, and without it.
+- **Close to a limit** says when a figure of the option is within 10 % of a line that would change its programme or its tier, for example 300 MW of heat or 100 MW of hire.
+:::
+
 **The supply diagram.** Under the cards, for the card picked (the first at the start), a simple single-line drawing of how the campus is supplied, **stage by stage** from first power to the end of the timeline. A new stage starts wherever the set of supplies changes: the grid arriving or stepping up, bridging plant arriving, being returned, retired or kept as standby, solar, wind or a battery coming in. Each stage has boxes for the grid, each kind of plant (with the number of units and their size, for example "24 × 2.5 MW = 60 MW"), the batteries, solar and wind, joined to the **campus** box (the buildings in use and their MW IT), and the standby plant under the campus, with a caption that says what changed (that the grid goes up to its new MW, that bridging plant is returned, retired or kept as standby, or that a supply is added). A battery outlined in dashes is not counted as firm supply. Every figure is the option's own, read by the rules the cards use; the drawing ranks, hides and resizes nothing. It is not in the PDF, and it is not tied to the Site plan view.
 
 ![The supply diagram of T1's first choice (18 December 2026): in stage 1, from first power in November 2029, the grid (120 MW, with the hybrid PPA) and the solar feed the campus, two of its four buildings in use; in stage 2, from March 2030, eleven 3 MW high-speed gas engines are added as top-up and all four buildings are in use. The HVO standby gensets (68 × 2.5 MW) sit under the campus, dashed.](img/s36-supply-diagram.png)
@@ -90,6 +100,10 @@ The five options, their figures and their pros and cons (judged against every op
 **Changed 9 December 2026** (work package 41 part 2, known issues 49, 50 and 53; merged into `main` on 12 December 2026). With the realism rebuild on, the last cards can be a ladder: "Step down", the best buildable option that powers fewer buildings, and "Stands on its own". A "Step down" card is now shown only when its option is cheaper than every card above it **both with and without the credit for unused plant life** at the end of the evaluation period, and only when its plant **powers more IT than the grid alone**. Before, a long-lived plant (the T1 SMR) could take the card only because 83 % of its cost was credited back in year 20, or because it powered a building the grid alone also powered. A bridging plant with nothing left to bridge on the option's own building dates (it is ready only after the gap, or the buildings start later than planned and the grid carries them until it is fully connected) is no longer named a bridge: kept for the permanent shortfall it is "**Grid + … top-up bought early**", kept as the campus backup "**Grid + … as backup (no gap to bridge)**". Its figures are unchanged, and the PDF no longer says it bridges the gap (known issue 50). The card's second date is the month the last building reaches full load (known issue 49).
 :::
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). Firm plant that never runs once the grid is in does not make a new strategy, so the cards no longer repeat the leader with idle engines. How the gap is bridged does: hired plant, own plant, hired then own, a battery, or waiting. One card is always the **cheapest workable strategy**, with its label. Options that do not power the whole campus take a card only with the tick box on. The cards also show the hire bill, both costs per MWh where a PPA loses money, and any limit close by.
+:::
+
 ![The top five strategies of the T1 run (7 December 2026; the page's own run, realism rebuild on, every combination).](img/s27-top5-cards.png)
 
 **What the T1 top five shows.** Before 23 October 2026 the five best options were variations of one strategy (wait for the grid, HVO-diesel gensets N+1, direct liquid cooling, a 100 % hybrid PPA), differing only in the solar size and the backup fuel, with scores 92.5 to 92.7. The cards now take the best option of five distinct strategies, so each card says something new. The shared scale makes the differences visible at a glance: a short bar of grid and gas against a long bar of an islanded campus, and where each strategy's full load falls on the same time axis.
@@ -118,6 +132,10 @@ When a fact is true of **every option on the page** (the same late building and 
 :::
 
 **The tool row:** the name search; **All · Not dominated · One per strategy** (how many of each); **Filters** (every view filter listed below, with the number that are on); **Columns** (tick CFE or unmet MWh on, or any column off; rank, option and score stay); **Compact / Full**. Filters and Columns open as a panel under the tool row; Escape or a click outside closes them. Between 1,280 and 1,359 px wide the inputs column narrows from 400 to 320 px; below 1,360 px the axis bars start unticked in the Columns menu. "How the list is ranked" holds the two notes that stood above the table.
+:::
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **One per strategy** now shows how many more options each strategy holds; select it to open them under the row. Options with exactly the same results share one row ("+7 with the same results"); a link gives each its own row. The line above the table says how many options are left out because they do not power the whole campus.
 :::
 
 **Full rows** (the table before 8 December 2026, and the Full view now).
@@ -198,7 +216,8 @@ On the Trade-offs tab and in Compare the detail still opens under the chart or t
 - Capex including contingency, with the Class 5 range (−30 % to +50 %).
 - Opex in the first year with load and in the steady-state year (since 24 October 2026; before, the first year of the analysis, which showed €0 for T1 because 2027 has no load).
 - Capex share of the present-value cost: how much of the NPV is capital (10 % for the T1 leader: its cost is mostly energy).
-- **PPA hedge (not counted)**: the settlement of contracted PPA volume that was not delivered (chapter 39), reported but outside the ledger.
+- **Loss on PPA energy the campus cannot take** (since 23 December 2026): counted in the LCOE and the rank; a gain is not counted (chapter 39). Before, the "PPA hedge (not counted)" stood outside the ledger. The LCOE without the loss is shown beside it.
+- **Hire** (since 23 December 2026): what the option pays to hire or lease plant over the period.
 
 The note under the table restates the capex scope: energy, backup, grid connection, substation and cooling delta only.
 
@@ -237,6 +256,10 @@ With "Size and colour: time-to-power colour, capex size" (the encoding before 23
 - The **weighted pick** (the rank-1 option, the same as the header's leader) is ringed and named above the chart, with its score and its two plotted values.
 
 Points are drawn on a canvas when there are more than 500 (faster), and as individual shapes below that. A **Table** button shows the same rows as a table. With the keyboard: focus the chart, then use the arrow keys to move between options, Home and End for the ends of the axis, P for the weighted pick and Enter to open its detail.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). The chart leaves out options that do not power the whole campus, unless the tick box above it is on (chapter 22).
+:::
 
 **Reading the T1 chart.** The options form bands of carbon:
 
@@ -350,6 +373,10 @@ Drivers are sorted by the swing in the chosen measure, largest first. A check co
 - **Nearest flips** in a line above the table (under it before 9 December 2026): the flips closest to today's values, as a share of each driver's range. The summary (chapter 22) names the two nearest.
 - **Since 9 December 2026** (work package 39): a cell where neither side changes the leader shows a **dot**; a cell where a competitor takes the lead is **amber** and names only the side or sides where it does ("▲ Later: +7 months (2030-04)"). The title counts the changes.
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). A change that comes with any move from today is said in words ("if PUE rose at all"), with its cause, for example a grid connection with no margin. Before, it read "× 1".
+:::
+
 The order is the ranking's: an option that serves its load in every hour stays ahead of one that does not, then the weighted score decides, on the run's own axis scales. The search checks the middle and the end of each side of the current value and narrows the first swap to 2 % of the range (to one month, year or hour for the grid date, the evaluation period and test hours). A swap that reverses again between two checked points is not seen.
 
 Two details (check H6, 26 October 2026). If the run used the representative-day screening tier (chapter 37), the leader and each competitor are re-run over the full year at today's values too, so that every point of the table uses one model; otherwise an option next to the leader could show a flip that is only the difference between the two models (on T1 the screening figures of options outside the best ten were up to 0.04 points off). And if you enter a value outside a driver's record range (a WACC of 13 % against 4–12 %), the range used grows to include it: nothing beyond the record's range is tested on that side, and the table says the range was widened.
@@ -390,7 +417,7 @@ The table fills in as it runs, every ten samples, and the page stays usable. 300
 2. **Press Run site plan.** The tool lays out the whole site: buildings, standby yards, roads, substations, power plant, fuel, batteries and ponds. It takes from about 1 to 6 seconds. It then says **Everything fits** or **It does not all fit**, with a line for each check. What finds no room is drawn beside the site in red.
 3. **Choose the load to simulate.** **Run with the full IT load** simulates the design as it is, whether it fits or not. When it does not fit there are two more buttons: **the load that fits** keeps every building and makes each one smaller, and **fewer buildings** keeps the size and drops some. Your choice is written into the Load page and the simulation starts.
 
-If you leave the plant size blank, the plan sizes its own plant: the IT with its cooling and losses, less the grid connection, with one spare unit in every ten. This is for space only; the simulation still sizes every option itself. After a simulation the **Power plant** list also offers each of its options, so you can see any of them on your site.
+If you leave the plant size blank, the plan sizes its own plant: the IT with its cooling and losses (the maximum PUE you entered; before 23 December 2026, always 1.5), less the grid connection, with one spare unit in every ten. This is for space only; the simulation still sizes every option itself. After a simulation the **Power plant** list also offers each of its options, so you can see any of them on your site. A line says when the plant drawn is the design's own and not the leader's; **Use the leader's plant** changes it in one press (23 December 2026).
 
 When you change the design, the plan is marked **Out of date** and its load buttons wait until you press **Run site plan** again. The outline and the site area belong to the study too, so changing them also makes the simulation's results out of date. The rest of the design does not.
 
@@ -486,6 +513,15 @@ The sections (OPEN-QUESTIONS 141 and 147, the owner's answers of 2 November 2026
 | Appendix E · Energy balance | The top five in the last modelled year and in the first year with load (GWh) |
 | Appendix F · Flags | Every flag on the leader and the major and minor flags of the other four top strategies, in the tool's full wording (not the site-fit flags), and the run notes |
 | Appendix G · Summary and method | The summary as generated, and how the options are generated, dispatched, costed, ranked and recommended; the run settings line names how the options were sized (the sizing search with its counts, or menu sizes only) |
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged).
+
+- Page 1 gives the hire bill beside the capex, the cost per MWh without the PPA loss where there is one, and any limit close by.
+- The comparison is with the best option that really waits for the grid: no plant of its own on site before the full connection. If none waits, the words say "with no bridging plant" and name its plant.
+- Options that do not power the whole campus are left out of the alternatives and the top 20 unless the tick box is on. The report says how many.
+- The average IT utilisation is the one the load shape uses (90 % for AI training).
+:::
 
 **Report details.** Inputs section 1 has a folded box, **Report details (PDF only)**, with the question the report answers, "Prepared for" and "Prepared by". They are printed on the front page and saved with the study. They change no figure, so editing them never asks for a new run.
 

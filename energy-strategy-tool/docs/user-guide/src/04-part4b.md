@@ -11,7 +11,8 @@ Each line is booked in the year its plant can first supply power (or, for per-ph
 | Line | Amount | Year booked | Life |
 |---|---|---|---|
 | Grid connection charge (built 23 October 2026) | the lump sum entered (default 0); not on islanded options | first month with grid capacity | 40 |
-| Substation | full capacity × €/MW for the band (× 1.4 for GIS) | same | 40 |
+| Substation | full capacity × €/MW for the band (× 1.4 for GIS) | same; since 23 December 2026, split over the years by the share of the connection that arrives in each | 40 |
+| NOx clean-up (SCR) of plant that needs it (built 23 December 2026) | MW × €60/kW for engines, €150/kW for turbines (judgement) | with its plant | as its plant |
 | Solar (roof, ground) | MWp × €/kWp × 1,000 | availability | 25, 30 |
 | Wind | MW × €/kW × 1,000 | availability | 25 |
 | Battery | MWh × €250/kWh + MW × €150/kW (× 1,000) | availability | 15 |
@@ -43,6 +44,10 @@ For each item with a life:
 | remaining share = max(0, 1 − (end year − last installation year) ÷ life)
 | residual credit = cost × (1 + contingency) × remaining share   (in year N)
 | salvage credit = the same × 50 %   (in the removal year, for removed bridging plant)
+:::
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). The credit for a reactor's unused life stays in the LCOE and NPV shown, and is left out of the cost that is **scored**.
 :::
 
 ## Fixed operating costs
@@ -77,6 +82,14 @@ The **capex** reported with each option is the initial capex: the sum of the cap
 ## The PPA rule and the hedge
 
 **No PPA income without physical delivery** (owner decision, 18 October 2026). The ledger books the PPA price only on PPA energy delivered to the load over the grid connection. For the contracted volume that is not delivered, the settlement (its wholesale value less the PPA price) is reported as the **PPA hedge (not counted)**: shown in the option detail and the PPA flags (`ppa-import-limited`, `ppa-above-load`), discounted like opex, but never added to the ledger, LCOE, NPV, the capex/opex split or the score.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **A loss now counts.** The campus pays for the energy it cannot take. Each year with a net loss on it is booked in its own ledger column, and is in the LCOE, the NPV and the score. A year with a net gain is still left out. The option also carries its LCOE without the loss.
+
+**The contract follows the grid.** In each month the part of the contract in force is the share of the load the connection can carry: none before there is a grid, all of it once the grid carries the load.
+
+This changes the owner's rule of 18 October 2026 in part. Claude took the decision as technical director; the owner can reverse it (OPEN-QUESTIONS 380).
+:::
 
 Before the decision, the ledger booked the PPA price on the whole contract and credited the undelivered volume at the hourly grid price including the network adder. On the no-grid T3 example that made grid-dependent options look profitable, which is why the rule changed.
 
@@ -174,6 +187,11 @@ Redundant units are removed: the check asks whether the site can still carry the
 | Autonomy | the autonomy ≥ the required hours (see below) |
 | Islanding (if required) | prime + retained bridging plant MW ≥ critical load |
 | Backup technology | fails if C5 is "None" |
+| Loss of each supply (built 23 December 2026) | in every month from the first building, plant that does not depend on the lost supply covers the critical load |
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **Loss of each supply.** The check is made for the grid, the gas network and a hydrogen supply, for each one the option relies on in that month. Spare units are left out. A leased or contracted neighbour's plant does not count as standby. A battery counts for what it can hold over the whole autonomy asked for. With no backed load asked for, there is no test. Example from the studies: 1,080 MW of gas engines as the only supply and the only standby for 36 months met the requirement before; now that is "Does not meet".
+:::
 
 **Autonomy** is: the fuel hours (C7) when liquid-fuel firm capacity alone covers the critical load; unlimited (while the gas network stays up) when gas plant covers it; otherwise the stored battery energy ÷ the critical load.
 
@@ -209,6 +227,9 @@ Flags are how the tool reports problems without enforcing them. Each has an iden
 | bess-recharge | minor | a battery sized to the permanent shortfall cannot recharge from the grid headroom on the design day, so it does not count as firm supply (built 23 October 2026) |
 | grid-shortfall | info | design load exceeds grid plus firm plant in some months |
 | grid-export | info | surplus above the export capacity is curtailed |
+| ppa-price | info | the PPA price used and where it comes from (built 23 December 2026) |
+| grid-charge-parts | info | the charge on each MWh from the grid and its parts (built 23 December 2026) |
+| grid-price-link | minor | the link of the grid price to gas and carbon is on (built 23 December 2026) |
 
 ## Permitting
 
@@ -222,6 +243,10 @@ Flags are how the tool reports problems without enforcing them. Each has an iden
 | permit-stack | minor | a stack above the height limit |
 | permit-runhours | minor | plant runs more hours than the limit |
 | site-noise | minor | the noise proxy exceeds the night threshold at a receptor |
+| nuclear-licence | major or minor | a new reactor: major where the tool lists a legal bar, minor elsewhere (built 23 December 2026) |
+| nox-scr | minor | plant that runs needs NOx clean-up; its cost is in the figures (since 23 December 2026) |
+| nox-tune | info | the maker's low-NOx setting meets the limit; nothing is costed (built 23 December 2026) |
+| standby-at-risk | minor | standby sets ordered before their permit (built 23 December 2026) |
 
 ::: {.callout .built}
 **Built 23 October 2026.** `permit-outlook` (minor when an item is "unlikely" or not ready when first needed, info otherwise) lists every plant held by the IED or Seveso with its outlook, ready month, needed month and float (chapter 8). It is not counted in deliverability, so it changes no score.
@@ -258,6 +283,7 @@ Flags are how the tool reports problems without enforcing them. Each has an iden
 | tech-nascent | info | SMR or hydrogen in the option |
 | tech-late | minor | prime plant available after the full-load target |
 | res-backed, res-topology, res-autonomy, res-island | major | that resilience item fails |
+| res-supply | major | losing one supply leaves critical load uncovered, with the MW and the months (built 23 December 2026) |
 | res-none | major | no backup technology |
 | res-gas | minor | backup depends on the gas network |
 | res-bessups | minor | BESS-augmented UPS |
@@ -302,6 +328,10 @@ Deliverability is a score out of 100 for how hard an option will be to deliver: 
 
 **Long lead times.** In the current defaults only the SMR (36 months of procurement) exceeds 24 months. Published data suggests large diesel gensets now take 18 to 24 months (chapter 50).
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, this axis is **buildability**. New tests: a new reactor (unlikely where the law bars it, a condition elsewhere) and the size of a hire (a condition above 100 MW, unlikely above 300 MW). The points lost for a long hire rise in a straight line from 0 at 24 months to 30 at 60 months, and go on; the length alone makes it unlikely only above 120 months. Being close to a limit is said, and costs no points.
+:::
+
 **Worked example: the T1 leader.** No emerging or nascent technology; one major permitting flag (IED: 43 × 2.75 MW ÷ 0.38 = 311 MWth of gensets) and one minor (MCP: each 2.75 MW genset is 7.2 MWth): 100 − 8 − 3 = **89**. In T1 the scores range from 65.7 (the hydrogen archetype) to 97.1.
 
 All the penalty values are judgements, labelled indicative, and on the research list.
@@ -324,6 +354,21 @@ Over **all screened options** (view filters never change this set), the engine f
 ::: formula
 | lower-is-better axis: score = 100 × (highest − value) ÷ (highest − lowest)
 | higher-is-better axis: score = 100 × (value − lowest) ÷ (highest − lowest)
+:::
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, the ends of the scales are fixed:
+
+::: formula
+| cost score = 100 × (1.5 × best − cost) ÷ (0.5 × best)      best = lowest cost in the leading group
+| carbon score = 100 × (500 − g/kWh) ÷ 500
+| delay score = 100 × (allowance − average months late) ÷ allowance
+| buildability score = the buildability points
+:::
+
+Each is shown between 0 and 100. The order uses the value before it is held there.
+
+**A value of delay.** Entered as € per MW of IT and month, it is multiplied by the average months late and the planned IT, discounted once at the average planned start, divided by the discounted energy and added to the cost that is scored. The delay weight then counts on cost.
 :::
 
 A non-finite value (for example the LCOE of an option that delivers nothing) scores 0. If every option has the same value, all score 100.
@@ -351,6 +396,10 @@ Option j dominates option i when j is no worse on all four metrics, strictly bet
 ## Ranking
 
 **Power adequacy first** (built 23 October 2026; the owner's decision of 2026-10-22, OPEN-QUESTIONS 38–41). An option is **adequate** only when all three hold: no unmet load in any hour of any simulated year; no import above the offered grid capacity ("Show exceedance" mode); and no power gap, meaning its firm supply reaches the design load (the full contracted IT at the design-day PUE plus ancillary load) in every month. There is no tolerance: one unmet hour makes an option not adequate. Every adequate option ranks above every option that is not. Options that are not adequate stay in the list, with the major flag `adequacy-short`, and keep their scores: adequacy changes the order, never a score. This is the owner's deliberate exception to "flag, don't enforce".
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, the groups are, in order: serves every hour; **powers every planned building**; tier A or B; meets resilience; the most IT powered; every building within the latest acceptable start. The whole-campus rule is the owner's (23 December 2026). An option that ranks below says why, for example "powers 3 of 4 planned buildings (75 of 100 MW of IT)".
+:::
 
 Within each group, options are sorted by weighted score, highest first; equal scores go to the lower identifier. With "rank requirement-compliant options first" on, options whose resilience is "Does not meet" (or, with the Site tab on, whose site fit is "Does not fit") are placed after the others within each adequacy group, each part still in score order. The **leader** (also called the weighted pick) is rank 1.
 

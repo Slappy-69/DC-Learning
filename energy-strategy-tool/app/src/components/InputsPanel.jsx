@@ -379,6 +379,12 @@ function EconomicsSection({ inputs, update, countryNow, set, sum, page }) {
       <TextField label="Further periods shown (years, comma-separated)" value={(inputs.economics.displayPeriods || []).join(', ')} path="economics.displayPeriods" inputs={inputs} nullable
         onCommit={(v) => update('economics.displayPeriods', v == null ? [] : String(v).split(/[ ,;]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 60))}
         hint="LCOE and NPV for these periods are shown in each option's detail and the PDF, beside the scoring period. They do not change the ranking." />
+      {realismOn(inputs) ? <div className="row2">
+        <NumberField label="Resale: share of the price that can be sold on" unit="%" scale={100} value={inputs.economics.resaleShare} onCommit={set('economics.resaleShare')} path="economics.resaleShare" inputs={inputs} min={0} max={1}
+          hint="For plant bought to bridge and removed when the grid arrives. The machines can be sold; the foundations, pipework, electrical work and installation stay behind." />
+        <NumberField label="Resale: price a buyer pays" unit="% of the book value left" scale={100} value={inputs.economics.salvageFraction} onCommit={set('economics.salvageFraction')} path="economics.salvageFraction" inputs={inputs} min={0} max={1}
+          hint="The book value left falls in a straight line over the life of the plant. The credit is this share of it, on the part that can be sold on." />
+      </div> : null}
       <NumberField label="Contingency" unit="%" scale={100} value={inputs.economics.contingency} onCommit={set('economics.contingency')} path="economics.contingency" inputs={inputs} min={0} max={1} />
       <NumberField label="Carbon price (Scope 1)" unit="€/tCO₂e" value={typeof inputs.economics.carbonPrice === 'number' ? inputs.economics.carbonPrice : null} onCommit={set('economics.carbonPrice')} path="economics.carbonPrice" inputs={inputs} nullable min={0}
         placeholder={`${COUNTRIES[countryNow].carbonPrice} (country default)`} hint={`Empty = the ${COUNTRIES[countryNow].name} EU/UK ETS default, ${COUNTRIES[countryNow].carbonPrice} €/tCO₂e; it escalates at the carbon escalation rate. Applied to Scope 1 combustion.`} />
@@ -411,14 +417,14 @@ function PpaPriceField({ inputs, set, countryNow }) {
     placeholder={`${s.value.toFixed(1)} (${of})`} hint={`Empty = ${s.value.toFixed(1)} €/MWh for this type of PPA (${s.basis === 'country' ? COUNTRIES[countryNow].name : `the European index: there is no figure for ${COUNTRIES[countryNow].name}`}), but never less than the same farm would earn at the tool's own hourly prices: no seller takes less than the market pays. Each option says which of the two it used. Enter an offer to replace it (usual range 20 to 150). The cost of shaping the energy to the campus's load is added either way.`} />;
 }
 
-// The size and the length of a hire (work package 50, decisions 17 and 18): six figures, folded, with the ones in force in
-// the closed line.
+// The limits of large plant on site (work package 50, decisions 17 and 18, and review R-02): the size and the length of a
+// hire, and the number and the use of engines the campus buys. Folded, with the hire limits in force in the closed line.
 function HireLimits({ inputs, set }) {
   const q = inputs.requirements;
   const field = (id, label, unit, hint, max) => <NumberField label={label} unit={unit} value={q[id]} onCommit={set(`requirements.${id}`)} path={`requirements.${id}`} inputs={inputs} min={0} max={max} hint={hint} />;
   return (
     <details className="project-more" id="hire-limits">
-      <summary>Hired generating sets: how large and for how long <span className="legend-note">(a condition above {q.rentalConditionMW} MW or {q.rentalConditionM} months; unlikely above {q.rentalUnlikelyMW} MW or {q.rentalAbsurdM} months)</span></summary>
+      <summary>Limits for hired sets and for engines bought to bridge <span className="legend-note">(hire: a condition above {q.rentalConditionMW} MW or {q.rentalConditionM} months; unlikely above {q.rentalUnlikelyMW} MW or {q.rentalAbsurdM} months)</span></summary>
       <p className="note">A hire above a "condition" figure is named on the option and costs it buildability points. A hire above an "unlikely" figure puts the option in tier C, below every option that is likely to be built.</p>
       <div className="field-row">
         {field('rentalConditionMW', 'Size of the hire: a condition above', 'MW on site', 'Above this size delivery takes longer too.')}
@@ -430,6 +436,12 @@ function HireLimits({ inputs, set }) {
         {field('rentalUnlikelyM', 'Length of the hire: full points lost at', 'months', 'At this length the option has lost as many points as an "unlikely" finding costs. The line goes on rising after it.')}
       </div>
       {field('rentalAbsurdM', 'Length of the hire: unlikely above', 'months', 'Above this length the rent is several times the price of the plant, so nobody would sign it: the option is tier C.')}
+      <p className="note">Engines and turbines the campus buys lose points in the same way: for their number, and for a short use before they are sold.</p>
+      <div className="field-row">
+        {field('unitCountCondition', 'Number of units: a condition above', 'units', 'Engines, turbines, fuel cells and hired sets that run on site.')}
+        {field('unitCountUnlikely', 'Number of units: full points lost at', 'units', 'From the condition to here the points lost rise in a straight line, to those of an "unlikely" finding. The option stays in its tier.')}
+      </div>
+      {field('ownedShortUseM', 'Plant bought to bridge: short use below', 'months', 'Plant bought new and sold again within this time needs a buyer. The shorter the use, the more points it loses.')}
     </details>
   );
 }
@@ -464,9 +476,9 @@ function DelayValueField({ inputs, set, implied, on }) {
     <div className="delay-value">
       <NumberField label="Value of a month of delay" unit="€ per MW of IT" value={inputs.requirements.delayValuePerMWMonth ?? null} onCommit={set('requirements.delayValuePerMWMonth')} path="requirements.delayValuePerMWMonth" inputs={inputs} nullable min={0} max={500000} step={1000}
         placeholder={has ? `the weights imply about ${eur}` : 'the weights decide'}
-        hint="What it is worth to have one MW of IT a month earlier. Empty = the delay weight decides. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight is shared between the other three. The LCOE shown does not change." />
+        hint="What it is worth to have one MW of IT a month earlier. Empty = the delay weight decides. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight is shared between the other three in proportion. The LCOE shown does not change." />
       <p className="small delay-implied" id="delay-implied" role="status">{on
-        ? <><strong>In use.</strong> The delay is scored as money within the cost, and its weight is shared between the other three. Empty the box to let the weights decide again.</>
+        ? <><strong>In use.</strong> The delay is scored as money within the cost, and its weight is shared between the other three in proportion. Empty the box to let the weights decide again.</>
         : has ? <>With these weights the last run values a month of delay at about <strong>{shown} per MW of IT</strong>, or {perMWh(implied.perMWhPerMonth, 2)} on the cost of energy for a month of average delay. If that is not what the time is worth to this campus, enter your own figure.</>
           : 'After a run, the value that the weights imply is shown here.'}</p>
     </div>

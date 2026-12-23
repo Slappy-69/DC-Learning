@@ -108,6 +108,7 @@ import { faultTests } from './fault-tests.mjs';
 import { package50bTests } from './package50-b-tests.mjs';
 import { package50cTests } from './package50-c-tests.mjs';
 import { package50fTests } from './package50-f-tests.mjs';
+import { package50dTests } from './package50-d-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -304,6 +305,8 @@ await package50bTests(test, siteRuns);
 await package50cTests(test, siteRuns);
 // 240 onwards. Work package 50, second phase: what was finished on the joined code (tests/package50-f-tests.mjs).
 await package50fTests(test, siteRuns);
+// 50d. Work package 50: the fixes after the independent review (tests/package50-d-tests.mjs).
+await package50dTests(test, siteRuns);
 const { streetTests } = await import('./streets-tests.mjs');
 await streetTests(test);
 

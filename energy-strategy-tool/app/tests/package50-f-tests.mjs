@@ -102,7 +102,7 @@ export async function package50fTests(test) {
 
   await test('243. Work package 50, decision 8: the Grid page and the PDF show the charge on a MWh from the grid in its parts, with the figures the run used; an entered charge says it is one figure', () => inApp('243'));
 
-  await test('244. Work package 50: the PPA price box shows the country\'s own figure in grey and says that a blank price is never below what the farm would earn; the six limits of a hire stand in one folded group; the Dispatch view says a loss on PPA energy counts; the PDF gives the ranking rule as it is', () => inApp('244'));
+  await test('244. Work package 50: the PPA price box shows the country\'s own figure in grey and says that a blank price is never below what the farm would earn; the limits of a hire and of plant bought to bridge stand in one folded group, and the two resale figures on the Economics page; the Dispatch view says a loss on PPA energy counts; the PDF gives the ranking rule as it is', () => inApp('244'));
 
   await test('245. Work package 50, review R-04: the "cheapest workable strategy" also starts every building within the latest acceptable start; when no workable option does, the cheapest of the rest has the card and its label says how late it is', () => {
     const r = runModel(t1((i) => { i.grid.fullMW = 200; i.grid.nowMW = 5; i.grid.fullDate = '2033-01'; i.utilities.gasDateMonths = 0; i.requirements.lateAllowanceM = 24; i.choices.C4 = { state: 'open', values: ['none'] }; }));
@@ -163,9 +163,11 @@ APP['244'] = async () => {
   assert.match(HELP_TEXT['utilities.ppaPrice'].join(' '), /never less than the same farm would earn/);
   const req = B.renderInputs(i, 'requirements'), a = req.indexOf('id="hire-limits"'), group = req.slice(a, req.indexOf('</details>', a));
   assert.ok(a > 0 && !/<details[^>]*id="hire-limits"[^>]* open/.test(req), 'one group, folded');
-  for (const k of ['rentalConditionMW', 'rentalUnlikelyMW', 'rentalExtraMonths', 'rentalConditionM', 'rentalUnlikelyM', 'rentalAbsurdM']) assert.ok(getRegistry()[`requirements.${k}`] && HELP_TEXT[`requirements.${k}`], k);
-  assert.equal((group.match(/<input /g) || []).length, 6);
+  for (const k of ['rentalConditionMW', 'rentalUnlikelyMW', 'rentalExtraMonths', 'rentalConditionM', 'rentalUnlikelyM', 'rentalAbsurdM', 'unitCountCondition', 'unitCountUnlikely', 'ownedShortUseM']) assert.ok(getRegistry()[`requirements.${k}`] && HELP_TEXT[`requirements.${k}`], k);
+  assert.equal((group.match(/<input /g) || []).length, 9);
   assert.match(plain(group), /a condition above 100 MW or 24 months; unlikely above 300 MW or 120 months/);
+  const eco = plain(B.renderInputs(i, 'economics'));
+  assert.ok(eco.includes('Resale: share of the price that can be sold on') && eco.includes('Resale: price a buyer pays') && HELP_TEXT['economics.resaleShare'] && HELP_TEXT['economics.salvageFraction']);
   const r = runModel(t1((x) => { x.utilities.ppaInclude = true; x.utilities.ppaType = 'hybrid'; x.utilities.ppaCoverage = 100; x.grid.fullMW = 60; }, 60));
   const o = r.options.find((x) => x.eco.ppaHedge && x.eco.ppaHedge.lossCounted > 0);
   const d = plain(B.renderDispatch(r, o, inspectOption(r.inputs, o.v)));

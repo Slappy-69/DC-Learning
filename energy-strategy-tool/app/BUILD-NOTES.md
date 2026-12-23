@@ -2920,3 +2920,69 @@ A clean-up only: unused code removed, copied code shared, very long functions an
 **Checked (Windows 10, 2 cores):** fingerprints of the options, ranking, run log, PDF bytes, site plan and most screens for three studies, 112 in all, are the same as on `main` at 6fa7752. They do not see styling, 3D drawing or live behaviour. Full Node suite on c3e46fe: 171/172 (115 failed on the moved text; corrected since, the full suite not run again). Browser checks on c3e46fe: 61/63 (B9 at 304 ms and B38 at 312 ms against 300 ms; known issue 81). Packaging, user guide, weather and video scripts: syntax only.
 
 "Worker stopped responding" was seen once during the work, with the computer fully loaded; not seen in 10 later runs before the clean-up or 12 after. Cause not found.
+
+## Work package 50: the fixes from the campus studies (2026-12-23, branch feature/studies-fixes; not merged)
+
+The decisions are OPEN-QUESTIONS 375 to 400; what is left is in known issues 88 to 95. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code at 98f8c7a.
+
+**New files.** `engine/supplyloss.js` (losing one supply, month by month), `engine/delivery.js` (which options power the whole campus), `engine/optionfacts.js` (facts the screens and the PDF both say), `components/CampusTick.jsx` (the tick box).
+
+**Where things are.**
+- Ranking: `scoring.js` `rankKeys` (`fullCampus`), `fixedRanges`, `delayMoney`, `impliedRates`. `scoreLikeRun` is the one place where the breakevens, tornado, Monte Carlo and sizing search take their score.
+- Cards: `cards.js` `bridgeRoute`, `strategyOf`, `cheapestWorkable`. `o.steadyHours` and `o.strategyKey` are put on the option when its record is made, because a light record has no dispatch years.
+- Money: ledger column `ppaLoss`; `eco.lcoeExPpaLoss`, `hireTotal`, `hirePV`, `pvResidualUnscored`. `dispatch.js` `ppaInForce` and `ppaMarketValue`. `evaluate.js` `gridShareByYear`, `bookNoxCleanUp`, `bookStagedHire`.
+- Prices: `context.js` `gridChargeParts` and `powerLinkOf`; `gridcharges-data.js` `GRID_CHARGE_PARTS`; `prices-2026-12-data.js` `PPA_BY_COUNTRY`; `defaults.js` `ppaStrike`, `orderSize`, `liquidFuelUse`.
+- Plant: `sizing.js` `hireInSteps`, `sizeStagedHire`; `sizing.hire` holds the hired sets of a staged or capped hire, beside `sizing.bridge`. `programme.js` `hireExtraMonths`. `buildability.js` `hirePoints`, `nearLimits`. `generator.js` rules R5 to R7, `openArchetypes`. `countryrules.js` `NUCLEAR_BARRED`.
+
+**Engine version.** 0.6.0, because results change (technical director, 2026-12-23). At 98f8c7a the code still reads 0.5.2; the change is made on `feature/studies-fixes-finish`.
+
+**Defaults.** 734 records (was 710): 24 new, four changed. 613 are "indicative — unverified" (was 595) and 121 "sourced — not independently checked" (was 115).
+
+| Record | Value | Source |
+|---|---|---|
+| `scoring.costTop`, `scoring.carbonTop` | 1.5 × the best cost; 500 g/kWh | judgement |
+| `view.showPartial` | off | the owner, 2026-12-23 |
+| `requirements.delayValuePerMWMonth`, `standbyOrderAtRisk` | blank; off | judgement |
+| `requirements.rentalConditionMW`, `rentalUnlikelyMW`, `rentalExtraMonths`, `rentalAbsurdM` | 100 MW; 300 MW; 2 months per 100 MW; 120 months | judgement; the 300 set beside EirGrid's note of 26 March 2025 |
+| `economics.orderSizes` | 100 MW × 1.00, 0 months; 300 × 0.97, 2; 800 × 0.94, 4 | judgement |
+| `economics.powerPriceLink`, `powerPriceLinkShare`, `powerPriceLinkShares` | off; blank; 0.2 to 0.7 by country | judgement |
+| `utilities.ppaPrice` | blank: by country and type | KYOS, PPA Insights No. 19, June 2026 (the country figures are not register records) |
+| `fuel.liquid.*` (four records) | HVO 34 MJ/L, 0.78 t/m³; diesel 36 MJ/L, 0.84 t/m³ | Drivkraft Sverige, January 2026 |
+| `nox.limit.gasEngineDE`, `nox.smallUnitMWth` | 37 mg/Nm³ at 15 % O₂; 15 MW of heat | 44. BImSchV §16; 13. BImSchV §4(3) |
+| `nox.scr.*` (four records) | €60/kW engines, €150/kW turbines, €1.5/MWh; hired €4/MWh | judgement |
+| `grid.unknownFullPerITMW` | blank = maximum PUE + other load (was 1.4) | judgement |
+| `requirements.rentalUnlikelyM` | 60 months, with a new meaning: the length that costs as many points as an "unlikely" finding | judgement |
+| `country.adder.PT`, `country.adder.ES` | €24.7 (was 11.5); €26.9 (was 22.4) | ERSE; Red Electrica and the electricity tax |
+
+The section on the prices of December 2026 above says Spain's adder leaves out adjustment services. The figure of 22.4 held them (4.65 + 17.77).
+
+**Found while building.** The sizing search listed the smallest battery or PPA as a near copy of the leader; it now adds nothing when the smallest size is the best of its mix. A PPA price below the market value at the tool's own prices gave a saving that came only from two sources that disagree; when the price is blank the higher of the two is used.
+
+**Tests.** New: A1 to A11 (`package50-a-tests.mjs`), 50b.1 to 50b.10 (`package50-b-tests.mjs`), 220 to 230 (`package50-c-tests.mjs`). Earlier tests changed, with the reason in the test: 69 (months for the size of the order), 73 (the new group and scales), 95 (a cheap PPA is entered so that the leader has one), 99 (NOx clean-up costed), 113 (shared scoring), the price test (Spain's charge), a drawing test in `look-tests.mjs` (longer delivery of a large hire left out) and the view-settings test (the tick box).
+
+**Results.** Node suite: to be filled by main. Browser checks: to be filled by main. GitHub run: to be filled by main. Review: to be filled by main.
+
+**The leader of the 15 engineer's cases,** before (e0ee89b) and on the joined code (98f8c7a). LCOE in €/MWh; "late" is the average months late. Every change is in the second set at once: in Portugal the grid charge alone rose by €13.2 per MWh.
+
+| Case | Before | LCOE | Late | Now | LCOE | Late |
+|---|---|---|---|---|---|---|
+| PT 100 | Grid + hired gas until the grid · HVO N+1 | 111.3 | 5.0 | Grid + own engines until the grid · HVO N+1 | 117.5 | 8.5 |
+| PT 300 | Grid + hired gas until the grid · HVO N+1 | 111.6 | 3.3 | Grid + hired gas, held at the limit · HVO N+1 | 118.3 | 8.0 |
+| PT 800 | Grid + hired gas until the grid · HVO N+1 | 104.5 | 1.2 | Grid · Diesel N+1 | 108.5 | 7.5 |
+| ES 100 | Grid + hired gas until the grid · HVO N+1 | 121.0 | 5.0 | Grid + own engines until the grid · HVO N+1 | 119.1 | 8.5 |
+| ES 300 | Grid + hired gas until the grid · HVO N+1 | 121.3 | 3.3 | Grid + hired gas, held at the limit · HVO N+1 | 119.9 | 8.0 |
+| ES 800 | Grid + hired gas until the grid · HVO N+1 | 114.6 | 1.2 | Grid · Diesel N+1 | 110.2 | 7.5 |
+| FR 100 | Grid + hired gas until the grid · HVO N+1 | 116.4 | 5.0 | Grid + hired gas until the grid · HVO N+1 | 116.0 | 5.0 |
+| FR 300 | Grid + hired gas until the grid · HVO N+1 | 115.7 | 3.3 | Grid · Diesel N+1 | 113.0 | 6.0 |
+| FR 800 | Grid · Diesel N+1 | 114.1 | 2.2 | Grid · Diesel N+1 | 113.2 | 2.2 |
+| GB 100 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 232.9 | 6.5 | Grid + hired gas, then own engines · HVO N+1 | 234.1 | 7.5 |
+| GB 300 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 233.7 | 4.7 | Grid + hired gas, then own engines · HVO N+1 | 232.7 | 15.3 |
+| GB 800 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 239.2 | 1.8 | Grid + hired gas, then own engines · HVO N+1 | 232.5 | 10.2 |
+| DE 100 | Grid + own engines, kept as standby · HVO N+1 pooled · PPA hybrid 100 % | 155.8 | 8.5 | Grid + own engines until the grid · HVO N+1 | 169.0 | 8.5 |
+| DE 300 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 194.8 | 3.3 | Grid + hired gas, then own engines · HVO N+1 pooled | 176.2 | 7.3 |
+| DE 800 | Grid + own engines, kept as standby · no other standby · PPA hybrid 100 % | 156.3 | 7.5 | Grid + hired gas, then own engines · HVO N+1 | 173.3 | 3.8 |
+
+**The technical director's own checks on the joined code (2026-12-23).**
+- German 300 MW leader against the grid date, months 72 to 110. Before: €185.7 to €200.2 per MWh, then a fall to €157.6 at month 92. Now: €174.2, rising smoothly to €182.3.
+- German campus from 80 to 100 MW of IT. Before, the leader's cost rose by 29 %; now by 4 %.
+- The whole-campus rule, 300 MW in PT, GB and DE with no gas and a grid of 40 % of the need: 77 of 110 options leave buildings without power, and all of them rank below the 33 that do not.

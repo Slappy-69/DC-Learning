@@ -127,7 +127,7 @@ export async function package50bTests(test, { START }) {
     return `cost ${g.cost.lo.toFixed(1)} to ${g.cost.hi.toFixed(1)} €/MWh, carbon 0 to 500 g/kWh; an option at ten times the best cost moves no other score; ${n} weight changes exact`;
   });
 
-  await test('50b.4. Work package 50, decision 4: the value of delay: always given as the weights imply it; entered, the delay becomes money on the cost axis, its weight moves to cost, and the LCOE shown does not change; the value the weights imply gives back the order of the weights', () => {
+  await test('50b.4. Work package 50, decision 4: the value of delay: always given as the weights imply it; entered, the delay becomes money on the cost axis, its weight is shared between the other three, and the LCOE shown does not change; the value the weights imply gives back the order of the weights', () => {
     const r = getPlain();
     const d = r.scoring.impliedDelay, w = r.scoring.weights, g = r.scoring.ranges, L = ranked(r)[0];
     assert.equal(r.scoring.delay, null);
@@ -135,7 +135,9 @@ export async function package50bTests(test, { START }) {
     assert.ok(d.perMWMonth > 0 && r.scoring.impliedCarbon.perTonne > 0);
     const at = (V) => { const o = r.options.map((x) => ({ ...x })), i = normalizeInputs(r.inputs); i.requirements.delayValuePerMWMonth = V; return { o, s: scoreOptions(o, i), i }; };
     const e = at(d.perMWMonth);
-    assert.ok(near(e.s.weights.cost, w.cost + w.ttp) && e.s.weights.ttp === 0);
+    // Changed after the independent review (R-06): the weight of the delay is shared between the other three in proportion;
+    // when all of it went to cost, typing in the implied value changed the leader in Spain and Germany at 300 MW.
+    assert.ok(near(e.s.weights.cost, w.cost / (1 - w.ttp)) && near(e.s.weights.carbon, w.carbon / (1 - w.ttp)) && e.s.weights.ttp === 0);
     for (const x of e.o) {
       const y = r.options.find((q) => q.id === x.id);
       assert.equal(x.eco.lcoe, y.eco.lcoe); assert.equal(x.metrics.costPlain, y.metrics.cost);

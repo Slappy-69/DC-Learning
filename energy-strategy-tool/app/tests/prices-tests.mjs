@@ -9,6 +9,6 @@ export async function pricesTests(test) {
     const out = execFileSync(process.execPath, ['--input-type=module', '-e',
       `const d = await import('${url}'); const R = d.buildDefaultInputs && d; console.log(JSON.stringify({ e: d.TECH.gasRecip.p.capexPerKW, c: d.TECH.gasTurbineCc.p.capexPerKW, chp: d.TECH.chp.p.capexPerKW, a: d.COUNTRIES.ES.adder, p: d.COUNTRIES.ES.price, w: d.PPA.strike.wind }));`],
     { env: { ...process.env, ESTOOL_LEGACY_PRICES: '0', ESTOOL_LEGACY_ADDERS: '0' } }).toString();
-    assert.deepEqual(JSON.parse(out), { e: 720, c: 1200, chp: 1300, a: 26.9 /* was 22.4; work package 50: with the electricity tax, one definition of the grid charge for every country */, p: 65.5, w: 82.6 });
+    assert.deepEqual(JSON.parse(out), { e: 720, c: 1200, chp: 1300, a: 24.8 /* was 22.4; work package 50: with the electricity tax and the 2025 average of the system services, one definition of the grid charge for every country */, p: 65.5, w: 82.6 });
   });
 }
