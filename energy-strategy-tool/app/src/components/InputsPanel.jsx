@@ -425,6 +425,14 @@ function RequirementsSection({ inputs, update, setWeights, siteBeta, w, equal, s
             <NumberField label="Consent allowance: development consent order (England)" unit="months" value={inputs.requirements.dcoAllowanceM} onCommit={set('requirements.dcoAllowanceM')} path="requirements.dcoAllowanceM" inputs={inputs} min={0}
               hint={`Great Britain only: generating plant above ${inputs.requirements.dcoMWe} MW on site waits this long before it is ordered.`} />
           </div>
+          <div className="field-row">
+            <NumberField label="Rented generation: a condition above" unit="MW on site" value={inputs.requirements.rentalConditionMW} onCommit={set('requirements.rentalConditionMW')} path="requirements.rentalConditionMW" inputs={inputs} min={0}
+              hint="Above this size a hire is a named condition, and delivery takes longer." />
+            <NumberField label="Rented generation: unlikely above" unit="MW on site" value={inputs.requirements.rentalUnlikelyMW} onCommit={set('requirements.rentalUnlikelyMW')} path="requirements.rentalUnlikelyMW" inputs={inputs} min={0}
+              hint="The largest temporary plant found on one site in Europe is about 260 MW (Shannonbridge, Ireland)." />
+          </div>
+          <NumberField label="Rented generation: extra delivery time" unit="months for each further 100 MW" value={inputs.requirements.rentalExtraMonths} onCommit={set('requirements.rentalExtraMonths')} path="requirements.rentalExtraMonths" inputs={inputs} min={0} max={24}
+            hint="Added to the delivery time of rented sets, for the MW above the condition size." />
         </>
       ) : null}
 

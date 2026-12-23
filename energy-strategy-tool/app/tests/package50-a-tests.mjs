@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { referenceT1, normalizeInputs, buildDefaultInputs, TECH, getRegistry } from '../src/engine/defaults.js';
+import { hirePoints, nearLimits } from '../src/engine/buildability.js';
+import { hireExtraMonths } from '../src/engine/programme.js';
 import { addMonths } from '../src/engine/dates.js';
 import { buildContext } from '../src/engine/context.js';
 import { runModel } from '../src/engine/run.js';
@@ -166,6 +168,58 @@ export async function package50ATests(test) {
     const off = JSON.parse(JSON.stringify(r.inputs)); off.settings.realism = false;
     assert.ok(!evaluateOption(buildContext(off), o.v).res.bySupply, 'rebuild off: no test');
     return `${kept} options with gas as supply and only standby before the grid fail, ${full} with full HVO standby pass; islanded gas: ${isl} without liquid fuel fail, ${islOk} with it pass`;
+  });
+
+  // T1's load in Germany with no grid until `month`, for the hire tests.
+  const de = (month, mod) => on((i) => { i.project.lat = 52.56; i.project.lon = 12.95; i.project.country = 'DE'; i.grid.nowMW = 0; i.grid.fullMW = 150; i.grid.fullDate = addMonths(START, month); if (mod) mod(i); });
+  const hired = (i) => everyOption(i).options.find((o) => o.v.C1 === 'bridge' && o.v.C2 === 'rented' && o.v.C3 === 'remove' && o.v.C4 === 'none' && o.v.C5 === 'hvo' && o.v.C5a === 'perBuilding' && o.v.C10 === 'none' && o.v.C12 === 'none' && o.v.C13 === 'none').v;
+
+  await test('A7. Decision 18: the points lost for a long hire rise from 0 at 24 months in a straight line, with no jump at 60 months, and the length alone gives tier C only past 120 months; decision 17: a fleet above 100 MW is a condition, above 300 MW unlikely, and a larger fleet takes longer to deliver', () => {
+    const req = normalizeInputs(on()).requirements;
+    assert.deepEqual([req.rentalConditionMW, req.rentalUnlikelyMW, req.rentalExtraMonths, req.rentalAbsurdM], [100, 300, 2, 120]);
+    assert.deepEqual([0, 24, 42, 60, 96].map((m) => hirePoints(m, req, 30)), [0, 0, 15, 30, 60]);
+    for (let m = 1; m < 200; m++) { const d = hirePoints(m, req, 30) - hirePoints(m - 1, req, 30); assert.ok(d >= 0 && d < 0.84, `month ${m}: a step of ${d}`); }
+    assert.deepEqual([50, 100, 101, 150, 200, 405].map((mw) => hireExtraMonths(req, 'rented', mw)), [0, 0, 1, 1, 2, 7]);
+    assert.equal(hireExtraMonths(req, 'gasRecip', 405), 0, 'bought plant is not hired');
+    // The same option with the grid a month later either side of the old line: its tier stays and its points move by less than one.
+    const at = (month, mod) => { const i = de(month, mod); return evaluateOption(buildContext(i), hired(i)); };
+    const len = (e) => e.sz.T - e.sz.bridge.availMonth;
+    const pts = (e) => e.deliv.conditions.concat(e.deliv.unlikely).find((x) => x.id === 'rental-long').points;
+    const base = at(80), k = 60 - len(base);
+    const a = at(80 + k), b = at(81 + k);
+    assert.deepEqual([len(a), len(b)], [60, 61]);
+    assert.ok(a.deliv.tier === 'B' && b.deliv.tier === 'B', `${a.deliv.tier} ${b.deliv.tier}`);
+    assert.ok(near(pts(a), 30) && pts(b) - pts(a) < 0.84 && pts(b) > pts(a));
+    const c = at(80 + k + 62);
+    assert.ok(len(c) > 120 && c.deliv.tier === 'C' && /nobody would sign/.test(c.deliv.unlikely.find((x) => x.id === 'rental-long').text));
+    // The fleet: T1 needs about 150 MW. Condition above the first line, unlikely above the second, later the larger it is.
+    const mw = a.sz.bridge.mw, small = at(80 + k, (i) => { i.requirements.rentalConditionMW = Math.ceil(mw); }), big = at(80 + k, (i) => { i.requirements.rentalUnlikelyMW = Math.floor(mw) - 1; });
+    assert.ok(mw > 100 && a.deliv.conditions.some((x) => x.id === 'rental-size') && !small.deliv.conditions.some((x) => x.id === 'rental-size'));
+    assert.ok(big.deliv.tier === 'C' && big.deliv.unlikely.some((x) => x.id === 'rental-size'));
+    assert.ok((a.sz.bridge.hireExtraM || 0) === Math.ceil(((mw - 100) / 100) * 2 - 1e-9) && !small.sz.bridge.hireExtraM);
+    assert.ok((a.sz.bridge.earliestMonth ?? a.sz.bridge.availMonth) - (small.sz.bridge.earliestMonth ?? small.sz.bridge.availMonth) >= 0);
+    return `hire of ${mw} MW for 60 and 61 months: tier B both, ${pts(a).toFixed(1)} and ${pts(b).toFixed(1)} points; ${len(c)} months: tier C`;
+  });
+
+  await test('A8. Decision 19: an option within 10 % of a line that decides its programme or its tier says so, on either side, with the value, the line and what changes', () => {
+    const i = normalizeInputs(on());
+    const ctx = (country) => ({ inputs: i, country });
+    const ids = (sz, x, country = 'DE') => nearLimits(ctx(country), sz, x).map((n) => n.id);
+    const heat = nearLimits(ctx('DE'), { consentFacts: { runningMWth: 293, generatingMWe: 129 } }, { units: 43 });
+    assert.equal(heat.length, 1);
+    assert.deepEqual([heat[0].id, heat[0].value, heat[0].limit, heat[0].unit, heat[0].above], ['eia-heat', 293, 300, 'MW of heat', false]);
+    assert.match(heat[0].text, /293 MW of heat, close to the line of 300.*12 months more/);
+    assert.deepEqual(ids({ consentFacts: { runningMWth: 306 } }, {}), ['eia-heat']);
+    assert.deepEqual(ids({ consentFacts: { runningMWth: 340 } }, {}), []);
+    assert.deepEqual(ids({ consentFacts: { generatingMWe: 48 } }, {}), [], 'the consent order is England only');
+    assert.deepEqual(ids({ consentFacts: { generatingMWe: 48 } }, {}, 'GB'), ['dco-mw']);
+    assert.deepEqual(ids({ consentFacts: {}, bridge: { tech: 'rented', units: 190, mw: 285 } }, { hireMonths: 23 }), ['hire-mw', 'hire-months-condition']);
+    assert.deepEqual(ids({ consentFacts: {}, bridge: { tech: 'rented', units: 65, mw: 97.5 } }, { hireMonths: 110 }), ['hire-mw-condition', 'hire-months']);
+    assert.deepEqual(ids({ consentFacts: {} }, { units: 63 }), ['unit-count']);
+    // In a run it is on the option's buildability record, and it changes no points and no tier.
+    const e = evaluateOption(buildContext(de(80)), hired(de(80)));
+    assert.ok(Array.isArray(e.deliv.nearLimits) && !e.deliv.items.some((x) => /close to the line/.test(x.item)));
+    return `for example: "${heat[0].text}"`;
   });
 }
 

@@ -114,11 +114,21 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   }
 
   // 3. Rented generation is temporary plant.
+  let hireMonths = null;
   if (bridge && TECH[bridge.tech] && TECH[bridge.tech].rental) {
     const end = v.C1 === 'islanded' || v.C3 !== 'remove' ? inputs.economics.periodYears * 12 : sz.T;
     const months = Math.max(0, end - bridge.availMonth);
-    if (months > req.rentalUnlikelyM) U('rental-long', `Rented generation stays on site for ${months} months (${(months / 12).toFixed(1)} years): rented sets are temporary plant; longer than ${req.rentalUnlikelyM} months is treated as unlikely`);
-    else if (months > req.rentalConditionM) C('rental-long', `Rented generation stays on site for ${months} months: a permit and a contract for long-running temporary plant (longer than ${req.rentalConditionM} months)`);
+    hireMonths = months;
+    // Work package 50 (decision 18): the points lost rise from 0 at the condition length, with no jump, to those of an
+    // "unlikely" finding at rentalUnlikelyM and on. Tier C only at a length whose rent alone is several times the price of
+    // the plant (rentalAbsurdM); before, one month past 60 turned the answer of a study over.
+    const points = hirePoints(months, req, inputs.deliverability.unlikelyPenalty);
+    if (months > req.rentalAbsurdM) U('rental-long', `Rented generation stays on site for ${months} months (${(months / 12).toFixed(1)} years): over that time the rent is several times the price of the plant, so nobody would sign it (longer than ${req.rentalAbsurdM} months)`, { points });
+    else if (months > req.rentalConditionM) C('rental-long', `Rented generation stays on site for ${months} months: a permit and a contract for long-running temporary plant (longer than ${req.rentalConditionM} months; the points lost rise with each month)`, { points });
+    // Work package 50 (decision 17): the size of the fleet.
+    const t = TECH[bridge.tech], fleet = `${bridge.units} sets, ${r0(bridge.mw)} MW`;
+    if (bridge.mw > req.rentalUnlikelyMW + 1e-9) U('rental-size', `Rented generation of ${r0(bridge.mw)} MW (${bridge.units} sets) on one site: the largest temporary plant found in Europe is about 260 MW, so a hire above ${r0(req.rentalUnlikelyMW)} MW is unlikely to be on offer`, { tech: t.id });
+    else if (bridge.mw > req.rentalConditionMW + 1e-9) C('rental-size', `Rented generation of ${fleet} on one site: a firm offer for a fleet of this size and its delivery date (above ${r0(req.rentalConditionMW)} MW)`, { tech: t.id });
   }
 
   // 3b. Owned bridging plant that leaves when the grid arrives: the ledger credits its remaining book value (the
@@ -195,5 +205,40 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   if (runMWth > 20) S('ets', `Carbon market permit: ${r0(runMWth)} MW (thermal) of running plant on site, above 20 MW (its carbon cost is in the figures)`);
 
   const tier = unlikely.length ? 'C' : conditions.length ? 'B' : 'A';
-  return { tier, unlikely, conditions, standard };
+  return { tier, unlikely, conditions, standard, nearLimits: nearLimits(ctx, sz, { units, hireMonths }) };
+}
+
+// Points lost for the length of a hire: 0 at the condition length, the points of an "unlikely" finding at rentalUnlikelyM,
+// a straight line through both.
+export function hirePoints(months, req, unlikelyPenalty) {
+  const from = req.rentalConditionM, to = req.rentalUnlikelyM;
+  if (!(months > from)) return 0;
+  return to > from ? (unlikelyPenalty * (months - from)) / (to - from) : unlikelyPenalty;
+}
+
+// Lines that decide a programme or a tier and that this option is close to (work package 50, decision 19; study finding
+// B-03: one engine or one month changed the leader and moved its cost by about 40 EUR/MWh, and nothing said so).
+// Within 10 % on either side: { id, text, value, limit, unit, above }. Information only: no points, no tier.
+const NEAR = 0.1;
+export function nearLimits(ctx, sz, { units = 0, hireMonths = null } = {}) {
+  const req = ctx.inputs.requirements, out = [];
+  const facts = sz.consentFacts || {};
+  const { bridge } = sz;
+  const hired = bridge && bridge.units > 0 && TECH[bridge.tech].rental ? bridge.mw : 0;
+  const add = (id, value, limit, unit, crossed, effect) => {
+    if (!(value > 0) || !(limit > 0) || !Number.isFinite(limit) || Math.abs(value - limit) > NEAR * limit + 1e-9) return;
+    out.push({ id, value, limit, unit, above: crossed, text: `${effect.what}: ${Number(value.toFixed(value < 10 ? 1 : 0)).toLocaleString('en-GB')} ${unit}, close to the line of ${limit.toLocaleString('en-GB')} ${unit}. ${crossed ? effect.over : effect.under}` });
+  };
+  const heat = facts.runningMWth || 0;
+  add('eia-heat', heat, req.eiaMWth, 'MW of heat', heat >= req.eiaMWth, { what: 'Running plant on site', over: `Just below it, no environmental assessment is needed and the plant could be ordered up to ${Math.max(0, req.eiaAllowanceM - req.permitAllowanceM)} months sooner`, under: `At the line an environmental assessment is needed: up to ${Math.max(0, req.eiaAllowanceM - req.permitAllowanceM)} months more before the plant is ordered` });
+  if (ctx.country === 'GB') {
+    const gen = facts.generatingMWe || 0;
+    add('dco-mw', gen, req.dcoMWe, 'MW', gen > req.dcoMWe, { what: 'Generating plant on site (England)', over: `At or below it, no development consent order is needed (${req.dcoAllowanceM} months)`, under: `Above the line a development consent order is needed (${req.dcoAllowanceM} months)` });
+  }
+  add('hire-mw', hired, req.rentalUnlikelyMW, 'MW', hired > req.rentalUnlikelyMW, { what: 'Hired fleet', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
+  add('hire-mw-condition', hired, req.rentalConditionMW, 'MW', hired > req.rentalConditionMW, { what: 'Hired fleet', over: 'At or below it, the size of the hire is not a condition', under: 'Above the line the size of the hire is a condition and delivery takes longer' });
+  add('hire-months', hireMonths, req.rentalAbsurdM, 'months', hireMonths > req.rentalAbsurdM, { what: 'Length of the hire', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
+  add('hire-months-condition', hireMonths, req.rentalConditionM, 'months', hireMonths > req.rentalConditionM, { what: 'Length of the hire', over: 'At or below it, the length of the hire is not a condition', under: 'Above the line the length of the hire is a condition' });
+  add('unit-count', units, req.unitCountCondition, 'units', units > req.unitCountCondition, { what: 'Engines or turbines on site', over: 'At or below it, the number of units is not a condition', under: 'Above the line the number of units is a condition' });
+  return out;
 }

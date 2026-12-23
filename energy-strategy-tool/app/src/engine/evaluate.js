@@ -1258,7 +1258,7 @@ export function deliverability(ctx, v, sz, disp, flags, siteFit = null) {
       if (b.tier === 'C') flags.push(flag('tier-unlikely', 'major', 'Buildability', `Unlikely to be built as it stands: ${b.unlikely.map((u) => u.text).join('; ')}`, { items: b.unlikely.length }));
       if (b.conditions.length) flags.push(flag('tier-conditions', 'minor', 'Buildability', `Depends on ${b.conditions.length} condition${b.conditions.length === 1 ? '' : 's'}: ${b.conditions.map((c) => c.text).join('; ')}`, { items: b.conditions.length }));
     }
-    return { score, items, emergingShare: emerging, nascentShare: nascent, includesSiteFit: penaltyOn, buildability: true, tier: b.tier, tierText: TIER_TEXT[b.tier], unlikely: b.unlikely, conditions: b.conditions, standard: b.standard };
+    return { score, items, emergingShare: emerging, nascentShare: nascent, includesSiteFit: penaltyOn, buildability: true, tier: b.tier, tierText: TIER_TEXT[b.tier], unlikely: b.unlikely, conditions: b.conditions, standard: b.standard, nearLimits: b.nearLimits };
   }
   const score = Math.max(0, Math.min(100, 100 + items.reduce((s, i) => s + i.points, 0)));
   return { score, items, emergingShare: emerging, nascentShare: nascent, includesSiteFit: penaltyOn };

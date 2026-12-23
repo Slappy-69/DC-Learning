@@ -10,7 +10,7 @@ import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitti
 import { triggerSet } from './triggers.js';
 import { bridgeActive, bridgeMWAt, primeMWAt, burnsGasOnSite } from './supply.js';
 import { energise } from './energise.js';
-import { consentFacts, consentFor } from './programme.js';
+import { consentFacts, consentFor, hireExtraMonths } from './programme.js';
 import { sharesOf } from './sizeparts.js';
 
 export { bridgeActive, bridgeMWAt, primeMWAt };
@@ -633,15 +633,18 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
     p.consent = cs; p.permitM = cs.months;
     for (const st of cs.steps) if ((st.id === 'EIA' || st.id === 'DCO') && !p.permitRegimes.includes(st.id)) p.permitRegimes.push(st.id);
   }
-  p.availMonth = techAvailMonth(ctx, t, p.permitM);
+  // A large hired fleet takes longer to deliver (work package 50, decision 17).
+  const more = R ? hireExtraMonths(req, p.tech, p.mw) : 0;
+  if (more) p.hireExtraM = more;
+  p.availMonth = techAvailMonth(ctx, t, p.permitM + more);
   const steps = t.existingPlant
     ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
     : t.ownConsent
     ? `${t.p.planM} planning and consent + ${t.p.procM} procurement + ${t.p.buildM} construction`
     : cs && cs.months ? `${cs.months} of consent (${cs.steps.map((x) => x.text).join('; ')}) + ${t.p.procM} procurement + ${t.p.buildM} construction`
     : `${p.permitM ? `${p.permitM} permitting allowance (${p.permitRegimes.join(', ')}) + ` : 'ordered from day one: '}${t.p.procM} procurement + ${t.p.buildM} construction`;
-  const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM) ? `, not before ${t.p.earliestYear}` : '';
-  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+  const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM + more) ? `, not before ${t.p.earliestYear}` : '';
+  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${more ? ` + ${more} more for a fleet of ${r1(p.mw)} MW` : ''} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
 }
 
 // Existing plant stops at its closure (work package 19, OPEN-QUESTIONS 121); every reader of the plant's months

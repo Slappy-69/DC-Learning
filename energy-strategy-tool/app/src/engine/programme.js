@@ -31,6 +31,14 @@ export function consentFacts({ prime, bridge }) {
   return { runningMWth, generatingMWe, units };
 }
 
+// The months a hired fleet needs beyond the class delivery time (work package 50, decision 17): none up to the size a
+// hire firm delivers from stock, then a number of months for each further 100 MW, rounded up.
+export function hireExtraMonths(req, tech, mw) {
+  if (!TECH[tech].rental) return 0;
+  const over = mw - (req.rentalConditionMW ?? 100);
+  return over > 1e-9 ? Math.ceil((over / 100) * (req.rentalExtraMonths ?? 0) - 1e-9) : 0;
+}
+
 // The consent a running plant waits for. regimes: the IED / Seveso regimes that hold it (permitting.js).
 export function consentFor(ctx, plant, regimes, facts) {
   const t = TECH[plant.tech];
