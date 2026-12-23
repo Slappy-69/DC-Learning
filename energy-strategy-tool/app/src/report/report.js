@@ -283,7 +283,7 @@ function answer(R) {
   const hire = hireOf(lead), exPpa = lcoeWithoutPpaLoss(lead);
   const hireS = hire ? `, and it pays ${money(hire.total, 3)} to hire plant${hire.months ? ` for ${plural(hire.months, 'month')}${lead.sizing.hire && lead.sizing.hire.payTo > lead.sizing.hire.endMonth ? ' (with the overlap)' : ''}` : ''}, a running cost that is not in the capex` : '';
   const exS = exPpa != null ? ` The cost per MWh counts the loss on contracted PPA energy that the grid connection cannot deliver; without that loss it is ${perMWh(exPpa, 3)}.` : '';
-  P(`**The answer.** The leading option is **#1 ${lead.name}**. It supplies the campus at **${perMWh(lead.eco.lcoe, 3)}** with ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; ${fullS}${lastS}. Its capex is ${money(lead.eco.capex, 3)}${hireS}.${exS}${gapS}${permS}${wS}${rS}${adeqS}`, { size: 10.5, lead: 1.45, gap: 12 });
+  P(`**The answer.** The leading option is **#1 ${lead.name}**. It supplies the campus at **${perMWh(lead.eco.lcoe, 3)}** with ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; ${fullS}${lastS}. Its capex is ${money(lead.eco.capex, 3)}${hireS}.${exS}${gapS}${permS}${wS}${rS}${adeqS}`, { size: 10, lead: 1.4, gap: 9 });
 }
 
 // Realism rebuild (2026-11-11; owner: "Building starts late, this will need to be highlighted though"): the IT the
