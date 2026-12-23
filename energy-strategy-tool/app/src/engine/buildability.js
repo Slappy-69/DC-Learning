@@ -216,7 +216,7 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   const runMWth = [prime, bridge].filter(onSite).reduce((a, p) => a + p.mw / (TECH[p.tech].p.eff || 1), 0);
   if (runMWth > 20) S('ets', `Carbon market permit: ${r0(runMWth)} MW (thermal) of running plant on site, above 20 MW (its carbon cost is in the figures)`);
 
-  const share = bridgeShare(ctx, v, sz);
+  const share = bridgeShare(v, sz);
   if (share < 1) for (const c of conditions) if (BRIDGE_CONDITIONS.has(c.id)) c.points = (c.points ?? inputs.deliverability.conditionPenalty) * share;
 
   const tier = unlikely.length ? 'C' : conditions.length ? 'B' : 'A';
@@ -238,11 +238,10 @@ export function rampPoints(x, from, to, P) {
 // of work package 50, finding A-09: delay is averaged over the whole campus, these points were not, so a campus of 800 MW
 // refused the bridge that one of 300 MW bought for the same delay avoided).
 const BRIDGE_CONDITIONS = new Set(['eia', 'permit-running', 'dco', 'rental-long', 'rental-size', 'resale', 'unit-count', 'gas-supply']);
-function bridgeShare(ctx, v, sz) {
-  if (v.C1 !== 'bridge' || v.C3 !== 'remove' || onSite(sz.prime) || !(sz.T > 0) || !ctx.phases.length) return 1;
-  let early = 0, all = 0;
-  for (const p of ctx.phases) { all += p.it; if (p.m < sz.T) early += p.it; }
-  return all > 0 ? early / all : 1;
+function bridgeShare(v, sz) {
+  const en = sz.energise; // the planned dates, not the dates this option reaches
+  if (v.C1 !== 'bridge' || v.C3 !== 'remove' || onSite(sz.prime) || !(sz.T > 0) || !en || !(en.plannedIT > 0)) return 1;
+  return en.planned.reduce((a, m, k) => a + (m < sz.T ? en.it[k] : 0), 0) / en.plannedIT;
 }
 
 // Points lost for the length of a hire: 0 at the condition length, the points of an "unlikely" finding at rentalUnlikelyM,
