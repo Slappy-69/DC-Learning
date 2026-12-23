@@ -123,6 +123,8 @@ async function test(name, fn) {
     failures++;
     results.push({ name, ok: false, ms: performance.now() - t0, info: e.message });
     console.log(`FAIL  ${name}\n      ${e.stack}`);
+    // On GitHub a failure is also an annotation, which can be read without a login (the log cannot).
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=${name.slice(0, 60).replace(/[\r\n,:]+/g, ' ')}::${String(e.message).slice(0, 600).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
   }
 }
 
