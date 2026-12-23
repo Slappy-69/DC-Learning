@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { runModel } from '../src/engine/run.js';
 import { getRegistry } from '../src/engine/defaults.js';
 import { rampPoints, nearLimits } from '../src/engine/buildability.js';
+import { scoreOptions } from '../src/engine/scoring.js';
 import { supplySources } from '../src/engine/supplyloss.js';
 import { GRID_CHARGE_PARTS } from '../src/engine/gridcharges-data.js';
 import { t1real } from './package50-b-tests.mjs';
@@ -93,5 +94,40 @@ export async function package50dTests(test, { START }) {
     assert.equal(GRID_CHARGE_PARTS.ES.services.year, '2025');
     assert.equal(GRID_CHARGE_PARTS.PT.services.year, '2025');
     assert.equal(GRID_CHARGE_PARTS.ES.services.value, 15.8);
+  });
+
+  await test('50d.8. Second review S-01: bought bridging plant that stands idle after the grid loses the same points as the same plant sold; where it takes the place of standby generators it loses none', () => {
+    // One building: some bridging plant is too small to stand in for its generators, so it is idle after the grid.
+    const opts = runModel(t1real(START, (i) => { noGrid(i); i.load.phases = [{ ...i.load.phases[0], itMW: i.load.itMW }]; })).options, key = (o) => JSON.stringify({ ...o.v, C3: '' });
+    const pts = (o) => (o.deliv.conditions.find((c) => c.id === 'resale') || { points: null }).points;
+    const sold = new Map(opts.filter((o) => o.v.C1 === 'bridge' && o.v.C3 === 'remove').map((o) => [key(o), o]));
+    let idle = 0, used = 0;
+    for (const o of opts) {
+      if (o.v.C1 !== 'bridge' || o.v.C3 !== 'backup' || !o.sizing.bridge || !(o.sizing.bridge.units > 0) || o.v.C5 === 'none' || o.v.C5 === 'retained') continue;
+      const twin = sold.get(key(o));
+      if (!twin || pts(twin) === null || !twin.sizing.bridge || twin.sizing.bridge.units !== o.sizing.bridge.units) continue;
+      if (o.sizing.backup.genCriticalMW + 1e-6 >= o.sizing.criticalMW) { idle++; assert.ok(Math.abs(pts(o) - pts(twin)) < 1e-9, `${o.name}: ${pts(o)} against ${pts(twin)}`); assert.match(o.deliv.conditions.find((c) => c.id === 'resale').text, /stands idle/); }
+      else { used++; assert.equal(pts(o), null, o.name); }
+    }
+    assert.ok(idle > 0 && used > 0, `pairs: ${idle} idle, ${used} in use`);
+    console.log(`      pairs: ${idle} idle, ${used} in place of generators`);
+  });
+
+  await test('50d.9. Second review S-02: the leader names a better option that misses the latest acceptable start by up to three months, and only then', () => {
+    const run = getLate(), L = ranked(run)[0];
+    const named = run.options.filter((o) => o.deliv.nearLimits.some((x) => x.id === 'late-other'));
+    assert.ok(named.length <= 1 && (!named.length || named[0].id === L.id));
+    // The leader's own latest start is moved past the line by one month, then by four.
+    const b = runModel(t1real(START, noGrid)), inputs = t1real(START, noGrid), allow = b.inputs ? b.inputs.requirements.lateAllowanceM : 24;
+    const old = ranked(b)[0];
+    for (const [past, says] of [[1, true], [3, true], [4, false]]) {
+      old.sizing.energise.maxLate = allow + past;
+      scoreOptions(b.options, b.inputs || inputs);
+      const N = ranked(b)[0], x = N.deliv.nearLimits.find((y) => y.id === 'late-other');
+      assert.notEqual(N.id, old.id);
+      assert.ok(old.orderScore > N.orderScore, 'the displaced option does not score better');
+      if (says) { assert.equal(x.option, old.id); assert.match(x.text, new RegExp(`${past} month`)); } else assert.ok(!x || x.option !== old.id);
+      assert.equal(b.options.filter((o) => o.deliv.nearLimits.some((y) => y.id === 'late-other')).length <= 1, true);
+    }
   });
 }
