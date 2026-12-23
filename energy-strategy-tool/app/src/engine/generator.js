@@ -14,7 +14,7 @@
 //    cap-sampling in the run event log. Switching sampling off screens them all.
 
 import { parseRenewValue } from './renewplants.js';
-import { CHOICES, CHOICE_BY_ID, defaultChoiceState, choiceLabel, existingEntered, plantPowerValues, plantTakeoverValues, plantCandidates, registryValue, renewPlants, realismOn, plantTwin, COOLING_ID } from './defaults.js';
+import { CHOICES, CHOICE_BY_ID, defaultChoiceState, choiceLabel, existingEntered, plantPowerValues, plantTakeoverValues, plantCandidates, registryValue, renewPlants, realismOn, plantTwin, COOLING_ID, untickedIn, TECH } from './defaults.js';
 import { parsePlantValue, isPlantPower, isTakeover } from './plants.js';
 import { mulberry32, subSeed, shuffle, hashString } from './prng.js';
 import { permanentShortfallCoolings } from './adequacy.js';
@@ -171,7 +171,14 @@ export const RULES = [
       const a = parsePlantValue(v.C2).id, b = parsePlantValue(v.C4).id;
       return (a === tw.manual.id && b === tw.list.id) || (a === tw.list.id && b === tw.manual.id);
     } },
+  // Work package 50 (decision 20; study finding A-11): with no gas, 956 of 1,290 options bought gas plant that never ran.
+  { id: 'R5', name: '(R5) Gas plant requires a gas supply',
+    detail: 'Gas engines, gas turbines, gas CHP, fuel cells, rented gas sets and gas standby sets are not generated when Gas available = No: they would be bought and never run. An existing plant near the site has its own supply and stays.',
+    fails: (v, inputs) => realismOn(inputs) && buysGasPlant(v, inputs) },
 ];
+// Choice values that buy or hire gas plant for the campus (an existing plant near the site has its own gas supply).
+const gasValue = (val) => { const t = TECH[val === 'gas' ? 'backupGas' : val]; return !!t && t.fuel === 'gas' && !t.offsite; };
+const buysGasPlant = (v, inputs) => inputs.utilities.gasAvailable === 'No' && ['C2', 'C4', 'C5'].some((id) => gasValue(v[id]));
 // plantTwin once per inputs object: the rules run for every combination.
 const TWIN = new WeakMap();
 function twinOf(inputs) {
@@ -181,7 +188,9 @@ function twinOf(inputs) {
 export const RULE_D = { id: 'd', name: '(d) Choices that are n/a collapse to "n/a" rather than multiplying options',
   detail: 'C2 and C3 when there is no bridging, C4 sizing when there is no firm plant, the backup arrangement when there are no gensets, C14 when there is no PPA, BESS role when there is no BESS, C6/C7/C18 when there are no gensets, C21 when islanded.' };
 
-// Archetype baselines (BRIEF §7.3). Values not listed take the first open value of the choice.
+// Archetype baselines (BRIEF §7.3). Values not listed take the first open value of the choice. Since work package 50
+// (decision 13) one is generated only when every technology it uses is ticked (openArchetypes): before, a small reactor
+// nobody had asked for ranked first in every study without gas.
 export const ARCHETYPES = [
   { id: 'A1', name: 'Grid-only', v: { C1: 'wait', C4: 'none', C5: 'diesel', C10: 'none', C11: 'none', C12: 'none', C13: 'none' } },
   { id: 'A2', name: 'Grid + offsite PPA', v: { C1: 'wait', C4: 'none', C5: 'hvo', C10: 'none', C11: 'none', C12: 'none', C13: 'hybrid', C14: '100' } },
@@ -258,6 +267,15 @@ export function valuesNotGenerated(inputs) {
       out.push({ id: c.id, name: c.name, state: st.state, omitted, note });
     }
   }
+  // Work package 50 (decision 20): gas plant where there is no gas.
+  if (realismOn(inputs) && inputs.utilities.gasAvailable === 'No') {
+    for (const id of ['C2', 'C4', 'C5']) {
+      const gone = openValues(inputs, id).filter((val) => gasValue(val));
+      if (gone.length) out.push({ id: `${id}-gas`, name: CHOICE_BY_ID[id].name, state: 'open', omitted: gone.map((val) => ({ value: val, label: choiceLabel(id, val), reason: 'gas is not available at this site' })), noInclude: true, note: 'Set "Gas available" to Yes or Unknown to include them.' });
+    }
+  }
+  const { left } = openArchetypes(inputs);
+  if (left.length) out.push({ id: 'archetypes', name: 'Built-in options', state: 'open', omitted: left.map((x) => ({ value: x.id, label: x.name, reason: x.reason })), noInclude: true, note: 'A built-in option is generated only when every technology it uses is ticked.' });
   return out;
 }
 
@@ -353,7 +371,7 @@ export function countCombinations(inputs, maxLeaves = 3000000) {
     if (sd.hasPlants) expandPlants(v, sd, inputs, () => { plant++; }, stats, maxLeaves);
   }, maxLeaves, stats);
   const domains = sd.all;
-  const archetypeExtra = ARCHETYPES.reduce((acc, a) => {
+  const archetypeExtra = openArchetypes(inputs).open.reduce((acc, a) => {
     const v = archetypeVector(a, inputs);
     const k = choiceKey(v);
     if (acc.seen.has(k)) return acc;
@@ -415,6 +433,21 @@ export function enumerate(inputs, maxLeaves = 3000000) {
   };
 }
 
+// The archetypes a run generates, and those left out with the reason (work package 50, decisions 13 and 20). With the
+// realism rebuild off, all of them, as before.
+export function openArchetypes(inputs) {
+  if (!realismOn(inputs)) return { open: ARCHETYPES, left: [] };
+  const open = [], left = [];
+  for (const a of ARCHETYPES) {
+    const v = archetypeVector(a, inputs);
+    // The archetype's own values, not those archetypeVector fell back to: a PPA that is not ticked is still a PPA.
+    const missing = untickedIn(inputs, { ...v, C13: a.v.C13 }, (id) => openValues(inputs, id));
+    const reason = missing.length ? `not ticked: ${missing.join(', ')}` : buysGasPlant(v, inputs) ? 'gas is not available at this site' : null;
+    if (reason) left.push({ id: a.id, name: a.name, reason }); else open.push(a);
+  }
+  return { open, left };
+}
+
 function archetypeVector(a, inputs) {
   const v = {};
   for (const id of IDS) {
@@ -473,7 +506,10 @@ export function generateOptions(inputs) {
   // Archetypes first (always generated, never sampled out).
   const archetypeTags = new Map();
   const list = [];
-  for (const a of ARCHETYPES) {
+  const archetypes = openArchetypes(inputs);
+  // A run always has one option to show: grid only, when nothing the engineer ticked can be combined.
+  const built = archetypes.open.length || en.valid.length || en.plant.count ? archetypes.open : ARCHETYPES.slice(0, 1);
+  for (const a of built) {
     const v = archetypeVector(a, inputs);
     const k = choiceKey(v);
     if (!archetypeTags.has(k)) {
@@ -554,6 +590,7 @@ export function generateOptions(inputs) {
       plantCombinations: plantN,
       plantSampling: perPlant,
       archetypes: archetypeTags.size,
+      archetypesLeftOut: archetypes.left,
       archetypesOutsideSpace,
       totalCombinations,
       screened: list.length,

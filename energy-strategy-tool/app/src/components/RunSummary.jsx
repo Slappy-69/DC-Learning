@@ -104,7 +104,7 @@ export default function RunSummary({ run, onInclude, onSamplingOff, open, onTogg
             <h3 id="rs-gen">Generation</h3>
             <ul className="plain">
               <li>Open-choice product: {g.rawTotal.toLocaleString('en-GB')}; after n/a collapse: {g.collapsedTotal.toLocaleString('en-GB')}; valid after compatibility rules: {g.validCombinations.toLocaleString('en-GB')}.</li>
-              <li>Archetype baselines: {g.archetypes} (always generated; {g.archetypesOutsideSpace} sit outside the open choices and are added).</li>
+              <li>Built-in options: {g.archetypes} ({g.archetypesOutsideSpace} sit outside the open choices and are added){(g.archetypesLeftOut || []).length ? `; ${g.archetypesLeftOut.length} left out: a technology they use is not ticked, or gas is not available` : ''}.</li>
               <li>Total combinations: <strong>{g.totalCombinations.toLocaleString('en-GB')}</strong>. Screened: <strong>{g.screened.toLocaleString('en-GB')}</strong>.</li>
               <li>
                 Sample above cap: <strong>{g.sampling ? 'On' : 'Off'}</strong> <span className="tag tag-unverified" title="judgement">{LABEL}</span>. Cap {g.cap.toLocaleString('en-GB')} <span className="tag tag-unverified" title="run setting">{LABEL}</span>.
@@ -131,9 +131,9 @@ export default function RunSummary({ run, onInclude, onSamplingOff, open, onTogg
             <ul className="plain vng">
               {g.valuesNotGenerated.map((c) => (
                 <li key={c.id}>
-                  <strong>{c.id} {c.name}:</strong> {c.omitted.map((o) => `${o.label}${o.reason === 'excluded by user' ? ' (excluded by user)' : ''}`).join(', ')} not generated
+                  <strong>{c.noInclude ? '' : `${c.id} `}{c.name}:</strong> {c.omitted.map((o) => `${o.label}${o.reason === 'excluded by user' ? ' (excluded by user)' : ''}`).join(', ')} not generated
                   {' '}({[...new Set(c.omitted.map((o) => o.reason))].filter((r) => r !== 'excluded by user').join(', ') || 'excluded by user'})
-                  {' '}<button type="button" className="link-btn" onClick={() => onInclude(c.id, c.omitted.map((o) => o.value))}>{c.id === 'C11' ? 'Include wind' : 'Include'}</button>
+                  {' '}{c.noInclude ? null : <button type="button" className="link-btn" onClick={() => onInclude(c.id, c.omitted.map((o) => o.value))}>{c.id === 'C11' ? 'Include wind' : 'Include'}</button>}
                   {!siteBeta && SITE_NOTE_BASE[c.id] ? <div className="sub">{SITE_NOTE_BASE[c.id]}</div>
                     : c.note ? <div className={c.doesNotFit ? 'sub site-note' : 'sub'}>{c.note}</div> : null}
                 </li>

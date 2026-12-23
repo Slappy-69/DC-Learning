@@ -328,6 +328,22 @@ export function techTicked(inputs, k) {
 }
 // Values a ticked-off technology removes from a choice's default values.
 const TICK_VALUES = { gasEngines: ['gasRecip'], gasEnginesHs: ['gasRecipHs'], gasTurbines: ['gasTurbine'], gasTurbinesCc: ['gasTurbineCc'], dieselPrime: ['dieselPrime'], rented: ['rented'], rentedHvo: ['rentedHvo'], chp: ['chp'], fuelCells: ['fuelCell'], hydrogen: ['hydrogen'], smr: ['smr'] };
+// The technologies a set of choice values uses that the engineer has not ticked (work package 50, decision 13): their
+// names. A value the engineer opened by hand in Choices counts as ticked. `values(id)`: the open values of a choice.
+export function untickedIn(inputs, v, values) {
+  const out = [];
+  const name = (k) => (TECH_TICKS.find((x) => x[0] === k) || [0, k])[1];
+  const need = (k, id) => { if (techTicked(inputs, k) === false && !values(id).includes(v[id]) && !out.includes(name(k))) out.push(name(k)); };
+  for (const id of ['C2', 'C4']) for (const [k, list] of Object.entries(TICK_VALUES)) if (list.includes(v[id])) need(k, id);
+  if (v.C1 && v.C1 !== 'islanded') need('grid', 'C1');
+  if (['hvo', 'diesel', 'gas'].includes(v.C5)) need('gensets', 'C5');
+  if (v.C5 === 'bessUps') need('battery', 'C5');
+  if (v.C10 && v.C10 !== 'none') need('solar', 'C10');
+  if (v.C11 && v.C11 !== 'none') need('wind', 'C11');
+  if (v.C12 && v.C12 !== 'none') need('battery', 'C12');
+  if (v.C13 && v.C13 !== 'none' && !inputs.utilities.ppaInclude && !values('C13').some((x) => x !== 'none')) out.push('Offsite PPA');
+  return out;
+}
 function applyTicks(id, st, inputs) {
   if (!inputs || !st || !Array.isArray(st.values)) return st;
   const off = (k) => techTicked(inputs, k) === false;
@@ -1447,7 +1463,10 @@ export function buildDefaultInputs(opts = {}) {
       fullMW: rec('grid.fullMW', null, 'MW import at full connection (blank = not known)', { basis: 'judgement', derived: true, ref: '§5.4', note: 'Blank = not known: the IT load × grid.unknownFullPerITMW, about the design facility load.' }),
       fullDate: rec('grid.fullDate', null, 'YYYY-MM (blank = not known)', { basis: 'judgement', derived: true, ref: '§5.4', note: 'Blank = not known: the analysis start + grid.unknownFullMonths.' }),
       unknownNowMW: rec('grid.unknownNowMW', 0, 'MW now when not known', { basis: 'judgement', ref: '§5.4', note: 'No source. Country values to research (package 0).' }),
-      unknownFullPerITMW: rec('grid.unknownFullPerITMW', 1.4, 'MW of grid per MW of IT when not known', { low: 1.1, high: 1.6, basis: 'judgement', ref: '§5.4', note: 'About the design facility load (IT × design-day PUE + ancillary). No source; country values to research.' }),
+      // Work package 50 (decision 15): blank = the campus's own peak demand, IT × (maximum PUE + other load), worked out when
+      // the study is read. Before, a separate 1.4 stood beside a default maximum PUE of 1.5, so every study with an unknown
+      // grid had a built-in shortfall of 0.1 MW per MW of IT and bought gas plant to fill it.
+      unknownFullPerITMW: rec('grid.unknownFullPerITMW', LEGACY_ENGINE ? 1.4 : null, 'MW of grid per MW of IT when not known (blank = the peak demand: maximum PUE plus other load)', { low: 1.1, high: 1.6, basis: 'judgement', derived: !LEGACY_ENGINE, ref: '§5.4', note: 'Judgement: a developer asks for the campus\'s own peak demand, so an unknown grid is taken as that. Worked out from the IT load and the maximum PUE in use, never a separate number. Country values to research.' }),
       unknownFullMonths: rec('grid.unknownFullMonths', 48, 'months from the analysis start when not known', { low: 24, high: 96, basis: 'judgement', ref: '§5.4', note: 'No source; country connection lead times to research (package 0).' }),
       steps: rec('grid.steps', [], 'list of {date, MW}', { basis: 'judgement', ref: '§5.4' }),
       exportMW: rec('grid.exportMW', 0, 'MW', { basis: 'judgement', ref: '§5.4' }),
@@ -1803,13 +1822,26 @@ function resolveUnknowns(out) {
   }
   const start = out.project.analysisStart;
   if (blank(G.fullDate)) { G.fullDate = addMonths(start, G.unknownFullMonths ?? 48); A['grid.fullDate'] = `not known: analysis start + ${G.unknownFullMonths ?? 48} months = ${G.fullDate}`; }
-  if (blank(G.fullMW)) { G.fullMW = Math.round(L.itMW * (G.unknownFullPerITMW ?? 1.4) * 10) / 10; A['grid.fullMW'] = `not known: IT load ${round1(L.itMW)} MW × ${G.unknownFullPerITMW ?? 1.4} = ${G.fullMW} MW`; }
+  if (blank(G.fullMW)) {
+    // Work package 50 (decision 15): the peak demand of the campus, rounded up so that rounding leaves no shortfall. The old
+    // default of 1.4 in a saved study was never on a screen, so it is read as "not entered".
+    const ratio = G.unknownFullPerITMW;
+    if (realismOn(out) && (blank(ratio) || Number(ratio) === OLD_GRID_RATIO)) {
+      const pue = Number(L.pueMax) > 0 ? Number(L.pueMax) : 1.5, other = Number(L.ancillaryFrac) || 0;
+      G.fullMW = Math.ceil(L.itMW * (pue + other) * 10 - 1e-6) / 10;
+      A['grid.fullMW'] = `not known: the campus's own peak demand, IT load ${round1(L.itMW)} MW × maximum PUE ${pue}${other > 0 ? ` plus ${Math.round(other * 1000) / 10} % other load` : ''} = ${G.fullMW} MW`;
+    } else {
+      G.fullMW = Math.round(L.itMW * (ratio ?? OLD_GRID_RATIO) * 10) / 10;
+      A['grid.fullMW'] = `not known: IT load ${round1(L.itMW)} MW × ${ratio ?? OLD_GRID_RATIO} = ${G.fullMW} MW`;
+    }
+  }
   if (blank(G.nowMW)) { G.nowMW = G.unknownNowMW ?? 0; A['grid.nowMW'] = `not known: ${G.nowMW} MW before the full connection`; }
   if (!byHand && blank(L.buildings) && blank(L.firstBuildingDate)) A['load.phases'] = `one phase, ${round1(L.itMW)} MW at the grid full-connection date ${G.fullDate}`;
   out.assumedInputs = A;
   return out;
 }
 const round1 = (x) => Math.round(Number(x) * 10) / 10;
+const OLD_GRID_RATIO = 1.4; // MW of grid per MW of IT when not known, before work package 50
 
 // Area (ha) of a site boundary given as { points: [[lat, lon], …] }, or null if it is missing or invalid.
 export function boundaryAreaHa(boundary) {

@@ -99,6 +99,7 @@ import { sitePictureTests } from './sitepicture-tests.mjs';
 import { site3dTests } from './site3d-tests.mjs';
 import { leaderSiteTests } from './leader-site-tests.mjs';
 import { pricesTests } from './prices-tests.mjs';
+import { package50ATests } from './package50-a-tests.mjs';
 import { review48Tests } from './review-48-tests.mjs';
 import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
@@ -281,6 +282,7 @@ await site3dTests(test, siteRuns);
 await leaderSiteTests(test, siteRuns);
 // 200. The researched prices of December 2026 (prices-tests.mjs).
 await pricesTests(test);
+await package50ATests(test);
 // 111. The program version 1.0 (version-tests.mjs).
 await versionTests(test);
 // 112 to 115. The sizing search (work package 44) (search-tests.mjs).
