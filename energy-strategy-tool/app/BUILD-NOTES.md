@@ -2923,7 +2923,7 @@ A clean-up only: unused code removed, copied code shared, very long functions an
 
 ## Work package 50: the fixes from the campus studies (2026-12-23, branch feature/studies-fixes; not merged)
 
-The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93, 94 and 96 to 102. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code at acddaa1.
+The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93, 94 and 96 to 102. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code at 86723b7.
 
 **New files.** `engine/supplyloss.js` (losing one supply, month by month), `engine/delivery.js` (which options power the whole campus), `engine/optionfacts.js` (facts the screens and the PDF both say), `components/CampusTick.jsx` (the tick box).
 
@@ -2949,7 +2949,7 @@ The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93,
 | `economics.powerPriceLink`, `powerPriceLinkShare`, `powerPriceLinkShares` | off; blank; 0.2 to 0.7 by country | judgement |
 | `utilities.ppaPrice` | blank: by country and type | KYOS, PPA Insights No. 19, June 2026 (the country figures are not register records) |
 | `economics.resaleShare` | 0.6 of the installed price (0.45 to 0.75) | judgement |
-| `requirements.unitCountUnlikely`, `ownedShortUseM` | 300 units (150 to 600); 36 months (12 to 60) | judgement |
+| `requirements.unitCountUnlikely`, `ownedShortUseM` | 800 units (300 to 1,600); 36 months (12 to 60) | judgement; the 800 set beside orders of 2 to 4 GW in the United States (Power Magazine, read 2026-12-23) |
 | `fuel.liquid.*` (four records) | HVO 34 MJ/L, 0.78 t/m³; diesel 36 MJ/L, 0.84 t/m³ | Drivkraft Sverige, January 2026 |
 | `nox.limit.gasEngineDE`, `nox.smallUnitMWth` | 37 mg/Nm³ at 15 % O₂; 15 MW of heat | 44. BImSchV §16; 13. BImSchV §4(3) |
 | `nox.scr.*` (four records) | €60/kW engines, €150/kW turbines, €1.5/MWh; hired €4/MWh | judgement |
@@ -2965,7 +2965,7 @@ The section on the prices of December 2026 above says Spain's adder leaves out a
 
 **Results.** Node suite: to be filled by main. Browser checks: to be filled by main. GitHub run: to be filled by main. Review: `verification/campus-studies-50/REVIEW.md`; its result to be filled by main.
 
-**The leader of the 15 engineer's cases,** before (e0ee89b) and on the joined code after the review fixes (acddaa1). LCOE in €/MWh; "late" is the average months late. Every change is in the second set at once: in Portugal the grid charge alone rose by €13.2 per MWh.
+**The leader of the 15 engineer's cases,** before (e0ee89b) and on the joined code after the review fixes (86723b7). LCOE in €/MWh; "late" is the average months late. Every change is in the second set at once: in Portugal the grid charge alone rose by €13.2 per MWh.
 
 | Case | Before | LCOE | Late | Now | LCOE | Late |
 |---|---|---|---|---|---|---|
@@ -2987,7 +2987,7 @@ The section on the prices of December 2026 above says Spain's adder leaves out a
 
 Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, GB and DE at 300 and 800 MW. Four have a building exactly 24 months late, at the latest acceptable start: PT and ES at 800 MW, GB at 300 and 800 MW. Each says so on screen.
 
-**The technical director's own checks on the joined code (2026-12-23), made at 98f8c7a, before the review fixes.**
-- German 300 MW leader against the grid date, months 72 to 110. Before: €185.7 to €200.2 per MWh, then a fall to €157.6 at month 92. Now: €174.2, rising smoothly to €182.3.
-- German campus from 80 to 100 MW of IT. Before, the leader's cost rose by 29 %; now by 4 %.
+**The technical director's own checks (2026-12-23).** The first two were run again after the review fixes; the third was made at 98f8c7a.
+- German 300 MW leader against the grid date, months 72 to 110. Before: €185.7 to €200.2 per MWh, then a fall to €157.6 at month 92. Now: €176.7, rising smoothly to €184.0, with the same strategy throughout.
+- Campuses of 40 to 800 MW of IT with four equal buildings. Germany, 80 to 100 MW: the leader's cost rose by 29 % before, and rises by 4 % now. Portugal, 300 to 400 MW: it falls by 9 % now (€118.5 to €108.4 per MWh).
 - The whole-campus rule, 300 MW in PT, GB and DE with no gas and a grid of 40 % of the need: 77 of 110 options leave buildings without power, and all of them rank below the 33 that do not.
