@@ -175,13 +175,22 @@ export const RULES = [
   { id: 'R6', name: '(R6) A staged bridge ends at the grid and has its own standby',
     detail: 'C2 = Rented gas sets, then own engines is generated only as a bridge (C1 = Bridge), with the engines removed, kept as backup or kept for the shortfall when the grid arrives, and with standby sets of its own: before the grid it runs on gas alone, so engines as the only backup could never pass the resilience check.',
     fails: (v, inputs) => isStaged(v.C2) && (!realismOn(inputs) || v.C1 !== 'bridge' || !['remove', 'backup', 'split'].includes(v.C3) || v.C5 === 'retained') },
+  { id: 'R7', name: '(R7) A hire held at its limit needs a gap above the limit',
+    detail: 'C2 = Rented gas sets up to the hire limit is generated only as a bridge that leaves when the grid arrives, with standby sets of its own, and only where the campus could need more than the limit (peak demand less the grid available now): otherwise it would repeat Rented gas generation.',
+    fails: (v, inputs) => {
+      if (v.C2 !== 'rentedCap') return false;
+      if (!realismOn(inputs) || v.C1 !== 'bridge' || v.C3 !== 'remove' || v.C5 === 'retained') return true;
+      const L = inputs.load, bs = inputs.requirements.blockSize;
+      const peak = Number(L.itMW) * (Number(L.pueMax) + (Number(L.ancillaryFrac) || 0)) - (Number(inputs.grid.nowMW) || 0);
+      return peak <= (inputs.requirements.rentalUnlikelyMW * bs) / (bs + 1);
+    } },
   { id: 'R5', name: '(R5) Gas plant requires a gas supply',
     detail: 'Gas engines, gas turbines, gas CHP, fuel cells, rented gas sets and gas standby sets are not generated when Gas available = No: they would be bought and never run. An existing plant near the site has its own supply and stays.',
     fails: (v, inputs) => realismOn(inputs) && buysGasPlant(v, inputs) },
 ];
 // Choice values that buy or hire gas plant for the campus (an existing plant near the site has its own gas supply).
 export const isStaged = (c2) => c2 === 'stagedHs' || c2 === 'stagedMs';
-const gasValue = (val) => { const t = TECH[val === 'gas' ? 'backupGas' : isStaged(val) ? 'rented' : val]; return !!t && t.fuel === 'gas' && !t.offsite; };
+const gasValue = (val) => { const t = TECH[val === 'gas' ? 'backupGas' : isStaged(val) || val === 'rentedCap' ? 'rented' : val]; return !!t && t.fuel === 'gas' && !t.offsite; };
 const buysGasPlant = (v, inputs) => inputs.utilities.gasAvailable === 'No' && ['C2', 'C4', 'C5'].some((id) => gasValue(v[id]));
 // plantTwin once per inputs object: the rules run for every combination.
 const TWIN = new WeakMap();

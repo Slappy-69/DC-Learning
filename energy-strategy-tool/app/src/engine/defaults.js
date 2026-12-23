@@ -245,6 +245,8 @@ export const CHOICES = [
     ['bessSolar', 'BESS + solar only'], ['rented', 'Rented gas generation'], ['rentedHvo', 'Rented HVO generation'],
     // Work package 50 (decision 23; known issue 43): hire first, up to the hire limit, until the campus's own engines are ready.
     ['stagedHs', 'Rented gas sets, then own high-speed engines'], ['stagedMs', 'Rented gas sets, then own medium-speed engines'],
+    // The same hire with nothing after it but the grid: buildings beyond the hire limit wait for the grid.
+    ['rentedCap', 'Rented gas sets up to the hire limit'],
     // Work package 12 (OPEN-QUESTIONS 78–82, 2026-10-24): existing plant near the site, leased; generated only when entered.
     ['existing', 'Existing plant (lease)']] },
   { id: 'C3', name: 'Bridging plant after grid arrives', values: [
@@ -337,7 +339,7 @@ export function techTicked(inputs, k) {
   return !!t[k];
 }
 // Values a ticked-off technology removes from a choice's default values.
-const TICK_VALUES = { gasEngines: ['gasRecip', 'stagedMs'], gasEnginesHs: ['gasRecipHs', 'stagedHs'], gasTurbines: ['gasTurbine'], gasTurbinesCc: ['gasTurbineCc'], dieselPrime: ['dieselPrime'], rented: ['rented', 'stagedHs', 'stagedMs'], rentedHvo: ['rentedHvo'], chp: ['chp'], fuelCells: ['fuelCell'], hydrogen: ['hydrogen'], smr: ['smr'] };
+const TICK_VALUES = { gasEngines: ['gasRecip', 'stagedMs'], gasEnginesHs: ['gasRecipHs', 'stagedHs'], gasTurbines: ['gasTurbine'], gasTurbinesCc: ['gasTurbineCc'], dieselPrime: ['dieselPrime'], rented: ['rented', 'rentedCap', 'stagedHs', 'stagedMs'], rentedHvo: ['rentedHvo'], chp: ['chp'], fuelCells: ['fuelCell'], hydrogen: ['hydrogen'], smr: ['smr'] };
 // The technologies a set of choice values uses that the engineer has not ticked (work package 50, decision 13): their
 // names. A value the engineer opened by hand in Choices counts as ticked. `values(id)`: the open values of a choice.
 export function untickedIn(inputs, v, values) {
@@ -390,7 +392,7 @@ function defaultChoiceState0(id, inputs) {
     // Work package 36 (OPEN-QUESTIONS 263): high-speed gas engines and rented HVO join the set.
     case 'C2': return { state: 'open', values: LEGACY_EQUIPMENT
       ? ['gasRecip', 'gasTurbine', 'fuelCell', 'dieselPrime', 'rented', ...(inputs ? plantPowerValues(inputs) : [])]
-      : ['gasRecip', 'gasRecipHs', 'gasTurbine', 'fuelCell', 'dieselPrime', 'rented', 'rentedHvo', ...(inputs && realismOn(inputs) ? ['stagedHs', 'stagedMs'] : []), ...(inputs ? plantPowerValues(inputs) : [])] };
+      : ['gasRecip', 'gasRecipHs', 'gasTurbine', 'fuelCell', 'dieselPrime', 'rented', 'rentedHvo', ...(inputs && realismOn(inputs) ? ['stagedHs', 'stagedMs', 'rentedCap'] : []), ...(inputs ? plantPowerValues(inputs) : [])] };
     // Retain for grid services is out of the default set (work package 14, OPEN-QUESTIONS 85): with grid-service revenue not
     // modelled it repeats Retain as backup, and revenue options are off by default (walkthrough 2026-10-21).
     // Realism rebuild (2026-11-11, OPEN-QUESTIONS 252): "Retain as prime" keeps the whole bridging plant running after the

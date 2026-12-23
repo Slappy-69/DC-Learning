@@ -150,7 +150,7 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   for (const p of [prime, bridge]) if (onSite(p) && TECH[p.tech].fuel === 'gas' && p.fuelMonth !== Infinity) gasMWth += p.mw / (TECH[p.tech].p.eff || 1);
   if (sz.backup.tech && TECH[sz.backup.tech].fuel === 'gas') gasMWth += sz.backup.mw / (TECH[sz.backup.tech].p.eff || 1);
   // A staged bridge: the hired sets run before the engines, never beside them, so the larger of the two counts.
-  if (sz.hire && bridge && bridge.fuelMonth !== Infinity) gasMWth += Math.max(0, sz.hire.mw / TECH[sz.hire.tech].p.eff - bridge.mw / (TECH[bridge.tech].p.eff || 1));
+  if (sz.hire) gasMWth += Math.max(0, sz.hire.mw / TECH[sz.hire.tech].p.eff - (bridge && bridge.fuelMonth !== Infinity ? bridge.mw / (TECH[bridge.tech].p.eff || 1) : 0));
   if (gasMWth > 0) {
     const capGas = inputs.utilities.gasCapacityMWth;
     const avail = inputs.utilities.gasAvailable;
@@ -199,6 +199,14 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
     if (cfe < 0.8) C('es-decree', `Spain (draft rule): ${dcRule('es-decree').text} This option's carbon-free share, hour by hour, is ${Math.round(cfe * 100)} %`, { source: ruleSource(dcRule('es-decree')) });
   }
   if (cc === 'PT' && gasMWh / served > PT_GAS_SHARE) C('pt-decree', `Portugal (announced rule): ${dcRule('pt-decree').text} Here ${Math.round((gasMWh / served) * 100)} % of the energy comes from gas plant`, { source: ruleSource(dcRule('pt-decree')) });
+
+  // The hired sets' own consents where nothing else on the campus runs (a hire held at its limit).
+  if (sz.hire && !bridge && sz.hire.consent) {
+    const eia = sz.hire.consent.steps.find((s) => s.id === 'EIA'), dco = sz.hire.consent.steps.find((s) => s.id === 'DCO'), t = TECH[sz.hire.tech];
+    if (eia && !conditions.some((x) => x.id === 'eia')) C('eia', `${t.name}: ${eia.text}, then the environmental permit${cc === 'GB' ? ' with a decarbonisation readiness report' : ''}`, { tech: t.id });
+    else if (!eia) C('permit-running', `${t.name}: environmental permit for plant that runs (above ${req.limitedRunHours} h the emission limits apply; any NOx clean-up they need is in the figures)`, { tech: t.id });
+    if (dco && !conditions.some((x) => x.id === 'dco')) C('dco', `England: ${dco.text}`, { source: ruleSource(dcRule('gb-dco')) });
+  }
 
   // Standard consents: listed, no effect on the tier or the score.
   if (sz.backup.tech && sz.backup.permitRegimes && sz.backup.permitRegimes.length) S('standby-permit', `Environmental permit for the standby gensets (${sz.backup.permitRegimes.join(', ')}): ${sz.backup.units} sets, tested for a few hours a year`);

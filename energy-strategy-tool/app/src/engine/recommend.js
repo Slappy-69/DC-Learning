@@ -119,7 +119,8 @@ export function recommendations(run, opts = {}) {
 
   // 3b. A staged bridge (work package 50, decision 23): the hire comes first, the engines take over.
   const hireFirst = L.sizing && L.sizing.hire;
-  if (hireFirst && br) add('hire-first', `**Hire first, and order the engines at the same time.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the campus's own ${lower(techName(br.tech))} are ready in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${hireFirst.capped ? ' The hire is held at its size limit, so a later building waits for the engines.' : ''}`);
+  if (hireFirst && !br) add('hire-first', `**Get a firm offer for the hire.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the grid's full connection in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${hireFirst.capped ? ' The hire is held at its size limit, so a later building waits for the grid.' : ''}`);
+  else if (hireFirst) add('hire-first', `**Hire first, and order the engines at the same time.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the campus's own ${lower(techName(br.tech))} are ready in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${hireFirst.capped ? ' The hire is held at its size limit, so a later building waits for the engines.' : ''}`);
 
   // 4. The grid margin at full build.
   if (g && g.fullGridMW > 0) {
