@@ -139,7 +139,8 @@ export function stageCaption(stages, k) {
   for (const [key, p] of was) {
     if (now.has(key)) continue;
     const keptAsStandby = st.standby.some((s) => s.key === 'bridgeRest');
-    if (key === 'bridge') bits.push(keptAsStandby ? `the ${lower(p.label)} stops supplying and is kept as standby` : rented(p.tech) ? `the ${lower(p.label)} is returned` : `the ${lower(p.label)} is retired`);
+    if (key === 'hire') bits.push(`the ${lower(p.label)} is returned`);
+    else if (key === 'bridge') bits.push(keptAsStandby ? `the ${lower(p.label)} stops supplying and is kept as standby` : rented(p.tech) ? `the ${lower(p.label)} is returned` : `the ${lower(p.label)} is retired`);
     else bits.push(`the ${lower(p.label)} stops`);
   }
   const sbWas = new Set(prev.standby.map((i) => i.key));

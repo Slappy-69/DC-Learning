@@ -130,6 +130,11 @@ export function sizeOption(ctx, v) {
     }
   }
   sz.energise = en;
+  // A hire held at its limit on the planned dates: on the option's own dates the later buildings have moved, so it may fit.
+  if (sz.hire && first.hire && first.hire.capped && !sz.hire.capped) {
+    sz.hire.capped = true;
+    sz.sentences.push(`The hire is held at its limit of ${r1(base.inputs.requirements.rentalUnlikelyMW)} MW: on the planned dates the buildings would need more, so a later building waits.`);
+  }
   // Bridging plant that could not be ready before the grid: on the option's own dates there is nothing left to
   // bridge, so the bridging share is not bought (the share kept as prime, if any, still is). The option says so.
   const sized = (x) => (x.bridge ? x.bridge.units : 0) + (x.bridgeBess ? x.bridgeBess.mw : 0);
@@ -138,7 +143,7 @@ export function sizeOption(ctx, v) {
   }
   // A bridging choice with nothing to bridge from the first sizing (a grid connection taken over early, or a grid that
   // already carries the ramp): no bridging plant is sized or bought, and the option's name says so.
-  if (!dropped && v.C1 === 'bridge' && !(sz.bridge && sz.bridge.units > 0) && !(sz.bridgeBess && sz.bridgeBess.mw > 0)) {
+  if (!dropped && v.C1 === 'bridge' && !sz.hire && !(sz.bridge && sz.bridge.units > 0) && !(sz.bridgeBess && sz.bridgeBess.mw > 0)) {
     sz.bridgeDropped = { tech: v.C2, units: 0, mw: 0, readyMonth: null, gridMonth: sz.T, reason: 'none' };
   }
   if (dropped) {
@@ -379,6 +384,7 @@ function sizeBridge(job, prime, backup) {
   const bessAvailMonth = techAvailMonth(ctx, TECH.bess);
   let bridgeBess = { mw: 0, mwh: 0, availMonth: bessAvailMonth };
   if (v.C1 !== 'bridge' && v.C1 !== 'islanded') return { bridge, bridgeBess };
+  if (v.C2 === 'rentedCap') return { bridge, bridgeBess }; // hired sets only: sizeStagedHire
   let S = 0;
   let sMonth = -1;
   const horizon = v.C1 === 'islanded' ? ctx.nMonthsTimeline : Math.min(T, ctx.nMonthsTimeline);
@@ -678,13 +684,15 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
 // buildings, a lead before each needs it. null when the engines cannot be ready before the grid, or nothing is short
 // before them: the option is then the engines alone, and says so in its name.
 function sizeStagedHire({ ctx, v, inputs, req, designByMonth, gridByMonth, T, sentences }, prime, bridge, facts) {
-  if (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0)) return null;
+  const alone = v.C2 === 'rentedCap'; // hire until the grid, with no engines after it
+  if (!alone && (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0))) return null;
   const t = TECH.rented, unit = t.p.unitMW, bs = req.blockSize;
-  const ready = Math.max(bridge.availMonth, bridge.fuelMonth);
-  if (!(ready < T)) return null;
+  const ready = alone ? Math.min(T, ctx.nMonthsTimeline) : Math.max(bridge.availMonth, bridge.fuelMonth);
+  if (!alone && !(ready < T)) return null;
   const setsFor = (mw) => hiredSets(req, mw);
   const gap = (m) => Math.max(0, designByMonth[m] - gridByMonth[m] - (prime && prime.fuelMonth !== Infinity && m >= prime.availMonth && m >= prime.fuelMonth ? primeMWAt(prime, m) : 0));
-  const regimes = bridge.permitRegimes.filter((x) => x !== 'EIA' && x !== 'DCO');
+  // Its environmental permit: the engines' own, or, alone, from the heat the hired sets burn.
+  const regimes = alone ? (facts.runningMWth >= req.iedMWth ? ['IED'] : []) : bridge.permitRegimes.filter((x) => x !== 'EIA' && x !== 'DCO');
   const fuelM = fuelAvailMonth(ctx, t.fuel);
   const lead = inputs.settings.rentalLeadMonths ?? 1;
   let out = null, from = 0;
@@ -718,9 +726,10 @@ function sizeStagedHire({ ctx, v, inputs, req, designByMonth, gridByMonth, T, se
   if (!steps.length) return null;
   const top = steps[steps.length - 1];
   Object.assign(out, { steps, availMonth: steps[0].month, units: top.units, nUnits: top.n, mw: top.units * unit, firmMW: top.n * unit });
-  sentences.push(`${t.name}, before the engines are ready: ${out.units} × ${unit} MW = ${r1(out.mw)} MW with N+1 per block of ${bs}${out.capped ? `, held at the hire limit of ${r1(req.rentalUnlikelyMW)} MW: the buildings it cannot carry wait for the engines` : ''}; on site from month ${out.availMonth} (it could be from month ${out.readyMonth}), hired in step with the buildings (${steps.map((s) => `${s.units} sets from month ${s.month}`).join(', ')}), until the ${TECH[bridge.tech].name.toLowerCase()} are ready in month ${ready}, with ${out.payTo - ready} month${out.payTo - ready === 1 ? '' : 's'} of overlap paid.`);
+  sentences.push(`${t.name}, before the ${alone ? 'grid arrives' : 'engines are ready'}: ${out.units} × ${unit} MW = ${r1(out.mw)} MW with N+1 per block of ${bs}${out.capped ? `, held at the hire limit of ${r1(req.rentalUnlikelyMW)} MW: the buildings it cannot carry wait for the ${alone ? 'grid' : 'engines'}` : ''}; on site from month ${out.availMonth} (it could be from month ${out.readyMonth}), hired in step with the buildings (${steps.map((s) => `${s.units} sets from month ${s.month}`).join(', ')}), until ${alone ? `the grid's full connection in month ${ready}` : `the ${lowerFirst(TECH[bridge.tech].name)} are ready in month ${ready}, with ${out.payTo - ready} month${out.payTo - ready === 1 ? '' : 's'} of overlap paid`}.`);
   return out;
 }
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const STAGED_C2 = new Set(['stagedHs', 'stagedMs']);
 // The hired sets for `mw`, with N+1 per block, held at the hire limit (then N is what is left without the spares).
 function hiredSets(req, mw) {
@@ -731,7 +740,7 @@ function hiredSets(req, mw) {
 // A staged bridge is one project: an authority would not let it be split, so its hired sets and its own engines wait for
 // the consent of the larger of the two (they do not run side by side). The hire is taken at the largest gap before the grid.
 function stagedFacts({ v, req, designByMonth, gridByMonth, T }, bridge, facts) {
-  if (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0)) return facts;
+  if (v.C2 !== 'rentedCap' && (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0))) return facts;
   let S = 0;
   for (let m = 0; m < T && m < designByMonth.length; m++) S = Math.max(S, designByMonth[m] - gridByMonth[m]);
   if (!(S > 1e-6)) return facts;

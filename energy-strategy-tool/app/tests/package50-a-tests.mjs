@@ -315,12 +315,22 @@ export async function package50ATests(test) {
     const s2 = supplyByMonth(small.c, small.v, small.e.sz);
     for (let m = 0; m < small.c.nMonthsTimeline; m++) assert.ok(s2[m] + 1e-6 >= small.e.sz.designByMonth[m]);
     assert.equal(hireMWAt(sh, sh.endMonth), 0);
+    // The hire alone, held at its limit until the grid (no engines after it): offered only where the campus could need more
+    // than the limit, never above it, and the later buildings wait for the grid.
+    const lim = (i) => { i.requirements.rentalUnlikelyMW = 80; i.choices.C2 = { state: 'open', values: ['rented', 'rentedCap'] }; };
+    const cap = run('rentedCap', lim), ch = cap.e.sz.hire;
+    assert.ok(ch && ch.capped && ch.mw <= 80 && !cap.e.sz.bridge && ch.endMonth === cap.e.sz.T, JSON.stringify(ch));
+    assert.ok(cap.e.adequacy.adequate && cap.e.unmet.mwh === 0 && cap.e.res.status === 'Meets' && cap.e.deliv.tier === 'B');
+    assert.ok(cap.e.sz.energise.starts[0] < 84 && cap.e.sz.energise.starts[3] === 84, `${cap.e.sz.energise.starts}`);
+    assert.ok(cap.e.deliv.conditions.some((x) => x.id === 'gas-supply' || x.id === 'permit-running') && cap.e.deliv.conditions.some((x) => x.id === 'rental-long'));
+    assert.ok(cap.e.flags.some((x) => /^nox-/.test(x.id)), 'its NOx is looked at');
+    assert.equal(everyOption(start((i) => { i.choices.C2 = { state: 'open', values: ['rented', 'rentedCap'] }; })).options.filter((o) => o.v.C2 === 'rentedCap').length, 0, 'T1 never needs 300 MW');
     // Generation: only as a bridge with standby of its own, and only with both technologies ticked.
     const g = everyOption(start());
     assert.ok(g.options.filter((o) => o.v.C2 === 'stagedMs').every((o) => o.v.C1 === 'bridge' && o.v.C5 !== 'retained'));
     const t = normalizeInputs(on((i) => { i.techs = { rented: false, gasEngines: true }; delete i.choices.C2; }));
     assert.ok(!t.choices.C2.values.includes('stagedMs'));
-    return `hired ${h.units} × ${h.unitMW} MW from month ${h.availMonth} to ${h.endMonth}, then ${br.units} × ${br.unitMW} MW of engines; buildings start ${e.sz.energise.starts.join(', ')} (engines alone ${own.sz.energise.starts.join(', ')}); LCOE €${e.eco.lcoe.toFixed(1)} (engines alone ${own.eco.lcoe.toFixed(1)}, hire alone ${hireOnly.eco.lcoe.toFixed(1)}); held at 80 MW: ${small.e.sz.energise.starts.join(', ')}`;
+    return `hired ${h.units} × ${h.unitMW} MW from month ${h.availMonth} to ${h.endMonth}, then ${br.units} × ${br.unitMW} MW of engines; buildings start ${e.sz.energise.starts.join(', ')} (engines alone ${own.sz.energise.starts.join(', ')}); LCOE €${e.eco.lcoe.toFixed(1)} (engines alone ${own.eco.lcoe.toFixed(1)}, hire alone ${hireOnly.eco.lcoe.toFixed(1)}); held at 80 MW: ${small.e.sz.energise.starts.join(', ')}; hire alone held at 80 MW: ${cap.e.sz.energise.starts.join(', ')}`;
   });
 }
 
