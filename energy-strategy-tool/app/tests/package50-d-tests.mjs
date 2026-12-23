@@ -98,7 +98,9 @@ export async function package50dTests(test, { START }) {
 
   await test('50d.8. Second review S-01: bought bridging plant that stands idle after the grid loses the same points as the same plant sold; where it takes the place of standby generators it loses none', () => {
     // One building: some bridging plant is too small to stand in for its generators, so it is idle after the grid.
-    const opts = runModel(t1real(START, (i) => { noGrid(i); i.load.phases = [{ ...i.load.phases[0], itMW: i.load.itMW }]; })).options, key = (o) => JSON.stringify({ ...o.v, C3: '' });
+    const opts = runModel(t1real(START, (i) => { noGrid(i); i.load.phases = [{ ...i.load.phases[0], itMW: i.load.itMW }];
+      i.choices.C2 = { state: 'open', values: ['gasRecipHs'] }; i.choices.C3 = { state: 'open', values: ['remove', 'backup'] }; i.choices.C4 = { state: 'open', values: ['none', 'gasRecip', 'gasTurbine'] }; i.choices.C5 = { state: 'open', values: ['hvo'] };
+    }, 2000)).options, key = (o) => JSON.stringify({ ...o.v, C3: '' });
     const pts = (o) => (o.deliv.conditions.find((c) => c.id === 'resale') || { points: null }).points;
     const sold = new Map(opts.filter((o) => o.v.C1 === 'bridge' && o.v.C3 === 'remove').map((o) => [key(o), o]));
     let idle = 0, used = 0;
