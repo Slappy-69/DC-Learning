@@ -121,8 +121,8 @@ export async function package50fTests(test) {
     const r = run(), dear = (o) => o.rawScores.cost < 0;
     const cards = cardOptions(r.options, 5);
     assert.ok(cards.every((c) => !dear(c.o) || c.fallback || c.o.rank === 1));
-    // The leader's strategy, a second one, and every other strategy made too dear: two cards.
-    const [a, b] = [cards[0], cards[1]];
+    // The leader's strategy, the cheapest one, and every other strategy made too dear: two cards.
+    const a = cards[0], b = cards.find((c) => c.cheapest && c.strategy !== a.strategy) || cards[1];
     const x = r.options.map((o) => (strategyKey(o) === a.strategy || strategyKey(o) === b.strategy ? o : { ...o, rawScores: { ...o.rawScores, cost: -1 } }));
     const got = cardOptions(x, 5);
     assert.deepEqual([...new Set(got.map((c) => c.strategy))].sort(), [a.strategy, b.strategy].sort());
