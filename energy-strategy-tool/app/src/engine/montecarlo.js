@@ -15,7 +15,7 @@ import { buildContext } from './context.js';
 import { normalizeInputs, registryValue } from './defaults.js';
 import { buildSiteModel, siteKey } from './site.js';
 import { evaluateOption } from './option.js';
-import { axisMetrics, axisScore, SCORE_KEYS, groupRank } from './scoring.js';
+import { scoreLikeRun } from './scoring.js';
 import { TORNADO_DRIVERS } from './sensitivity.js';
 import { driverBase } from './breakeven.js';
 import { representativeHours } from './dispatch.js';
@@ -92,7 +92,6 @@ const band = (xs) => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b
 // shows partial results: `partial` holds the summary so far every tenth sample); monteCarlo() drains it.
 export function* monteCarloSteps(run, { site = null, samples = mcSamples(), nOptions = mcOptions(), seed = mcSeed(), screening = mcScreening(), every = 10 } = {}) {
   const inputs = normalizeInputs(run.inputs);
-  const weights = run.scoring.weights, ranges = run.scoring.ranges, settings = inputs.settings;
   const opts = run.options.slice().sort((a, b) => a.rank - b.rank).filter((o, i) => i < nOptions || o.pinned);
   const drivers = TORNADO_DRIVERS.filter((d) => MC_DRIVER_IDS.includes(d.id));
   const U = latinHypercube(samples, drivers.map((d) => d.id), seed);
@@ -102,7 +101,6 @@ export function* monteCarloSteps(run, { site = null, samples = mcSamples(), nOpt
   // The layout changes no figure the ranking reads unless site fit can rank (the rule of run.js, work package 13).
   const skipLayout = !inputs.deliverability.siteFitPenalty || !!(run.layoutSummary && run.layoutSummary.onDemand); // N-9
   const ctx0 = buildContext(normalizeInputs(inputs), { site: baseSite });
-  const lineScore = (m) => SCORE_KEYS.reduce((a, k) => a + weights[k] * (ranges[k] ? axisScore(k, m[k], ranges[k].lo, ranges[k].hi) : 0), 0);
   const per = new Map(opts.map((o) => [o.id, { lcoe: [], npv: [], capex: [], carbon: [], firstPowerM: [], fullLoadM: [], lastFullM: [], score: [], rank1: 0, top3: 0, robust: 0, adequate: 0 }]));
   const values = [];
   const firstSamples = []; // the first three samples in full, so a test can re-run one on its own
@@ -126,8 +124,8 @@ export function* monteCarloSteps(run, { site = null, samples = mcSamples(), nOpt
     const res = [];
     for (const o of opts) {
       const e = evaluateOption(ctx, o.v, { rep, skipLayout });
-      const m = axisMetrics({ eco: e.eco, carbon: e.carb, ttp: e.ttp, deliv: e.deliv }, settings);
-      const r = { o, line: lineScore(m), adequate: e.adequacy ? e.adequacy.adequate !== false : true, compliant: !(e.res && e.res.status === 'Does not meet'), group: groupRank(e, inputs) };
+      const sc = scoreLikeRun(e, run.scoring, inputs); // the run's own measures, scales, weights and rank group
+      const r = { o, line: sc.line, adequate: e.adequacy ? e.adequacy.adequate !== false : true, compliant: !(e.res && e.res.status === 'Does not meet'), group: sc.group };
       const p = per.get(o.id);
       p.lcoe.push(e.eco.lcoe); p.npv.push(e.eco.npvCost); p.capex.push(e.eco.capex); p.carbon.push(e.carb.locationG);
       p.firstPowerM.push(e.ttp.firstPowerM ?? NaN); p.fullLoadM.push(e.ttp.fullLoadM ?? NaN); p.lastFullM.push(e.ttp.lastFullM ?? NaN); p.score.push(r.line);

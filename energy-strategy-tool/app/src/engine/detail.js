@@ -9,7 +9,7 @@
 
 import { buildContext } from './context.js';
 import { normalizeInputs, PRESETS, realismOn } from './defaults.js';
-import { scoreOptions } from './scoring.js';
+import { scoreOptions, delayValueOf } from './scoring.js';
 import { evaluateOption } from './option.js';
 import { optionName } from './generator.js';
 import { slimOption, toTransferable } from './run.js';
@@ -64,7 +64,7 @@ export function detailAsks(run, owner, n, keep = DETAIL_KEEP, also = null) {
   return asks;
 }
 // Puts a worker's detail records into the merged run (in place), keeping this run's scoring and rank.
-const SCORED = ['metrics', 'axisScores', 'score', 'orderScore', 'rank', 'dominatedBy', 'rankKeys', 'groupRank', 'rankNote'];
+const SCORED = ['metrics', 'axisScores', 'score', 'orderScore', 'rank', 'dominatedBy', 'rankKeys', 'groupRank', 'rankNote', 'rawScores', 'deliversAll', 'sameAs'];
 export function applyDetail(run, details) {
   if (!details || !details.length) return 0;
   const byIdx = new Map(run.options.map((o, k) => [o.id, k]));
@@ -198,13 +198,15 @@ export function detailIds(run, { topN = 50, extra = [] } = {}) {
 // Every option the results screens read in full, for the ranking the run has now.
 function shownIds(run, extra = []) {
   const want = new Set(detailIds(run, { topN: 50, extra }));
-  for (const c of cardOptions(run.options, 10)) want.add(c.o.id);
+  // The cards with and without the options that do not power the whole campus: the tick box is a view setting, so both
+  // sets are read without a run (work package 50).
+  for (const showPartial of [false, true]) for (const c of cardOptions(run.options, 10, { showPartial })) want.add(c.o.id);
   return want;
 }
 // The rank keys and measures of a run's options hold for `inputs` too: a re-score then needs new scores only.
 export function sameRankRules(a, b) {
   const late = (x) => (x.requirements && x.requirements.lateAllowanceM) ?? 24;
-  return a.settings.costMetric === b.settings.costMetric && a.settings.carbonMetric === b.settings.carbonMetric && late(a) === late(b) && realismOn(a) === realismOn(b);
+  return a.settings.costMetric === b.settings.costMetric && a.settings.carbonMetric === b.settings.carbonMetric && late(a) === late(b) && delayValueOf(a) === delayValueOf(b) && realismOn(a) === realismOn(b);
 }
 // The options the screens will read in full under each weight preset, and with all the weight on one axis (known issue 81,
 // 2026-12-22). The run asks its workers for them before it ends; otherwise the first press of "Lowest cost" rebuilt some

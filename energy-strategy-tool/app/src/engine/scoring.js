@@ -4,7 +4,10 @@
 // "Hide dominated options" and brushing are applied AFTER scoring in applyView() and never
 // change any score or rank.
 
-import { realismOn } from './defaults.js';
+import { realismOn, registryValue } from './defaults.js';
+import { identicalResults } from './cards.js';
+import { deliveryOf, campusOptions } from './delivery.js';
+export { deliveryOf, campusOptions } from './delivery.js';
 
 export function effectiveWeights(raw) {
   const keys = ['cost', 'carbon', 'ttp', 'deliverability'];
@@ -15,15 +18,37 @@ export function effectiveWeights(raw) {
   return { w, equal };
 }
 
-// Axis metrics, lower is better except deliverability (higher is better).
-export function axisMetrics(o, settings) {
-  const cost = settings.costMetric === 'npv' ? o.eco.npvCost : o.eco.lcoe;
+// The value of delay (work package 50, decision 4): the euros one option's delay is worth, in today's money. `delay` is
+// { value: € per MW of IT per month, wacc }; the delay is the run's own measure (months late, averaged over the planned
+// IT), so the MW-months are that measure × the planned IT. One discount factor for the whole run, at the plan's average
+// start, so the money stays in proportion to the delay.
+export function delayDiscount(en, wacc) {
+  if (!en || !(en.plannedIT > 0)) return 1;
+  let m = 0;
+  en.planned.forEach((x, k) => { m += x * en.it[k]; });
+  return Math.pow(1 + (Number(wacc) || 0), -(m / en.plannedIT) / 12);
+}
+export function delayMoney(o, delay) {
+  const sz = o.sizing || o.sz || null, en = sz && sz.energise;
+  if (!delay || !(delay.value > 0) || !en || !o.ttp || !Number.isFinite(o.ttp.metric)) return 0;
+  return delay.value * o.ttp.metric * en.plannedIT * delayDiscount(en, delay.wacc);
+}
+
+// Axis metrics, lower is better except deliverability (higher is better). `delay`: the value of delay, when the engineer
+// entered one (run.scoring.delay); its money is added to the cost that is scored, never to the LCOE or NPV shown.
+//   cost       the cost that is scored
+//   costPlain  the same without the value of delay
+// eco.pvResidualUnscored: the part of the end-of-period credit that is left out of the score (nuclear plant).
+export function axisMetrics(o, settings, delay = null) {
+  const npv = settings.costMetric === 'npv';
   const carbon = settings.carbonMetric === 'market' ? o.carbon.marketG : settings.carbonMetric === 'cfe' ? 1 - o.carbon.cfePct : o.carbon.locationG;
   // The same cost measure without the end-of-period residual credit (known issue 53, OPEN-QUESTIONS 288): read by the
   // step-down cards only; it is not an axis and changes no score (non-finite only when the cost is).
   const pvRes = o.eco.pvResidual || 0, pvE = o.eco.pvEnergy ?? (o.eco.reconciliation ? o.eco.reconciliation.pvEnergy : 0);
-  const costNoResidual = settings.costMetric === 'npv' ? o.eco.npvCost + pvRes : pvE > 0 && Number.isFinite(o.eco.lcoe) ? (o.eco.npvCost + pvRes) / pvE : o.eco.lcoe;
-  return { cost, carbon, ttp: o.ttp.metric, deliverability: o.deliv.score, costNoResidual };
+  const costNoResidual = npv ? o.eco.npvCost + pvRes : pvE > 0 && Number.isFinite(o.eco.lcoe) ? (o.eco.npvCost + pvRes) / pvE : o.eco.lcoe;
+  const per = (eur) => (eur === 0 ? 0 : npv ? eur : pvE > 0 ? eur / pvE : 0);
+  const costPlain = (npv ? o.eco.npvCost : o.eco.lcoe) + per(o.eco.pvResidualUnscored || 0);
+  return { cost: costPlain + per(delayMoney(o, delay)), carbon, ttp: o.ttp.metric, deliverability: o.deliv.score, costNoResidual, costPlain };
 }
 
 const LOWER_BETTER = { cost: true, carbon: true, ttp: true, deliverability: false };
@@ -38,23 +63,96 @@ export function axisScore(key, x, lo, hi) {
   return LOWER_BETTER[key] ? (100 * (hi - x)) / (hi - lo) : (100 * (x - lo)) / (hi - lo);
 }
 
+// The weighted score on given scales without holding each axis at 0 to 100: two options that both lie past the end of a
+// scale still compare by how far apart they are. The ranking's own order (work package 50), and the one every module that
+// rebuilds the order uses.
+export function lineScore(metrics, ranges, weights) {
+  return SCORE_KEYS.reduce((a, k) => a + weights[k] * (ranges[k] ? axisScore(k, metrics[k], ranges[k].lo, ranges[k].hi) : 0), 0);
+}
+// One option (or a re-run one, option.js evaluateOption) measured and scored as the run `scoring` belongs to scores it:
+// its measures, each axis held at 0 to 100, the score shown, the score that orders (line) and its rank group. The one
+// place the breakevens, the tornado, the Monte Carlo and the sizing search take these from, so they cannot drift apart.
+export function scoreLikeRun(o, scoring, inputs) {
+  const e = { eco: o.eco, carbon: o.carbon || o.carb, ttp: o.ttp, deliv: o.deliv, sizing: o.sizing || o.sz };
+  const metrics = axisMetrics(e, inputs.settings, scoring.delay || null);
+  const axes = {};
+  let score = 0;
+  for (const k of SCORE_KEYS) {
+    const r = scoring.ranges[k];
+    axes[k] = r ? Math.max(0, Math.min(100, axisScore(k, metrics[k], r.lo, r.hi))) : 0;
+    score += scoring.weights[k] * axes[k];
+  }
+  return { metrics, axes, score, line: lineScore(metrics, scoring.ranges, scoring.weights), group: groupRank(o, inputs) };
+}
+
+// The fixed scales of the realism ranking (work package 50, decision 3; before, cost and carbon ran to the worst option of
+// the leading group, so one absurd option could halve what a euro was worth).
+//   cost: from the best cost of the leading group (100) to 1.5 times it (0);
+//   carbon: from 0 (100) to a fixed top (0), 500 g/kWh; the carbon-free share from all to none;
+//   delay: from none (100) to the latest acceptable start (0); buildability: its own 0 to 100.
+function fixedRanges(range, scaleSet, inputs) {
+  let best = Infinity;
+  for (const o of scaleSet) if (Number.isFinite(o.metrics.cost) && o.metrics.cost < best) best = o.metrics.cost;
+  const f = Number(registryValue('scoring.costTop'));
+  if (Number.isFinite(best)) range.cost = { lo: best, hi: best > 0 ? best * f : best + (f - 1) * Math.max(1, Math.abs(best)), fixed: true };
+  range.carbon = { lo: 0, hi: inputs.settings.carbonMetric === 'cfe' ? 1 : Number(registryValue('scoring.carbonTop')), fixed: true };
+  // No delay = 100 and an average delay equal to the latest acceptable start = 0 (min to max over a narrow spread made
+  // three months on one building of nine worth as much as €28/MWh at Pego); the buildability score is used as it is.
+  range.ttp = { lo: 0, hi: allowanceOf(inputs), fixed: true };
+  range.deliverability = { lo: 0, hi: 100, fixed: true };
+}
+const allowanceOf = (inputs) => Math.max(0, (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24);
+
+// What the engineer's value of delay is (null = the weights set it).
+export function delayValueOf(inputs) {
+  const x = inputs.requirements ? inputs.requirements.delayValuePerMWMonth : null;
+  return x === null || x === undefined || x === '' || !(Number(x) >= 0) ? null : Number(x);
+}
+// The value of delay the weights imply: what one month of average delay costs in score, turned into money at the cost
+// axis's own rate. perMWhPerMonth: € per MWh of LCOE for one month of average delay; perMWMonth: € per MW of IT and
+// month, in the money of the input (worked out on the leader's energy). impliedCarbon: € per tonne, the same way.
+function impliedRates(w, range, leader, inputs) {
+  const none = { impliedDelay: null, impliedCarbon: null };
+  if (!leader || !range.cost || !(range.cost.hi > range.cost.lo) || !(w.cost > 0)) return none;
+  const npv = inputs.settings.costMetric === 'npv';
+  const pvE = leader.eco.pvEnergy ?? (leader.eco.reconciliation ? leader.eco.reconciliation.pvEnergy : 0);
+  if (!(pvE > 0)) return none;
+  const costPerPoint = (range.cost.hi - range.cost.lo) / w.cost; // € per MWh (or € of NPV) for the whole weighted scale
+  const perMWh = (x) => (npv ? x / pvE : x);
+  const en = leader.sizing && leader.sizing.energise;
+  const out = { ...none };
+  if (range.ttp.hi > 0 && en && en.plannedIT > 0) {
+    const perMonth = perMWh((w.ttp / range.ttp.hi) * costPerPoint);
+    out.impliedDelay = { perMWhPerMonth: perMonth, perMWMonth: (perMonth * pvE) / (en.plannedIT * delayDiscount(en, inputs.economics && inputs.economics.wacc)) };
+  }
+  if (range.carbon.hi > 0 && inputs.settings.carbonMetric !== 'cfe') out.impliedCarbon = { perTonne: perMWh((w.carbon / range.carbon.hi) * costPerPoint) * 1000 };
+  return out;
+}
+
 // opts.keepDominance: the options already carry dominatedBy for the same cost and carbon measures (a re-score after a
 // weight change, work package 23): dominance does not depend on the weights, and with every combination screened it is
 // the slowest step (an all-pairs check over 17,344 options on T1).
 // opts.keepRanks: the options also carry their measures, rank keys, groups and notes for the same settings (another weight
 // change of the same run, known issue 81): none of them depends on the weights, so only the scores and the order are new.
 export function scoreOptions(options, inputs, opts = {}) {
-  const { w, equal } = effectiveWeights(inputs.weights);
+  const { w: w0, equal } = effectiveWeights(inputs.weights);
   const keys = SCORE_KEYS;
-  const kept = !!opts.keepRanks && options.every((o) => o.metrics && o.rankKeys && Number.isFinite(o.groupRank) && o.rankNote !== undefined);
-  if (!kept) for (const o of options) o.metrics = axisMetrics(o, inputs.settings);
   // Realism rebuild (OPEN-QUESTIONS 251): the rank keys of every option, and the axis scales taken over the options
   // that can lead (the best group), so that an option that could never lead no longer stretches a scale.
   const R = realismOn(inputs) && options.some((o) => o.deliv && o.deliv.buildability);
+  // An entered value of delay turns the delay into money on the cost axis, so its weight goes to cost.
+  const value = R ? delayValueOf(inputs) : null;
+  const delay = value === null ? null : { value, wacc: inputs.economics ? inputs.economics.wacc : 0 };
+  const w = delay ? { ...w0, cost: w0.cost + w0.ttp, ttp: 0 } : w0;
+  const kept = !!opts.keepRanks && options.every((o) => o.metrics && o.rankKeys && Number.isFinite(o.groupRank) && o.rankNote !== undefined);
+  if (!kept) for (const o of options) o.metrics = axisMetrics(o, inputs.settings, delay);
   let scaleSet = options;
   if (R) {
     let best = -Infinity;
-    for (const o of options) { if (!kept) { o.rankKeys = rankKeys(o, inputs); o.groupRank = groupValue(o.rankKeys); } if (o.groupRank > best) best = o.groupRank; }
+    for (const o of options) {
+      if (!kept) { o.rankKeys = rankKeys(o, inputs); o.groupRank = groupValue(o.rankKeys); o.deliversAll = o.rankKeys.adequate && o.rankKeys.fullCampus; }
+      if (o.groupRank > best) best = o.groupRank;
+    }
     scaleSet = options.filter((o) => o.groupRank === best);
     if (!kept) for (const o of options) o.rankNote = o.groupRank === best ? null : rankNote(o.rankKeys, scaleSet[0].rankKeys, inputs);
   }
@@ -69,41 +167,46 @@ export function scoreOptions(options, inputs, opts = {}) {
     }
     range[k] = { lo, hi };
   }
-  if (R) {
-    // The delay and buildability axes are scored on fixed scales, not on the spread of the run (min to max over a
-    // narrow spread made three months on one building of nine worth as much as €28/MWh at Pego): no delay = 100 and an
-    // average delay equal to the latest acceptable start = 0; the buildability score is used as it is.
-    range.ttp = { lo: 0, hi: Math.max(0, (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24), fixed: true };
-    range.deliverability = { lo: 0, hi: 100, fixed: true };
-  }
+  if (R) fixedRanges(range, scaleSet, inputs);
   for (const o of options) {
     o.axisScores = {};
+    if (R) o.rawScores = {};
     let ws = 0, wr = 0;
     for (const k of keys) {
       const { lo, hi } = range[k];
-      // Outside the leading group's scale an option is shown at the ends (0 or 100); the order inside the groups below
-      // the leading one uses the score before it is held there, so the cheapest of them still comes first.
+      // Past the end of a scale an option is shown at 0 or 100; the order uses the score before it is held there, so a
+      // cost of three times the best still counts for more than one of 1.5 times it.
       const raw = axisScore(k, o.metrics[k], lo, hi);
       const s = R ? Math.max(0, Math.min(100, raw)) : raw;
       o.axisScores[k] = s;
+      if (R) o.rawScores[k] = raw;
       ws += w[k] * s; wr += w[k] * raw;
     }
     o.score = ws;
     if (R) o.orderScore = wr;
   }
   if (!opts.keepDominance) markDominance(options);
-  if (R) rankRealism(options); else rankOptions(options, inputs.settings.rankCompliantFirst);
-  return { weights: w, equalWeightsUsed: equal, ranges: range, scope: options.length, ...(R ? { realism: true, scaleScope: scaleSet.length } : {}) };
+  if (!R) { rankOptions(options, inputs.settings.rankCompliantFirst); return { weights: w, equalWeightsUsed: equal, ranges: range, scope: options.length }; }
+  rankRealism(options);
+  // Options with the same figures as a better-ranked one (they take one row in the list).
+  const same = identicalResults(options);
+  for (const o of options) o.sameAs = same.has(o.id) ? same.get(o.id).id : null;
+  const leader = options.reduce((a, b) => (a.rank < b.rank ? a : b));
+  return {
+    weights: w, enteredWeights: w0, equalWeightsUsed: equal, ranges: range, scope: options.length, realism: true, scaleScope: scaleSet.length,
+    delay, ...impliedRates(w0, range, leader, inputs), delivery: deliveryOf(options),
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Realism rebuild (2026-11-11, OPEN-QUESTIONS 251): what is ranked first.
 //   1. Power adequacy (owner, 2026-10-22): an option that serves every hour ranks above one that does not.
-//   2. Buildability: tier A and B rank above tier C ("unlikely to be built as it stands").
-//   3. Resilience (owner, 2026-11-08, row 244): "Does not meet" ranks below the others.
-//   4. IT delivered: more powered IT first (the tool's main question is the strategy that maximises the IT load).
-//   5. The latest acceptable start (owner, 2026-11-11): every building within the allowance first.
-//   6. The weighted score.
+//   2. The whole campus (owner, 2026-12-23): an option that powers every planned building ranks above one that does not.
+//   3. Buildability: tier A and B rank above tier C ("unlikely to be built as it stands").
+//   4. Resilience (owner, 2026-11-08, row 244): "Does not meet" ranks below the others.
+//   5. IT delivered: more powered IT first (the tool's main question is the strategy that maximises the IT load).
+//   6. The latest acceptable start (owner, 2026-11-11): every building within the allowance first.
+//   7. The weighted score (before it is held at the ends of its scales).
 // Scores never change with the keys. Nothing is hidden: an option that ranks below says why (o.rankNote).
 // ---------------------------------------------------------------------------
 export function rankKeys(o, inputs) {
@@ -113,15 +216,17 @@ export function rankKeys(o, inputs) {
   const allow = (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24;
   return {
     adequate: !(o.adequacy && o.adequacy.adequate === false),
+    fullCampus: !en || en.powered === en.buildings,
     likely: !(o.deliv && o.deliv.tier === 'C'),
     resilient: !(res && res.status === 'Does not meet'),
     poweredIT: en ? en.poweredIT : sz ? sz.itMW : 0,
     onTime: !en || en.maxLate <= allow,
+    ...(en ? { powered: en.powered, buildings: en.buildings, plannedIT: en.plannedIT } : {}), // for the words below; not keys
   };
 }
 // One number per group, higher is better (the keys in order).
 function groupValue(k) {
-  return (k.adequate ? 4e9 : 0) + (k.likely ? 2e9 : 0) + (k.resilient ? 1e9 : 0) + Math.min(9.9e7, Math.round(k.poweredIT * 100)) * 10 + (k.onTime ? 1 : 0);
+  return (k.adequate ? 8e9 : 0) + (k.fullCampus ? 4e9 : 0) + (k.likely ? 2e9 : 0) + (k.resilient ? 1e9 : 0) + Math.min(9.9e7, Math.round(k.poweredIT * 100)) * 10 + (k.onTime ? 1 : 0);
 }
 // The group of an option or of a re-run option (option.js evaluateOption), for the modules that rebuild the order
 // (breakeven, Monte Carlo, summary). Before the rebuild: compliance, when "rank requirement-compliant options first" is on.
@@ -133,6 +238,7 @@ export function groupRank(o, inputs) {
 function rankNote(k, best, inputs) {
   const allow = (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24;
   if (k.adequate !== best.adequate) return 'does not serve its load in every hour';
+  if (k.fullCampus !== best.fullCampus) return `powers ${k.powered} of ${k.buildings} planned buildings (${Math.round(k.poweredIT)} of ${Math.round(k.plannedIT)} MW of IT)`;
   if (k.likely !== best.likely) return 'unlikely to be built as it stands';
   if (k.resilient !== best.resilient) return 'does not meet the resilience requirement';
   if (Math.abs(k.poweredIT - best.poweredIT) > 1e-6) return `powers ${Math.round(k.poweredIT)} MW of IT; the leading options power ${Math.round(best.poweredIT)} MW`;
@@ -163,9 +269,9 @@ export const isAdequate = (o) => adequacyRank(o) === 1;
 // depend on it (interpretation recorded in BUILD-NOTES, "Slice: Site tab as Beta").
 function markDominance(options) {
   const n = options.length;
-  const m = options.map((o) => [o.metrics.cost, o.metrics.carbon, o.metrics.ttp, -o.metrics.deliverability]);
+  const m = options.map((o) => [o.metrics.costPlain ?? o.metrics.cost, o.metrics.carbon, o.metrics.ttp, -o.metrics.deliverability]);
   const sr = options.map(statusRank);
-  const ar = options.map(adequacyRank);
+  const ar = options.map((o) => adequacyRank(o) + (o.deliversAll === true ? 1 : 0)); // nor does one that leaves a building without power
   const eps = 1e-9;
   for (let i = 0; i < n; i++) {
     options[i].dominatedBy = null;
@@ -226,6 +332,8 @@ export const DEFAULT_VIEW = Object.freeze({
   dominated: 'all', // 'all' | 'only' | 'non'
   hideDominated: false,
   archetypesOnly: false,
+  showPartial: false, // also show the options that do not power the whole campus (work package 50; realism runs only)
+  mergeSame: true, // options with the same figures take one row, the best-ranked one (o.sameAs; realism runs only)
   search: '',
   sortKey: 'rank',
   sortDir: 1,
@@ -234,7 +342,9 @@ export const DEFAULT_VIEW = Object.freeze({
 export function applyView(options, view) {
   const v = { ...DEFAULT_VIEW, ...view };
   const chips = [];
-  let list = options;
+  const delivery = deliveryOf(options);
+  let list = campusOptions(options, v.showPartial);
+  const hiddenPartial = options.length - list.length;
   if (v.resilience.length) { list = list.filter((o) => v.resilience.includes(o.resilience.status)); chips.push(`Resilience: ${v.resilience.join(', ')}`); }
   // Options the run did not lay out (a large campus, work package 13) cannot be judged by site fit or land take: they stay
   // visible, and the chip says how many (Haiku check H4, M-1).
@@ -255,6 +365,13 @@ export function applyView(options, view) {
     list = list.filter((o) => !o.dominatedBy || o.custom || o.pinned);
     hiddenDominated = before - list.length;
   }
+  // After the filters, so that a filter which keeps only the copy still shows it.
+  let mergedSame = 0;
+  if (v.mergeSame) {
+    const first = new Map();
+    for (const o of list) { const k = o.sameAs || o.id, f = first.get(k); if (!f || o.rank < f.rank) first.set(k, o); }
+    if (first.size < list.length) { const before = list.length; list = list.filter((o) => first.get(o.sameAs || o.id) === o || o.pinned || o.custom); mergedSame = before - list.length; }
+  }
   const key = v.sortKey;
   const get = SORTERS[key] || SORTERS.rank;
   list = list.slice().sort((a, b) => {
@@ -263,7 +380,9 @@ export function applyView(options, view) {
     if (x > y) return 1 * v.sortDir;
     return a.rank - b.rank;
   });
-  return { list, chips, hiddenDominated };
+  // partial: the options that do not power the whole campus: how many there are (always shown beside the tick box), how many
+  // this view leaves out, and the sentence for a run in which no option powers it all.
+  return { list, chips, hiddenDominated, mergedSame, partial: { count: delivery.partial, hidden: hiddenPartial, noneFull: delivery.noneFull, text: delivery.text } };
 }
 
 const SORTERS = {

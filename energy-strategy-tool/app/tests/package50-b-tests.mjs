@@ -1,0 +1,218 @@
+// Work package 50, builder B: the ranking, the money and the prices (owner, 2026-12-23; decisions 1 to 12 of the technical
+// director). The suite pins the engine before the realism rebuild (tests/test-env.mjs), so every test here switches the
+// rebuild on in its own inputs.
+
+import assert from 'node:assert/strict';
+import { referenceT1, normalizeInputs, getRegistry, LABEL } from '../src/engine/defaults.js';
+import { runModel } from '../src/engine/run.js';
+import { evaluateOption } from '../src/engine/option.js';
+import { buildContext } from '../src/engine/context.js';
+import { scoreOptions, scoreLikeRun, applyView, campusOptions, deliveryOf, groupRank, DEFAULT_VIEW } from '../src/engine/scoring.js';
+import { topCards, cardOptions, cheapestWorkable, strategyKey, bridgeRoute, steadyHoursOf, CHEAPEST_LABEL } from '../src/engine/cards.js';
+import { defaultView, partialTickLabel } from '../src/engine/view.js';
+import { plainSummary, weightChanges } from '../src/engine/summary.js';
+import { lightOption, sameRankRules } from '../src/engine/detail.js';
+import { objectiveOf } from '../src/engine/search.js';
+import { breakevens } from '../src/engine/breakeven.js';
+import { tornado } from '../src/engine/sensitivity.js';
+import { monteCarlo } from '../src/engine/montecarlo.js';
+import { HOOKS } from '../src/engine/run.js';
+
+const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+const ranked = (r) => r.options.slice().sort((a, b) => a.rank - b.rank);
+const en = (o) => o.sizing.energise;
+
+// T1 with the rebuild on. `mod` edits the raw inputs.
+export function t1real(START, mod = null, cap = 300) {
+  const i = referenceT1({ analysisStart: START });
+  i.settings.realism = true;
+  i.settings.generationCap = cap;
+  for (const k of ['C3', 'C4', 'C5']) delete i.choices[k];
+  if (mod) mod(i);
+  return i;
+}
+// The site on which the grid alone cannot power every building: a full connection for three of T1's four buildings, and a
+// site too small for the plant that would power the fourth (so the options that power it all are tier C).
+const shortGrid = (i) => { i.grid.fullMW = 105; i.site.areaHa = 9; };
+// The order before work package 50 (OPEN-QUESTIONS 251): adequate, likely, resilient, IT powered, on time, then the score.
+function orderBefore(options) {
+  const g = (k) => (k.adequate ? 4e9 : 0) + (k.likely ? 2e9 : 0) + (k.resilient ? 1e9 : 0) + Math.round(k.poweredIT * 100) * 10 + (k.onTime ? 1 : 0);
+  return options.slice().sort((a, b) => g(b.rankKeys) - g(a.rankKeys) || b.orderScore - a.orderScore);
+}
+
+export async function package50bTests(test, { START }) {
+  let short = null;
+  const getShort = () => (short || (short = runModel(t1real(START, shortGrid))));
+  let plain = null;
+  const getPlain = () => (plain || (plain = runModel(t1real(START))));
+
+  await test('50b.1. Work package 50 (owner, 2026-12-23): every option that powers the whole campus ranks above every option that does not; on a site where the grid cannot power every building the leader was a partly powered option before', () => {
+    const r = getShort(), list = ranked(r);
+    const partial = list.filter((o) => !o.deliversAll), full = list.filter((o) => o.deliversAll);
+    assert.ok(partial.length > 5 && full.length > 5, `${partial.length} partial, ${full.length} full`);
+    for (const o of list) assert.equal(o.deliversAll, o.adequacy.adequate !== false && en(o).powered === en(o).buildings);
+    const before = orderBefore(list);
+    assert.equal(before[0].deliversAll, false, 'before: a partly powered option led');
+    assert.equal(list[0].deliversAll, true);
+    assert.ok(Math.min(...partial.map((o) => o.rank)) > Math.max(...full.filter((o) => o.rankKeys.adequate).map((o) => o.rank)), 'the last full option ranks above the first partial one');
+    const was = before[0];
+    assert.match(was.rankNote, /^powers \d of 4 planned buildings \(\d+ of 100 MW of IT\)$/);
+    // The leader is unlikely to be built, so the summary says so and names the best option that can be.
+    assert.equal(list[0].deliv.tier, 'C');
+    const s = plainSummary(r).parts[0].text;
+    const best = partial.find((o) => o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient);
+    assert.ok(s.includes(`The best option that can be built powers part of the campus: #${best.rank}, `), s);
+    // An option that leaves a building without power never marks a full one as dominated.
+    const by = new Map(list.map((o) => [o.id, o]));
+    for (const o of full) if (o.dominatedBy) assert.ok(by.get(o.dominatedBy).deliversAll);
+    return `before: #1 ${was.name} (${en(was).powered} of 4 buildings); now it is #${was.rank}, below all ${full.length} options that power the campus; #1 ${list[0].name} (tier ${list[0].deliv.tier}); the summary names #${best.rank} as the best that can be built`;
+  });
+
+  await test('50b.2. Work package 50: the tick box "Also show options that do not power the whole campus": off by default, a view setting; off, the options are left out of the list, the trade-off chart and the cards, and their number is given; pinned and hand-made ones stay; when no option powers it all every one is shown with one sentence', () => {
+    const r = getShort();
+    const n = r.options.filter((o) => !o.deliversAll).length;
+    assert.equal(DEFAULT_VIEW.showPartial, false); assert.equal(defaultView().showPartial, false);
+    const order = r.options.map((o) => `${o.id}:${o.rank}:${o.score}`).join();
+    const off = applyView(r.options, { mergeSame: false }), on = applyView(r.options, { showPartial: true, mergeSame: false });
+    assert.ok(off.list.every((o) => o.deliversAll)); assert.equal(off.list.length, r.options.length - n);
+    assert.deepEqual(off.partial, { count: n, hidden: n, noneFull: false, text: null });
+    assert.equal(on.list.length, r.options.length); assert.deepEqual([on.partial.count, on.partial.hidden], [n, 0]);
+    assert.deepEqual([r.scoring.delivery.partial, r.scoring.delivery.full], [n, r.options.length - n]);
+    assert.equal(partialTickLabel(n), `Also show options that do not power the whole campus (${n})`);
+    assert.ok(HOOKS.paretoView(r, null).points.every((p) => r.options.find((o) => o.id === p.id).deliversAll));
+    assert.equal(HOOKS.paretoView(r, null, { ...defaultView(), showPartial: true }).points.some((p) => !r.options.find((o) => o.id === p.id).deliversAll), true);
+    assert.ok(cardOptions(r.options, 5).every((c) => c.o.deliversAll));
+    const p = r.options.find((o) => !o.deliversAll);
+    p.pinned = true;
+    assert.ok(applyView(r.options, {}).list.includes(p)); assert.equal(applyView(r.options, {}).partial.hidden, n - 1);
+    p.pinned = false;
+    assert.equal(r.options.map((o) => `${o.id}:${o.rank}:${o.score}`).join(), order, 'no score or rank changes');
+    // No option powers it all.
+    const none = r.options.filter((o) => !o.deliversAll);
+    assert.equal(campusOptions(none, false), none);
+    const v = applyView(none, { mergeSame: false });
+    assert.equal(v.list.length, none.length); assert.equal(v.partial.noneFull, true); assert.match(v.partial.text, /^No option powers the whole campus, so every option is shown/);
+    assert.ok(cardOptions(none, 5).length > 0);
+    assert.equal(deliveryOf([]).noneFull, false);
+    return `${n} of ${r.options.length} options behind the tick box`;
+  });
+
+  await test('50b.3. Work package 50, decision 3 (finding A-03): one absurd option no longer sets what a euro or a gram is worth: the cost scale ends at 1.5 times the best cost of the leading group and the carbon scale at 500 g/kWh; past the end an option scores 0 and still ranks by how far past it is', () => {
+    const r = getPlain(), g = r.scoring.ranges, lead = ranked(r).filter((o) => o.groupRank === ranked(r)[0].groupRank);
+    const best = Math.min(...lead.map((o) => o.metrics.cost));
+    assert.ok(near(g.cost.lo, best) && near(g.cost.hi, 1.5 * best) && g.carbon.lo === 0 && g.carbon.hi === 500);
+    // Add an option that costs ten times the best to the leading group: no other score moves.
+    const copy = r.options.map((o) => ({ ...o }));
+    const bad = { ...copy.find((o) => o.id === lead[lead.length - 1].id), id: 'ZZ' };
+    bad.eco = { ...bad.eco, lcoe: 10 * best };
+    const worse = { ...bad, id: 'ZY', eco: { ...bad.eco, lcoe: 20 * best } };
+    scoreOptions([...copy, bad, worse], normalizeInputs(r.inputs));
+    for (const o of copy) assert.ok(near(o.score, r.options.find((x) => x.id === o.id).score));
+    assert.equal(bad.axisScores.cost, 0); assert.equal(worse.axisScores.cost, 0); assert.ok(near(bad.score, worse.score));
+    assert.ok(bad.rank < worse.rank && bad.rank > Math.max(...copy.filter((o) => o.groupRank === bad.groupRank).map((o) => o.rank)));
+    for (const k of ['scoring.costTop', 'scoring.carbonTop']) { const x = getRegistry()[k]; assert.equal(x.basis, 'judgement'); assert.ok(x.note.length > 40); }
+    // The weight changes the summary names are exact on the ranking's own order.
+    let n = 0;
+    for (const c of weightChanges(r).slice(0, 4)) {
+      const w = r.scoring.weights, rest = 1 - w[c.axis], t = c.toPct / 100;
+      const nw = Object.fromEntries(Object.keys(w).map((k) => [k, k === c.axis ? t : (w[k] / rest) * (1 - t)]));
+      const o2 = r.options.map((o) => ({ ...o }));
+      scoreOptions(o2, { ...normalizeInputs(r.inputs), weights: nw });
+      assert.equal(o2.find((o) => o.rank === 1).id, c.newLeader.id, `${c.axis} to ${c.toPct} %`); n++;
+    }
+    return `cost ${g.cost.lo.toFixed(1)} to ${g.cost.hi.toFixed(1)} €/MWh, carbon 0 to 500 g/kWh; an option at ten times the best cost moves no other score; ${n} weight changes exact`;
+  });
+
+  await test('50b.4. Work package 50, decision 4: the value of delay: always given as the weights imply it; entered, the delay becomes money on the cost axis, its weight moves to cost, and the LCOE shown does not change; the value the weights imply gives back the order of the weights', () => {
+    const r = getPlain();
+    const d = r.scoring.impliedDelay, w = r.scoring.weights, g = r.scoring.ranges, L = ranked(r)[0];
+    assert.equal(r.scoring.delay, null);
+    assert.ok(near(d.perMWhPerMonth, (w.ttp / g.ttp.hi) / (w.cost / (g.cost.hi - g.cost.lo))), 'one month of average delay in €/MWh at the scales and weights');
+    assert.ok(d.perMWMonth > 0 && r.scoring.impliedCarbon.perTonne > 0);
+    const at = (V) => { const o = r.options.map((x) => ({ ...x })), i = normalizeInputs(r.inputs); i.requirements.delayValuePerMWMonth = V; return { o, s: scoreOptions(o, i), i }; };
+    const e = at(d.perMWMonth);
+    assert.ok(near(e.s.weights.cost, w.cost + w.ttp) && e.s.weights.ttp === 0);
+    for (const x of e.o) {
+      const y = r.options.find((q) => q.id === x.id);
+      assert.equal(x.eco.lcoe, y.eco.lcoe); assert.equal(x.metrics.costPlain, y.metrics.cost);
+      const add = x.metrics.cost - x.metrics.costPlain;
+      assert.ok(add >= 0 && (y.ttp.metric === 0) === (add === 0));
+      // On the leader's own energy the entered value is exactly the value the weights imply.
+      if (x.id === L.id) assert.ok(near(add, d.perMWhPerMonth * y.ttp.metric, 1e-9), `${add} against ${d.perMWhPerMonth * y.ttp.metric}`);
+    }
+    // By hand: value × months × planned IT, discounted once at the plan's average start, over the discounted energy.
+    const p = en(L), mean = p.planned.reduce((a, m, k) => a + m * p.it[k], 0) / p.plannedIT;
+    const hand = (d.perMWMonth * L.ttp.metric * p.plannedIT * Math.pow(1 + r.inputs.economics.wacc, -mean / 12)) / L.eco.pvEnergy;
+    const x = e.o.find((q) => q.id === L.id);
+    assert.ok(near(x.metrics.cost - x.metrics.costPlain, hand));
+    // Worth nothing: the cheapest option of the leading group with the same carbon and buildability weight leads on cost; a
+    // very high value: no option of the group is later than the leader.
+    const hi = at(5e6), top = hi.o.find((q) => q.rank === 1), grp = hi.o.filter((q) => q.groupRank === top.groupRank);
+    assert.ok(grp.every((q) => q.ttp.metric >= top.ttp.metric - 1e-9), 'at a very high value the earliest option leads');
+    const zero = at(0);
+    assert.ok(zero.s.delay && zero.o.every((q) => q.metrics.cost === q.metrics.costPlain), 'a value of 0 is an entered value: delay is worth nothing');
+    assert.equal(sameRankRules(r.inputs, e.i), false); assert.equal(sameRankRules(e.i, e.i), true);
+    assert.match(plainSummary({ ...r, options: e.o, scoring: e.s, inputs: e.i }).text, /cost with the value of delay|A month of delay|LCOE/);
+    return `the weights value a month of average delay at €${d.perMWhPerMonth.toFixed(2)}/MWh, €${Math.round(d.perMWMonth).toLocaleString('en-GB')} per MW of IT and month, and a tonne at €${r.scoring.impliedCarbon.perTonne.toFixed(0)}`;
+  });
+
+  await test('50b.5. Work package 50, decision 5: the cards: one is always the cheapest workable strategy, with its label; firm plant that runs no hour in the steady year is no strategy of its own; the way the gap is bridged is part of the strategy; options with the same figures take one row', () => {
+    const r = getPlain();
+    const { cards } = topCards(r.options, 5);
+    const ch = cards.filter((c) => c.cheapest);
+    assert.equal(ch.length, 1); assert.equal(ch[0].label, CHEAPEST_LABEL);
+    const work = r.options.filter((o) => o.deliversAll && o.deliv.tier !== 'C' && o.resilience.status !== 'Does not meet');
+    const min = Math.min(...work.map((o) => o.eco.lcoe));
+    assert.ok(near(cheapestWorkable(r.options).eco.lcoe, min));
+    assert.ok(ch[0].o.eco.lcoe <= min * 1.01 + 1e-9, `card ${ch[0].o.eco.lcoe}, cheapest ${min}`);
+    const keys = cards.filter((c) => !c.cheapest).map((c) => c.strategy);
+    assert.equal(new Set(keys).size, keys.length);
+    // Unused firm plant: the key is that of the option without it.
+    const idle = r.options.filter((o) => o.sizing.prime && o.steadyHours === 0);
+    for (const o of idle) assert.match(strategyKey(o), /^(grid|islanded)\|none\|/);
+    for (const o of r.options) assert.equal(o.steadyHours, steadyHoursOf(o.sizing, o.dispatch));
+    const o = { v: { C1: 'bridge', C2: 'rented', C3: 'remove', C4: 'none', C21: 'none' }, sizing: { bridge: { units: 4 } }, deliv: { buildability: true } };
+    assert.equal(bridgeRoute(o), 'hired');
+    assert.equal(bridgeRoute({ ...o, v: { ...o.v, C2: 'gasRecipHs' } }), 'own');
+    assert.equal(bridgeRoute({ ...o, v: { ...o.v, C1: 'wait' } }), 'waits');
+    assert.equal(bridgeRoute({ ...o, sizing: { ...o.sizing, bridgeDropped: true } }), 'waits');
+    assert.notEqual(strategyKey(o), strategyKey({ ...o, v: { ...o.v, C2: 'gasRecipHs' } }));
+    // The key and the hours stay on a light record, which has no dispatch years.
+    const l = lightOption(r.options[0]);
+    assert.equal(strategyKey(l), strategyKey(r.options[0])); assert.equal(l.steadyHours, r.options[0].steadyHours);
+    // Same figures, one row.
+    const v = applyView(r.options, { showPartial: true }), copies = r.options.filter((q) => q.sameAs);
+    assert.ok(copies.length > 0); assert.equal(v.mergedSame, copies.length); assert.ok(v.list.every((q) => !q.sameAs));
+    for (const q of copies) { const f = r.options.find((y) => y.id === q.sameAs); assert.ok(f.rank < q.rank && near(f.eco.lcoe, q.eco.lcoe)); }
+    // A filter that keeps only the copy still shows it.
+    const c0 = copies.find((q) => q.name !== r.options.find((y) => y.id === q.sameAs).name);
+    if (c0) assert.ok(applyView(r.options, { search: c0.name, showPartial: true }).list.length > 0);
+    return `cards: ${cards.map((c) => `#${c.o.rank} (${bridgeRoute(c.o)}${c.cheapest ? ', cheapest' : ''})`).join(', ')}; ${copies.length} copies folded; ${idle.length} options with firm plant that never runs`;
+  });
+
+  await test('50b.6. Work package 50: the ranking, the sizing search, the breakevens, the tornado and the Monte Carlo score an option alike: the same measures, scales, weights and rank group, with and without a value of delay', () => {
+    for (const V of [null, 150000]) {
+      const r = runModel(t1real(START, (i) => { i.requirements.delayValuePerMWMonth = V; }, 60));
+      const inputs = normalizeInputs(r.inputs), ctx = buildContext(inputs), list = ranked(r);
+      for (const o of [list[0], list[7], list[list.length - 1]]) {
+        const kept = scoreLikeRun(o, r.scoring, inputs), again = scoreLikeRun(evaluateOption(ctx, o.v, { skipLayout: true }), r.scoring, inputs);
+        for (const x of [kept, again]) {
+          assert.ok(near(x.score, o.score) && near(x.line, o.orderScore) && x.group === o.groupRank, `#${o.rank}: ${x.score} ${o.score}, ${x.line} ${o.orderScore}, ${x.group} ${o.groupRank}`);
+          assert.ok(near(x.metrics.cost, o.metrics.cost));
+        }
+        const s = objectiveOf(o, { scoring: r.scoring, inputs });
+        assert.ok(near(s.s, o.orderScore) && s.g === o.groupRank && s.g === groupRank(o, inputs));
+      }
+      const t = tornado(r, list[3].id, { drivers: [] });
+      assert.ok(near(t.base.score, list[3].score), `tornado ${t.base.score} against ${list[3].score}`);
+      if (V !== null) {
+        const mc = monteCarlo(r, { samples: 4, nOptions: 3 });
+        assert.equal(mc.rows.length, 3);
+        const be = breakevens(r);
+        assert.ok(near(be.baseLines[list[0].id], list[0].orderScore));
+        for (const c of be.competitors) assert.ok(be.rows[0].cells.find((x) => x.competitorId === c.id).baseLeaderAhead, 'today the leader is ahead of every competitor');
+      }
+    }
+    return 'three options re-run and re-scored: the run\'s own score, order score and group, with the weights and with €150,000 per MW and month';
+  });
+}
