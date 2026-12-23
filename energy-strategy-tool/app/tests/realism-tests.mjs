@@ -162,10 +162,12 @@ export async function realismTests(test, ctxRuns) {
       assert.equal(s.prime.consent.months, want, `${c.country}: ${JSON.stringify(s.prime.consent.steps.map((x) => [x.id, x.months]))}`);
       assert.ok(s.prime.consent.steps.some((x) => x.id === id) && s.prime.consent.steps.some((x) => x.id === 'EIA'));
       assert.equal(s.prime.consent.steps.some((x) => x.id === 'DCO'), c.country === 'GB');
-      assert.equal(s.prime.availMonth, want + t.procM + t.buildM);
+      // Work package 50, decision 11: the months the size of the order adds (what the first building needs).
+      assert.equal(s.prime.availMonth, want + t.procM + t.buildM + s.prime.orderM);
       assert.ok(s.prime.permitRegimes.includes('EIA'));
       // Standby gensets: the permitting allowance, whatever the running plant needs.
-      assert.equal(s.backup.availMonth, i.requirements.permitAllowanceM + TECH[s.backup.tech].p.procM + TECH[s.backup.tech].p.buildM);
+      assert.ok(s.backup.orderM >= 0 && s.backup.orderM <= 2, `${s.backup.orderM} months for the size of the first delivery`);
+      assert.equal(s.backup.availMonth, i.requirements.permitAllowanceM + TECH[s.backup.tech].p.procM + TECH[s.backup.tech].p.buildM + s.backup.orderM);
       assert.equal(s.standbyReadyM, s.backup.availMonth);
       out.push(`${c.country}, ${Math.round(s.consentFacts.runningMWth)} MW of heat: ${want} months (${s.prime.consent.steps.map((x) => x.id).join(', ')})`);
     }

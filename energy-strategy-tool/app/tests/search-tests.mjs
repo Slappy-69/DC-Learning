@@ -13,7 +13,6 @@ import { buildContext } from '../src/engine/context.js';
 import { referenceT1, normalizeInputs, choiceLabel, getRegistry, TECH } from '../src/engine/defaults.js';
 import { sizeOption } from '../src/engine/sizing.js';
 import { choiceKey, canonical, optionName } from '../src/engine/generator.js';
-import { effectiveWeights } from '../src/engine/scoring.js';
 import { bessOf, sharesOf, sharesString } from '../src/engine/sizeparts.js';
 import { mixKeyOf, objectiveOf, searchStage, SEARCH_SETTING_LABEL, SEARCH_NOT_LAID_OUT } from '../src/engine/search.js';
 import { computeKeyOf } from '../src/runState.js';
@@ -90,7 +89,7 @@ export async function searchTests(test, { runT1, START }) {
     }
     // Each size found: better than its mix's best menu size on the menu's scales, on the grid, from its start's mix.
     const I = rs.inputs;
-    const ref = { w: effectiveWeights(I.weights).w, ranges: runT1.scoring.ranges, settings: { costMetric: I.settings.costMetric, carbonMetric: I.settings.carbonMetric }, inputs: I };
+    const ref = { scoring: runT1.scoring, inputs: I }; // work package 50: the search scores as the run does (scoring.js scoreLikeRun)
     const menuById = new Map(runT1.options.map((o) => [o.id, o]));
     for (const o of found) {
       const from = menuById.get(o.search.fromId);
