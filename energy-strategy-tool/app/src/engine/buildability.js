@@ -100,7 +100,7 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
       if (prev) prev.text = prev.text.replace(/^([^:]+):/, `$1 and ${t.name}:`);
       else C('eia', `${t.name}: ${eia.text}, then the environmental permit${cc === 'GB' ? ' with a decarbonisation readiness report' : ''}`, { tech: p.tech, source: ruleSource(cc === 'GB' ? dcRule('gb-dr') : null) });
     }
-    else if (t.combustion && ((p.permitRegimes && p.permitRegimes.length) || h > req.limitedRunHours)) C('permit-running', `${t.name}: environmental permit for plant that runs (up to ${r0(h)} h a year here${hoursNote(priceBias(ctx, p.tech))}; above ${req.limitedRunHours} h the emission limits apply, and the cost of abatement is not in the figures)${cc === 'GB' ? ', with a decarbonisation readiness report' : ''}`, { tech: p.tech });
+    else if (t.combustion && ((p.permitRegimes && p.permitRegimes.length) || h > req.limitedRunHours)) C('permit-running', `${t.name}: environmental permit for plant that runs (up to ${r0(h)} h a year here${hoursNote(priceBias(ctx, p.tech))}; above ${req.limitedRunHours} h the emission limits apply; any NOx clean-up they need is in the figures)${cc === 'GB' ? ', with a decarbonisation readiness report' : ''}`, { tech: p.tech });
     if (dco && !(prime && bridge && p === bridge && onSite(prime) && prime.consent && prime.consent.steps.some((s) => s.id === 'DCO'))) C('dco', `England: ${dco.text}`, { source: ruleSource(dcRule('gb-dco')) });
   }
 

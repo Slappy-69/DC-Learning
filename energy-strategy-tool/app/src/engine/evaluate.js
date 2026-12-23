@@ -16,7 +16,7 @@ import { addMonths } from './dates.js';
 import { PLANT_SOURCE } from './plants.js';
 import { utilitiesText } from './utilities.js';
 import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
-import { equipmentFlags } from './equipment.js';
+import { equipmentFlags, noxCleanUp } from './equipment.js';
 import { supplyLoss, supplySources, lossMonths, SUPPLY_NAMES } from './supplyloss.js';
 import { priceBias } from './pricebias.js';
 
@@ -116,6 +116,7 @@ function economicsFor(ctx, v, sz, disp) {
   bookPrime(books);
   const bridge = bridgePlan(v, sz);
   if (bridge) bookBridge(books, bridge);
+  bookNoxCleanUp(books, bridge);
   bookBackup(books);
   // Cooling capex delta between cooling types: dropped in work package 20 (OPEN-QUESTIONS 134): the cooling plant is the
   // same in every option, so it does not change the comparison.
@@ -217,7 +218,7 @@ function openBooks(ctx, v, sz, disp) {
 
   const bessP = TECH.bess.p;
   return {
-    ctx, v, sz, inputs, E, N, r: E.wacc, cont, ledger, capexLines, assets, phaseShares, addCapex, addStackReplacement, bookPhased,
+    ctx, v, sz, disp, inputs, E, N, r: E.wacc, cont, ledger, capexLines, assets, phaseShares, addCapex, addStackReplacement, bookPhased,
     bessCapex: (mw, mwh) => mwh * 1000 * bessP.capexPerKWh + mw * 1000 * bessP.capexPerKW,
     availYear: (id) => yearOfMonth(techAvailMonth(ctx, TECH[id])), // the year a technology can first supply
     // Installed share of the full IT load in the middle of year y.
@@ -347,6 +348,21 @@ function bookBridge({ sz, addCapex, addStackReplacement }, { removeYear, steps, 
   if (inSteps) steps.forEach((b) => addCapex(`${t.name} (${b.label})`, b.year, b.units * br.unitMW * 1000 * t.p.capexPerKW, t.p.life, removeYear));
   else addCapex(`${t.name} (bridging)`, bridgeYear, br.mw * 1000 * t.p.capexPerKW, t.p.life, removeYear);
   if (removeYear === null) addStackReplacement(t, bridgeYear, br.mw);
+}
+
+// NOx clean-up (SCR) of plant that runs long hours (work package 50, decision 21; equipment.js noxCleanUp): the equipment
+// with its plant, urea and catalyst (or the hire of it) by the MWh. Not in the dispatch's running cost: a small limit.
+function bookNoxCleanUp({ ctx, v, sz, disp, N, ledger, addCapex, dispYear }, bridge) {
+  for (const s of noxCleanUp(ctx, v, sz, disp)) {
+    const t = TECH[s.tech], p = s.plant, item = `NOx clean-up (SCR), ${t.name}`;
+    const gone = p === sz.bridge && bridge ? bridge.removeYear : null;
+    if (p === sz.prime && p.steps) {
+      const byYear = new Map();
+      for (const st of p.steps) byYear.set(yearOfMonth(st.month), (byYear.get(yearOfMonth(st.month)) || 0) + st.units * p.unitMW);
+      for (const [y, mw] of byYear) addCapex(item, y, mw * 1000 * s.capexPerKW, t.p.life);
+    } else addCapex(item, yearOfMonth(p.availMonth ?? ctx.firstPhaseM), s.capex, t.p.life, gone);
+    for (let y = 0; y < N; y++) for (const q of dispYear(y).plants) if (q.tech === s.tech && s.roles.includes(q.role)) ledger[y].vom += q.mwh * s.perMWh;
+  }
 }
 
 // Backup gensets, BESS-augmented UPS BESS, fuel storage (per phase)

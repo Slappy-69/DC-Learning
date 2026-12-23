@@ -36,7 +36,15 @@ function maxHours(disp, tech, roles) {
 }
 
 // The NOx limit a plant of this kind and size meets without clean-up (OPEN-QUESTIONS 264), with the rule's name.
-export function noxLimit(kind, mwth) {
+// opts (work package 50, decision 21; study finding B-12): the country, and the heat input of one unit. A unit below 15 MW of
+// heat is not part of a large combustion plant, so the sum of the plant does not set its limit; Germany has its own limit
+// for gas engines. Without opts the limit goes by the plant's sum alone, as before.
+export function noxLimit(kind, mwth, opts = null) {
+  if (opts && opts.unitMWth > 0) {
+    const small = opts.unitMWth < NOX.smallUnitMWth;
+    if (kind === 'gasEngine' && opts.country === 'DE' && (small || mwth < 50)) return { limit: NOX.gasEngineDE, rule: 'Germany, 44. BImSchV §16, gas engines' };
+    if (small) mwth = opts.unitMWth;
+  }
   if (kind === 'turbine') return mwth >= 50 ? { limit: NOX.turbineLcp, rule: 'BAT range for new gas turbine plant above 50 MWth, yearly average' } : { limit: NOX.turbineMcp, rule: 'MCPD, new gas turbines' };
   if (kind === 'liquidEngine') return { limit: NOX.liquidEngine, rule: 'MCPD, new diesel or gas-oil engines' };
   return mwth >= 50 ? { limit: NOX.gasEngineIed, rule: 'IED Annex V, gas engines of 50 MWth or more' } : { limit: NOX.gasEngineMcp, rule: 'MCPD, new gas engines of 1–50 MWth' };
@@ -59,12 +67,48 @@ function runningPlants(sz, disp, v) {
 // OPEN-QUESTIONS 299: gas CHP and rented gas units are gas engines).
 const STEP_TECH = new Set(['gasRecip', 'gasRecipHs', 'gasTurbine', 'gasTurbineCc', 'fuelCell', 'chp', 'rented']);
 
+// The NOx of each running plant against its limit (work package 50, decision 21). need: 'scr' = clean-up needed, 'tune' = the
+// maker's low-NOx setting meets the limit. Plant within the exempt hours, or below the limit as it is, is not listed.
+function noxNeeds(ctx, v, sz, disp) {
+  const out = [], exempt = exemptHoursOf(ctx.country), reg = getRegistry();
+  for (const { p, t, roles, hours } of runningPlants(sz, disp, v)) {
+    if (!t.combustion || !(t.p.noxMg > 0) || hours <= exempt) continue;
+    const eff = t.p.eff || 1;
+    const { limit, rule } = noxLimit(t.noxKind, p.mw / eff, { country: ctx.country, unitMWth: (p.unitMW || t.p.unitMW) / eff });
+    if (t.p.noxMg <= limit) continue;
+    const r = reg[`tech.${p.tech}.noxMg`], low = r && r.low > 0 ? r.low : t.p.noxMg;
+    out.push({ p, t, roles, hours, limit, rule, low, need: low <= limit ? 'tune' : 'scr' });
+  }
+  return out;
+}
+
+// The NOx clean-up an option has to buy or hire (work package 50, decision 21: costed since 2026-12-23, before that a flag
+// only). [{ tech, roles, mw, hired, capexPerKW, perMWh, capex }]. Read by the ledger (evaluate.js bookNoxCleanUp).
+export function noxCleanUp(ctx, v, sz, disp) {
+  if (!realismOn(ctx.inputs)) return [];
+  return noxNeeds(ctx, v, sz, disp).filter((x) => x.need === 'scr').map(({ p, t, roles }) => {
+    // Units bought only to be standby after the grid (retained plant) do not run, so they need none.
+    const mw = p.retainedPhasing && p.retainedPhasing.bridgingUnits > 0 ? p.retainedPhasing.bridgingUnits * p.unitMW : p.mw;
+    const hired = !!t.rental;
+    const capexPerKW = hired ? 0 : t.noxKind === 'turbine' ? NOX.scrTurbinePerKW : NOX.scrEnginePerKW;
+    return { plant: p, tech: p.tech, name: t.name, roles, mw, hired, capexPerKW, perMWh: hired ? NOX.scrHiredPerMWh : NOX.scrPerMWh, capex: mw * 1000 * capexPerKW };
+  });
+}
+
 export function equipmentFlags(ctx, v, sz, disp, flag) {
   const out = [];
   const country = ctx.country;
   // 1. Needs SCR (OPEN-QUESTIONS 264): combustion plant running above the exemption hours whose NOx exceeds the limit.
   const exempt = exemptHoursOf(country);
-  for (const { p, t, hours } of runningPlants(sz, disp, v)) {
+  if (realismOn(ctx.inputs)) {
+    const bought = noxCleanUp(ctx, v, sz, disp);
+    for (const { p, t, hours, limit, rule, low, need } of noxNeeds(ctx, v, sz, disp)) {
+      const runs = `${t.name} runs up to ${r0(hours)} h a year${hoursNote(priceBias(ctx, p.tech))}, above the ${exempt} h below which the emission limits need not apply (${exemptRule(country)}), and gives about ${fmt(t.p.noxMg)} mg/Nm³ NOx (15 % O₂) without clean-up; the limit is ${limit} (${rule})`;
+      const b = bought.find((x) => x.plant === p);
+      if (need === 'scr') out.push(flag('nox-scr', 'minor', 'Permitting', `Needs NOx clean-up (SCR): ${runs}. Its cost is in the figures: ${b && b.hired ? `€${fmt(b.perMWh)}/MWh, hired with the sets` : `€${(b.capex / 1e6).toFixed(1)} m (€${fmt(b.capexPerKW)}/kW) and €${fmt(b.perMWh)}/MWh of urea and catalyst`} (judgement). Screening flag, not a permitting determination.`, { tech: p.tech, value: hours, threshold: exempt, capex: b ? b.capex : 0 }));
+      else out.push(flag('nox-tune', 'info', 'Permitting', `Low-NOx setting: ${runs}. The maker's low-NOx setting (about ${fmt(low)} mg/Nm³) meets it, at about one point less efficiency (not in the figures), so no clean-up is costed. Screening flag, not a permitting determination.`, { tech: p.tech, value: hours, threshold: exempt }));
+    }
+  } else for (const { p, t, hours } of runningPlants(sz, disp, v)) {
     if (!t.combustion || !(t.p.noxMg > 0) || hours <= exempt) continue;
     const mwth = p.mw / (t.p.eff || 1);
     const { limit, rule } = noxLimit(t.noxKind, mwth);
@@ -125,7 +169,7 @@ function unitsFor(needMW, modelMW, plant) {
 }
 
 // One plant's suggestions: { role, tech, name, needMW, hours, delivery, picks: [...], ruledOut: [...] }.
-function plantSuggestions(plant, role, hours, country) {
+function plantSuggestions(plant, role, hours, country, realism) {
   const t = TECH[plant.tech];
   const cls = catClass(plant.tech);
   const models = MODELS.filter((m) => m.cls === cls);
@@ -147,7 +191,8 @@ function plantSuggestions(plant, role, hours, country) {
     const installed = u.total * m.mw;
     const spare = installed - needMW;
     const kind = t.noxKind || (cls === 'standby' ? 'liquidEngine' : 'gasEngine');
-    const lim = noxLimit(kind, installed / ((m.eff || t.p.eff || 0.4)));
+    const eff = m.eff || t.p.eff || 0.4;
+    const lim = noxLimit(kind, installed / eff, realism ? { country, unitMWth: m.mw / eff } : null);
     const noxRelevant = t.combustion && hours > exempt;
     const noxMeets = m.noxMg == null ? null : m.noxMg <= lim.limit;
     cands.push({ model: m, units: u.total, nUnits: u.n, installedMW: installed, spareMW: spare, noxRelevant, noxMeets, limit: lim.limit });
@@ -215,18 +260,19 @@ export function equipmentSuggestions(o, country, inputs = null) {
   const sz = o && o.sizing;
   if (!sz) return null;
   if (inputs) applyEquipment(inputs);
+  const realism = !!inputs && realismOn(inputs);
   const disp = o.dispatch;
   const plants = [];
   let rental = null;
   if (sz.bridge && sz.bridge.units > 0 && TECH[sz.bridge.tech] && !TECH[sz.bridge.tech].existingPlant && !TECH[sz.bridge.tech].offsite) {
     if (TECH[sz.bridge.tech].rental) rental = rentalSuggestions(sz.bridge, country);
-    else { const s = plantSuggestions(sz.bridge, 'bridging', maxHours(disp, sz.bridge.tech, ['bridge', 'bridgeKept']), country); if (s) plants.push(s); }
+    else { const s = plantSuggestions(sz.bridge, 'bridging', maxHours(disp, sz.bridge.tech, ['bridge', 'bridgeKept']), country, realism); if (s) plants.push(s); }
   }
   if (sz.prime && sz.prime.units > 0 && TECH[sz.prime.tech] && !TECH[sz.prime.tech].existingPlant && !TECH[sz.prime.tech].offsite) {
-    const s = plantSuggestions(sz.prime, 'prime', maxHours(disp, sz.prime.tech, ['prime']), country); if (s) plants.push(s);
+    const s = plantSuggestions(sz.prime, 'prime', maxHours(disp, sz.prime.tech, ['prime']), country, realism); if (s) plants.push(s);
   }
   if (sz.backup && sz.backup.tech && sz.backup.units > 0) {
-    const s = plantSuggestions({ ...sz.backup, shortfallMW: 0 }, 'standby', maxHours(disp, sz.backup.tech, ['backupPrime']), country); if (s) plants.push(s);
+    const s = plantSuggestions({ ...sz.backup, shortfallMW: 0 }, 'standby', maxHours(disp, sz.backup.tech, ['backupPrime']), country, realism); if (s) plants.push(s);
   }
   if (sz.storage && sz.storage.mw > 0) plants.push(bessSuggestions(sz.storage));
   return { asOf: CATALOGUE_AS_OF, plants, rental };

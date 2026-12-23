@@ -50,6 +50,12 @@ const SRC = {
   leadTurbines: { source: 'Savrn, data centre supply chain tracker (2026), citing Pipeline & Gas Journal: new aeroderivative gas turbines about 40 months; Power Engineering on GE Vernova, first quarter 2026: heavy-duty turbines about three years, slots for 2029 to 2031', year: '2026', url: 'https://savrn.com/research/data-center-supply-chain-crisis', accessed: '2026-11-11', approved: '2026-11-11' },
   leadFuelCells: { source: 'Avanza Energy (2026): behind-the-meter fuel cells 16 to 18 months to power', year: '2026', url: 'https://avanzaenergy.substack.com/p/data-centers-are-killing-the-grid', accessed: '2026-11-11', approved: '2026-11-11' },
   eiaDirective: { source: 'Directive 2011/92/EU (environmental impact assessment), Annex I, point 2(a): thermal power stations and other combustion installations with a heat output of 300 MW or more', year: '2011 (as amended 2014)', url: 'https://www.legislation.gov.uk/eudr/2011/92/annex/I/data.pdf', accessed: '2026-11-11', approved: '2026-11-11' },
+  // Work package 50 (decision 21): the German NOx rule by engine size.
+  bimschvLimit: { source: '44. BImSchV §16 (Germany): 0.1 g/m³ NOx for natural gas engines, at 5 % O₂', year: '2019 (as amended)', url: 'https://www.gesetze-im-internet.de/bimschv_44/__16.html', accessed: '2026-12-22', approved: '2026-12-23' },
+  bimschvUnits: { source: '13. BImSchV §4(3) (Germany): units below 15 MW of heat are left out of the sum that makes a large combustion plant', year: '2021', url: 'https://www.gesetze-im-internet.de/bimschv_13_2021/__4.html', accessed: '2026-12-22', approved: '2026-12-23' },
+  scrTurbine: { source: 'US EPA, combustion turbine NOx control technology methodology, April 2024: clean-up on a 50 MW simple-cycle turbine 16 million USD (about 320 USD/kW, new stack included) and on a 90 MW combined cycle 6.2 million USD (about 70 USD/kW), 2021 dollars', year: '2024', url: 'https://www.epa.gov/system/files/documents/2024-04/attachment-5-10-combustion-turbine-nox-control-technology-methodology.pdf', accessed: '2026-12-23', approved: '2026-12-23' },
+  // Work package 50 (decision 22): energy content and density of the standby fuels.
+  liquidFuel: { source: 'Drivkraft Sverige, fact sheet HVO, January 2026: HVO100 780 kg/m³ and 34 MJ/L; diesel EN 590 835 to 845 kg/m³ and 36 MJ/L (lower heating values)', year: '2026', url: 'https://drivkraftsverige.se/wp-content/uploads/2026/01/DS-2026-Faktablad-HVO.pdf', accessed: '2026-12-23', approved: '2026-12-23' },
   // Work package 50 (decision 17): the size of a hired fleet.
   hireIreland: { source: 'EirGrid, Temporary Emergency Generation information note, 26 March 2025: North Wall 193 MW, Huntstown 50 MW, Shannonbridge 256 MW, Tarbert 150 MW (GE Vernova gives 264 MW, eight LM2500XPRESS turbines, for Shannonbridge)', year: '2025', url: 'https://cms.eirgrid.ie/sites/default/files/publications/TEG-Information-Note-Ver-1_0-2025-03-26.pdf', accessed: '2026-12-23', approved: '2026-12-23' },
   mcpd500: { source: 'Directive (EU) 2015/2193 (medium combustion plants), Article 6: plants that operate no more than 500 hours a year may be exempted from the emission limit values', year: '2015', url: 'https://www.legislation.gov.uk/eudr/2015/2193/article/6', accessed: '2026-11-11', approved: '2026-11-11' },
@@ -1038,6 +1044,20 @@ spatial('noise', { name: 'Noise proxy (screening, not an acoustic assessment)', 
   hemisphericalDb: [8, 'dB: Lp = Lw − 20·log10(r) − 8 (hemispherical spreading)', 8, 11, 'source', 'Geometric spreading only; no barrier, ground or air absorption.'],
 });
 
+// Liquid fuel of standby and running sets (work package 50, decision 22; study finding B-20): the litres a kWh takes follow
+// from the set's efficiency and the fuel's energy content. Before, one figure (0.26 L/kWh) stood beside an efficiency of
+// 38 %, which needs about 0.28 with HVO, so a "48 hour" store lasted about 45.
+const LIQUID_FUEL = {
+  hvo: { mjPerL: rec('fuel.liquid.hvo.mjPerL', 34, 'MJ per litre (lower heating value)', { low: 34, high: 34.4, ref: '§9.2', src: SRC.liquidFuel }), tPerM3: rec('fuel.liquid.hvo.tPerM3', 0.78, 't/m³', { low: 0.77, high: 0.79, ref: '§9.2', src: SRC.liquidFuel }) },
+  diesel: { mjPerL: rec('fuel.liquid.diesel.mjPerL', 36, 'MJ per litre (lower heating value)', { low: 35, high: 36, ref: '§9.2', src: SRC.liquidFuel }), tPerM3: rec('fuel.liquid.diesel.tPerM3', 0.84, 't/m³', { low: 0.835, high: 0.845, ref: '§9.2', src: SRC.liquidFuel }) },
+};
+// { lPerKWh, tPerM3 } of a set that burns liquid fuel; null for other plant. Rebuild off: the earlier figures.
+export function liquidFuelUse(inputs, tech) {
+  const t = TECH[tech], f = t && LIQUID_FUEL[t.fuel], fs = TECH.fuelStorage.p;
+  if (!f) return null;
+  return realismOn(inputs) ? { lPerKWh: 3.6 / (t.p.eff * f.mjPerL), tPerM3: f.tPerM3 } : { lPerKWh: fs.dieselLPerKWh, tPerM3: fs.densityTPerM3 };
+}
+
 // Exclusion zone types (§5.2): each has a hard/soft default; soft exclusions can be used by ground solar
 // only (site.softUsableBySolar). Judgement defaults: only flood zones are soft.
 export const EXCLUSION_TYPES = {};
@@ -1222,6 +1242,13 @@ export const NOX = {
   exemptHours: rec('nox.exemptHours', 500, 'h/yr (three-year rolling average)', { dist: 'fixed', ref: '§15', src: SRC.mcpd500, note: 'Owner 2026-11-13 (OPEN-QUESTIONS 264): above this, plant carries the "needs SCR" flag where its NOx would exceed the limit. Member states may exempt plant that runs no more (MCPD Article 6).' }),
   exemptHoursDE: rec('nox.exemptHoursDE', 300, 'h/yr, Germany', { dist: 'fixed', ref: '§15', src: SRC.bimschv, note: 'Owner 2026-11-13 (OPEN-QUESTIONS 264): Germany waives the engine NOx limit only below 300 h a year or for emergency-only operation.' }),
   gasEngineMcp: rec('nox.limit.gasEngineMcp', 95, 'mg/Nm³ at 15 % O₂, new gas engines of 1–50 MWth (MCPD)', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'MCPD, new plant.' }),
+  // Work package 50 (decision 21).
+  gasEngineDE: rec('nox.limit.gasEngineDE', 37, 'mg/Nm³ at 15 % O₂, gas engines in Germany', { dist: 'fixed', ref: '§15', src: SRC.bimschvLimit, note: '0.1 g/m³ at 5 % O₂ is about 37 mg at 15 % O₂: × (20.9 − 15) ÷ (20.9 − 5). The 5 % reference is general knowledge; it was not on the page read.' }),
+  smallUnitMWth: rec('nox.smallUnitMWth', 15, 'MW of heat per unit below which a unit is not part of a large combustion plant', { dist: 'fixed', ref: '§15', src: SRC.bimschvUnits, note: 'Read in German law, which follows Article 29(3) of Directive 2010/75/EU (general knowledge, not read again), so the tool uses it in every country.' }),
+  scrEnginePerKW: rec('nox.scr.enginePerKW', 60, '€/kW of gas or liquid-fuel engine, NOx clean-up (SCR)', { low: 30, high: 150, basis: 'judgement', ref: '§9.5', note: 'Judgement: no published price for engine plant was found. Catalyst, housing, urea tank and dosing for each set, about 8 % of the price of the engine.' }),
+  scrTurbinePerKW: rec('nox.scr.turbinePerKW', 150, '€/kW of gas turbine, NOx clean-up (SCR)', { low: 70, high: 320, basis: 'judgement', ref: '§9.5', src: SRC.scrTurbine, note: 'Judgement between the two worked examples of the source (about 70 and 320 USD/kW).' }),
+  scrPerMWh: rec('nox.scr.perMWh', 1.5, '€/MWh, urea and catalyst for the NOx clean-up', { low: 1, high: 3, basis: 'judgement', ref: '§9.5', note: 'Judgement: about 1 kg of NOx removed per MWh takes about 1.7 kg of urea solution (about €0.7), and the catalyst is renewed every few years.' }),
+  scrHiredPerMWh: rec('nox.scr.hiredPerMWh', 4, '€/MWh, hire of the NOx clean-up on rented sets, urea included', { low: 2, high: 8, basis: 'judgement', ref: '§9.5', note: 'Judgement: €60/kW spread over about three years of running, plus urea and catalyst.' }),
   gasEngineIed: rec('nox.limit.gasEngineIed', 75, 'mg/Nm³ at 15 % O₂, gas engines of 50 MWth or more (IED Annex V)', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'IED Annex V.' }),
   liquidEngine: rec('nox.limit.liquidEngine', 190, 'mg/Nm³ at 15 % O₂, new diesel or gas-oil engines (MCPD)', { dist: 'fixed', ref: '§15', src: SRC.eqNox, note: 'MCPD, new plant. Used for every size: the research gives no figure for engines of 50 MWth or more (judgement).' }),
   turbineMcp: rec('nox.limit.turbineMcp', 50, 'mg/Nm³ at 15 % O₂, gas turbines of 1–50 MWth', { dist: 'fixed', ref: '§15', basis: 'judgement', note: 'MCPD value for new gas turbines on natural gas (from the directive; not in the research).' }),

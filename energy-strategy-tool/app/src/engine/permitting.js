@@ -35,9 +35,11 @@ export function permittingTriggers(sz, v, req) {
   // 2026-10-24): the same autonomy rule as the standby store (requirements.autonomyH at full output). Retained bridging
   // plant that is the backup already has its store in backup.fuelM3.
   const fs = TECH.fuelStorage.p;
-  const runM3 = [sz.prime, sz.bridge].filter((p) => p && TECH[p.tech] && (TECH[p.tech].fuel === 'diesel' || TECH[p.tech].fuel === 'hvo') && !(p.role === 'bridge' && v.C5 === 'retained'))
-    .reduce((a, p) => a + p.mw * (req.autonomyH || 0) * fs.dieselLPerKWh, 0);
-  const fuelT = ((sz.backup ? sz.backup.fuelM3 : 0) + runM3) * fs.densityTPerM3;
+  const runStores = [sz.prime, sz.bridge].filter((p) => p && TECH[p.tech] && (TECH[p.tech].fuel === 'diesel' || TECH[p.tech].fuel === 'hvo') && !(p.role === 'bridge' && v.C5 === 'retained'))
+    .map((p) => ({ m3: p.mw * (req.autonomyH || 0) * (p.liquid ? p.liquid.lPerKWh : fs.dieselLPerKWh), tPerM3: p.liquid ? p.liquid.tPerM3 : fs.densityTPerM3 }));
+  const runM3 = runStores.reduce((a, x) => a + x.m3, 0);
+  // Tonnes at each fuel's own density (work package 50, decision 22: `liquid`, set by the sizing).
+  const fuelT = (sz.backup ? sz.backup.fuelM3 * (sz.backup.liquid ? sz.backup.liquid.tPerM3 : fs.densityTPerM3) : 0) + runStores.reduce((a, x) => a + x.m3 * x.tPerM3, 0);
   const h2t = hydrogenStoredT(sz.prime);
   return {
     combustion, thermal, fuelT, runFuelM3: runM3, h2t,

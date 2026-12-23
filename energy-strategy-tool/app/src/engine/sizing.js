@@ -2,7 +2,7 @@
 // and plain sizing sentences. Every option is sized by the same rules before any check.
 // The grid connection is the offered capacity per period and is never resized.
 
-import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin } from './defaults.js';
+import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin, liquidFuelUse } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
 import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
 import { NA, noDutyRole } from './generator.js';
@@ -15,6 +15,7 @@ import { sharesOf } from './sizeparts.js';
 
 export { bridgeActive, bridgeMWAt, primeMWAt };
 
+const lkwh = (use) => `${Number(use.lPerKWh.toFixed(3))} L/kWh`;
 const r1 = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1));
 
 // Programme months from the analysis start (day one of the project). Plant is ordered from day one, in parallel
@@ -233,6 +234,7 @@ function sizeOn(ctx, v, hint = null) {
   sentences.push(`Resilience reserve battery (UPS ride-through): ${r1(itMW)} MW IT × ${reserve.minutes} min = ${r1(reserve.mwh)} MWh, always kept and never used for economic duties; booked per building.`);
 
   // --- Programme: ordered from day one; permitting allowance only under the IED or Seveso (OPEN-QUESTIONS 44, 45, 56) ---
+  if (R) for (const p of [prime, bridge]) if (p) { const f = liquidFuelUse(inputs, p.tech); if (f) p.liquid = f; }
   const permits = permittingTriggers({ prime, bridge, backup }, v, req);
   const cFacts = R ? consentFacts({ prime, bridge }) : null;
   for (const p of [prime, bridge]) if (p) setProgramme(job, p, permits, cFacts);
@@ -423,7 +425,7 @@ function retainBattery({ req, criticalMW, sentences }, bridgeBess) {
   return { mw: needMW, mwh: needMWh, availMonth: bridgeBess.availMonth };
 }
 
-function retainPlant({ ctx, v, req, itMW, criticalMW, sentences }, bridge, backup) {
+function retainPlant({ ctx, v, inputs, R, req, itMW, criticalMW, sentences }, bridge, backup) {
   const topo = req.topology;
   const t = bridgeTech(v.C2);
   const nCrit = Math.ceil(criticalMW / t.p.unitMW - 1e-9);
@@ -459,9 +461,11 @@ function retainPlant({ ctx, v, req, itMW, criticalMW, sentences }, bridge, backu
   }
   if (t.fuel === 'diesel' || t.fuel === 'hvo') {
     const fs = TECH.fuelStorage.p;
-    backup.fuelM3 = Math.max(0, criticalMW * req.autonomyH * fs.dieselLPerKWh - fs.bellyTankM3);
+    const use = liquidFuelUse(inputs, t.id);
+    if (R) backup.liquid = use;
+    backup.fuelM3 = Math.max(0, criticalMW * req.autonomyH * use.lPerKWh - fs.bellyTankM3);
     backup.autonomyH = req.autonomyH;
-    sentences.push(`Fuel storage for retained HVO-diesel plant: ${r1(criticalMW)} MW × ${req.autonomyH} h × ${fs.dieselLPerKWh} L/kWh = ${Math.round(backup.fuelM3).toLocaleString('en-GB')} m³.`);
+    sentences.push(`Fuel storage for retained HVO-diesel plant: ${r1(criticalMW)} MW × ${req.autonomyH} h × ${lkwh(use)} = ${Math.round(backup.fuelM3).toLocaleString('en-GB')} m³.`);
   }
   return bridge;
 }
@@ -498,7 +502,7 @@ function keepShortfallShare({ ctx, v, req, R, designByMonth, gridByMonth, T, sen
 // backs up whole buildings, in phase order, at the required topology; gensets back up the rest, each building with
 // its own redundancy. Pooled: the retired plant (redundant units removed) and the gensets together make up the
 // campus critical load; the gensets are sized to what is left, with campus-wide redundancy.
-function sizeBackupGensets({ ctx, v, req, cp, itMW, criticalMW, sentences }, bridge, backup) {
+function sizeBackupGensets({ ctx, v, inputs, R, req, cp, itMW, criticalMW, sentences }, bridge, backup) {
   const t = TECH[BACKUP_TECH[v.C5]];
   backup.tech = t.id;
   backup.unitMW = t.p.unitMW;
@@ -553,9 +557,11 @@ function sizeBackupGensets({ ctx, v, req, cp, itMW, criticalMW, sentences }, bri
     // Autonomy in hours only: "belly tanks only" was removed as a choice (OPEN-QUESTIONS 52, 2026-10-22).
     const hours = Number(v.C7);
     backup.autonomyH = hours;
-    const m3 = Math.max(0, (critGen * 1000 * hours * fs.dieselLPerKWh) / 1000 - fs.bellyTankM3);
+    const use = liquidFuelUse(inputs, t.id);
+    if (R) backup.liquid = use;
+    const m3 = Math.max(0, (critGen * 1000 * hours * use.lPerKWh) / 1000 - fs.bellyTankM3);
     backup.fuelM3 = m3;
-    sentences.push(`Fuel storage: ${r1(critGen)} MW × ${hours} h × ${fs.dieselLPerKWh} L/kWh = ${Math.round(m3).toLocaleString('en-GB')} m³ (${Math.round(m3 * fs.densityTPerM3).toLocaleString('en-GB')} t).`);
+    sentences.push(`Fuel storage: ${r1(critGen)} MW × ${hours} h × ${lkwh(use)}${R ? ` (at ${(t.p.eff * 100).toFixed(0)} % efficiency)` : ''} = ${Math.round(m3).toLocaleString('en-GB')} m³ (${Math.round(m3 * use.tPerM3).toLocaleString('en-GB')} t).`);
   } else {
     backup.autonomyH = Infinity;
     sentences.push('Fuel storage: none; gas gensets depend on the gas network during a grid outage.');
@@ -667,7 +673,7 @@ function sizeReplacementBackup({ v, inputs, req, criticalMW, sentences }, bridge
   const n = Math.ceil(criticalMW / t.p.unitMW - 1e-9);
   const red = unitsWithRedundancy(n, req.topology, req.blockSize, req.catcherN);
   const fs = TECH.fuelStorage.p;
-  const fuelM3 = Math.max(0, (criticalMW * 1000 * req.autonomyH * fs.dieselLPerKWh) / 1000 - fs.bellyTankM3);
+  const fuelM3 = Math.max(0, (criticalMW * 1000 * req.autonomyH * liquidFuelUse(inputs, t.id).lPerKWh) / 1000 - fs.bellyTankM3);
   const mw = red.total * t.p.unitMW;
   sentences.push(`Backup after ${TECH[bridge.tech].name} stops (month ${bridge.endMonth}): ${r1(criticalMW)} MW critical load ÷ ${t.p.unitMW} MW = ${n} units; ${req.topology} adds ${red.extra}; ${red.total} ${t.name} (${r1(mw)} MW) from then, with ${Math.round(fuelM3).toLocaleString('en-GB')} m³ of fuel storage (OPEN-QUESTIONS 129).`);
   return { tech: t.id, units: red.total, nUnits: n, unitMW: t.p.unitMW, mw, fromMonth: bridge.endMonth, fuelM3, autonomyH: req.autonomyH };

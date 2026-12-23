@@ -6,11 +6,12 @@ import './test-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { referenceT1, normalizeInputs, buildDefaultInputs, TECH, getRegistry } from '../src/engine/defaults.js';
+import { referenceT1, normalizeInputs, buildDefaultInputs, TECH, NOX, getRegistry, liquidFuelUse } from '../src/engine/defaults.js';
+import { noxLimit, noxCleanUp } from '../src/engine/equipment.js';
 import { hirePoints, nearLimits } from '../src/engine/buildability.js';
 import { hireExtraMonths } from '../src/engine/programme.js';
 import { addMonths } from '../src/engine/dates.js';
-import { buildContext } from '../src/engine/context.js';
+import { buildContext, ctxFor } from '../src/engine/context.js';
 import { runModel } from '../src/engine/run.js';
 import { evaluateOption } from '../src/engine/option.js';
 import { supplyLoss, lossMonths } from '../src/engine/supplyloss.js';
@@ -220,6 +221,61 @@ export async function package50ATests(test) {
     const e = evaluateOption(buildContext(de(80)), hired(de(80)));
     assert.ok(Array.isArray(e.deliv.nearLimits) && !e.deliv.items.some((x) => /close to the line/.test(x.item)));
     return `for example: "${heat[0].text}"`;
+  });
+
+  await test('A9. Decision 22: the standby fuel store follows from the efficiency of the sets and the energy in a litre of their fuel, so a 48-hour store lasts 48 hours; a better set needs less; the tonnes use each fuel\'s own density; with the rebuild off the earlier figures stay', () => {
+    const LHV = { hvo: 34, diesel: 36 };
+    const i = normalizeInputs(on());
+    const g = everyOption(i), ctx = buildContext(i), out = [];
+    for (const c5 of ['hvo', 'diesel']) {
+      const src = g.options.find((o) => o.v.C5 === 'hvo' && o.v.C1 === 'wait' && o.v.C5a === 'perBuilding');
+      const e = evaluateOption(ctx, { ...src.v, C5: c5 }), b = e.sz.backup, t = TECH[b.tech];
+      const hours = (b.fuelM3 * 1000 * LHV[c5] * t.p.eff) / 3.6 / (b.genCriticalMW * 1000);
+      assert.ok(near(hours, 48, 1e-9), `${c5}: ${hours} h`);
+      out.push(`${c5} ${b.liquid.lPerKWh.toFixed(3)} L/kWh`);
+      assert.ok(e.sz.sentences.some((s) => /Fuel storage: .*efficiency/.test(s)));
+    }
+    assert.ok(near(liquidFuelUse(i, 'backupHvo').lPerKWh, 3.6 / (TECH.backupHvo.p.eff * 34)));
+    assert.equal(liquidFuelUse(i, 'gasRecip'), null);
+    const off = { settings: { realism: false } };
+    assert.deepEqual(liquidFuelUse(off, 'backupHvo'), { lPerKWh: 0.26, tPerM3: 0.84 });
+    for (const p of ['fuel.liquid.hvo.mjPerL', 'fuel.liquid.diesel.mjPerL']) { const r = getRegistry()[p]; assert.ok(r.url && r.accessed && r.label !== 'indicative — unverified'); }
+    return `48 h exactly: ${out.join(', ')} (was 0.26 for both)`;
+  });
+
+  await test('A10. Decision 21: the NOx limit goes by the size of one engine (below 15 MW of heat it is not part of a large plant) and by the German rule in Germany; where the maker\'s low-NOx setting meets the limit nothing is costed, and where it does not the clean-up is in the ledger, once, only for plant that runs', () => {
+    assert.deepEqual([noxLimit('gasEngine', 293).limit, noxLimit('gasEngine', 20).limit], [75, 95], 'by the sum alone, as before');
+    assert.equal(noxLimit('gasEngine', 293, { country: 'DE', unitMWth: 6.8 }).limit, 37);
+    assert.equal(noxLimit('gasEngine', 293, { country: 'FR', unitMWth: 6.8 }).limit, 95, 'a 3 MW engine is not part of a large combustion plant');
+    assert.equal(noxLimit('gasEngine', 293, { country: 'FR', unitMWth: 22 }).limit, 75);
+    assert.equal(noxLimit('turbine', 200, { country: 'FR', unitMWth: 92 }).limit, NOX.turbineLcp);
+    assert.equal(noxLimit('liquidEngine', 200, { country: 'DE', unitMWth: 7 }).limit, NOX.liquidEngine);
+    // One option in two countries: bought engines that run as the bridge.
+    const pick = (i, c2, c5 = 'hvo') => everyOption(i).options.find((o) => o.v.C1 === 'bridge' && o.v.C2 === c2 && o.v.C3 === 'remove' && o.v.C4 === 'none' && o.v.C5 === c5 && o.v.C5a === 'perBuilding' && o.v.C10 === 'none' && o.v.C12 === 'none' && o.v.C13 === 'none').v;
+    const german = de(80), g = buildContext(german);
+    const e = evaluateOption(g, pick(german, 'gasRecip'));
+    const line = e.eco.capexLines.filter((x) => /NOx clean-up/.test(x.item));
+    assert.ok(line.length === 1 && near(line[0].amount, e.sz.bridge.mw * 1000 * 60), JSON.stringify(line));
+    const f = e.flags.find((x) => x.id === 'nox-scr');
+    assert.ok(f && /cost is in the figures/.test(f.message) && !/not in the figures/.test(f.message));
+    // The ledger's variable cost: the engines' own, and 1.5 EUR/MWh of urea and catalyst.
+    const mwh = e.disp.years.reduce((a, y) => a + y.plants.filter((q) => q.tech === 'gasRecip').reduce((b, q) => b + q.mwh, 0), 0);
+    const vom = e.eco.ledger.slice(0, e.disp.years.length).reduce((a, y) => a + y.vom, 0);
+    assert.ok(near(vom, mwh * (TECH.gasRecip.p.vomPerMWh + NOX.scrPerMWh), 1e-6), `${vom} against ${mwh * (TECH.gasRecip.p.vomPerMWh + NOX.scrPerMWh)}`);
+    // Hired sets: by the MWh, no price to buy.
+    const h = evaluateOption(g, pick(german, 'rented')), n = noxCleanUp(ctxFor(g, h.v, h.sz), h.v, h.sz, h.disp);
+    assert.ok(n.length === 1 && n[0].hired && n[0].capex === 0 && n[0].perMWh === NOX.scrHiredPerMWh && !h.eco.capexLines.some((x) => /NOx/.test(x.item)));
+    // France: the low-NOx setting of a small engine meets 95 mg, so nothing is costed and the flag says why.
+    const french = de(80, (i) => { i.project.lat = 48.58; i.project.lon = 2.78; i.project.country = 'FR'; });
+    const k = evaluateOption(buildContext(french), pick(french, 'rented'));
+    assert.ok(k.flags.some((x) => x.id === 'nox-tune') && !k.flags.some((x) => x.id === 'nox-scr'));
+    // Grid only: no running plant, no clean-up. Rebuild off: a flag only, as before.
+    const w = everyOption(german).options.find((o) => o.v.C1 === 'wait' && o.v.C4 === 'none').v;
+    const wx = evaluateOption(g, w); assert.equal(noxCleanUp(ctxFor(g, w, wx.sz), w, wx.sz, wx.disp).length, 0);
+    const off = de(80, (i) => { i.settings.realism = false; });
+    const o = evaluateOption(buildContext(off), e.v);
+    assert.ok(!o.eco.capexLines.some((x) => /NOx/.test(x.item)) && o.flags.some((x) => x.id === 'nox-scr' && /its cost is not in the figures/.test(x.message)));
+    return `Germany, ${e.sz.bridge.mw} MW of engines: €${(line[0].amount / 1e6).toFixed(1)} m and €1.5/MWh; France, hired 2 MW sets: low-NOx setting, nothing costed`;
   });
 }
 
