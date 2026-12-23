@@ -138,6 +138,8 @@ button, input, select { font: inherit; color: inherit; }
 .info-inline { font-size: 12px; color: var(--info); background: var(--info-bg); padding: 3px 6px; border-radius: 4px; }
 table.mini { border-collapse: collapse; width: 100%; font-size: 12px; }
 table.mini th, table.mini td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.gc-parts { margin: 6px 0 12px; } .gc-parts caption { text-align: left; font-size: 12px; color: var(--ink-2); padding: 0 0 4px; }
+.gc-parts .num { text-align: right; white-space: nowrap; } .gc-src { color: var(--ink-3); } .gc-total th, .gc-total td { font-weight: 600; border-bottom: 0; } .gc-total td:last-child { font-weight: 400; }
 table.mini th[scope=row] { font-weight: 500; color: var(--ink-2); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .sub { color: var(--ink-3); font-size: 11px; }

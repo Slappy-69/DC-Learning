@@ -18,6 +18,7 @@
 // and say why. Screening only: not a planning, permitting or legal determination.
 // Pure: no UI, no browser APIs.
 
+import { waitingForHireEnd, buildingsText } from './optionfacts.js';
 import { TECH, COUNTRIES } from './defaults.js';
 import { takeoverRule, takeoverOutlook, TAKEOVER_GENERAL, nuclearBar, NUCLEAR_CONDITION } from './countryrules.js';
 import { dcRule, ruleSource, isEUMember } from './dcrules.js';
@@ -270,7 +271,13 @@ export function nearLimits(ctx, sz, { units = 0, hireMonths = null } = {}) {
     const gen = facts.generatingMWe || 0;
     add('dco-mw', gen, req.dcoMWe, 'MW', gen > req.dcoMWe, { what: 'Generating plant on site (England)', over: `At or below it, no development consent order is needed (${req.dcoAllowanceM} months)`, under: `Above the line a development consent order is needed (${req.dcoAllowanceM} months)` });
   }
-  add('hire-mw', hired, req.rentalUnlikelyMW, 'MW', hired > req.rentalUnlikelyMW, { what: 'Hired fleet', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
+  // A hire held at its limit (known issue 95): the limit already decides this option's programme, however far below it the
+  // sets that fit come to (whole sets, spares, and later buildings that wait), so it is said first and in its own words.
+  if (sz.hire && sz.hire.capped) {
+    const wait = waitingForHireEnd(sz.energise, sz.hire), next = sz.bridge && sz.bridge.units > 0 ? "the campus's own engines" : 'the grid', lim = req.rentalUnlikelyMW.toLocaleString('en-GB');
+    out.push({ id: 'hire-held', value: sz.hire.mw, limit: req.rentalUnlikelyMW, unit: 'MW', above: false,
+      text: `The hire is held at the ${lim} MW limit${Math.round(sz.hire.mw) < Math.round(req.rentalUnlikelyMW) ? ` (${Math.round(sz.hire.mw).toLocaleString('en-GB')} MW on site)` : ''}; ${wait.length ? `${buildingsText(wait)} ${wait.length === 1 ? 'waits' : 'wait'}` : 'the buildings above it wait'} for ${next}` });
+  } else add('hire-mw', hired, req.rentalUnlikelyMW, 'MW', hired > req.rentalUnlikelyMW, { what: 'Hired fleet', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
   add('hire-mw-condition', hired, req.rentalConditionMW, 'MW', hired > req.rentalConditionMW, { what: 'Hired fleet', over: 'At or below it, the size of the hire is not a condition', under: 'Above the line the size of the hire is a condition and delivery takes longer' });
   add('hire-months', hireMonths, req.rentalAbsurdM, 'months', hireMonths > req.rentalAbsurdM, { what: 'Length of the hire', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
   add('hire-months-condition', hireMonths, req.rentalConditionM, 'months', hireMonths > req.rentalConditionM, { what: 'Length of the hire', over: 'At or below it, the length of the hire is not a condition', under: 'Above the line the length of the hire is a condition' });

@@ -184,8 +184,10 @@ export async function package50cTests(test, ctxRuns) {
 
   await test('229. Work package 50, C (finding B-05): the hire bill stands beside the capex on the cards, the verdict, the option detail and page 1 of the PDF; both LCOE figures show where the PPA loses money; a figure near a limit is said on the leader', async () => {
     const B = await getViewBundle(), r = get('hire', (i) => { i.grid.fullMW = 200; i.grid.fullDate = '2033-01'; i.grid.nowMW = 5; i.utilities.gasDateMonths = 0; });
-    const h = r.options.find((o) => o.sizing.bridge && /^rented/.test(o.sizing.bridge.tech) && o.v.C3 === 'remove' && hireOf(o));
-    assert.ok(h, 'an option that hires plant');
+    // Without a PPA: since decision 6 the engine's own LCOE counts the losses on PPA energy that is not delivered, so an
+    // option with a PPA already has two figures. The loss is put on this option by hand below.
+    const h = r.options.find((o) => o.sizing.bridge && /^rented/.test(o.sizing.bridge.tech) && o.v.C3 === 'remove' && o.v.C13 === 'none' && hireOf(o));
+    assert.ok(h, 'an option that hires plant and has no PPA');
     const f = hireOf(h), sum = h.eco.ledger.reduce((a, y) => a + (y.rental || 0), 0);
     assert.ok(Math.abs(f.total - sum) < 1 && f.pv > 0 && f.pv < f.total && f.months === h.sizing.T - h.sizing.bridge.availMonth);
     assert.equal(hireOf({ ...h, eco: { ...h.eco, hireTotal: 123, hirePV: 100 } }).total, 123, 'the engine\'s own field is used');

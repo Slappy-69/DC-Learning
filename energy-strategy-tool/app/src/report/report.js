@@ -28,7 +28,7 @@ import { plainSummary, summaryKey } from '../engine/summary.js';
 import { isRealismOption, isRealismRun, axisLabels, lateInfo, lateLine } from '../engine/labels.js';
 import { nearestFlips, gridDateAt } from '../engine/breakeven.js';
 import { recommendations, gapFacts, runnerUp, bridgeDates } from '../engine/recommend.js';
-import { campusDelivery, noneFullText, buildablePartialText, hireOf, lcoeWithoutPpaLoss, nearLimitsOf, powersAll } from '../engine/optionfacts.js';
+import { campusDelivery, noneFullText, buildablePartialText, hireOf, lcoeWithoutPpaLoss, nearLimitsOf, powersAll, waitingForHireEnd, buildingsText } from '../engine/optionfacts.js';
 import { equipmentSuggestions } from '../engine/equipment.js';
 import { ensureDetail, detailIds } from '../engine/detail.js';
 import { isSiteFlag } from '../engine/view.js';
@@ -220,6 +220,13 @@ function lastBuildingText(lead, pl, ml) {
 // The gap before the grid, and what the leader's bridging plant does about it (claim = bridgeClaim(lead, gs)).
 function gapText(lead, g, claim, ml) {
   const gap = ` On the plan's dates the grid leaves a gap of up to ${sig(g.temporary.peakMW, 3)} MW at design for ${plural(g.temporary.months, 'month')} from ${ml(g.temporary.firstMonth)}`;
+  // Hired sets first (a staged bridge), or hired sets alone up to the hire limit: what, how much, how long, and which
+  // buildings wait for what comes after them.
+  const h = lead.sizing.hire;
+  if (h) {
+    const br = lead.sizing.bridge, own = br && br.mw > 0 ? `${sig(br.mw, 3)} MW of ${lower(techName(br.tech))}` : null;
+    return `${gap}. The leader bridges it with ${hireText(h)} from ${ml(h.availMonth)} to ${ml(h.endMonth)}, ${plural(h.endMonth - h.availMonth, 'month')}${own ? `; then its own ${own} ${claim && claim.bridges && lead.sizing.T > h.endMonth ? `carries the load until the grid does in ${ml(lead.sizing.T)}` : 'takes over'}` : ', when the grid takes over'}.${heldText(lead, ml)}`;
+  }
   if (!claim) return `${gap}.`;
   const plant = `${sig(lead.sizing.bridge.mw, 3)} MW of ${lower(techName(lead.sizing.bridge.tech))}`;
   if (claim.bridges) {
@@ -230,6 +237,17 @@ function gapText(lead, g, claim, ml) {
       : `${gap}, which the leader bridges with ${plant}.`;
   }
   return `${gap}. The leader's ${plant} ${noBridgeClause(claim, ml)}${claim.noDuty ? `; it is a ${noDutyRole(lead.v)}` : ''}.`;
+}
+const hireText = (h) => `${sig(h.mw, 3)} MW of ${lower(techName(h.tech))} (${h.units} × ${sig(h.unitMW, 3)} MW, spare sets included)`;
+// The buildings that wait for the end of the hire, each with its month; and the limit, when the hire is held at it.
+function heldText(lead, ml) {
+  const h = lead.sizing.hire, en = lead.sizing.energise, wait = waitingForHireEnd(en, h);
+  const near = nearLimitsOf(lead).find((x) => x.id === 'hire-held');
+  const held = near ? ` The hire is held at the limit of ${sig(near.limit, 3)} MW on one site` : '';
+  if (!wait.length) return held ? `${held}.` : '';
+  const next = lead.sizing.bridge && lead.sizing.bridge.mw > 0 ? 'its own engines' : 'the grid';
+  const who = `${buildingsText(wait)} ${wait.length === 1 ? 'waits' : 'wait'} for ${next} (${listText([...new Set(wait.map((k) => ml(en.starts[k - 1])))])})`;
+  return held ? `${held}, so ${who}.` : ` ${who[0].toUpperCase()}${who.slice(1)}.`;
 }
 // The leader against the reference (waitReference): the building dates first, then the cost.
 function againstReferenceText(lead, ref) {
@@ -302,8 +320,11 @@ function frontTiles({ lead, g, Wref, ref, gs, ml, I, lastPhase }) {
   if (g && g.temporary.months > 0) t.push({ big: `${sig(g.temporary.peakMW, 3)} MW`, caption: `gap to bridge at design: grid import below the facility load for ${plural(g.temporary.months, 'month')} from ${ml(g.temporary.firstMonth)}` });
   else if (g && g.permanent.months > 0) t.push({ big: `${sig(g.permanent.peakMW, 3)} MW`, caption: 'permanent shortfall at full build: design load above the grid import for the life of the campus' });
   else t.push({ big: '0 MW', caption: 'gap to bridge: the grid import carries the design load in every month' });
-  const br = lead.sizing && lead.sizing.bridge;
-  if (br && br.mw > 0) {
+  const br = lead.sizing && lead.sizing.bridge, hs = lead.sizing && lead.sizing.hire;
+  if (hs) {
+    const hire = hireOf(lead), wait = waitingForHireEnd(lead.sizing.energise, hs), own = br && br.mw > 0;
+    t.push({ big: `${sig(hs.mw, 3)} MW`, caption: `${lower(techName(hs.tech))} bridging the gap (${hs.units} × ${sig(hs.unitMW, 3)} MW) for ${plural(hs.endMonth - hs.availMonth, 'month')} from ${ml(hs.availMonth)}${own ? `, then ${sig(br.mw, 3)} MW of the campus's own ${lower(techName(br.tech))}` : ''}${wait.length ? `; ${buildingsText(wait)} ${wait.length === 1 ? 'waits' : 'wait'} for ${own ? 'the engines' : 'the grid'}` : ''}${hire ? `; hire ${money(hire.total, 3)} in all` : ''}` });
+  } else if (br && br.mw > 0) {
     const after = { remove: 'removed when the grid is ready', backup: 'then kept as backup', prime: 'then kept as prime power', split: 'then kept for the shortfall', gridServices: 'then kept for grid services' }[lead.v.C3] || '';
     // Known issue 50: plant ready only after the gap bridges none of it, and the tile says so.
     const claim = bridgeClaim(lead, gs);
@@ -349,6 +370,14 @@ export function screenedText(run) {
   return `It screened ${plural(n, 'strategy', 'strategies')}: ${base}${added ? `, and ${plural(added, 'further size')} found by the sizing search` : ''};`;
 }
 
+// The charge on a MWh from the grid in its parts (work package 50, decision 8), as the run used it.
+function gridChargeRow(run) {
+  const g = run.gridCharge || (run.ctx && run.ctx.gridCharge);
+  if (!g || !Number.isFinite(g.total)) return null;
+  const m = (x) => perMWh(x, 3);
+  return g.separated ? `${m(g.total)}: ${listText(g.parts.map((p) => `${p.label.toLowerCase()} ${m(p.value)}`))}.${g.text ? ` ${g.text}` : ''}` : `${m(g.total)}. ${g.text}`;
+}
+
 // 1 · The question and what was modelled
 function sectionQuestion(R) {
   const { doc, H1, P, details, I, start, lastPhase, country, Wt, run, nAdeq, rowOf, ws, designT, ml, defs } = R;
@@ -376,7 +405,8 @@ function sectionQuestion(R) {
       ['Grid', `${sig(I.grid.nowMW, 3)} MW now, ${sig(I.grid.fullMW, 3)} MW from ${monthName(I.grid.fullDate)}${I.grid.steps && I.grid.steps.length ? ` (${I.grid.steps.length} steps between)` : ''}; export ${sig(I.grid.exportMW, 3)} MW; connection charge ${money(I.grid.connectionCharge, 3)}`, st(['grid.nowMW', 'grid.fullMW', 'grid.fullDate', 'grid.connectionCharge'], ['import now', 'full import', 'full date', 'connection charge'])],
       ['Gas', `${({ yes: 'available', no: 'not available', unknown: 'availability not known' })[String(I.utilities.gasAvailable).toLowerCase()] || String(I.utilities.gasAvailable)}${Number(I.utilities.gasDateMonths) > 0 ? ` from ${ml(Number(I.utilities.gasDateMonths))}` : ''}; commodity price ${byCountry('utilities.gasPrice', '€/MWh')}`, st(['utilities.gasAvailable', 'utilities.gasDateMonths', 'utilities.gasPrice'], ['availability', 'date', 'price'])],
       ['Backup', `${pct(I.requirements.backedPct, 0)} of the facility at design, ${I.requirements.topology}, ${sig(I.requirements.autonomyH, 3)} h of fuel, ${sig(I.requirements.upsMin, 3)} min UPS`, st(['requirements.backedPct', 'requirements.topology', 'requirements.autonomyH', 'requirements.upsMin'], ['share backed', 'topology', 'autonomy', 'UPS'])],
-      ['Prices and carbon', `grid price ${sig(I.grid.priceMultiplier, 3)} × the country profile, network adder ${byCountry('grid.priceAdder', '€/MWh')}; carbon price ${byCountry('economics.carbonPrice', '€/t')}; electricity price escalation ${pct(I.economics.elecEscalation, 1)} a year (real)`, st(['grid.priceMultiplier', 'grid.priceAdder', 'economics.carbonPrice', 'economics.elecEscalation'], ['grid price', 'network adder', 'carbon price', 'escalation'])],
+      ['Prices and carbon', `grid price ${sig(I.grid.priceMultiplier, 3)} × the country profile; carbon price ${byCountry('economics.carbonPrice', '€/t')}; electricity price escalation ${pct(I.economics.elecEscalation, 1)} a year (real)`, st(['grid.priceMultiplier', 'economics.carbonPrice', 'economics.elecEscalation'], ['grid price', 'carbon price', 'escalation'])],
+      ...(gridChargeRow(run) ? [['Grid charge', gridChargeRow(run), st(['grid.priceAdder'], ['charge'])]] : []),
       ['Economics', `${I.economics.periodYears} years from ${monthName(start)}, ${pct(I.economics.wacc, 1)} real discount rate, ${pct(I.economics.contingency, 0)} contingency; costs in ${displayCurrency().code === 'EUR' ? 'euro' : `${displayCurrency().code} at ${displayCurrency().rate} per euro`}`, st(['economics.periodYears', 'economics.wacc', 'economics.contingency', 'project.analysisStart'], ['period', 'WACC', 'contingency', 'start'])],
     ];
     doc.table([{ label: 'Input', w: 0.8 }, { label: 'Value used', w: 2.6 }, { label: 'Basis', w: 1.3 }], keyRows, { size: 7.8, headSize: 7.8, zebra: false, headFill: HEAD_FILL });
@@ -506,7 +536,7 @@ function sectionEnergyCarbon(R) {
     const series = [lead, second, Wref].filter((o, k, arr) => o && arr.indexOf(o) === k).map((o) => ({ o, pts: carbonByYear(o) })).filter((x) => x.pts.length > 1);
     if (series.length) {
       const pl = series[0].pts, a0 = pl[0], a1 = pl[pl.length - 1];
-      P(`**Carbon.** The leader's location-based carbon goes from ${sig(a0.g, 3)} gCO2e/kWh in its first year with load to ${sig(a1.g, 3)} gCO2e/kWh in year ${a1.k + 1} of the evaluation period, as the grid decarbonises and its on-site plant ${lead.sizing.bridge && lead.sizing.bridge.mw > 0 && lead.v.C3 === 'remove' ? 'leaves the site' : 'runs less or keeps running'}. Over the period it averages ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; its hourly carbon-free energy is ${pct(lead.carbon.cfePct, 0)}.${dispatchPriceNote(lead)}`);
+      P(`**Carbon.** The leader's location-based carbon goes from ${sig(a0.g, 3)} gCO2e/kWh in its first year with load to ${sig(a1.g, 3)} gCO2e/kWh in year ${a1.k + 1} of the evaluation period, as the grid decarbonises and its on-site plant ${((lead.sizing.bridge && lead.sizing.bridge.mw > 0) || lead.sizing.hire) && lead.v.C3 === 'remove' ? 'leaves the site' : 'runs less or keeps running'}. Over the period it averages ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; its hourly carbon-free energy is ${pct(lead.carbon.cfePct, 0)}.${dispatchPriceNote(lead)}`);
       fig.n++;
       doc.figure(190, (x0, y0, w, h) => drawCarbon(doc, series, lead, start, x0, y0, w, h));
       doc.caption(`Figure ${fig.n}. Location-based carbon intensity (Scope 1 and 2) each year of the evaluation period, for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and ${refName(ref)} (#${Wref.rank})` : ''}.`);

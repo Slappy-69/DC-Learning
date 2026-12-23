@@ -975,6 +975,7 @@ function gridFlags(ctx, v, sz, disp, eco) {
     out.push(flag('ppa-price', 'info', 'Grid', st.basis === 'entered' ? `PPA price: ${e1(st.value)} (entered), plus ${e1(PPA.shapingAdder)} to shape it`
       : `PPA price: ${e1(st.value)}, plus ${e1(PPA.shapingAdder)} to shape it. ${st.basis === 'country' ? `The figure for this country is ${e1(st.sourceValue)}` : `There is no figure for this country; the European index is ${e1(st.sourceValue)}`} (${st.source})${st.marketValue > st.sourceValue ? `; the same farm would earn ${e1(st.marketValue)} at the tool's own hourly prices, so that is used: no seller takes less than the market pays. Enter a quote to replace it` : ''}`, { value: st.value }));
   }
+  if (sz.bridgeDropped) out.push(bridgeDroppedFlag(v, sz, inputs.project.analysisStart));
   if (sz.backup && sz.backup.orderAtRisk) out.push(flag('standby-at-risk', 'minor', 'Programme', `Standby gensets are ordered before their permit (${sz.backup.permitM} months): if the permit is refused or changed, the order is at risk`));
   out.push(...ppaHedgeFlags(eco.ppaHedge, inputs.economics.periodYears));
   if (sz.shortfallBess && !sz.shortfallBess.rechargeOK) out.push(flag('bess-recharge', 'minor', 'Grid', `Battery for the shortfall cannot recharge from the grid headroom on the design day from month ${sz.shortfallBess.failMonth}: it does not count as firm supply against the design load`));
@@ -993,6 +994,19 @@ function gridFlags(ctx, v, sz, disp, eco) {
     if (exp > 1e-6) out.push(flag('grid-export', 'info', 'Grid', 'Surplus above export capacity is curtailed'));
   }
   return out;
+}
+
+// Why an option that chose a bridging plant buys none of it for the bridge (sizing.js bridgeDropped): its name is then the
+// plain grid's (generator.js optionName), so the reason stands here.
+function bridgeDroppedFlag(v, sz, start) {
+  const d = sz.bridgeDropped, what = choiceLabel('C2', v.C2);
+  const at = (m) => `${addMonths(start, m)} (month ${m})`;
+  const kept = sz.bridge && sz.bridge.units > 0;
+  const same = kept ? 'It is bought only for the shortfall that is left' : 'It is not bought, so this option gives the same result as the one that waits for the grid';
+  const why = d.reason === 'late' ? `${d.readyMonth != null ? `could be ready in ${at(d.readyMonth)}, not before` : 'could not be ready before'} the grid's full connection in ${at(d.gridMonth)}, so there is nothing left for it to bridge`
+    : d.reason === 'covered' ? 'has nothing to bridge: the campus\'s firm plant already carries the load before the grid'
+      : 'is not needed: the grid carries every building from its start, so there is nothing for it to bridge';
+  return flag('bridge-not-bought', 'info', 'Programme', `No bridge is bought. "${what}" ${why}. ${same}.`, { value: d.readyMonth ?? null });
 }
 
 // PPA volume not delivered physically (owner decision 2026-10-18): the flag explains the "PPA hedge (not counted)".

@@ -1,0 +1,150 @@
+// 240 to 249. Work package 50, second phase (2026-12-23): what was finished after the three branches were joined: the hire
+// held at its limit as a route of its own, the name of an option whose bridge is not bought, the length of every hire, the
+// parts of the grid charge on the Grid page and in the PDF, the PPA price's floor in words, and the hire limits in one group.
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { referenceT1, normalizeInputs, COUNTRIES, getRegistry, ppaStrike } from '../src/engine/defaults.js';
+import { runModel, toTransferable, ENGINE_VERSION } from '../src/engine/run.js';
+import { gridChargeOf, buildContext } from '../src/engine/context.js';
+import { bridgeRoute, strategyKey, routeText, cardOptions } from '../src/engine/cards.js';
+import { hireOf } from '../src/engine/optionfacts.js';
+import { applyView } from '../src/engine/scoring.js';
+import { inspectOption } from '../src/engine/inspect.js';
+import { HELP_TEXT } from '../src/data/help-text.js';
+import { buildReport } from '../src/report/report.js';
+import { rankingRuleText } from '../src/report/facts.js';
+import { pdfPageTexts } from '../src/report/pdf.js';
+import { getViewBundle } from './view-bundle.mjs';
+
+const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+
+// The suite pins the earlier prices and charges, so the checks of today's figures run in a child process with the app's own
+// defaults: node tests/package50-f-tests.mjs --app <test>.
+const inApp = (id) => {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (k.startsWith('ESTOOL_') || k === 'NODE_ONLY') delete env[k];
+  return execFileSync(process.execPath, ['--max-old-space-size=2000', fileURLToPath(import.meta.url), '--app', id], { env, maxBuffer: 1 << 26 }).toString().trim();
+};
+const T1_START = '2027-01';
+const t1 = (mod = null, cap = 150) => {
+  const i = referenceT1({ analysisStart: T1_START });
+  i.settings.realism = true; i.settings.generationCap = cap;
+  for (const k of ['C2', 'C3', 'C4', 'C5']) delete i.choices[k];
+  if (mod) mod(i);
+  return i;
+};
+const APP = {};
+
+export async function package50fTests(test) {
+  // T1 with a grid that carries it in 2033 only, and a hire limit it goes over: every way to bridge is there.
+  let bridged = null;
+  const run = () => (bridged ||= runModel(t1((i) => {
+    i.grid.fullMW = 200; i.grid.nowMW = 5; i.grid.fullDate = '2033-01'; i.utilities.gasDateMonths = 0; i.requirements.rentalUnlikelyMW = 80; i.requirements.rentalConditionMW = 40;
+    i.choices.C2 = { state: 'open', values: ['rented', 'rentedCap', 'stagedHs', 'gasRecipHs', 'gasTurbine', 'fuelCell'] };
+    i.choices.C4 = { state: 'open', values: ['none'] }; i.choices.C12 = { state: 'open', values: ['none'] };
+  }, 400)));
+
+  await test('240. Work package 50 (technical director, 2026-12-23): a hire held at its limit until the grid arrives is a strategy of its own, not "waits for the grid": it has its own route, its own row among the strategies and can hold a card beside the plain grid', () => {
+    const r = run(), cap = r.options.filter((o) => o.v.C2 === 'rentedCap' && o.sizing.hire && o.sizing.hire.capped);
+    assert.ok(cap.length, 'the case has a hire held at its limit');
+    const grid = r.options.find((o) => o.v.C1 === 'wait');
+    for (const o of cap) { assert.equal(bridgeRoute(o), 'hiredCap'); assert.match(routeText(o), /hire limit/); assert.notEqual(strategyKey(o), strategyKey(grid)); }
+    assert.equal(bridgeRoute({ ...cap[0], sizing: { ...cap[0].sizing, hire: { ...cap[0].sizing.hire, capped: false } } }), 'hired', 'a hire below its limit is an ordinary hire');
+    const staged = r.options.find((o) => o.v.C2 === 'stagedHs' && o.sizing.hire && o.sizing.bridge.units > 0);
+    assert.equal(bridgeRoute(staged), 'staged');
+    // The pair that was folded together: the hire up to the limit and the plain grid alone take two cards.
+    const pair = r.options.filter((o) => o === grid || cap.includes(o));
+    const keys = cardOptions(pair, 5).map((c) => c.strategy);
+    assert.ok(keys.includes(strategyKey(grid)) && keys.includes(strategyKey(cap[0])), keys.join(' / '));
+    assert.equal(ENGINE_VERSION, '0.6.0');
+    return `${cap[0].name}: ${bridgeRoute(cap[0])}, against ${grid.name}: ${bridgeRoute(grid)}`;
+  });
+
+  await test('241. Work package 50 (technical director, 2026-12-23): an option whose bridging plant is not bought has the name of the option it is, the plain grid; the reason is a flag, on its row and in its detail, and its copies share one row', async () => {
+    // T1 with the grid complete after 18 months: engines ordered on day one are ready later.
+    const r = runModel(t1((i) => { i.grid.fullMW = 200; i.grid.nowMW = 5; i.grid.fullDate = '2028-07'; i.choices.C4 = { state: 'open', values: ['none'] }; }));
+    const late = r.options.filter((o) => o.sizing.bridgeDropped && !(o.sizing.bridge && o.sizing.bridge.units > 0));
+    assert.ok(late.length, 'the case has a bridge that comes too late');
+    for (const o of r.options) assert.ok(!/ready after the grid|bridge not needed|no bridge needed/.test(o.name), o.name);
+    for (const o of late) {
+      assert.match(o.name, /^Grid · /);
+      const f = o.flags.filter((x) => x.id === 'bridge-not-bought');
+      assert.ok(f.length === 1 && f[0].severity === 'info', o.id);
+      if (o.sizing.bridgeDropped.reason === 'late') assert.match(f[0].message, /not (be ready )?before the grid's full connection in \d{4}-\d{2} \(month \d+\)/);
+      const plainGrid = r.options.find((p) => p.sameAs === null && p.id === (o.sameAs || o.id));
+      assert.ok(plainGrid, 'its first option');
+    }
+    for (const o of r.options) assert.equal(o.flags.some((x) => x.id === 'bridge-not-bought'), !!o.sizing.bridgeDropped, o.name);
+    const rows = applyView(r.options, {}).list;
+    assert.ok(!rows.some((o) => o.sameAs && rows.some((p) => p.id === o.sameAs)), 'a copy has a row beside its original');
+    const B = await getViewBundle();
+    const html = B.renderRankedList({ ...r, options: r.options.filter((o) => late.includes(o)) });
+    assert.match(plain(html), /bridge too late, not bought|no bridge needed/);
+    assert.match(plain(B.renderOptionDetail(late[0])), /No bridge is bought/);
+    return `${late.length} options; "${late[0].flags.find((x) => x.id === 'bridge-not-bought').message}"`;
+  });
+
+  await test('242. Work package 50: the hire bill always comes with its length: a staged hire and a hire held at its limit run from the first delivery until the last set is paid off', () => {
+    const r = run(); let n = 0;
+    for (const o of r.options) {
+      const h = o.sizing.hire; if (!h) continue;
+      const f = hireOf(o); n++;
+      assert.equal(f.months, h.payTo - h.availMonth, o.name);
+      const paid = o.eco.ledger.filter((y) => y.rental > 0).length;
+      assert.ok(f.months > (paid - 2) * 12 && f.months <= paid * 12, `${o.name}: ${f.months} months over ${paid} years of rent`);
+    }
+    assert.ok(n > 3);
+    return `${n} options with a staged or capped hire`;
+  });
+
+  await test('243. Work package 50, decision 8: the Grid page and the PDF show the charge on a MWh from the grid in its parts, with the figures the run used; an entered charge says it is one figure', () => inApp('243'));
+
+  await test('244. Work package 50: the PPA price box shows the country\'s own figure in grey and says that a blank price is never below what the farm would earn; the six limits of a hire stand in one folded group; the Dispatch view says a loss on PPA energy counts; the PDF gives the ranking rule as it is', () => inApp('244'));
+}
+
+APP['243'] = async () => {
+  const B = await getViewBundle(), out = [];
+  for (const c of ['PT', 'ES', 'FR', 'DE', 'GB', 'NL']) {
+    const i = normalizeInputs(t1((x) => { x.project.country = c; }));
+    const g = gridChargeOf(i, c).gridCharge, ctx = buildContext(i);
+    assert.deepEqual(g, ctx.gridCharge); assert.ok(near(g.total, ctx.priceAdder));
+    const t = plain(B.renderInputs(i, 'grid')), at = t.slice(t.indexOf('Charge on each MWh from the grid in'));
+    if (c === 'NL') { assert.ok(!g.separated && /Charge on each MWh from the grid: €\d+\.\d\. System services are not shown apart/.test(t)); continue; }
+    assert.ok(Math.abs(g.parts.reduce((a, p) => a + p.value, 0) - g.total) < 0.051, `${c}: the parts do not add up: ${g.parts.map((p) => p.value)} against ${g.total}`);
+    for (const p of g.parts) assert.ok(at.includes(`${p.label} ${p.value.toFixed(1)}`), `${c}: ${p.label} on the page`);
+    assert.ok(at.includes(`Total ${g.total.toFixed(1)}`)); out.push(`${c} ${g.parts.map((p) => p.value.toFixed(1)).join(' + ')}`);
+  }
+  // The part of the charge per MW is taken out of the page's figures as it is out of the run's; an entered charge.
+  const mw = normalizeInputs(t1((x) => { x.project.country = 'DE'; x.grid.perMWInclude = true; })), full = normalizeInputs(t1((x) => { x.project.country = 'DE'; }));
+  assert.ok(gridChargeOf(mw, 'DE').gridCharge.total < gridChargeOf(full, 'DE').gridCharge.total);
+  assert.match(plain(B.renderInputs(normalizeInputs(t1((x) => { x.grid.priceAdder = 40; })), 'grid')), /from the grid: €40\.0\. Entered as one figure/);
+  // The PDF, from the run as the worker hands it over.
+  const r = runModel(t1((x) => { x.project.country = 'DE'; }, 40)), pdf = pdfPageTexts(buildReport(toTransferable(r), { created: new Date('2026-12-23T12:00:00Z') }).bytes).join(' ').replace(/\s+/g, ' ');
+  assert.match(pdf, /Grid charge\s+\S+ ?50(\.0)?\/MWh: network \S+ ?14(\.0)?\/MWh, levies and taxes \S+ ?36(\.0)?\/MWh and system services \S+ ?0/);
+  return out.join('; ');
+};
+
+APP['244'] = async () => {
+  const B = await getViewBundle();
+  const i = normalizeInputs(t1((x) => { x.project.country = 'DE'; x.utilities.ppaInclude = true; x.utilities.ppaType = 'hybrid'; }));
+  const html = B.renderInputs(i, 'grid'), s = ppaStrike(i, 'DE', 'hybrid');
+  assert.ok(s.basis === 'country' && html.includes(`placeholder="${s.value.toFixed(1)} (${COUNTRIES.DE.name})"`), 'the grey figure');
+  assert.ok(B.renderInputs(normalizeInputs({ ...i, project: { ...i.project, country: 'NO' } }), 'grid').includes('(European index)'), 'a country with no figure');
+  assert.match(HELP_TEXT['utilities.ppaPrice'].join(' '), /never less than the same farm would earn/);
+  const req = B.renderInputs(i, 'requirements'), a = req.indexOf('id="hire-limits"'), group = req.slice(a, req.indexOf('</details>', a));
+  assert.ok(a > 0 && !/<details[^>]*id="hire-limits"[^>]* open/.test(req), 'one group, folded');
+  for (const k of ['rentalConditionMW', 'rentalUnlikelyMW', 'rentalExtraMonths', 'rentalConditionM', 'rentalUnlikelyM', 'rentalAbsurdM']) assert.ok(getRegistry()[`requirements.${k}`] && HELP_TEXT[`requirements.${k}`], k);
+  assert.equal((group.match(/<input /g) || []).length, 6);
+  assert.match(plain(group), /a condition above 100 MW or 24 months; unlikely above 300 MW or 120 months/);
+  const r = runModel(t1((x) => { x.utilities.ppaInclude = true; x.utilities.ppaType = 'hybrid'; x.utilities.ppaCoverage = 100; x.grid.fullMW = 60; }, 60));
+  const o = r.options.find((x) => x.eco.ppaHedge && x.eco.ppaHedge.lossCounted > 0);
+  const d = plain(B.renderDispatch(r, o, inspectOption(r.inputs, o.v)));
+  assert.match(d, /selling it on loses .* and that loss counts in the LCOE, the NPV and the score/); assert.ok(!/not counted\) :|hedge, not counted/.test(d));
+  assert.match(rankingRuleText(r), /serving every hour above not; powering every planned building above not; likely to be built/);
+  return `Germany, hybrid: ${s.value.toFixed(1)} EUR/MWh in grey`;
+};
+
+if (process.argv[2] === '--app') { console.log(await APP[process.argv[3]]()); process.exit(0); }

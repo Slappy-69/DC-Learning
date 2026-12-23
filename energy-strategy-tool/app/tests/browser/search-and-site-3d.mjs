@@ -18,12 +18,15 @@ await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 
       const row = page.locator('table.rank-table tbody tr[data-row-id]', { has: page.locator('.rl-tag-search') }).first();
       await row.waitFor({ timeout: 30000 });
       const title = await row.locator('.rl-tag-search').getAttribute('title');
-      ok(/^Sized by the search: battery /.test(title || ''), `tag title: ${title}`);
+      // The first size on the page found by the search can be of any kind the search moves (search.js WHAT): a battery until
+      // work package 50, the PPA's share of the load since the losses of a PPA count in the cost (decision 6).
+      const what = (/^Sized by the search: (battery|PPA coverage|solar \(share of what the menu fits\)|wind \(share of the turbines that fit\)) \S.* → \S/.exec(title || '') || [])[1];
+      ok(what, `tag title: ${title}`);
       await row.locator('.row-btn').scrollIntoViewIfNeeded();
       await row.locator('.row-btn').click();
       await page.waitForSelector('.od-panel section.detail h3');
       const para = (await page.locator('.od-panel .od-search').innerText()).replace(/\s+/g, ' ');
-      ok(/^Sized by the search\. It started from the menu.s best size of this technology mix \(now #\d+/.test(para) && /Changed: battery/.test(para) && /cross-check/.test(para), `detail: ${para.slice(0, 220)}`);
+      ok(/^Sized by the search\. It started from the menu.s best size of this technology mix \(now #\d+/.test(para) && para.toLowerCase().includes(`changed: ${what.toLowerCase()}`) && /cross-check/.test(para), `detail: ${para.slice(0, 220)}`);
       const ax = await runAxe(page, `Option detail of a size found by the search (${colorScheme})`);
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('.od-panel'));

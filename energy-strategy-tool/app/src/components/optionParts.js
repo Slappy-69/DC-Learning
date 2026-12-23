@@ -16,6 +16,10 @@ const fuelOf = (t) => (TECH[t] && TECH[t].fuel) || 'fuel';
 // The words for plant not in place at the end of the timeline (the cards and the option detail say it the same way).
 export const laterWhen = (it, name) => (it.noFuel ? `no ${it.fuel} supply at these inputs: does not run` : `${it.stopped ? 'stopped from' : 'from'} ${name(it.month)}`);
 
+// What the sizing search changed, in the middle of a sentence: "battery", but "PPA coverage" (search.js WHAT).
+const midSentence = (t) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+export const searchChanges = (s) => ((s && s.changes) || []).map((c) => `${midSentence(c.what)} ${c.from} → ${c.to}`).join('; ');
+
 // The option's name split into its strategy (the campus's permanent supply: on the grid or islanded, the bridging plant
 // and what is kept of it, a firm top-up, a grid connection taken over) and its variant (standby, solar, wind,
 // batteries, PPA), at the same " · " joins as engine/generator.js optionName. The words are the name's own.

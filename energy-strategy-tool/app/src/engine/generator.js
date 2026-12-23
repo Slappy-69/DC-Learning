@@ -3,7 +3,8 @@
 // 1. Enumerate the Cartesian product of open choices (locked choices give one value).
 //    Choices that are n/a for a combination collapse to "n/a" (compatibility rule d).
 // 2. Remove logically impossible combinations with named compatibility rules and count each.
-// 3. Archetype baselines are always generated, whatever the choice defaults.
+// 3. Archetype baselines are generated whatever the choice defaults, but never with a technology that is not ticked (work
+//    package 50, decision 13).
 // 4. If the count exceeds the cap and "Sample above cap" is on, keep every archetype,
 //    then seeded Latin hypercube sampling over the remaining valid choice space.
 //    The cap (2,000 by default) bounds the whole screened list, archetypes included: every
@@ -516,7 +517,7 @@ export function generateOptions(inputs) {
   const sampling = inputs.settings.sampleAboveCap;
   const seed = inputs.project.seed;
 
-  // Archetypes first (always generated, never sampled out).
+  // Archetypes first (never sampled out; one that uses a technology not ticked is left out, with its reason).
   const archetypeTags = new Map();
   const list = [];
   const archetypes = openArchetypes(inputs);
@@ -631,12 +632,14 @@ export function optionName(v, s) {
   if (v.C1 === 'wait') parts.push('Grid');
   const c2 = isPlantPower(v.C2) ? choiceLabel('C2', v.C2) : choiceLabel('C2', v.C2).toLowerCase().replace(/\bhvo\b/g, 'HVO'); // plant names and HVO keep their case
   // Realism rebuild: a bridging plant that cannot be ready before the grid has nothing to bridge and is not bought
-  // (sizing.js); the name says so, with what is kept of it.
+  // (sizing.js). What is left is the plain grid, so that is its name; the flag "bridge-not-bought" gives the reason (work
+  // package 50: "Grid (rented gas sets, then own medium-speed engines bridge too late: ready after the grid)" filled
+  // ranks 3 to 5 with one result). Where some of the plant is still bought, the name says what for.
   if (v.C1 === 'bridge' && s && s.bridgeDropped) {
     const late = s.bridgeDropped.reason === 'late';
     parts.push(s.bridge && s.bridge.units > 0
       ? `Grid + ${c2} for the shortfall left${late ? ' (too late to bridge)' : ''}`
-      : late ? `Grid (${c2} bridge too late: ready after the grid)` : s.bridgeDropped.reason === 'none' ? 'Grid (no bridge needed)' : `Grid (${c2} bridge not needed)`);
+      : 'Grid');
   } else if (v.C1 === 'bridge' && s && s.bridgeNoDuty) {
     // Known issue 50: the bridging plant has no gap to bridge on the option's own building dates (it is ready only after
     // the gap, or the buildings start after it) and every unit is kept after the grid arrives.

@@ -9,7 +9,7 @@ import { visibleFlags } from '../engine/view.js';
 import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
 import { RealismDetail, allowanceOf, Mk, TierBadge, ItBadge } from './Realism.jsx';
-import { splitOptionName, fullBuildSupply, laterWhen, steadyMix } from './optionParts.js';
+import { splitOptionName, fullBuildSupply, laterWhen, steadyMix, searchChanges } from './optionParts.js';
 import { hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
 import EquipmentSuggestions from './EquipmentSuggestions.jsx';
 import { resCls, resMk, SiteFitBadge } from './statusBadge.jsx';
@@ -225,7 +225,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
         return (
           <p className="small od-search">
             <strong>Sized by the search.</strong> It started from the menu’s best size of this technology mix{from ? ` (now #${from.rank}, score ${from.score.toFixed(1)}, LCOE ${perMWh(from.eco.lcoe)})` : ''}, tried {s.tried.toLocaleString('en-GB')} sizes for the mix and keeps this one as its {nth}.
-            {(s.changes || []).length ? <> Changed: {s.changes.map((c) => `${c.what.toLowerCase()} ${c.from} → ${c.to}`).join('; ')}.</> : null}
+            {(s.changes || []).length ? <> Changed: {searchChanges(s)}.</> : null}
             {' '}The menu’s size stays in the list as the cross-check; the same sizing rules, dispatch and yearly ledger give both.
           </p>
         );
