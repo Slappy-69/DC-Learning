@@ -204,18 +204,28 @@ export function gridAloneITOf(options, itOf) {
 
 // The cheapest workable strategy (work package 50, decision 5): the option with the lowest cost that serves every hour,
 // powers the whole campus, is likely to be built and meets the resilience requirement, whatever its rank. By the cost the
-// run ranks on, without the value of delay. Null when no option is workable.
+// run ranks on, without the value of delay. Null when no option is workable. It must also start every building within the
+// latest acceptable start (review R-04: in DE 300 MW it came 60 months late); only when none does, the cheapest of the rest
+// is taken, and its label says how late it is.
 export function cheapestWorkable(options) {
   let best = null;
   const cost = (o) => (o.metrics ? o.metrics.costPlain ?? o.metrics.cost : Infinity);
+  const workable = (o) => { const k = o.rankKeys; return !!k && o.deliversAll !== false && k.likely && k.resilient && !o.sameAs && Number.isFinite(cost(o)); };
+  const anyOnTime = options.some((o) => workable(o) && o.rankKeys.onTime);
   for (const o of options) {
-    const k = o.rankKeys;
-    if (!k || o.deliversAll === false || !k.likely || !k.resilient || o.sameAs || !Number.isFinite(cost(o))) continue;
+    if (!workable(o) || (anyOnTime && !o.rankKeys.onTime)) continue;
     if (!best || cost(o) < cost(best) - 1e-9 || (Math.abs(cost(o) - cost(best)) <= 1e-9 && o.rank < best.rank)) best = o;
   }
   return best;
 }
 export const CHEAPEST_LABEL = 'Cheapest workable strategy';
+const cheapestLabel = (o) => {
+  const late = o.rankKeys && !o.rankKeys.onTime && o.sizing && o.sizing.energise ? o.sizing.energise.maxLate : 0;
+  return late > 0 ? `${CHEAPEST_LABEL}, but up to ${late} months late` : CHEAPEST_LABEL;
+};
+// Past the end of the cost scale (1.5 times the best cost of the leading group, scoring.js): no such option takes a card
+// (review R-05: in ES 300 MW two cards went to islanded plant at 1.9 times the leader's cost). Fewer cards are better.
+const pastCostScale = (o) => !!(o.rawScores && o.rawScores.cost < 0);
 // A card's option counts as the cheapest one when it costs no more than this share above it (the same strategy with a small
 // difference, such as pooled standby); otherwise the cheapest option gets a card of its own.
 const CHEAPEST_SAME = 0.01;
@@ -236,11 +246,11 @@ export function cardOptions(options, n = 5, { showPartial = false } = {}) {
   const itOf = (o) => (o.sizing && o.sizing.energise ? Math.round(o.sizing.energise.poweredIT * 100) / 100 : null);
   if (ranked.length && ranked[0].deliv && ranked[0].deliv.buildability && itOf(ranked[0]) != null) {
     const topIT = itOf(ranked[0]);
-    const steps = stepDowns(ranked, same, itOf, topIT);
+    const steps = stepDowns(ranked, same, itOf, topIT).filter((o) => !pastCostScale(o));
     const nSteps = Math.min(2, steps.length);
     for (const o of ranked) {
       if (out.length >= n - nSteps) break;
-      if (same.has(o.id) || itOf(o) !== topIT) continue;
+      if (same.has(o.id) || itOf(o) !== topIT || (out.length && pastCostScale(o))) continue;
       const k = strategyKey(o);
       if (seen.has(k)) continue;
       seen.add(k);
@@ -262,7 +272,9 @@ export function cardOptions(options, n = 5, { showPartial = false } = {}) {
     // buildable option that needs neither takes the last leading place, so the cards show what stands if the deal
     // does not happen.
     if (out.length && out.every((x) => dependsOnOthers(x.o))) {
-      const fb = ranked.find((o) => !same.has(o.id) && !dependsOnOthers(o) && o.rankKeys && o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient && itOf(o) > 0);
+      const stands = (o) => !same.has(o.id) && !dependsOnOthers(o) && o.rankKeys && o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient && itOf(o) > 0;
+      // Within the cost scale when there is one; what stands on its own is shown even when it is dear.
+      const fb = ranked.find((o) => stands(o) && !pastCostScale(o)) || ranked.find(stands);
       if (fb) {
         const at = steps.indexOf(fb);
         if (!(at >= 0 && at < nSteps)) { // otherwise it is already a step-down card, marked below
@@ -277,7 +289,7 @@ export function cardOptions(options, n = 5, { showPartial = false } = {}) {
     // Fewer leading strategies than cards: further options in rank order fill the rest.
     if (out.length < n) for (const o of ranked) {
       if (out.length >= n) break;
-      if (same.has(o.id) || out.some((x) => x.o === o)) continue;
+      if (same.has(o.id) || out.some((x) => x.o === o) || pastCostScale(o)) continue;
       const k = `${strategyKey(o)}|${itOf(o)}`;
       if (seen.has(k) || seen.has(strategyKey(o))) continue;
       seen.add(k);
@@ -330,7 +342,7 @@ function stepDowns(ranked, same, itOf, topIT) {
 // The top-five cards. `sortedCache`: the run's figures sorted for the pros and cons; they do not change with the weights, so the app keeps
 // one per run (work package 23: six sorts of 17,344 figures on every weight change otherwise).
 export function topCards(options, n = 5, sortedCache = new Map(), { showPartial = false } = {}) {
-  const out = cardOptions(options, n, { showPartial }).map(({ o, strategy, step = false, fallback = false, cheapest = false, stepIT = null, topIT = null }) => ({ o, strategy, step, fallback, cheapest, label: cheapest ? CHEAPEST_LABEL : null, route: o.deliv && o.deliv.buildability ? routeText(o) : null, stepIT, topIT, ...prosCons(o, options, sortedCache), majorFlags: o.flags.filter((f) => f.severity === 'major') }));
+  const out = cardOptions(options, n, { showPartial }).map(({ o, strategy, step = false, fallback = false, cheapest = false, stepIT = null, topIT = null }) => ({ o, strategy, step, fallback, cheapest, label: cheapest ? cheapestLabel(o) : null, route: o.deliv && o.deliv.buildability ? routeText(o) : null, stepIT, topIT, ...prosCons(o, options, sortedCache), majorFlags: o.flags.filter((f) => f.severity === 'major') }));
   return { cards: out, comparison: `against the ${options.length.toLocaleString('en-GB')} options in this run`, identical: identicalResults(options) };
 }
 

@@ -96,7 +96,7 @@ export function appendixRankedList(R) {
       [[sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.firstPowerM), lastFullText(o, start), resCell(o), adeqCell(o)]], { size: 7.3, headSize: 7.3, zebra: false, headFill: HEAD_FILL });
     if (c.pros.length) doc.bullets(c.pros.map((p) => `Pro: ${p.text}`), { size: 8 });
     if (c.cons.length) doc.bullets(c.cons.map((p) => `Con: ${p.text}`), { size: 8 });
-    { const h = hireOf(o), x = lcoeWithoutPpaLoss(o), t = [c.cheapest ? 'The cheapest strategy that could be built.' : null, h ? `Hire of plant ${money(h.total, 3)} over the period, in the running costs.` : null, x != null ? `LCOE without the loss on undelivered PPA energy ${perMWh(x, 3)}.` : null].filter(Boolean); if (t.length) doc.para(t.join(' '), { size: 8 }); }
+    { const h = hireOf(o), x = lcoeWithoutPpaLoss(o), t = [c.cheapest ? `${c.label}.` : null, h ? `Hire of plant ${money(h.total, 3)} over the period, in the running costs.` : null, x != null ? `LCOE without the loss on undelivered PPA energy ${perMWh(x, 3)}.` : null].filter(Boolean); if (t.length) doc.para(t.join(' '), { size: 8 }); }
     const major = c.majorFlags.filter((f) => !isSiteFlag(f));
     doc.para(major.length ? `Main flags: ${major.slice(0, 4).map((f) => inDisplayCurrency(f.message.split(':')[0].split('.')[0])).join(' · ')}${major.length > 4 ? ` · +${major.length - 4} more` : ''}` : 'No major flags.', { size: 8, color: major.length ? FLAG : MUTED, gap: 8 });
   }

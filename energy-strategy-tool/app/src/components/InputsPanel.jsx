@@ -464,9 +464,9 @@ function DelayValueField({ inputs, set, implied, on }) {
     <div className="delay-value">
       <NumberField label="Value of a month of delay" unit="€ per MW of IT" value={inputs.requirements.delayValuePerMWMonth ?? null} onCommit={set('requirements.delayValuePerMWMonth')} path="requirements.delayValuePerMWMonth" inputs={inputs} nullable min={0} max={500000} step={1000}
         placeholder={has ? `the weights imply about ${eur}` : 'the weights decide'}
-        hint="What it is worth to have one MW of IT a month earlier. Empty = the delay weight decides. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight moves to cost. The LCOE shown does not change." />
+        hint="What it is worth to have one MW of IT a month earlier. Empty = the delay weight decides. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight is shared between the other three. The LCOE shown does not change." />
       <p className="small delay-implied" id="delay-implied" role="status">{on
-        ? <><strong>In use.</strong> The delay is scored as money, so its weight counts on cost. Empty the box to let the weights decide again.</>
+        ? <><strong>In use.</strong> The delay is scored as money within the cost, and its weight is shared between the other three. Empty the box to let the weights decide again.</>
         : has ? <>With these weights the last run values a month of delay at about <strong>{shown} per MW of IT</strong>, or {perMWh(implied.perMWhPerMonth, 2)} on the cost of energy for a month of average delay. If that is not what the time is worth to this campus, enter your own figure.</>
           : 'After a run, the value that the weights imply is shown here.'}</p>
     </div>

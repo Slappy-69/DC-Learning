@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { referenceT1, normalizeInputs, COUNTRIES, getRegistry, ppaStrike } from '../src/engine/defaults.js';
 import { runModel, toTransferable, ENGINE_VERSION } from '../src/engine/run.js';
 import { gridChargeOf, buildContext } from '../src/engine/context.js';
-import { bridgeRoute, strategyKey, routeText, cardOptions } from '../src/engine/cards.js';
+import { bridgeRoute, strategyKey, routeText, cardOptions, topCards, cheapestWorkable, CHEAPEST_LABEL } from '../src/engine/cards.js';
 import { hireOf } from '../src/engine/optionfacts.js';
 import { applyView } from '../src/engine/scoring.js';
 import { inspectOption } from '../src/engine/inspect.js';
@@ -103,6 +103,33 @@ export async function package50fTests(test) {
   await test('243. Work package 50, decision 8: the Grid page and the PDF show the charge on a MWh from the grid in its parts, with the figures the run used; an entered charge says it is one figure', () => inApp('243'));
 
   await test('244. Work package 50: the PPA price box shows the country\'s own figure in grey and says that a blank price is never below what the farm would earn; the six limits of a hire stand in one folded group; the Dispatch view says a loss on PPA energy counts; the PDF gives the ranking rule as it is', () => inApp('244'));
+
+  await test('245. Work package 50, review R-04: the "cheapest workable strategy" also starts every building within the latest acceptable start; when no workable option does, the cheapest of the rest has the card and its label says how late it is', () => {
+    const r = runModel(t1((i) => { i.grid.fullMW = 200; i.grid.nowMW = 5; i.grid.fullDate = '2033-01'; i.utilities.gasDateMonths = 0; i.requirements.lateAllowanceM = 24; i.choices.C4 = { state: 'open', values: ['none'] }; }));
+    const cost = (o) => o.metrics.costPlain, work = r.options.filter((o) => o.deliversAll && o.rankKeys.likely && o.rankKeys.resilient && !o.sameAs);
+    const inTime = work.filter((o) => o.sizing.energise.maxLate <= 24), ch = cheapestWorkable(r.options);
+    assert.ok(inTime.length && inTime.length < work.length, 'the case has both kinds');
+    assert.ok(near(cost(ch), Math.min(...inTime.map(cost)))); assert.ok(Math.min(...work.map(cost)) < cost(ch), 'a cheaper one is late');
+    assert.equal(topCards(r.options, 5).cards.find((c) => c.cheapest).label, CHEAPEST_LABEL);
+    const late = r.options.map((o) => ({ ...o, rankKeys: { ...o.rankKeys, onTime: false } })), c2 = topCards(late, 5).cards.find((c) => c.cheapest);
+    assert.ok(near(cost(cheapestWorkable(late)), Math.min(...work.map(cost))));
+    assert.equal(c2.label, `${CHEAPEST_LABEL}, but up to ${c2.o.sizing.energise.maxLate} months late`);
+    return `${ch.eco.lcoe.toFixed(1)} EUR/MWh in time (${ch.sizing.energise.maxLate} months late at most); the cheapest of all is ${c2.o.sizing.energise.maxLate} months late`;
+  });
+
+  await test('246. Work package 50, review R-05: no card goes to an option whose cost is past the end of the cost scale (1.5 times the best of the leading group); there are fewer cards instead, and the leader always has one', () => {
+    const r = run(), dear = (o) => o.rawScores.cost < 0;
+    const cards = cardOptions(r.options, 5);
+    assert.ok(cards.every((c) => !dear(c.o) || c.fallback || c.o.rank === 1));
+    // The leader's strategy, a second one, and every other strategy made too dear: two cards.
+    const [a, b] = [cards[0], cards[1]];
+    const x = r.options.map((o) => (strategyKey(o) === a.strategy || strategyKey(o) === b.strategy ? o : { ...o, rawScores: { ...o.rawScores, cost: -1 } }));
+    const got = cardOptions(x, 5);
+    assert.deepEqual([...new Set(got.map((c) => c.strategy))].sort(), [a.strategy, b.strategy].sort());
+    const all = r.options.map((o) => ({ ...o, rawScores: { ...o.rawScores, cost: -1 } }));
+    assert.equal(cardOptions(all, 5)[0].o.rank, 1, 'the leader keeps its card');
+    return `${cards.length} cards in the case, ${got.length} when only two strategies are within the scale`;
+  });
 }
 
 APP['243'] = async () => {
