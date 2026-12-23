@@ -133,6 +133,18 @@ export async function package50fTests(test) {
     return `${cards.length} cards in the case, ${got.length} when only two strategies are within the scale`;
   });
 
+  await test('249. Work package 50: when the leader could be built, no card goes to an option that is unlikely to be built (tier C); when the leader is tier C itself, tier C options keep their cards', () => {
+    const r = run(), cards = cardOptions(r.options, 5);
+    assert.ok(r.options.some((o) => !o.rankKeys.likely), 'the case has tier C options');
+    assert.ok(r.options.find((o) => o.rank === 1).rankKeys.likely && cards.every((c) => c.o.rankKeys.likely));
+    // Every strategy but the leader's made tier C: the leader's strategy alone has cards.
+    const lead = cards[0].strategy, x = r.options.map((o) => (strategyKey(o) === lead ? o : { ...o, rankKeys: { ...o.rankKeys, likely: false } }));
+    assert.deepEqual([...new Set(cardOptions(x, 5).map((c) => c.strategy))], [lead]);
+    const c = r.options.map((o) => ({ ...o, rankKeys: { ...o.rankKeys, likely: false } }));
+    assert.ok(new Set(cardOptions(c, 5).map((q) => q.strategy)).size > 1);
+    return `${cards.length} cards, none tier C`;
+  });
+
   await test('247. Work package 50: with a value of delay entered, the Requirements page and its picture show the weights the score uses: the delay weight shared between the other three in proportion', async () => {
     const r = runModel(t1((i) => { i.requirements.delayValuePerMWMonth = 100000; }, 40)), w = weightsInUse(r.inputs);
     for (const k of ['cost', 'carbon', 'ttp', 'deliverability']) assert.ok(near(w[k], r.scoring.weights[k]), `${k}: ${w[k]} on the page, ${r.scoring.weights[k]} in the score`);

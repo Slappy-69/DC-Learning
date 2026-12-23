@@ -2923,7 +2923,7 @@ A clean-up only: unused code removed, copied code shared, very long functions an
 
 ## Work package 50: the fixes from the campus studies (2026-12-23, branch feature/studies-fixes; not merged)
 
-The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93, 94 and 96 to 104. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code at 86723b7.
+The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93, 94, 100, 101 and 102. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code after the review's second look.
 
 **New files.** `engine/supplyloss.js` (losing one supply, month by month), `engine/delivery.js` (which options power the whole campus), `engine/optionfacts.js` (facts the screens and the PDF both say), `components/CampusTick.jsx` (the tick box).
 
@@ -2961,11 +2961,11 @@ The section on the prices of December 2026 above says Spain's adder leaves out a
 
 **Found while building.** The sizing search listed the smallest battery or PPA as a near copy of the leader; it now adds nothing when the smallest size is the best of its mix. A PPA price below the market value at the tool's own prices gave a saving that came only from two sources that disagree; when the price is blank the higher of the two is used.
 
-**Tests.** New: A1 to A11 (`package50-a-tests.mjs`), 50b.1 to 50b.10 (`package50-b-tests.mjs`), 220 to 230 (`package50-c-tests.mjs`), 240 to 244 (`package50-f-tests.mjs`), 50d.1 to 50d.7 (`package50-d-tests.mjs`, the review). Earlier tests changed, with the reason in the test: 69 (months for the size of the order), 73 (the new group and scales), 95 (a cheap PPA is entered so that the leader has one), 99 (NOx clean-up costed), 113 (shared scoring), the price test (Spain's charge), a drawing test in `look-tests.mjs` (longer delivery of a large hire left out), the view-settings test (the tick box), 78 (engine version), two of the realism tests (the name of an option whose bridge is not bought), 50b.4 (the delay weight is shared) and browser checks B47 and B56 (more figures on a card; the search may move the PPA).
+**Tests.** New: A1 to A11 (`package50-a-tests.mjs`), 50b.1 to 50b.10 (`package50-b-tests.mjs`), 220 to 230 (`package50-c-tests.mjs`), 240 to 249 (`package50-f-tests.mjs`), 50d.1 to 50d.9 (`package50-d-tests.mjs`, the review). Earlier tests changed, with the reason in the test: 69 (months for the size of the order), 73 (the new group and scales), 95 (a cheap PPA is entered so that the leader has one), 99 (NOx clean-up costed), 113 (shared scoring), the price test (Spain's charge), a drawing test in `look-tests.mjs` (longer delivery of a large hire left out), the view-settings test (the tick box), 78 (engine version), two of the realism tests (the name of an option whose bridge is not bought), 50b.4 (the delay weight is shared) and browser checks B47 and B56 (more figures on a card; the search may move the PPA).
 
 **Results.** Node suite: to be filled by main. Browser checks: to be filled by main. GitHub run: to be filled by main. Review: `verification/campus-studies-50/REVIEW.md`; its result to be filled by main.
 
-**The leader of the 15 engineer's cases,** before (e0ee89b) and on the joined code after the review fixes (86723b7). LCOE in €/MWh; "late" is the average months late. Every change is in the second set at once: in Portugal the grid charge alone rose by €13.2 per MWh.
+**The leader of the 15 engineer's cases,** before (e0ee89b) and on the joined code after both looks of the review. LCOE in €/MWh; "late" is the average months late. Every change is in the second set at once: in Portugal the grid charge alone rose by €13.2 per MWh.
 
 | Case | Before | LCOE | Late | Now | LCOE | Late |
 |---|---|---|---|---|---|---|
@@ -2979,13 +2979,13 @@ The section on the prices of December 2026 above says Spain's adder leaves out a
 | FR 300 | Grid + hired gas until the grid · HVO N+1 | 115.7 | 3.3 | Grid + hired gas until the grid · HVO N+1 pooled | 114.7 | 3.3 |
 | FR 800 | Grid · Diesel N+1 | 114.1 | 2.2 | Grid · Diesel N+1 | 113.2 | 2.2 |
 | GB 100 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 232.9 | 6.5 | Grid + hired gas until the grid · HVO N+1 | 235.8 | 7.5 |
-| GB 300 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 233.7 | 4.7 | Grid + hired gas, then own engines, kept as standby · High-speed gas engines · HVO N+1 · PPA hybrid 90 % | 228.1 | 15.3 |
-| GB 800 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 239.2 | 1.8 | Grid + hired gas, then own engines, kept as standby · High-speed gas engines · HVO N+1 · PPA hybrid 90 % | 226.4 | 10.2 |
+| GB 300 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 233.7 | 4.7 | Grid + hired gas, then own engines · High-speed gas engines · HVO N+1 · PPA hybrid 90 % | 227.8 | 15.3 |
+| GB 800 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 239.2 | 1.8 | Grid + hired gas, then own engines · High-speed gas engines · HVO N+1 · PPA hybrid 90 % | 226.0 | 10.2 |
 | DE 100 | Grid + own engines, kept as standby · HVO N+1 pooled · PPA hybrid 100 % | 155.8 | 8.5 | Grid + own engines until the grid · HVO N+1 | 171.0 | 8.5 |
 | DE 300 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 194.8 | 3.3 | Grid + hired gas, then own engines · HVO N+1 pooled | 178.4 | 7.3 |
 | DE 800 | Grid + own engines, kept as standby · no other standby · PPA hybrid 100 % | 156.3 | 7.5 | Grid + hired gas, then own engines · HVO N+1 | 175.8 | 3.8 |
 
-Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, GB and DE at 300 and 800 MW. Four have a building exactly 24 months late, at the latest acceptable start: PT and ES at 800 MW, GB at 300 and 800 MW. Each says so on screen. The independent reviewer does not believe the leaders of GB at 300 and 800 MW (known issue 103) or of PT and ES at 800 MW, and doubts DE at 300 and 800 MW.
+Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, GB and DE at 300 and 800 MW. Four have a building exactly 24 months late, at the latest acceptable start: PT and ES at 800 MW, GB at 300 and 800 MW. Each says so on screen. The independent reviewer did not believe the leaders of GB at 300 and 800 MW before known issue 103 was fixed, does not believe PT and ES at 800 MW, and doubts DE at 300 and 800 MW.
 
 **The technical director's own checks (2026-12-23).** The first two were run again after the review fixes; the third was made at 98f8c7a.
 - German 300 MW leader against the grid date, months 72 to 110. Before: €185.7 to €200.2 per MWh, then a fall to €157.6 at month 92. Now: €176.7, rising smoothly to €184.0, with the same strategy throughout.

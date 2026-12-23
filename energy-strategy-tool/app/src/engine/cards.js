@@ -246,11 +246,14 @@ export function cardOptions(options, n = 5, { showPartial = false } = {}) {
   const itOf = (o) => (o.sizing && o.sizing.energise ? Math.round(o.sizing.energise.poweredIT * 100) / 100 : null);
   if (ranked.length && ranked[0].deliv && ranked[0].deliv.buildability && itOf(ranked[0]) != null) {
     const topIT = itOf(ranked[0]);
-    const steps = stepDowns(ranked, same, itOf, topIT).filter((o) => !pastCostScale(o));
+    // Nor to one that is unlikely to be built (tier C) when the leader could be built (PT 800 MW: the fourth card went to a
+    // hire above 300 MW at rank 1,059).
+    const weak = (o) => pastCostScale(o) || (!!ranked[0].rankKeys && ranked[0].rankKeys.likely && !!o.rankKeys && !o.rankKeys.likely);
+    const steps = stepDowns(ranked, same, itOf, topIT).filter((o) => !weak(o));
     const nSteps = Math.min(2, steps.length);
     for (const o of ranked) {
       if (out.length >= n - nSteps) break;
-      if (same.has(o.id) || itOf(o) !== topIT || (out.length && pastCostScale(o))) continue;
+      if (same.has(o.id) || itOf(o) !== topIT || (out.length && weak(o))) continue;
       const k = strategyKey(o);
       if (seen.has(k)) continue;
       seen.add(k);
@@ -289,7 +292,7 @@ export function cardOptions(options, n = 5, { showPartial = false } = {}) {
     // Fewer leading strategies than cards: further options in rank order fill the rest.
     if (out.length < n) for (const o of ranked) {
       if (out.length >= n) break;
-      if (same.has(o.id) || out.some((x) => x.o === o) || pastCostScale(o)) continue;
+      if (same.has(o.id) || out.some((x) => x.o === o) || weak(o)) continue;
       const k = `${strategyKey(o)}|${itOf(o)}`;
       if (seen.has(k) || seen.has(strategyKey(o))) continue;
       seen.add(k);

@@ -171,8 +171,14 @@ Tests are in `tests/package50-d-tests.mjs`. The decisions are OPEN-QUESTIONS 401
 | R5 | R-08 | Spain's system services were one month of 2026, Portugal's a year. | Both are the average of 2025. Spain's charge: 24.8 (26.9 before the review). | gridcharges-data.js, prices-2026-12-data.js | 50d.7 |
 | R6 | R-09 | A battery that cuts the peak every day counted as standby. | It does not. A battery bought as standby does. | supplyloss.js | 50d.5 |
 | R7 | A-09 | A bridge's conditions cost the same points on any campus, while the delay it saves is averaged over the campus. | When the bridging plant leaves and no other plant runs on site, they count by the share of the IT that would start before the grid. | buildability.js (bridgeShare) | 50d.6 |
+| R8 | S-01 | Bridging engines that were kept and never ran lost no points for a short use; the same engines sold lost 22. The word decided the leader in GB 300 and 800. | Both lose the same points, in proportion to the plant's share of the design load. Kept plant that takes the place of standby generators loses none. | buildability.js (keptIdle) | 50d.8 |
+| R9 | S-02 | Nothing named a better option that missed the latest acceptable start by a month. | The leader names it, how late it is and by how much it misses, up to three months. | scoring.js (noteJustLate) | 50d.9 |
+| R10 | R-04 | The cheapest workable option on its card could be 60 months late. | It must start in time; if none does, the label says how late. | cards.js | 245 |
+| R11 | R-05 | Cards went to options at 1.9 times the leader's cost, or to tier C options. | None past 1.5 times the best cost, none in tier C when the leader could be built; fewer cards instead. | cards.js | 246, 249 |
+| R12 | GitHub's browser checks | Two faults: the Results page went blank with "Not dominated" on and full rows; the trade-off frontier ran through options the tick box hides. | Both put right. | RankedList.jsx, pareto.js | 248, B3, B48 |
+| R13 | seen on screen | Cards left out the engines between the hire and the grid; labels overlapped on the phasing chart; the PDF's second page was nearly empty and several figures gave different options one name. | Put right. | supplyStages.js, PhasingChart.jsx, report.js, figures.js | read |
 
-**Not changed after the review** (known issues 98 to 104): the cheapest card can be late (R-04); weak cards (R-05); the PPA floor compares different years (R-07); the words of the tick box (R-10); very large bought fleets can still lead (R-02, in part). R-11 was put right in F6. From the second look: keeping idle engines avoids the points of R2 and decides the leader in GB at 300 and 800 MW (S-01, High); nothing names a better option just past the latest acceptable start (S-02).
+**Not changed after the review** (known issues 100 to 102): the PPA floor compares different years (R-07); the words of the tick box (R-10); very large bought fleets can still lead (R-02, in part).
 
 ## Built differently from the decision
 
