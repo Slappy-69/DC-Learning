@@ -902,12 +902,12 @@ function ppaHedgeFlags(hd, periodYears) {
     // O3 (walkthrough 2026-10-21): two flags, each with its share of the undelivered volume (the shares add to 100 %).
     const share = (x) => (hd.undeliveredMWh > 0 ? (x / hd.undeliveredMWh) * 100 : 0);
     const pctTxt = (x) => `${share(x) < 0.01 && x > 0 ? share(x).toFixed(3) : share(x) < 1 ? share(x).toFixed(2) : share(x).toFixed(1)} %`;
-    const hedgeTxt = `The settlement of all the undelivered energy, a net ${word(hd.total)} of ${eur(hd.total)} (${pvText}), is reported as "PPA hedge (not counted)": it is not in the cost ledger, LCOE, NPV or score, because PPA settlement counts only on energy delivered over the grid connection.`;
+    const hedgeTxt = `Its settlement, a net ${word(hd.total)} of ${eur(hd.total)} (${pvText}), is reported as "PPA hedge (not counted)": it is not in the cost ledger, LCOE, NPV or score, because PPA settlement counts only on energy delivered over the grid connection.`;
     if (lim > 1e-6) out.push(flag('ppa-import-limited', 'minor', 'Grid',
       `PPA limited by import capacity: ${mwh(lim)} (${pctTxt(lim)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period could not be delivered because the grid connection was full. ${hedgeTxt}`,
       { value: lim, share: share(lim), hedge: hd.total }));
     if (above > 1e-6) out.push(flag('ppa-above-load', 'info', 'Grid',
-      `PPA volume above the load: ${mwh(above)} (${pctTxt(above)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period exceeded the load still to serve in its hour${hd.mslBackMWh > 1e-6 ? ` (${mwh(hd.mslBackMWh)} of it because firm plant needed at its minimum stable load served that load instead)` : ''}. ${lim > 1e-6 ? 'Its settlement is part of the one total given under "PPA limited by import capacity", which is for all the undelivered energy.' : hedgeTxt}`,
+      `PPA volume above the load: ${mwh(above)} (${pctTxt(above)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period exceeded the load still to serve in its hour${hd.mslBackMWh > 1e-6 ? ` (${mwh(hd.mslBackMWh)} of it because firm plant needed at its minimum stable load served that load instead)` : ''}. ${hedgeTxt}`,
       { value: above, share: share(above), hedge: hd.total }));
   }
   return out;

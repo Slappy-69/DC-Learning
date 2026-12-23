@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { isRealismRun, lateInfo } from '../engine/labels.js';
-import { perMWh } from '../format.js';
+import { perMWh, money } from '../format.js';
+import { campusDelivery, powersAll, hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
+import CampusTick, { CampusNote } from './CampusTick.jsx';
 import { rankWhy, topThree } from './rankWhy.js';
 import { splitOptionName } from './optionParts.js';
 import { supplyStory } from './supplyStages.js';
@@ -28,15 +30,21 @@ function statusLine(o, run, start) {
 }
 const MK = { ok: '✓', warn: '▲', bad: '✕' };
 
-export default function Overview({ run, start, onDetail, onCompare, compareIds = [], onShowTab }) {
-  const cards = useMemo(() => topThree(run), [run]);
+export default function Overview({ run, start, view = {}, setView = () => {}, onDetail, onCompare, compareIds = [], onShowTab }) {
+  const showPartial = view.showPartial === true;
+  const cards = useMemo(() => topThree(run, { showPartial }), [run, showPartial]);
   const [pick, setPick] = useState(0);
   const sel = cards[Math.min(pick, cards.length - 1)];
   const n = run.options.length;
+  const delivery = campusDelivery(run), ticked = showPartial && delivery && !delivery.noneFull && delivery.partial > 0;
   return (
     <div className="overview" id="overview">
-      <h2 className="ov-title">The top three of {n.toLocaleString('en-GB')} option{n === 1 ? '' : 's'} screened</h2>
-      <p className="note ov-sub">Three different strategies, best first. Each is the best-ranked option of its strategy under your weights. The options table, the trade-offs and every check are one click away, in the views above.</p>
+      <div className="ov-head">
+        <h2 className="ov-title">The top three of {n.toLocaleString('en-GB')} option{n === 1 ? '' : 's'} screened</h2>
+        <CampusTick run={run} view={view} setView={setView} onChange={() => setPick(0)} />
+      </div>
+      <CampusNote run={run} onDetail={onDetail} />
+      <p className="note ov-sub">Three different strategies, best first. Each is the best-ranked option of its strategy under your weights{cards.some((c) => c.cheapest) ? '; one of them is always the cheapest that could be built' : ''}.{ticked && !cards.some((c) => !powersAll(c.o)) ? ` The options that do not power the whole campus rank below: none is in the top three, and they are in the options table.` : ''} The options table, the trade-offs and every check are one click away, in the views above.</p>
       <ol className="ov-cards">
         {cards.map((c, i) => {
           const o = c.o;
@@ -44,17 +52,19 @@ export default function Overview({ run, start, onDetail, onCompare, compareIds =
           const st = statusLine(o, run, start);
           const on = sel && sel.o.id === o.id;
           const inCompare = compareIds.includes(o.id);
+          const hire = hireOf(o), exPpa = lcoeWithoutPpaLoss(o), near = nearLimitsOf(o);
           return (
             <li key={o.id} className={`card ov-card${on ? ' ov-on' : ''}`} data-option-id={o.id} aria-labelledby={`ov-h-${i}`}>
-              <p className="ov-rank">{ORD[i] ? `The ${ORD[i]} choice` : ''} · #{o.rank}{c.step ? ' · powers less IT' : ''}</p>
+              <p className="ov-rank">{ORD[i] ? `The ${ORD[i]} choice` : ''} · #{o.rank}{c.step ? ' · powers less IT' : ''}{c.cheapest ? <span className="ov-cheap">{c.label || 'Cheapest workable strategy'}</span> : null}</p>
               <h3 className="ov-name" id={`ov-h-${i}`}>{strategy}</h3>
               {variant ? <p className="ov-variant">{variant}</p> : null}
               <p className="ov-what">{supplyStory(o, run, monthName, start)}</p>
               <dl className="ov-figs">
-                <div><dt>Cost per MWh</dt><dd className="ov-lcoe">{perMWh(o.eco.lcoe)}</dd></div>
+                <div><dt>Cost per MWh</dt><dd className="ov-lcoe">{perMWh(o.eco.lcoe)}</dd>{exPpa != null ? <dd className="ov-fig-sub">{perMWh(exPpa)} without the PPA loss</dd> : null}</div>
+                <div><dt>Capex</dt><dd>{money(o.eco.capex, 3)}</dd>{hire ? <dd className="ov-fig-sub">+ {money(hire.total, 3)} of hire{hire.months ? `, ${hire.months} months` : ''}</dd> : null}</div>
                 <div><dt>Score</dt><dd>{o.score.toFixed(1)}</dd></div>
               </dl>
-              {st.length ? <p className="ov-status">{st.map(([cl, t]) => <span key={t} className={`badge badge-${cl}`}><span aria-hidden="true">{MK[cl]} </span>{t}</span>)}</p> : null}
+              {st.length || near.length ? <p className="ov-status">{st.map(([cl, t]) => <span key={t} className={`badge badge-${cl}`}><span aria-hidden="true">{MK[cl]} </span>{t}</span>)}{near.length ? <span className="ov-near"><span className="mk" aria-hidden="true">▲</span> <strong>Close to a limit:</strong> {near[0].text}{near.length > 1 ? ` (and ${near.length - 1} more, in the detail)` : ''}</span> : null}</p> : null}
               <p className="ov-why"><strong>Why here: </strong>{rankWhy(o, i, cards, run)}</p>
               <p className="ov-actions">
                 <button type="button" className="chip-btn" aria-pressed={on} onClick={() => setPick(i)}>{on ? 'Supply shown below' : 'Show its supply'}</button>

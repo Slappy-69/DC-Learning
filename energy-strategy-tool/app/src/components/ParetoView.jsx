@@ -10,6 +10,8 @@ import FilterChips from './FilterChips.jsx';
 import Pager from './Pager.jsx';
 import { topCards } from '../engine/cards.js';
 import { UnverifiedTag, unverifiedTip } from './Field.jsx';
+import { campusDelivery } from '../engine/optionfacts.js';
+import CampusTick, { CampusNote } from './CampusTick.jsx';
 
 // Trade-offs tab (§12.2 Pareto scatter). Uses HOOKS.paretoView; never scores, ranks or dispatches.
 // The view state (filters, "Hide dominated options") is shared with the ranking table.
@@ -54,7 +56,9 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
   const byId = useMemo(() => new Map(run.options.map((o) => [o.id, o])), [run]);
   // The five strategy leaders: the options on the top-five cards (work package 39, item 11).
   // A run without full option records (the synthetic runs of the Node tests) has no cards, so no leaders.
-  const leaders = useMemo(() => { try { return topCards(run.options, 5, run.sortedFigures).cards.map((c) => c.o); } catch { return []; } }, [run]);
+  const leaders = useMemo(() => { try { return topCards(run.options, 5, run.sortedFigures, { showPartial: view.showPartial === true }).cards.map((c) => c.o); } catch { return []; } }, [run, view.showPartial]);
+  const delivery = campusDelivery(run);
+  const partialOut = delivery && !delivery.noneFull && view.showPartial !== true && model.points.length + model.notPlotted.length <= run.options.length - delivery.partial ? delivery.partial : 0;
   const open = openId ? byId.get(openId) : null;
   const pick = model.pickId ? byId.get(model.pickId) : null;
   const top = model.topScoreId ? byId.get(model.topScoreId) : null;
@@ -125,6 +129,8 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
         </div>
       </div>
 
+      <CampusNote run={run} onDetail={(id) => setOpenId(id)} />
+      <CampusTick run={run} view={view} setView={setView} onChange={() => setPage(0)} />
       <p className="pick-line" aria-live="polite">
         <span className="badge badge-pick"><span aria-hidden="true">◎</span> Weighted pick</span>{' '}
         {pick ? <><strong>#{pick.rank} {pick.name}</strong>, score {pick.score.toFixed(1)}; {X.label} {fmtAxis(model.xAxis, X.get(pick))}; {Y.label} {fmtAxis(model.yAxis, Y.get(pick))}.</> : 'none'}
@@ -137,6 +143,7 @@ export default function ParetoView({ onCompare = null, compareIds = [], run, vie
       <p className="note">
         {model.points.length.toLocaleString('en-GB')} of {model.scoringSetSize.toLocaleString('en-GB')} screened options shown
         ({model.dominatedCount.toLocaleString('en-GB')} dominated on all four axes with no better resilience or site-fit status, drawn as small grey dots{view.hideDominated ? `; ${model.hiddenDominated.toLocaleString('en-GB')} hidden` : ', all shown'}).
+        {partialOut ? ` ${partialOut.toLocaleString('en-GB')} more do not power the whole campus and are left out.` : ''}
         {' '}{model.frontier.length} option{model.frontier.length === 1 ? ' is' : 's are'} on the two-axis frontier.
         {model.notPlotted.length ? ` ${model.notPlotted.length} options have no finite value on an axis and are listed in the table only.` : ''}
         {' '}Scores are relative to the scoring set (all screened options). The frontier and the pick are computed over every screened option, so filters do not move them.

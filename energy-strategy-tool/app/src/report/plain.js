@@ -28,7 +28,7 @@ function flagHeadline0(f, start) {
       return x ? `Needs an environmental permit under IED: ${num(x[1])} MWth of combustion plant on site, over the ${num(x[2])} MWth threshold` : 'Needs an environmental permit under IED';
     case 'permit-mcp':
       // One plant or several, and a plant's name can hold brackets of its own ("Rented temporary generation (gas)").
-      x = [...m.split(/ (?:are|is) within /)[0].matchAll(/([\d,.]+) MWth \(((?:[^()]|\([^()]*\))+)\)/g)].map((q) => `the ${lower(q[2])} (${num(q[1])} MWth per unit)`);
+      x = [...m.split(/ (?:are|is) within /)[0].matchAll(/([\d,.]+) MWth \(((?:[^()]|\([^()]*\))+)\)/g)].map((q, _, all) => `the ${lower(q[2])} (${num(q[1])} MWth ${all.length > 1 ? 'each' : 'per unit'})`);
       return x.length ? `Medium combustion plant rules apply to ${x.length > 1 ? `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}` : x[0]}` : 'Medium combustion plant rules apply';
     case 'permit-outlook':
       x = /Permitting outlook: (.+?) \(([^;]+); ([^)]+)\): (\w+); ready month (\d+), needed month (\d+), (\d+) months?(?:'|\u2019)? (late|float)/.exec(m);

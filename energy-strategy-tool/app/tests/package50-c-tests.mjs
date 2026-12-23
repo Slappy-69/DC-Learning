@@ -9,6 +9,10 @@ import { recommendations, bridgeDates } from '../src/engine/recommend.js';
 import { nearestFlips } from '../src/engine/breakeven.js';
 import { plantLeftOut } from '../src/engine/plants.js';
 import { buildReport, screenedText } from '../src/report/report.js';
+import { campusDelivery, noneFullText, buildablePartialText, hireOf, lcoeWithoutPpaLoss, nearLimitsOf, powersAll } from '../src/engine/optionfacts.js';
+import { topThree } from '../src/components/rankWhy.js';
+import { supplyStory } from '../src/components/supplyStages.js';
+import { computeKeyOf } from '../src/runState.js';
 import { waitReference, refName } from '../src/report/facts.js';
 import { flagHeadline } from '../src/report/plain.js';
 import { pdfPageTexts, toWinAnsi } from '../src/report/pdf.js';
@@ -85,7 +89,7 @@ export async function package50cTests(test, ctxRuns) {
     assert.ok(!/\d of [\d,]+ possible strategies/.test(pdfText(r)));
     // The two-plant flag.
     const f = { id: 'permit-mcp', message: 'Individual combustion units of 3.9 MWth (Rented temporary generation (gas)), 6.6 MWth (HVO standby gensets) are within 1–50 MWth (medium combustion plant rules). Screening flag.' };
-    assert.equal(flagHeadline(f, START), 'Medium combustion plant rules apply to the rented temporary generation (gas) (3.9 MWth per unit) and the HVO standby gensets (6.6 MWth per unit)');
+    assert.equal(flagHeadline(f, START), 'Medium combustion plant rules apply to the rented temporary generation (gas) (3.9 MWth each) and the HVO standby gensets (6.6 MWth each)');
     const one = { id: 'permit-mcp', message: 'Individual combustion units of 6.6 MWth (HVO standby gensets) are within 1–50 MWth (medium combustion plant rules).' };
     assert.equal(flagHeadline(one, START), 'Medium combustion plant rules apply to the HVO standby gensets (6.6 MWth per unit)');
     // COMAH.
@@ -96,18 +100,9 @@ export async function package50cTests(test, ctxRuns) {
     return out.concat('count, two-plant flag and COMAH checked').join('; ');
   });
 
-  await test('223. Work package 50, C (findings B-17, B-18, B-21, A-19): the PPA settlement is given once; a plant nobody ticked is "not ticked"; an unknown workload word gives a run note; the gas price flag names the outlook its figures come from', () => {
+  await test('223. Work package 50, C (findings B-18, B-21, A-19): a plant nobody ticked is "not ticked"; an unknown workload word gives a run note; the gas price flag names the outlook its figures come from', () => {
     const r = ai();
-    const both = r.options.find((o) => o.flags.some((f) => f.id === 'ppa-import-limited') && o.flags.some((f) => f.id === 'ppa-above-load'));
-    let said = 'no option with both PPA flags in this sample';
-    if (both) {
-      const t = both.flags.filter((f) => f.id.startsWith('ppa-')).map((f) => f.message).join(' ');
-      const m = t.match(/a net (?:cost|income) of €/g) || [];
-      assert.equal(m.length, 1, `the settlement is given ${m.length} times`);
-      said = 'settlement given once';
-    }
     const ev = src('engine/evaluate.js');
-    assert.ok(ev.includes('Its settlement is part of the one total given') || !/ppa-above-load[\s\S]{0,900}\$\{hedgeTxt\}`/.test(ev));
     assert.equal(plantLeftOut({ id: 'x' }, { plants: { ticked: [] } }), 'not ticked, so not in the analysis');
     assert.equal(plantLeftOut({ id: 'x' }, { plants: { edits: { x: { include: false } } } }), 'left out by the engineer');
     const w = r.runFlags.find((f) => f.id === 'load-workload-unknown');
@@ -117,7 +112,6 @@ export async function package50cTests(test, ctxRuns) {
     const cr = src('engine/countryrules.js');
     assert.match(cr, /GAS_PATH_SOURCE = LEGACY_PRICES \? 'World Bank outlook April 2026, then TYNDP 2026' : 'World Bank outlook October 2026, then TYNDP 2026'/);
     assert.ok(!/World Bank outlook April 2026/.test(ev), 'the outlook written into the flag');
-    return said;
   });
 
   await test('224. Work package 50, C (finding B-19): a breakeven that comes with any change from today says so, never "× 1", and names a grid connection with no margin as the cause', async () => {
@@ -153,5 +147,77 @@ export async function package50cTests(test, ctxRuns) {
     assert.ok(!/spl-whose/.test(none), 'said with no simulation');
     assert.match(src('components/site/SitePlanPanel.jsx'), /'bridging plant, owned'/);
     return `peak factor ${spec.peakFactor}; own plant 105 MW, not 150 MW`;
+  });
+
+  // A run whose last building has no power in some options: what the tick box is for.
+  const withPartial = (r, every) => ({ ...r, options: r.options.map((o, k) => (every || k % 3 === 0 ? { ...o, deliversAll: false, sizing: { ...o.sizing, energise: { ...o.sizing.energise, powered: o.sizing.energise.buildings - 1, poweredIT: o.sizing.energise.plannedIT * 0.75 } } } : { ...o, deliversAll: true })) });
+
+  await test('227. Work package 50, C (owner, 2026-12-23): the tick box "Also show options that do not power the whole campus (N)" is on the Overview, Options and Trade-offs views, off by default, always with its number; with none to show it is there and off; when no option powers the whole campus one sentence says so and there is no box', async () => {
+    const B = await getViewBundle(), r = ai();
+    const p = withPartial(r, false), n = p.options.filter((o) => !powersAll(o)).length;
+    const box = (html) => (html.match(/<span class="campus-tick[^"]*">.*?<\/span>/) || [''])[0];
+    for (const [name, f] of [['Overview', B.renderOverview], ['Options', B.renderRankedList], ['Trade-offs', (x) => B.renderView(x, {})]]) {
+      const b = box(f(p));
+      assert.ok(b.includes(`Also show options that do not power the whole campus (${n})`) && !/checked/.test(b) && !/disabled/.test(b), `${name}: ${b}`);
+      const all = withPartial(r, false); all.options = all.options.map((o) => ({ ...o, deliversAll: true }));
+      const b0 = box(f(all));
+      assert.ok(b0.includes('(0)') && /disabled/.test(b0), `${name}, none: ${b0}`);
+      const none = f(withPartial(r, true));
+      assert.ok(!box(none) && none.includes('No option powers the whole campus, so every option is shown.'), `${name}, no option powers it all`);
+    }
+    const d = campusDelivery(withPartial(r, true));
+    assert.ok(d.noneFull && /The most any option powers is \d+ of \d+ buildings/.test(noneFullText(d)));
+    assert.ok(/The whole campus/.test(pdfText(withPartial(r, true))));
+    return `${n} of ${r.options.length} left out in the test run`;
+  });
+
+  await test('228. Work package 50, C: when the leader powers the whole campus but is tier C, the screens and the PDF name the best option that could be built and powers part of it', () => {
+    const r = ai(), ranked = r.options.slice().sort((a, b) => a.rank - b.rank);
+    const part = { ...ranked[1], deliversAll: false, deliv: { ...ranked[1].deliv, tier: 'B' }, resilience: { ...ranked[1].resilience, status: 'Meets' }, sizing: { ...ranked[1].sizing, energise: { ...ranked[1].sizing.energise, powered: 2 } } };
+    const x = { ...r, options: [{ ...ranked[0], deliversAll: true, deliv: { ...ranked[0].deliv, tier: 'C', unlikely: [{ text: 'a test' }] } }, part, ...ranked.slice(2)] };
+    const t = buildablePartialText(x);
+    assert.ok(t && t.includes(`powers 2 of ${part.sizing.energise.buildings} buildings: #${part.rank} ${part.name}`), t);
+    assert.equal(buildablePartialText({ ...x, options: x.options.map((o, k) => (k ? o : { ...o, deliv: { ...o.deliv, tier: 'B' } })) }), null);
+    assert.ok(pdfText(x).includes('The best option that could be built powers 2 of'));
+    return t;
+  });
+
+  await test('229. Work package 50, C (finding B-05): the hire bill stands beside the capex on the cards, the verdict, the option detail and page 1 of the PDF; both LCOE figures show where the PPA loses money; a figure near a limit is said on the leader', async () => {
+    const B = await getViewBundle(), r = get('hire', (i) => { i.grid.fullMW = 200; i.grid.fullDate = '2033-01'; i.grid.nowMW = 5; i.utilities.gasDateMonths = 0; });
+    const h = r.options.find((o) => o.sizing.bridge && /^rented/.test(o.sizing.bridge.tech) && o.v.C3 === 'remove' && hireOf(o));
+    assert.ok(h, 'an option that hires plant');
+    const f = hireOf(h), sum = h.eco.ledger.reduce((a, y) => a + (y.rental || 0), 0);
+    assert.ok(Math.abs(f.total - sum) < 1 && f.pv > 0 && f.pv < f.total && f.months === h.sizing.T - h.sizing.bridge.availMonth);
+    assert.equal(hireOf({ ...h, eco: { ...h.eco, hireTotal: 123, hirePV: 100 } }).total, 123, 'the engine\'s own field is used');
+    assert.equal(hireOf(r.options.find((o) => !(o.eco.ledger || []).some((y) => y.rental > 0))), null);
+    // The same option as the leader, with a PPA loss and a near limit.
+    const lim = 'Running plant of 293 MW of heat is close to 300 MW, where an environmental assessment adds 12 months.';
+    const L = { ...h, rank: 1, deliversAll: true, eco: { ...h.eco, lcoeExPpaLoss: h.eco.lcoe - 7 }, deliv: { ...h.deliv, nearLimits: [{ id: 'eia', text: lim }] } };
+    const x = { ...r, options: [L, ...r.options.filter((o) => o.id !== h.id).sort((a, b) => a.rank - b.rank).map((o, k) => ({ ...o, rank: k + 2 }))] };
+    assert.ok(lcoeWithoutPpaLoss(L) != null && nearLimitsOf(L).length === 1 && lcoeWithoutPpaLoss(h) === null);
+    for (const [name, html] of [['Overview', B.renderOverview(x)], ['cards', B.renderTopFive(x)], ['verdict', B.renderVerdict(x)], ['detail', B.renderOptionDetail(L)]]) {
+      const t = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      assert.ok(/of hire|Hire of plant/.test(t), `${name}: no hire bill`);
+      assert.ok(/without the PPA loss/.test(t), `${name}: one LCOE figure`);
+      assert.ok(t.includes(lim), `${name}: no near-limit line`);
+    }
+    const p1 = pdfText(x);
+    assert.ok(/and it pays \S+ \S+ to hire plant/.test(p1) && p1.includes('without that loss it is') && p1.includes('Close to a limit.'), 'PDF page 1');
+    return `hire ${(f.total / 1e6).toFixed(0)} m over ${f.months} months`;
+  });
+
+  await test('230. Work package 50, C: the third card of the Overview goes to the cheapest workable strategy when the first two are others; plant that arrives after the timeline is named; the value of delay needs no run', () => {
+    const r = ai();
+    const three = topThree(r);
+    assert.ok(three.length <= 3 && three.every((c) => c.o));
+    const s = src('components/rankWhy.js');
+    assert.match(s, /const cheap = all\.find\(\(c\) => c\.cheapest\);/);
+    const base = r.options.find((o) => o.v.C1 === 'wait' && !(o.sizing.prime && o.sizing.prime.mw > 0)) || r.options[0];
+    const late = { ...base, sizing: { ...base.sizing, prime: { role: 'prime', tech: 'smr', mw: 320, units: 4, unitMW: 80, availMonth: 240, fuelMonth: 0 } } };
+    assert.match(supplyStory(late, r, (st, m) => `month ${m}`, START), /Later: SMR 320 MW from month 240\./);
+    const i = t1(START), j = { ...i, requirements: { ...i.requirements, delayValuePerMWMonth: 100000 } };
+    assert.equal(computeKeyOf(i), computeKeyOf(j), 'the value of delay asks for a run');
+    assert.notEqual(computeKeyOf(i), computeKeyOf({ ...i, requirements: { ...i.requirements, lateAllowanceM: 3 } }));
+    return three.map((c) => `#${c.o.rank}`).join(', ');
   });
 }

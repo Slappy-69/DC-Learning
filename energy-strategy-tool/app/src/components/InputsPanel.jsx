@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { NumberField, TextField, SelectField, ToggleField, Section, UnverifiedTag, ExampleTag, exampleNote } from './Field.jsx';
 import { HelpButton } from './Help.jsx';
-import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLICY, carbonPathFactor } from '../engine/countryrules.js';
+import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLICY, carbonPathFactor, GAS_PATH_SOURCE } from '../engine/countryrules.js';
 import { nearbyRenewables } from '../engine/renewables.js';
 import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS } from '../engine/defaults.js';
-import { PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge } from '../engine/index.js';
+import { money, perMWh, displayCurrency } from '../format.js';
+import { getRegistry, PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge } from '../engine/index.js';
 import DayCharts, { RampChart } from './LoadCharts.jsx';
 import GridPrices from './GridPrices.jsx';
 import WeatherField from './WeatherField.jsx';
@@ -27,7 +28,7 @@ function carbonPathHint(p0, country) {
 // Work package 45, item 1: each section is a page of its own under a tab of the ribbon (App.jsx), filling the screen
 // below it. `page` is the tab shown; the other pages stay in the document, hidden, so a field keeps its draft and its
 // place. The map and the first-run inputs are on the Project page.
-export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, page = 'project', mapEl = null, placeName = '', onGo = () => {} }) {
+export default function InputsPanel({ inputs, update, setWeights, siteBeta = false, report = {}, onReport = null, impliedDelay = null, page = 'project', mapEl = null, placeName = '', onGo = () => {} }) {
   const set = (path) => (val) => update(path, val);
   const norm = useMemo(() => normalizeInputs(inputs), [inputs]);
   const countryAuto = countryFromPin(inputs.project.lat, inputs.project.lon);
@@ -64,7 +65,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
 
       <EconomicsSection inputs={inputs} update={update} countryNow={countryNow} set={set} sum={sums.economics} page={pg('economics')} />
 
-      <RequirementsSection inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} w={w} equal={equal} set={set} sum={sums.requirements} page={pg('requirements')} />
+      <RequirementsSection inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} w={w} equal={equal} impliedDelay={impliedDelay} set={set} sum={sums.requirements} page={pg('requirements')} />
 
       <Section title="Choices (C1–C20)" badge={<ProjectedCount norm={norm} />} {...pg('choices')}>
         <TechTicks inputs={inputs} update={update} />
@@ -315,6 +316,7 @@ function GridSection({ inputs, update, norm, countryNow, set, sum, page }) {
         <SelectField label="PPA coverage" value={String(inputs.utilities.ppaCoverage)} onCommit={(v) => { update('utilities.ppaCoverage', Number(v)); update('choices.C14', null); }} path="utilities.ppaCoverage" inputs={inputs}
           options={[['25', '25 %'], ['50', '50 %'], ['75', '75 %'], ['80', '80 %'], ['100', '100 %']]} />
       </div> : null}
+      {inputs.utilities.ppaInclude && known('utilities.ppaPrice') ? <PpaPriceField inputs={inputs} set={set} countryNow={countryNow} /> : null}
       <ToggleField label="Existing plant near the site (not in the list)" checked={!!(inputs.existing && inputs.existing.include)} onCommit={(v) => { update('existing.include', v); update('choices.C2', null); update('choices.C4', null); }} path="existing.include" inputs={inputs}
         hint="A power plant beside the site that is not in the bundled list. On: it is offered leased and bought, as bridging plant (handed back when the grid arrives, or kept running) and as firm plant, with exactly the units entered and the lease paid from a month before it is first needed. It stands outside the campus: not on the site plan, not in the campus's emissions permit." />
       {inputs.existing && inputs.existing.include ? <>
@@ -381,8 +383,15 @@ function EconomicsSection({ inputs, update, countryNow, set, sum, page }) {
       <div className="row2">
         <NumberField label="Electricity escalation (real)" unit="%/yr" scale={100} value={inputs.economics.elecEscalation} onCommit={set('economics.elecEscalation')} path="economics.elecEscalation" inputs={inputs} min={-0.1} max={0.1} />
         <NumberField label="Gas escalation (real)" unit="%/yr" scale={100} value={typeof inputs.economics.gasEscalation === 'number' ? inputs.economics.gasEscalation : null} onCommit={set('economics.gasEscalation')} path="economics.gasEscalation" inputs={inputs} min={-0.1} max={0.1} nullable placeholder="Published forecast"
-          hint="Empty = the published forecast: World Bank outlook (April 2026) for 2026 and 2027, then the TYNDP 2026 path to 2040, flat after; applied relative to the gas price's own date. A number replaces it with a constant real rate." />
+          hint={`Empty = the published forecast: ${GAS_PATH_SOURCE} to 2040, flat after; applied relative to the gas price's own date. A number replaces it with a constant real rate.`} />
       </div>
+      {known('economics.powerPriceLink') && realismOn(inputs) ? <>
+        <ToggleField label="Move the grid energy price with the gas and carbon prices" checked={!!inputs.economics.powerPriceLink} onCommit={set('economics.powerPriceLink')} path="economics.powerPriceLink" inputs={inputs}
+          hint="Off by default: the grid energy price stays at its 2025 average, with the escalation above. On: it also follows, year by year, what a gas-fired power station costs to run." />
+        {inputs.economics.powerPriceLink ? <NumberField label="Share of that change that reaches the grid price" unit="%" scale={100} value={inputs.economics.powerPriceLinkShare ?? null} onCommit={set('economics.powerPriceLinkShare')} path="economics.powerPriceLinkShare" inputs={inputs} nullable min={0} max={1} step={5} placeholder="By country"
+          hint="Empty = by country, a judgement: 70 % in Great Britain, Ireland and Italy, 45 % in Germany, 30 % in Spain and Portugal, 20 % in France." /> : null}
+      </> : null}
+      {known('economics.orderSizes') && realismOn(inputs) ? <OrderSizesField inputs={inputs} update={update} /> : null}
       <NumberField label="Carbon price escalation (real)" unit="%/yr" scale={100} value={typeof inputs.economics.carbonEscalation === 'number' ? inputs.economics.carbonEscalation : null} onCommit={set('economics.carbonEscalation')} path="economics.carbonEscalation" inputs={inputs} min={-0.1} max={0.2} nullable placeholder="Published forecast"
         hint={carbonPathHint(typeof inputs.economics.carbonPrice === 'number' ? inputs.economics.carbonPrice : COUNTRIES[countryNow].carbonPrice, COUNTRIES[countryNow].name)} />
       <p className="note">Currency: euro ({COUNTRIES[countryNow].name} profile; prices are converted to € in the country data). Revenue options are off by default and are opened in the choices below: export income (C1 = Grid + export), battery grid services (C12r role) and heat reuse (C15). The gas price and the grid connection charge are on the Grid tab.</p>
@@ -390,7 +399,58 @@ function EconomicsSection({ inputs, update, countryNow, set, sum, page }) {
   );
 }
 
-function RequirementsSection({ inputs, update, setWeights, siteBeta, w, equal, set, sum, page }) {
+// An input a builder of package 50 adds: shown once its record exists.
+const known = (path) => path in getRegistry();
+
+// The price of the PPA: by country and type unless the engineer has an offer in hand (decision 9).
+function PpaPriceField({ inputs, set, countryNow }) {
+  return <NumberField label="PPA price" unit="€/MWh" value={inputs.utilities.ppaPrice ?? null} onCommit={set('utilities.ppaPrice')} path="utilities.ppaPrice" inputs={inputs} nullable min={0} max={300}
+    placeholder="By country and type" hint={`Empty = the tool's figure for this type of PPA in ${COUNTRIES[countryNow].name}, or the European index where the country has none. Enter an offer to replace it. The cost of shaping the energy to the campus's load is added either way.`} />;
+}
+
+// Price and delivery of standby sets and owned engines by the size of the order (decision 11): three editable rows.
+function OrderSizesField({ inputs, update }) {
+  const rows = Array.isArray(inputs.economics.orderSizes) ? inputs.economics.orderSizes : (getRegistry()['economics.orderSizes'] || {}).value || [];
+  const setCell = (i, k, v) => update('economics.orderSizes', rows.map((r, j) => (j === i ? r.map((x, m) => (m === k ? v : x)) : r)));
+  return (
+    <fieldset className="order-sizes">
+      <legend>Large orders of standby sets and engines <UnverifiedTag path="economics.orderSizes" compact ring /></legend>
+      <p className="small">A larger order costs a little less for each unit and takes longer to deliver. Straight lines between the rows. A judgement: change it when you have offers.</p>
+      {rows.map((r, i) => (
+        <div className="order-row" key={i}>
+          <NumberField label="Order" unit="MW" value={r[0]} onCommit={(v) => setCell(i, 0, v)} min={1} />
+          <NumberField label="Price of a unit" unit="% of the unit price" scale={100} value={r[1]} onCommit={(v) => setCell(i, 1, v)} min={0.5} max={1.5} step={1} />
+          <NumberField label="Added to the delivery" unit="months" value={r[2]} onCommit={(v) => setCell(i, 2, v)} min={0} max={36} step={1} />
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+// What a month of delay is worth, in money (work package 50; studies B-16 and A-03): the weights imply a figure, which the
+// last run works out, and the engineer can enter their own beside it. It only re-scores: no run is needed.
+function DelayValueField({ inputs, set, implied, on }) {
+  const has = implied && Number.isFinite(implied.perMWMonth);
+  // The box is in euro, as every price typed in; the words show the display currency, with the euro beside it.
+  const eur = has ? `€${Number(implied.perMWMonth.toPrecision(2)).toLocaleString('en-GB')}` : '';
+  const shown = has ? `${money(implied.perMWMonth, 2)}${displayCurrency().code === 'EUR' ? '' : ` (${eur})`}` : '';
+  return (
+    <div className="delay-value">
+      <NumberField label="Value of a month of delay" unit="€ per MW of IT" value={inputs.requirements.delayValuePerMWMonth ?? null} onCommit={set('requirements.delayValuePerMWMonth')} path="requirements.delayValuePerMWMonth" inputs={inputs} nullable min={0} max={500000} step={1000}
+        placeholder={has ? `the weights imply about ${eur}` : 'the weights decide'}
+        hint="What it is worth to have one MW of IT a month earlier. Empty = the delay weight decides. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight moves to cost. The LCOE shown does not change." />
+      <p className="small delay-implied" id="delay-implied" role="status">{on
+        ? <><strong>In use.</strong> The delay is scored as money, so its weight counts on cost. Empty the box to let the weights decide again.</>
+        : has ? <>With these weights the last run values a month of delay at about <strong>{shown} per MW of IT</strong>, or {perMWh(implied.perMWhPerMonth, 2)} on the cost of energy for a month of average delay. If that is not what the time is worth to this campus, enter your own figure.</>
+          : 'After a run, the value that the weights imply is shown here.'}</p>
+    </div>
+  );
+}
+
+function RequirementsSection({ inputs, update, setWeights, siteBeta, w: w0, equal, impliedDelay = null, set, sum, page }) {
+  const delayField = realismOn(inputs) && known('requirements.delayValuePerMWMonth'), dv = inputs.requirements.delayValuePerMWMonth;
+  const delayOn = delayField && dv !== null && dv !== undefined && dv !== '';
+  const w = delayOn ? { ...w0, cost: w0.cost + w0.ttp, ttp: 0 } : w0; // as the score uses them (engine/scoring.js)
   return (
     <Section title="Requirements and priorities" sum={sum} {...page}>
       <div className="row2">
@@ -419,6 +479,8 @@ function RequirementsSection({ inputs, update, setWeights, siteBeta, w, equal, s
         <>
           <NumberField label="Latest acceptable start" unit="months after a building's planned date" value={inputs.requirements.lateAllowanceM} onCommit={set('requirements.lateAllowanceM')} path="requirements.lateAllowanceM" inputs={inputs} min={0}
             hint="Buildings start when their power and standby are ready. An option that starts any building later than this ranks below every option that does not; it stays in the list with a red Late badge. 0 = no late start accepted." />
+          {known('requirements.standbyOrderAtRisk') ? <ToggleField label="Order the standby sets before their permit is in hand" checked={!!inputs.requirements.standbyOrderAtRisk} onCommit={set('requirements.standbyOrderAtRisk')} path="requirements.standbyOrderAtRisk" inputs={inputs}
+            hint="Off by default. On: the sets are ordered on day one and the permit runs beside their delivery, so the first building can start earlier. If the permit is refused or changed, the order is at risk, and each option says so." /> : null}
           <div className="field-row">
             <NumberField label="Consent allowance: environmental assessment" unit="months" value={inputs.requirements.eiaAllowanceM} onCommit={set('requirements.eiaAllowanceM')} path="requirements.eiaAllowanceM" inputs={inputs} min={0}
               hint={`Running plant of ${inputs.requirements.eiaMWth} MW of heat or more waits this long before it is ordered.`} />
@@ -440,6 +502,7 @@ function RequirementsSection({ inputs, update, setWeights, siteBeta, w, equal, s
           <WeightSlider key={k} k={k} label={l} raw={inputs.weights[k]} eff={w[k]} inputs={inputs} onChange={(v) => update(`weights.${k}`, v)} />
         ))}
         {equal ? <p className="notice" role="status">All weights are 0, so equal weights (25 % each) are used.</p> : null}
+        {delayField ? <DelayValueField inputs={inputs} set={set} implied={impliedDelay} on={delayOn} /> : null}
         <p className="note">Weight changes re-score and re-rank only; no dispatch is re-run.</p>
       </fieldset>
     </Section>

@@ -6,6 +6,7 @@ import { sig, money, perMWh, inDisplayCurrency, lastFullText } from '../format.j
 import { monthName } from './PhasingChart.jsx';
 import { Mk, allowanceOf } from './Realism.jsx';
 import { splitOptionName } from './optionParts.js';
+import { hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
 
 // Verdict panel (visual rework, work package 37; accepted point 2; docs/visual-rework/shots/11-overall-results-screen.png):
 // the leading strategy under the engineer's weights, its status as marks and words, four key figures, why it leads and
@@ -75,6 +76,8 @@ export default function Verdict({ run, leader: L, start, siteBeta = false, monte
   watch.push(`${within1.toLocaleString('en-GB')} other option${within1 === 1 ? '' : 's'} within 1 point of its score`);
   const majors = (L.flags || []).filter((f) => f.severity === 'major' && (siteBeta || !isSiteFlag(f)));
   if (majors.length) watch.push(`${majors.length} major flag${majors.length === 1 ? '' : 's'}: ${majors.slice(0, 2).map((f) => inDisplayCurrency(String(f.message).split(':')[0].split('.')[0])).join(' · ')}${majors.length > 2 ? ` · +${majors.length - 2} more` : ''}`);
+  const hire = hireOf(L), exPpa = lcoeWithoutPpaLoss(L);
+  for (const x of nearLimitsOf(L)) watch.push(`Close to a limit: ${x.text}`);
   const mcRow = monteCarlo && monteCarlo.rows ? monteCarlo.rows.find((r) => r.id === L.id) : null;
   const whyEl = (
     <div className="vd-why">
@@ -94,8 +97,8 @@ export default function Verdict({ run, leader: L, start, siteBeta = false, monte
       </div>
       <p className="vd-chips">{chips.map(([c, t]) => <span key={t} className={`badge badge-${c}`}><Mk c={MARK[c]} />{t}</span>)}</p>
       <dl className="vd-figs">
-        <div className="vd-fig"><dt>LCOE</dt><dd>{perMWh(L.eco.lcoe)}<span className="vd-fig-sub">{lcoeShare === 0 ? 'lowest in the run' : share <= 50 ? `best ${Math.max(1, share)} % of the options` : `${share} % of the options cost less`}</span></dd></div>
-        <div className="vd-fig"><dt>Capex</dt><dd>{money(L.eco.capex, 3)}<span className="vd-fig-sub">range {money(L.eco.capexLow, 2)}–{money(L.eco.capexHigh, 2)}</span></dd></div>
+        <div className="vd-fig"><dt>LCOE</dt><dd>{perMWh(L.eco.lcoe)}<span className="vd-fig-sub">{lcoeShare === 0 ? 'lowest in the run' : share <= 50 ? `best ${Math.max(1, share)} % of the options` : `${share} % of the options cost less`}{exPpa != null ? ` · ${perMWh(exPpa)} without the PPA loss` : ''}</span></dd></div>
+        <div className="vd-fig"><dt>Capex</dt><dd>{money(L.eco.capex, 3)}<span className="vd-fig-sub">range {money(L.eco.capexLow, 2)}–{money(L.eco.capexHigh, 2)}{hire ? <> · <strong>plus {money(hire.total, 3)} of hire</strong>{hire.months ? ` over ${hire.months} months` : ''}</> : null}</span></dd></div>
         <div className="vd-fig"><dt>Carbon</dt><dd>{sig(L.carbon.locationG)} g/kWh<span className="vd-fig-sub">location · {sig(L.carbon.marketG)} market</span></dd></div>
         <div className="vd-fig"><dt>First power</dt><dd>{T.firstPowerM == null ? 'not reached' : monthName(start, T.firstPowerM)}<span className="vd-fig-sub">last building at full load {lastFullText(L, start, monthName)}</span></dd></div>
       </dl>

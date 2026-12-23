@@ -18,6 +18,7 @@ import { carbonPathFactor } from '../src/engine/countryrules.js';
 import { visibleFlags, isSiteFlag } from '../src/engine/view.js';
 import { topCards } from '../src/engine/cards.js';
 import { buildReport, againstNoBridge, rankingRuleText } from '../src/report/report.js';
+import { waitReference, refName } from '../src/report/facts.js';
 import { package41bTests } from './package41b-tests.mjs';
 import { pdfPageTexts, toWinAnsi } from '../src/report/pdf.js';
 import { setDisplayCurrency, inDisplayCurrency, sig } from '../src/format.js';
@@ -118,20 +119,22 @@ export async function correctnessTests(test, ctxRuns) {
     return `${top.length} options compared, ${withSite.length} with Site flags; leader ${cnt(L, false)} with the Site tab off and ${cnt(L, true)} with it on; card Site headlines left out: ${heads.join(', ') || 'none on this run'}.`;
   });
 
-  await test('85. Work package 41, PDF and summary wording (known issues 51, 55, 56, 57, 58, 59; audit A3, B5 to B9): the reference is "no bridging plant" and the comparison is on building dates; each Appendix E row names its own year; the summary names the rank group; the ranking rule and score note follow the brief; the carbon help text uses the country\'s own path', async () => {
+  await test('85. Work package 41, PDF and summary wording (known issues 51, 55, 56, 57, 58, 59; audit A3, B5 to B9): the reference is named for what it is and the comparison is on building dates; each Appendix E row names its own year; the summary names the rank group; the ranking rule and score note follow the brief; the carbon help text uses the country\'s own path', async () => {
     const r = getRun();
     const L = r.options.find((o) => o.rank === 1);
     const ranked = r.options.slice().sort((a, b) => a.rank - b.rank);
-    const W = ranked.find((o) => o.v.C1 === 'wait');
+    // Work package 50 (study finding B-10): the reference is the best option that really waits for the grid; the PDF says
+    // "Against waiting for the grid" again, which known issue 51 had dropped because the old reference did not wait.
+    const ref = waitReference(r, ranked), W = ref && ref.o;
     const out = [];
     const rep = buildReport(r, { created: new Date('2026-11-22T12:00:00Z') });
     const all = pdfPageTexts(rep.bytes).join(' ').replace(/\s+/g, ' ');
     // A3 (known issue 51).
-    assert.ok(!/Against waiting for the grid/.test(all), 'old reference name in the PDF');
+    assert.equal(/Against waiting for the grid/.test(all), !!(ref && ref.waits && W !== L), 'the PDF claims to compare with waiting for the grid only when the reference waits');
     if (W && W !== L) {
       const c = againstNoBridge(L, W);
       assert.ok(c.dated, 'realism options carry building dates');
-      assert.ok(all.includes(toWinAnsi(`the best option with no bridging plant (#${W.rank}`)), 'the reference named');
+      assert.ok(all.includes(toWinAnsi(`${refName(ref)} (#${W.rank}`)), 'the reference named');
       assert.ok(!/reaches full load \d+ months? earlier/.test(all), '"reaches full load … earlier" in the PDF');
       if (c.same) assert.ok(all.includes('starts every building in the same month') && all.includes('Both start every building in the same month'), 'same dates said');
       assert.ok(Math.abs(c.dCap + c.dRun - c.d) <= 1e-6 * Math.max(1, Math.abs(c.d)), 'capex and running cost add up to the difference');

@@ -232,9 +232,9 @@ export default function App() {
     const nf = applyFlagNotes(r.options, inputs.flagNotes, normalizeInputs(inputs));
     r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf, keepRanks: keepDominance && !nf && sameRankRules(compute.run.inputs, normalizeInputs(inputs)) });
     r.sortedFigures = sortedFigures;
-    r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst } };
+    r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst }, requirements: { ...r.inputs.requirements, delayValuePerMWMonth: (inputs.requirements || {}).delayValuePerMWMonth ?? null } };
     return r;
-  }, [compute.run, inputs.weights, inputs.flagNotes, inputs.settings.costMetric, inputs.settings.carbonMetric, inputs.settings.rankCompliantFirst]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [compute.run, inputs.weights, inputs.flagNotes, inputs.settings.costMetric, inputs.settings.carbonMetric, inputs.settings.rankCompliantFirst, (inputs.requirements || {}).delayValuePerMWMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   // Work package 23 (owner 2026-11-06, "Keep detail for the top 2,000"): options below the best 2,000 hold light records.
   // Those the screens read in full (the top 50, the strategy cards, the options on the Dispatch, Site, Sensitivity and
   // Compare tabs) are rebuilt here; an option opened further down the list is rebuilt by its detail panel.
@@ -334,7 +334,7 @@ export default function App() {
       const created = new Date();
       // Work package 42 (OPEN-QUESTIONS 300): a report of out-of-date results says so on its first page.
       const stale = outOfDate ? { ranAt: compute.ranAt } : null;
-      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, outOfDate: stale, appVersion: APP_VERSION_LABEL });
+      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, showPartial: view.showPartial === true, outOfDate: stale, appVersion: APP_VERSION_LABEL });
       const saving = saveFile(reportFileName(run, created), r.bytes, 'application/pdf');
       if (__HOSTED__) {
         setPdfMsg(`PDF report made (${r.pages} pages): confirm the save to keep the file.`);
@@ -516,7 +516,7 @@ export default function App() {
               <SiteView run={run} inputs={inputs} update={update} optionId={siteOptionId} setOptionId={setSiteOptionId} planner={sitePlan} onRunPlan={runSitePlan} onRunLoad={runWithSiteLoad} simulating={compute.status === 'running'} focusPlan={focusPlan} onPlanFocused={() => setFocusPlan(false)} />
             </div>
           ) : null}
-          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} placeName={placeName} onGo={(id) => { setPage(id); setTimeout(() => { document.getElementById(`rib-${id}`)?.focus(); window.scrollTo(0, 0); }, 0); }} />
+          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} impliedDelay={run && run.scoring ? run.scoring.impliedDelay || null : null} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} placeName={placeName} onGo={(id) => { setPage(id); setTimeout(() => { document.getElementById(`rib-${id}`)?.focus(); window.scrollTo(0, 0); }, 0); }} />
         </div>
 
         <main id="results" className="main" tabIndex={-1} role="tabpanel" aria-labelledby="rib-results" hidden={page !== 'results'}>
@@ -576,7 +576,7 @@ export default function App() {
                   </div>
                 ) : null}
                 {tab === 'options' ? <NearbyPlantsBox inputs={inputs} update={update} /> : null}
-                {tab === 'overview' ? <Overview run={run} start={start} onDetail={openDetail} onCompare={toggleCompare} compareIds={compareIds} onShowTab={(t) => { setTab(t); focusSoon(`tab-${t}`); }} />
+                {tab === 'overview' ? <Overview run={run} start={start} view={view} setView={setView} onDetail={openDetail} onCompare={toggleCompare} compareIds={compareIds} onShowTab={(t) => { setTab(t); focusSoon(`tab-${t}`); }} />
                   : tab === 'options' ? <RankedList run={run} view={view} setView={setView} tableMode={tableMode} onTableMode={setTableMode} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
                   summary={<SummaryPanel run={run} sensitivity={latestSensitivity(run) ? latestSensitivity(run).result : null} breakevens={latestBreakevens(run)} monteCarlo={latestMonteCarlo(run)} siteBeta={siteBeta} note={summaryNote} onSaveNote={setSummaryNote} onDiscardNote={() => setSummaryNote(null)}
                     onShowSensitivity={openSensitivity} open={summaryShown} onToggle={setSummaryShown} />} />
@@ -601,7 +601,7 @@ export default function App() {
 
       <footer className="footer">
         <p>{GUARDRAIL}</p>
-        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. PPA settlement counts only on PPA energy delivered over the grid connection. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
+        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. The loss on PPA energy that the grid connection cannot deliver counts in the cost; a gain does not. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
       </footer>
     </div>
     </ResolveContext.Provider>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // The run and what its scores depend on: the key of results worked out for the run on screen (breakevens, Monte Carlo).
 export const scoredRunKey = (run) => [
   run.inputHash || '',
-  JSON.stringify(run.scoring.weights),
+  JSON.stringify(run.scoring.weights), JSON.stringify(run.scoring.delay || null),
   run.inputs.settings.costMetric,
   run.inputs.settings.carbonMetric,
   run.inputs.settings.rankCompliantFirst ? 1 : 0,

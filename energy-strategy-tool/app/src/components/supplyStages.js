@@ -5,7 +5,7 @@
 import { TECH } from '../engine/defaults.js';
 import { programmeMonths } from '../engine/sizing.js';
 import { monthOf } from '../engine/context.js';
-import { supplyAt } from './optionParts.js';
+import { supplyAt, fullBuildSupply } from './optionParts.js';
 
 function timelineN(run) {
   if (run && run.ctx && run.ctx.nMonthsTimeline) return run.ctx.nMonthsTimeline;
@@ -153,8 +153,11 @@ export function supplyStory(o, run, monthName, start) {
   if (!stages.length) return 'Supplies nothing within the timeline.';
   const first = stages[0], last = stages[stages.length - 1];
   const head = `From ${monthName(start, first.from)}: ${join(first.supply.map(itemText))}.`;
-  if (stages.length === 1) return `${head} The same to the end of the timeline.`;
+  // Plant that arrives only after the timeline (a small reactor in year 10) was not named, though it is bought and priced.
+  const coming = ((fullBuildSupply(o, run) || {}).later || []).filter((x) => !x.stopped && !x.noFuel && x.month != null);
+  const then = coming.length ? ` Later: ${join(coming.map((x) => `${lower(x.label)} ${mw(x.mw)} MW from ${monthName(start, x.month)}`))}.` : '';
+  if (stages.length === 1) return then ? `${head}${then}` : `${head} The same to the end of the timeline.`;
   const fin = last.supply.filter((i) => !['solar', 'wind', 'renew'].includes(i.key));
   const sb = last.standby.filter((i) => i.key !== 'backup');
-  return `${head} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.`;
+  return `${head} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.${then}`;
 }

@@ -13,10 +13,14 @@ import { strategyKey } from '../engine/cards.js';
 import TopFive from './TopFive.jsx';
 import { identicalResults } from '../engine/cards.js';
 import { splitOptionName } from './optionParts.js';
+import CampusTick, { CampusNote } from './CampusTick.jsx';
+import { campusDelivery, powersAll } from '../engine/optionfacts.js';
 import { resCls, resMk, SiteFitBadge } from './statusBadge.jsx';
 import Pager from './Pager.jsx';
 import { useMediaQuery } from './useMediaQuery.js';
 
+// The rest of the ranking rule, in the order the engine applies it (work package 50, decision 1: the whole campus first).
+const RANK_ORDER_REST = 'power every planned building, are likely to be built (tier A or B), meet the resilience requirement, power the most IT, and start every building within the latest acceptable start';
 const RES_STATUSES = ['Meets', 'Meets with flags', 'Does not meet'];
 const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
 
@@ -256,26 +260,33 @@ function CompactRow({ o, t }) {
   const { strategy, variant } = splitOptionName(o);
   const dom = o.dominatedBy ? nameById.get(o.dominatedBy) : null;
   const same = sameAs.has(o.id) ? sameAs.get(o.id) : null;
+  // In "One per strategy": the strategy's other options, one press away. Options with the same figures share a row.
+  const sk = t.perStrategy.size ? strategyKey(o) : null;
+  const isOther = sk != null && t.openStrategies.has(sk) && !t.leads.has(o.id);
+  const nStrat = sk != null && !isOther ? (t.perStrategy.get(sk) || 1) - 1 : 0;
+  const nSame = t.sameCount.get(o.id) || 0;
   // A late start in words on the page, never only on hover (owner, 2026-11-11): the worst building's line under the
   // name, unless the sentence above the table says it for every row (then only a later late building, if any).
   const plan = realism ? t.planOf.get(o.id) : null;
   const said = pageFacts && pageFacts.plan;
   const lateWords = !plan || plan.cls === 'ok' ? '' : said ? (said.moreSaid ? '' : plan.more) : plan.text;
   return (
-    <tr className={open ? 'row-open' : ''} data-row-id={o.id}>
+    <tr className={`${open ? 'row-open' : ''}${isOther ? ' rl-other' : ''}`} data-row-id={o.id}>
       <td className="num">{o.rank}</td>
       <td className="name-cell rl-name">
         <button type="button" className="row-btn" aria-haspopup="dialog" onClick={() => onOpen(o.id)}>
           <span className="rl-strategy">{strategy}</span>{variant ? <><span className="rl-sep"> · </span><span className="rl-variant">{variant}</span></> : null}
         </button>
         {/* The tags and the late start share one line under the name (work package 36: twelve rows within a screen). */}
-        {o.archetype || o.search || same || dom || lateWords ? (
+        {o.archetype || o.search || same || dom || lateWords || nStrat || nSame ? (
           <span className="rl-sub">
-            {o.archetype || o.search || same || dom ? (
+            {o.archetype || o.search || same || dom || nStrat || nSame ? (
               <span className="rl-tags">
                 {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
                 {/* Work package 44: a size found by the sizing search, with the menu option it started from. */}
                 {o.search ? <span className="rl-tag rl-tag-search" title={searchTitle(o)}>sized by search<span className="sr-only">: {searchTitle(o)}</span></span> : null}
+                {nStrat ? <button type="button" className="rl-tag rl-tag-btn" aria-expanded={t.openStrategies.has(sk)} onClick={() => t.onStrategy(sk)}><span aria-hidden="true">{t.openStrategies.has(sk) ? '▾' : '▸'} </span>{nStrat.toLocaleString('en-GB')} more of this strategy</button> : null}
+                {nSame ? <span className="rl-tag" title="These options have exactly the same figures: the choices that differ change no number">+{nSame.toLocaleString('en-GB')} with the same results</span> : null}
                 {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}
                 {dom ? <span className="rl-tag rl-tag-dom" title={`Dominated by #${dom.rank} ${dom.name}`}>dominated by #{dom.rank}<span className="sr-only"> {dom.name}</span></span> : null}
               </span>
@@ -392,6 +403,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   // Realism rebuild (OPEN-QUESTIONS 251): "One row per strategy" keeps the best-ranked option of each permanent supply
   // (the strategy of the cards); a view filter like the others, it never changes a score or a rank.
   const [oneRow, setOneRow] = useState(false);
+  const [openStrategies, setOpenStrategies] = useState(() => new Set());
   // Compact or Full rows (work package 38): App.jsx holds the choice (package 40 puts it in the settings panel).
   const [modeLocal, setModeLocal] = useState('compact');
   const mode = tableMode || modeLocal;
@@ -401,16 +413,28 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const setColPick = (x) => { savedColPick = x; setColPickState(x); };
   // Below 1,360 px wide the axis bars start in the Columns menu (the inputs column narrows too: styles.css).
   const narrowCols = useMediaQuery('(max-width: 1359px)');
-  const { list: fullList, hiddenDominated } = useMemo(() => applyView(run.options, view), [run, view]);
+  const { list: fullList, hiddenDominated, mergedSame = 0 } = useMemo(() => applyView(run.options, view), [run, view]);
+  const showPartial = view.showPartial === true;
+  // The options the list starts from: those that power the whole campus, unless the tick box is on or none does.
+  const delivery = useMemo(() => campusDelivery(run), [run]);
+  const pool = useMemo(() => (!delivery || delivery.noneFull || showPartial || !('partial' in applyView([], view)) ? run.options : run.options.filter((o) => powersAll(o) || o.pinned || o.custom)), [run, delivery, showPartial]); // eslint-disable-line react-hooks/exhaustive-deps
+  const partialOut = run.options.length - pool.length;
   const list = useMemo(() => {
     if (!oneRow) return fullList;
     const best = new Map();
-    for (const o of run.options) { const k = strategyKey(o); const b = best.get(k); if (!b || o.rank < b.rank) best.set(k, o); }
+    for (const o of fullList) { const k = strategyKey(o); const b = best.get(k); if (!b || o.rank < b.rank) best.set(k, o); }
     const keep = new Set([...best.values()].map((o) => o.id));
-    return fullList.filter((o) => keep.has(o.id));
-  }, [fullList, oneRow, run]);
-  const dominatedCount = useMemo(() => run.options.filter((o) => o.dominatedBy).length, [run]);
-  const strategyCount = useMemo(() => new Set(run.options.map((o) => strategyKey(o))).size, [run]);
+    // An open strategy shows its other options under its best one (work package 50: the list grouped by strategy).
+    if (!openStrategies.size) return fullList.filter((o) => keep.has(o.id));
+    const rest = new Map();
+    for (const o of fullList) if (!keep.has(o.id)) { const k = strategyKey(o); if (openStrategies.has(k)) { if (!rest.has(k)) rest.set(k, []); rest.get(k).push(o); } }
+    return fullList.filter((o) => keep.has(o.id)).flatMap((o) => [o, ...(rest.get(strategyKey(o)) || [])]);
+  }, [fullList, oneRow, openStrategies]);
+  // How many options each strategy holds in this view, for the "One per strategy" rows; and how many share a row's figures.
+  const perStrategy = useMemo(() => { const m = new Map(); if (oneRow) for (const o of fullList) { const k = strategyKey(o); m.set(k, (m.get(k) || 0) + 1); } return m; }, [fullList, oneRow]);
+  const sameCount = useMemo(() => { const m = new Map(); if (mergedSame) for (const o of pool) if (o.sameAs) m.set(o.sameAs, (m.get(o.sameAs) || 0) + 1); return m; }, [pool, mergedSame]);
+  const dominatedCount = useMemo(() => pool.filter((o) => o.dominatedBy).length, [pool]);
+  const strategyCount = useMemo(() => new Set(pool.map((o) => strategyKey(o))).size, [pool]);
   // The verdict panel's "Option detail" (work package 37): open the leader's detail (package 38: in the detail panel,
   // which takes the focus and gives it back to the verdict's button when it closes).
   useEffect(() => {
@@ -455,7 +479,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     </th>
   );
   const which = oneRow ? 'one' : view.dominated === 'non' ? 'non' : view.dominated === 'all' ? 'all' : null;
-  const setWhich = (w) => { setPage(0); setOneRow(w === 'one'); setView({ ...view, dominated: w === 'non' ? 'non' : 'all' }); };
+  const setWhich = (w) => { setPage(0); setOpenStrategies(new Set()); setOneRow(w === 'one'); setView({ ...view, dominated: w === 'non' ? 'non' : 'all' }); };
   // The Filters menu counts what it holds (the search box and the switch beside it show their own state).
   const nFilters = new Set(activeFilterChips(view).filter((c) => c.kind !== 'search' && !(c.kind === 'dominated' && view.dominated === 'non')).map((c) => c.kind)).size + (view.hideDominated ? 1 : 0);
   const toPlanCheck = () => {
@@ -498,17 +522,22 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
     flags: () => th('flags', 'Flags', 'num'),
   };
 
-  const rowContext = { start, realism, AX, allowance, siteBeta, carbonMetric: run.inputs.settings.carbonMetric, planOf, pageFacts, nameById, sameAs, shownCols, openId, onOpen: setOpenId };
+  const leads = useMemo(() => { const m = new Map(); if (oneRow) for (const o of fullList) { const k = strategyKey(o), b = m.get(k); if (!b || o.rank < b.rank) m.set(k, o); } return new Set([...m.values()].map((o) => o.id)); }, [fullList, oneRow]);
+  const rowContext = { leads, perStrategy, openStrategies, sameCount, onStrategy: (k) => setOpenStrategies((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; }), start, realism, AX, allowance, siteBeta, carbonMetric: run.inputs.settings.carbonMetric, planOf, pageFacts, nameById, sameAs, shownCols, openId, onOpen: setOpenId };
 
   return (
     <div className="ranked">
       {summary}
       {realism ? <PlanCheck run={run} /> : null}
-      <TopFive run={run} siteBeta={siteBeta} onOpen={(id) => { const i = list.findIndex((x) => x.id === id); if (i >= 0) setPage(Math.floor(i / PAGE)); setOpenId(id); }} onCompare={onCompare} compareIds={compareIds} />
+      <div className="campus-row">
+        <CampusNote run={run} onDetail={setOpenId} />
+        <CampusTick run={run} view={view} setView={setView} onChange={() => setPage(0)} />
+      </div>
+      <TopFive run={run} siteBeta={siteBeta} showPartial={showPartial} onOpen={(id) => { const i = list.findIndex((x) => x.id === id); if (i >= 0) setPage(Math.floor(i / PAGE)); setOpenId(id); }} onCompare={onCompare} compareIds={compareIds} />
       <section className="rl" aria-labelledby="rl-h">
         <div className="rl-head">
           <h2 id="rl-h" className="rl-title">All options</h2>
-          <span className="rl-sub">{fmt(run.options.length)} screened · {fmt(dominatedCount)} dominated · {realism ? 'ranked by group, then score' : 'adequate options first, then score'}</span>
+          <span className="rl-sub">{fmt(run.options.length)} screened{partialOut ? ` · ${fmt(partialOut)} left out: they do not power the whole campus` : ''} · {fmt(dominatedCount)} dominated · {realism ? 'ranked by group, then score' : 'adequate options first, then score'}</span>
           <span className="rl-rows">Rows {fmt(from)} to {fmt(to)} of {fmt(list.length)}{list.length < run.options.length ? ' shown' : ''}</span>
         </div>
         <div className="rl-tools">
@@ -517,8 +546,8 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
             <input type="search" placeholder="Search names" value={view.search} onChange={(e) => { setPage(0); setView({ ...view, search: e.target.value }); }} />
           </label>
           <div className="seg rl-which" role="group" aria-label="Which options to list">
-            <button type="button" aria-pressed={which === 'all'} onClick={() => setWhich('all')}>All {fmt(run.options.length)}</button>
-            <button type="button" aria-pressed={which === 'non'} onClick={() => setWhich('non')}>Not dominated {fmt(run.options.length - dominatedCount)}</button>
+            <button type="button" aria-pressed={which === 'all'} onClick={() => setWhich('all')}>All {fmt(pool.length)}</button>
+            <button type="button" aria-pressed={which === 'non'} onClick={() => setWhich('non')}>Not dominated {fmt(pool.length - dominatedCount)}</button>
             {realism ? <button type="button" aria-pressed={which === 'one'} onClick={() => setWhich('one')}>One per strategy {fmt(strategyCount)}</button> : null}
           </div>
           <DropPanel className="rl-filters" label={<>Filters{nFilters ? <span className="rl-count"> · {nFilters} on</span> : null}</>}>
@@ -542,11 +571,13 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
           </div>
         </div>
         <FilterChips view={view} setView={setView} hiddenDominated={hiddenDominated} onChange={() => setPage(0)} clearAll />
+        {mergedSame ? <p className="small rl-merged">{fmt(mergedSame)} option{mergedSame === 1 ? '' : 's'} with exactly the same results as a better-ranked one {mergedSame === 1 ? 'shares its row' : 'share their rows'}. <button type="button" className="link-btn" onClick={() => { setPage(0); setView({ ...view, mergeSame: false }); }}>Show each on its own row</button></p>
+          : view.mergeSame === false ? <p className="small rl-merged">Options with exactly the same results each have a row. <button type="button" className="link-btn" onClick={() => { setPage(0); setView({ ...view, mergeSame: true }); }}>One row for each result</button></p> : null}
         <details className="rl-how">
           <summary>How the list is ranked</summary>
           <p className="note">Showing {list.length.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} screened options ({dominatedCount.toLocaleString('en-GB')} dominated, all shown unless hidden). Scores are relative to the scoring set (all screened options); filters change only what is shown.</p>
           {realism
-            ? <p className="note">Ranked first: options that serve their load in every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT, and start every building within the latest acceptable start ({allowance} months); within each group the order is by weighted score, on scales taken over the {(run.scoring.scaleScope || 0).toLocaleString('en-GB')} options of the leading group. Options that rank below stay in the list and say why. Below the leading group an axis can fall off its scale: the score shown holds each axis to 0–100, while the order uses the score before it is held, so a shown score can rise a little down the list.</p>
+            ? <p className="note">Ranked first: options that serve their load in every hour, {RANK_ORDER_REST} ({allowance} months); within each group the order is by weighted score, on scales taken over the {(run.scoring.scaleScope || 0).toLocaleString('en-GB')} options of the leading group. Options that rank below stay in the list and say why. Below the leading group an axis can fall off its scale: the score shown holds each axis to 0–100, while the order uses the score before it is held, so a shown score can rise a little down the list.</p>
             : <p className="note">Power adequacy first: {adequateCount.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} options serve their load in every hour and rank above the {(run.options.length - adequateCount).toLocaleString('en-GB')} that do not. Within each group the order is by weighted score. Options that are not adequate stay in the list.</p>}
         </details>
         {pageFacts ? (

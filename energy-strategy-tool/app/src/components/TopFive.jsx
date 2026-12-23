@@ -7,6 +7,7 @@ import { isSiteFlag } from '../engine/view.js';
 import { TierBadge, ItBadge, LateBlock, Mk, allowanceOf } from './Realism.jsx';
 import { monthName } from './PhasingChart.jsx';
 import { resCls, resMk } from './statusBadge.jsx';
+import { hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
 import { splitOptionName, fullBuildSupply, sumMW, laterWhen } from './optionParts.js';
 
 // Top five cards (BRIEF §12; work package 6; OPEN-QUESTIONS 24): five distinct strategies, the best-ranked option of
@@ -91,8 +92,8 @@ function SupplyBox({ o, run, scale, axis, start, realism }) {
   );
 }
 
-export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteBeta = false }) {
-  const { cards, comparison } = useMemo(() => topCards(run.options, 5, run.sortedFigures), [run]);
+export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteBeta = false, showPartial = false }) {
+  const { cards, comparison } = useMemo(() => topCards(run.options, 5, run.sortedFigures, { showPartial }), [run, showPartial]);
   const realism = isRealismRun(run);
   const start = run.inputs.project.analysisStart;
   const axis = useMemo(() => (cards.length ? cardAxis(cards, start, realism) : null), [cards, start, realism]);
@@ -108,12 +109,13 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
         <details className="top5-how">
           <summary>How the five are chosen and ranked</summary>
           {realism
-            ? <p className="note">The best-ranked option of each of five distinct strategies, in rank order. A strategy is the campus's permanent supply: on the grid or islanded, the firm plant, the bridging plant that keeps running, a grid connection taken over. How the first buildings are bridged, solar, batteries and PPAs are variants of one strategy; the card shows the best-ranked one. The last cards can be a ladder: a card marked "Step down" is the best buildable option that powers fewer buildings, shown when it is cheaper than every card above it both with and without the credit for unused plant life at the end of the evaluation period, and only when its plant powers more IT than the grid alone; a card marked "Stands on its own" is the best buildable option that needs no other owner's plant or grid connection, shown when every leading card needs one. Ranked first: options that serve every hour, are likely to be built (tier A or B), meet the resilience requirement, power the most IT and start every building within the latest acceptable start; then the weighted score. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>
+            ? <p className="note">The best-ranked option of each of five distinct strategies, in rank order. A strategy is the campus's permanent supply: on the grid or islanded, the firm plant, the bridging plant that keeps running, a grid connection taken over. How the time before the grid is bridged (hired plant, the campus’s own, a battery, or waiting) is part of the strategy; solar, batteries and PPAs are variants of one, and the card shows the best-ranked. One card always goes to the cheapest strategy that could be built, powers the whole campus and meets the resilience requirement. The last cards can be a ladder: a card marked "Step down" is the best buildable option that powers fewer buildings, shown when it is cheaper than every card above it both with and without the credit for unused plant life at the end of the evaluation period, and only when its plant powers more IT than the grid alone; a card marked "Stands on its own" is the best buildable option that needs no other owner's plant or grid connection, shown when every leading card needs one. Ranked first: options that serve every hour, power every planned building, are likely to be built (tier A or B), meet the resilience requirement, power the most IT and start every building within the latest acceptable start; then the weighted score. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>
             : <p className="note">The best-ranked option of each of five distinct strategies (grid strategy, bridging plant, firm generation and backup), in rank order. Pros and cons are judged {comparison}. Every default is {LABEL}. The supply bars share one scale, and the dates one time axis, on all five cards; the supply is what the option has in the last month of the timeline, as on the Dispatch tab. The four small bars under each score are the axis scores (cost, carbon, {AX.ttp.toLowerCase()}, {AX.deliverability.toLowerCase()}, in that order); hover over them for the numbers.</p>}
         </details>
       </div>
       <ol className="top5-list">
-        {cards.map(({ o, pros, cons, majorFlags: allMajor, step, fallback, stepIT, topIT }) => {
+        {cards.map(({ o, pros, cons, majorFlags: allMajor, step, fallback, cheapest, label, route, stepIT, topIT }) => {
+          const hire = hireOf(o), exPpa = lcoeWithoutPpaLoss(o), near = nearLimitsOf(o);
           const majorFlags = siteBeta ? allMajor : allMajor.filter((f) => !isSiteFlag(f));
           const { strategy, variant } = splitOptionName(o);
           const axesText = `Axis scores: ${AXES.map((k) => `${axisName[k]} ${o.axisScores[k].toFixed(0)}`).join(', ')}`;
@@ -124,9 +126,9 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
           const assumed = o.flags.filter((f) => f.assumed && f.path);
           return (
             <li key={o.id} className="top5-card" data-option={o.id}>
-              {realism && (step || fallback) ? (
+              {realism && (step || fallback || cheapest) ? (
                 <p className="tc-kind small">
-                  {step ? <span className="badge badge-step badge-neutral">Step down</span> : null}{step && fallback ? ' ' : null}{fallback ? <span className="badge badge-step badge-neutral">Stands on its own</span> : null}{' '}
+                  {cheapest ? <><span className="badge badge-step badge-ok">{label || 'Cheapest workable strategy'}</span>{' '}</> : null}{step ? <span className="badge badge-step badge-neutral">Step down</span> : null}{step && fallback ? ' ' : null}{fallback ? <span className="badge badge-step badge-neutral">Stands on its own</span> : null}{' '}
                   {step ? `The best-ranked buildable option that powers ${sig(stepIT, 3)} MW of IT; the leading cards power ${sig(topIT, 3)} MW.` : ''}{step && fallback ? ' ' : ''}
                   {fallback ? 'It needs no other owner’s plant or grid connection: what stands if the leading cards’ agreements do not happen.' : ''}
                 </p>
@@ -153,12 +155,15 @@ export default function TopFive({ run, onOpen, onCompare, compareIds = [], siteB
               {realism ? <LateBlock o={o} start={start} allowance={allowance} /> : null}
               <dl className="tc-figs">
                 <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd></div>
+                {exPpa != null ? <div><dt title="Without the loss on PPA energy the grid connection cannot deliver">LCOE without the PPA loss</dt><dd>{perMWh(exPpa)}</dd></div> : null}
                 <div><dt>Capex</dt><dd>{money(o.eco.capex, 3)}</dd></div>
+                {hire ? <div><dt title="Hire of plant over the evaluation period, not discounted; it is a running cost, not part of the capex">Hire of plant{hire.months ? `, ${hire.months} months` : ''}</dt><dd>{money(hire.total, 3)}</dd></div> : null}
                 <div><dt title="Location-based carbon">Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd></div>
               </dl>
               <ul className="plain small tc-lines">
                 <li><span className="tc-plus" aria-hidden="true">+</span> {pros.length ? pros[0].text : 'n/a: not in the best 10 % of the run on any listed figure'}</li>
                 {nCond ? <li title={condList.map((c) => c.text).join('\n')}><Mk c={tier === 'C' ? '✕' : '▲'} />{tier === 'C' ? `${nCond} finding${nCond === 1 ? '' : 's'} that make it unlikely` : `${nCond} condition${nCond === 1 ? '' : 's'} to clear`} (option detail)</li> : null}
+                {near.length ? <li title={near.map((x) => x.text).join('\n')}><Mk c="▲" />Close to a limit: {near[0].text}{near.length > 1 ? ` (+${near.length - 1} more)` : ''}</li> : null}
                 {majorFlags.length
                   ? <li className="flag-text"><Mk c="✕" />Main flags: {majorFlags.slice(0, 3).map((f) => inDisplayCurrency(f.message.split(':')[0].split('.')[0])).join(' · ')}{majorFlags.length > 3 ? ` · +${majorFlags.length - 3} more` : ''}</li>
                   : <li><Mk c="✓" />No major flags</li>}

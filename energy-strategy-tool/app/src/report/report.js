@@ -28,6 +28,7 @@ import { plainSummary, summaryKey } from '../engine/summary.js';
 import { isRealismOption, isRealismRun, axisLabels, lateInfo, lateLine } from '../engine/labels.js';
 import { nearestFlips, gridDateAt } from '../engine/breakeven.js';
 import { recommendations, gapFacts, runnerUp, bridgeDates } from '../engine/recommend.js';
+import { campusDelivery, noneFullText, buildablePartialText, hireOf, lcoeWithoutPpaLoss, nearLimitsOf, powersAll } from '../engine/optionfacts.js';
 import { equipmentSuggestions } from '../engine/equipment.js';
 import { ensureDetail, detailIds } from '../engine/detail.js';
 import { isSiteFlag } from '../engine/view.js';
@@ -75,13 +76,13 @@ export function buildReport(run0, view = {}) {
 // Everything worked out once and read by the sections: the document and its helpers (H1 starts a section, P writes a
 // paragraph, fig counts the figures), the run, its options and the tests run on it.
 function reportContext(run0, view) {
-  const { compareIds = [], sensitivity = null, sensitivityMeasure = null, created = null, appVersion = '' } = view;
+  const { compareIds = [], sensitivity = null, sensitivityMeasure = null, created = null, appVersion = '', showPartial = false } = view;
   // Work package 23: options outside the best 2,000 keep light records; rebuild those the report reads (the top 20, the
   // best of each of the first ten strategies, waiting for the grid, the cards and the compared options).
   const run = run0.options.some((o) => o.light) ? { ...run0 } : run0;
   if (run !== run0) {
     ensureDetail(run, detailIds(run, { topN: 20, extra: compareIds }));
-    ensureDetail(run, cardOptions(run.options, 10).map((c) => c.o.id));
+    ensureDetail(run, cardOptions(run.options, 10, { showPartial }).map((c) => c.o.id));
     const w = waitReference(run);
     if (w) ensureDetail(run, [w.o.id]);
   }
@@ -110,9 +111,13 @@ function reportContext(run0, view) {
   const rec = recommendations(run, { sensitivity: tor, breakevens: be, monteCarlo: mc });
   const g = gapFacts(run);
   const gs = gapSeries(run);
-  const tcAll = topCards(run.options, 10);
+  // The alternatives follow the tick box of the screens (work package 50): options that do not power the whole campus are
+  // left out unless it is on, or no option powers it all.
+  const delivery = campusDelivery(run);
+  const partialOut = delivery && !delivery.noneFull && !showPartial ? delivery.partial : 0;
+  const tcAll = topCards(run.options, 10, new Map(), { showPartial });
   const cards = tcAll.cards;
-  const tc5 = topCards(run.options, 5);
+  const tc5 = topCards(run.options, 5, new Map(), { showPartial });
   const second = lead ? runnerUp(ranked) : null; // the runner-up
   // The best option that waits for the grid (facts.js): the reference for "what keeping the programme costs".
   const ref = waitReference(run, ranked);
@@ -140,6 +145,7 @@ function reportContext(run0, view) {
     view, created, appVersion, compareIds, sensitivityMeasure, details, stale, dateLong,
     doc, sections, H1, P, fig,
     run, I, start, ml, lastPhase, country, ws, designT,
+    delivery, partialOut, listed: partialOut ? ranked.filter((o) => powersAll(o) || o.pinned || o.custom) : ranked,
     ranked, lead, second, Wref, ref, alts, cards, tcAll, tc5, nAdeq, Wt,
     be, mc, tor, sm, rec, g, gs,
     rows, rowOf, defs, allRecs, unverified, sourced,
@@ -153,6 +159,7 @@ function frontPage(R) {
   titleBlock(R);
   runNotices(R);
   if (lead) {
+    campusNotice(R);
     answer(R);
     if (isRealismOption(lead)) againstThePlan(R);
     doc.tiles(frontTiles({ lead, g, Wref, ref, gs, ml, I, lastPhase }));
@@ -192,6 +199,12 @@ function runNotices(R) {
     const when = at && !Number.isNaN(at.getTime()) ? ` (the run of ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()} at ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC)` : '';
     P(`**Results out of date.** The inputs were changed after the run this report shows${when}, and the run was not repeated. Every figure and every input in this report is that run's; the later changes are not in it. Run the study again for a report of the inputs as they are now.`, { size: 10, lead: 1.4, gap: 10, color: STATUS_RGB.warn });
   }
+}
+
+// No option powers the whole campus, or the leader does and is unlikely to be built: said before the answer.
+function campusNotice(R) {
+  const t = noneFullText(R.delivery) || buildablePartialText(R.run);
+  if (t) R.P(`**${/^No option/.test(t) ? 'The whole campus' : 'Read this first'}.** ${t}`, { size: 10, lead: 1.4, gap: 8, color: STATUS_RGB.warn });
 }
 
 // The month the last building reaches full load, and how far that is from the programme (pl = programmeLate(lead)).
@@ -248,7 +261,11 @@ function answer(R) {
   const wS = Wref ? againstReferenceText(lead, ref) : '';
   const rS = second && rec.items.some((x) => x.id === 'runner-up') ? ` #${second.rank} is close behind, ${(lead.score - second.score) < 0.995 ? (lead.score - second.score).toFixed(2) : sig(lead.score - second.score, 2)} points below it on the weighted score.` : '';
   const adeqS = lead.adequacy && lead.adequacy.adequate === false ? ' No option meets the power need in every hour, so this is the best of a set that falls short.' : '';
-  P(`**The answer.** The leading option is **#1 ${lead.name}**. It supplies the campus at **${perMWh(lead.eco.lcoe, 3)}** with ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; ${fullS}${lastS}. Its capex is ${money(lead.eco.capex, 3)}.${gapS}${permS}${wS}${rS}${adeqS}`, { size: 10.5, lead: 1.45, gap: 12 });
+  // The hire bill beside the capex (study finding B-05): a rented fleet can cost more than everything that is bought.
+  const hire = hireOf(lead), exPpa = lcoeWithoutPpaLoss(lead);
+  const hireS = hire ? `, and it pays ${money(hire.total, 3)} to hire plant${hire.months ? ` for ${plural(hire.months, 'month')}` : ''}, a running cost that is not in the capex` : '';
+  const exS = exPpa != null ? ` The cost per MWh counts the loss on contracted PPA energy that the grid connection cannot deliver; without that loss it is ${perMWh(exPpa, 3)}.` : '';
+  P(`**The answer.** The leading option is **#1 ${lead.name}**. It supplies the campus at **${perMWh(lead.eco.lcoe, 3)}** with ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; ${fullS}${lastS}. Its capex is ${money(lead.eco.capex, 3)}${hireS}.${exS}${gapS}${permS}${wS}${rS}${adeqS}`, { size: 10.5, lead: 1.45, gap: 12 });
 }
 
 // Realism rebuild (2026-11-11; owner: "Building starts late, this will need to be highlighted though"): the IT the
@@ -260,7 +277,9 @@ function againstThePlan(R) {
   const lateS = li.onPlan ? 'Every building starts on its planned date.' : `${li.late.length ? `**Late against the plan:** ${li.late.map(lateLine).join('. ')}.` : ''}${li.notBuilt ? ` **Not built:** building${li.notBuilt.to > li.notBuilt.from ? `s ${li.notBuilt.from} to ${li.notBuilt.to}` : ` ${li.notBuilt.from}`}: ${li.notBuilt.why}.` : ''}`;
   const tierS = d.tier === 'A' ? 'Tier A: buildable with no conditions beyond the standard consents.' : d.tier === 'B' ? `Tier B: buildable with ${plural(d.conditions.length, 'condition')}, each someone else's decision: ${d.conditions.map((c) => c.text).join('; ')}.` : `Tier C: unlikely to be built as it stands: ${d.unlikely.map((c) => c.text).join('; ')}.`;
   P(`**Against the plan.** The leading option powers ${itS}. ${lateS}`, { size: 10, lead: 1.4, gap: 6 });
-  P(`**Buildability.** ${tierS}`, { size: 10, lead: 1.4, gap: 10 });
+  const near = nearLimitsOf(lead);
+  P(`**Buildability.** ${tierS}`, { size: 10, lead: 1.4, gap: near.length ? 6 : 10 });
+  if (near.length) P(`**Close to a limit.** ${near.slice(0, 3).map((x) => x.text.replace(/\.?$/, '.')).join(' ')}${near.length > 3 ? ` And ${near.length - 3} more in section 6.` : ''}`, { size: 10, lead: 1.4, gap: 10 });
 }
 
 function engineersNote(R) {
@@ -288,10 +307,11 @@ function frontTiles({ lead, g, Wref, ref, gs, ml, I, lastPhase }) {
     const after = { remove: 'removed when the grid is ready', backup: 'then kept as backup', prime: 'then kept as prime power', split: 'then kept for the shortfall', gridServices: 'then kept for grid services' }[lead.v.C3] || '';
     // Known issue 50: plant ready only after the gap bridges none of it, and the tile says so.
     const claim = bridgeClaim(lead, gs);
+    const hire = hireOf(lead);
     const units = br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : '';
     t.push({ big: `${sig(br.mw, 3)} MW`, caption: claim && !claim.bridges
       ? `${lower(techName(br.tech))}${units}${claim.why === 'covered' ? ': the firm plant carries the gap, so it bridges none of it' : claim.why === 'noGap' ? ': no gap on the leader\'s building dates, so it bridges none of it' : `, ready ${ml(claim.ready)}, after the gap: it bridges none of it`}${claim.noDuty ? `; a ${noDutyRole(lead.v)}` : ''}`
-      : `${lower(techName(br.tech))} bridging the gap${units}${after ? `, ${after}` : ''}` });
+      : `${lower(techName(br.tech))} bridging the gap${units}${after ? `, ${after}` : ''}${hire ? `; hire ${money(hire.total, 3)} in all` : ''}` });
   }
   if (Wref) {
     const c = againstNoBridge(lead, Wref);
@@ -415,9 +435,9 @@ function sectionPowerNeed(R) {
 
 // 3 · The alternatives
 function sectionAlternatives(R) {
-  const { doc, H1, P, alts, Wref, ref, lead, fig, I, start, ml, run } = R;
+  const { doc, H1, P, alts, Wref, ref, lead, fig, I, start, ml, run, partialOut } = R;
   H1(2, true);
-  P(`The best-ranked option of each distinct strategy (grid approach, bridging, permanent on-site generation and backup), skipping options with the same results as a better-ranked one. Figure ${fig.n + 1} shows what each costs against ${Wref ? `${refName(ref)} (#${Wref.rank}: ${refWhat(ref)})` : 'the leader'}, as the present value of net cost over ${I.economics.periodYears} years.`);
+  P(`The best-ranked option of each distinct strategy (grid approach, bridging, permanent on-site generation and backup), skipping options with the same results as a better-ranked one.${partialOut ? ` ${plural(partialOut, 'option')} that ${partialOut === 1 ? 'does' : 'do'} not power the whole campus ${partialOut === 1 ? 'is' : 'are'} left out.` : ''} Figure ${fig.n + 1} shows what each costs against ${Wref ? `${refName(ref)} (#${Wref.rank}: ${refWhat(ref)})` : 'the leader'}, as the present value of net cost over ${I.economics.periodYears} years.`);
   fig.n++;
   doc.figure(Math.max(120, alts.length * 21 + 40), (x0, y0, w, h) => drawAlternatives(doc, alts, Wref || lead, lead, x0, y0, w, h));
   doc.caption(`Figure ${fig.n}. Present value of net cost of each strategy's best option minus that of ${Wref ? refName(ref) : 'the leader'} (${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real). The leading option is the dark bar.${Wref ? ' A strategy that starts its buildings earlier supplies more energy in the early years, so part of its extra cost buys energy the reference does not supply.' : ''}`);
@@ -433,7 +453,7 @@ function sectionFinance(R) {
   H1(3, true);
   if (lead) {
     const e = lead.eco;
-    P(`The leader's present value of net cost over ${I.economics.periodYears} years is **${money(e.npvCost, 3)}**: ${money(e.pvCapex, 3)} of capex (${pct(e.pvCapex / e.npvCost, 0)}) and ${money(e.pvOpex, 3)} of running costs, energy, fuel and carbon. That gives an LCOE of ${perMWh(e.lcoe, 3)}. Its capex is ${money(e.capex, 3)}, between ${money(e.capexLow, 2)} and ${money(e.capexHigh, 2)} on the capex range, or ${money(e.capexPerMWIT, 3)} per MW of IT.`);
+    P(`The leader's present value of net cost over ${I.economics.periodYears} years is **${money(e.npvCost, 3)}**: ${money(e.pvCapex, 3)} of capex (${pct(e.pvCapex / e.npvCost, 0)}) and ${money(e.pvOpex, 3)} of running costs, energy, fuel and carbon. That gives an LCOE of ${perMWh(e.lcoe, 3)}. Its capex is ${money(e.capex, 3)}, between ${money(e.capexLow, 2)} and ${money(e.capexHigh, 2)} on the capex range, or ${money(e.capexPerMWIT, 3)} per MW of IT.${hireOf(lead) ? ` Hired plant costs a further ${money(hireOf(lead).total, 3)} over the period${hireOf(lead).pv != null ? ` (${money(hireOf(lead).pv, 3)} in present value)` : ''}; it is in the running costs, not in the capex.` : ''}${lcoeWithoutPpaLoss(lead) != null ? ` The LCOE counts the loss on contracted PPA energy that the grid connection cannot deliver; without it the LCOE is ${perMWh(lcoeWithoutPpaLoss(lead), 3)}.` : ''}`);
     if (Wref) {
       const c = againstNoBridge(lead, Wref);
       const d = c.d;
@@ -531,6 +551,8 @@ function buildability(R) {
   const d = lead.deliv;
   const lines = [...d.unlikely.map((x) => `**Unlikely.** ${x.text}.${x.source ? ` Source: ${x.source}.` : ''}`), ...d.conditions.map((x) => `**Condition.** ${x.text}.${x.source ? ` Source: ${x.source}.` : ''}`), ...d.standard.map((x) => `**Standard consent.** ${x.text}.`)];
   if (lines.length) doc.list(lines, { size: 9 }); else P('No conditions and no standard consents were found by the tests.', { size: 9.5 });
+  const near = nearLimitsOf(lead);
+  if (near.length) { P('**Close to a limit.** A small change of the design or of an input would put the leader on the other side of these lines, and change its programme or its tier:', { size: 9.5 }); doc.list(near.map((x) => x.text), { size: 9 }); }
   doc.caption('Buildability tests are a screening view: not a planning, permitting or legal determination.', { gap: 6 });
   if (run.countryRules && run.countryRules.rules.length) {
     doc.heading(`Rules for data centres to check in ${run.countryRules.countryName || run.countryRules.country}`, 2);
