@@ -26,7 +26,7 @@ function axisDiff(k, a, b, run) {
 // for the others; the axis that weighs most in the difference (weight × axis score), and where it does better.
 export function rankWhy(o, idx, cards, run) {
   if (o.rankNote) return `Ranks #${o.rank}, below the leading options, because it ${o.rankNote}.`;
-  // The run's own weights: with a value of delay entered, the delay's weight counts on cost (scoring.js).
+  // The run's own weights: with a value of delay entered, the delay's weight is shared between the other three (scoring.js).
   const w = (run.scoring && run.scoring.weights) || effectiveWeights(run.inputs.weights).w;
   const AX = axisWords(run);
   const keys = Object.keys(AX);

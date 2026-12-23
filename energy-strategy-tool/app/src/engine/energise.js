@@ -95,11 +95,12 @@ function powerReason(ctx, v, sz, s) {
     if (!p) continue;
     const t = TECH[p.tech];
     const ready = Math.max(p.availMonth, p.fuelMonth === Infinity ? Infinity : p.fuelMonth);
-    if (ready === s) parts.push(`${t.name} is ready in month ${s}${p.consent && p.consent.months ? ` (${p.consent.months} months of consent, then procurement and construction)` : ''}${p.fuelMonth > p.availMonth ? ' (when its fuel arrives)' : ''}`);
+    if (ready === s) parts.push(`${t.name}: ready in month ${s}${p.consent && p.consent.months ? ` (${p.consent.months} months of consent, then procurement and construction)` : ''}${p.fuelMonth > p.availMonth ? ' (when its fuel arrives)' : ''}`);
     else if (p.steps && p.steps.some((x) => x.month === s)) parts.push(`more ${t.name} units are in place in month ${s}`);
   }
   if (sz.shortfallBess && sz.shortfallBess.rechargeOK && Math.max(sz.T, sz.shortfallBess.availMonth) === s) parts.push(`the battery for the shortfall is ready in month ${s}`);
-  return parts.length ? parts.join('; ') : `the supply first covers its load in month ${s}`;
+  // The same machine as bridging and as firm plant arrives once.
+  return parts.length ? [...new Set(parts)].join('; ') : `the supply first covers its load in month ${s}`;
 }
 
 // The words for an option's schedule (flags, cards, summary). ym: month → 'YYYY-MM'.

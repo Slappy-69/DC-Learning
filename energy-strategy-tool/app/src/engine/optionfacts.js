@@ -92,5 +92,5 @@ export function lcoeWithoutPpaLoss(o) {
 // The figures of an option within about 10 % of a line that would change its programme or its tier (buildability.js).
 export function nearLimitsOf(o) {
   const xs = o && o.deliv && Array.isArray(o.deliv.nearLimits) ? o.deliv.nearLimits : [];
-  return xs.filter((x) => x && x.text);
+  return xs.filter((x) => x && x.text).map((x) => ({ ...x, text: x.text.replace(/\.?$/, '.') }));
 }

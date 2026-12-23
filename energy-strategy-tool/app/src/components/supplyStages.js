@@ -6,6 +6,7 @@ import { TECH } from '../engine/defaults.js';
 import { programmeMonths } from '../engine/sizing.js';
 import { monthOf } from '../engine/context.js';
 import { supplyAt, fullBuildSupply } from './optionParts.js';
+import { hireStepAt } from '../engine/supply.js';
 
 function timelineN(run) {
   if (run && run.ctx && run.ctx.nMonthsTimeline) return run.ctx.nMonthsTimeline;
@@ -49,7 +50,10 @@ function shownAt(o, run, m, sm) {
     if (it.key === 'wind' && m < sm.wind) continue;
     const plant = it.key === 'prime' ? s.prime : it.key === 'bridge' ? s.bridge : it.key === 'hire' ? s.hire : null;
     const unitMW = plant && plant.unitMW > 0 ? plant.unitMW : null;
-    supply.push({ ...it, units: unitMW ? Math.round(it.mw / unitMW) : null, unitMW, role: it.key === 'bridge' || it.key === 'hire' ? 'bridging' : it.key === 'prime' ? 'firm' : null, tech: plant ? plant.tech : null });
+    // Hired sets: all that stand on site, with the spares named (the MW they are counted for leaves the spares out), so the
+    // figure is the one the hire limit and the cards give (264 MW, not 240).
+    const step = it.key === 'hire' ? hireStepAt(s.hire, m) : null, spare = step ? step.units - step.n : 0;
+    supply.push({ ...it, units: step ? step.units : unitMW ? Math.round(it.mw / unitMW) : null, ...(spare > 0 ? { spare } : {}), unitMW, role: it.key === 'bridge' || it.key === 'hire' ? 'bridging' : it.key === 'prime' ? 'firm' : null, tech: plant ? plant.tech : null });
   }
   if (s.storage && s.storage.mw > 0 && m >= sm.bess && !supply.some((i) => i.key === 'bess' || i.key === 'bridgeBess')) {
     supply.push({ key: 'battery', src: 'bess', label: 'Battery', mw: s.storage.mw, mwh: s.storage.mwh, unit: 'MW', firm: false });
@@ -111,7 +115,7 @@ export const lower = (t) => (/^[A-Z]{2,}/.test(String(t)) ? String(t) : String(t
 // The words for one supply in a stage: "grid 750 MW", "rented gas generation, 24 × 2.5 MW".
 export function itemText(i) {
   if (i.key === 'grid') return `${lower(i.label)} ${mw(i.mw)} MW`;
-  if (i.units && i.unitMW) return `${lower(i.label)}, ${i.units} × ${mw(i.unitMW)} MW`;
+  if (i.units && i.unitMW) return `${lower(i.label)}, ${i.units} × ${mw(i.unitMW)} MW${i.spare ? ` (${i.spare} spare)` : ''}`;
   if (i.mwh) return `${lower(i.label)} ${mw(i.mw)} MW / ${mw(i.mwh)} MWh`;
   return `${lower(i.label)} ${mw(i.mw)} ${i.unit || 'MW'}`;
 }
@@ -140,7 +144,7 @@ export function stageCaption(stages, k) {
     if (now.has(key)) continue;
     const keptAsStandby = st.standby.some((s) => s.key === 'bridgeRest');
     if (key === 'hire') bits.push(`the ${lower(p.label)} is returned`);
-    else if (key === 'bridge') bits.push(keptAsStandby ? `the ${lower(p.label)} stops supplying and is kept as standby` : rented(p.tech) ? `the ${lower(p.label)} is returned` : `the ${lower(p.label)} is retired`);
+    else if (key === 'bridge') bits.push(keptAsStandby ? `the ${lower(p.label)} stops supplying and is kept as standby` : rented(p.tech) ? `the ${lower(p.label)} is returned` : `the ${lower(p.label)} ${/s$/.test(p.label) ? 'are' : 'is'} retired`);
     else bits.push(`the ${lower(p.label)} stops`);
   }
   const sbWas = new Set(prev.standby.map((i) => i.key));
@@ -158,7 +162,10 @@ export function supplyStory(o, run, monthName, start) {
   const coming = ((fullBuildSupply(o, run) || {}).later || []).filter((x) => !x.stopped && !x.noFuel && x.month != null);
   const then = coming.length ? ` Later: ${join(coming.map((x) => `${lower(x.label)} ${mw(x.mw)} MW from ${monthName(start, x.month)}`))}.` : '';
   if (stages.length === 1) return then ? `${head}${then}` : `${head} The same to the end of the timeline.`;
+  // After a hire the campus's own engines carry it until the grid does: the story says so.
+  const own = first.supply.some((i) => i.key === 'hire') ? stages.slice(1, -1).find((st) => st.supply.some((i) => i.key === 'bridge') && !st.supply.some((i) => i.key === 'hire')) : null;
+  const mid = own ? ` From ${monthName(start, own.from)}: ${join(own.supply.filter((i) => i.key === 'bridge').map(itemText))} in place of the hired sets.` : '';
   const fin = last.supply.filter((i) => !['solar', 'wind', 'renew'].includes(i.key));
   const sb = last.standby.filter((i) => i.key !== 'backup');
-  return `${head} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.${then}`;
+  return `${head}${mid} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.${then}`;
 }

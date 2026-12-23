@@ -24,7 +24,7 @@ const SOURCE_NAME = { gas: 'Gas plant', fuelCell: 'Fuel cells', diesel: 'HVO-die
 const MWh = (v) => `${Math.round(v).toLocaleString('en-GB')} MWh`;
 const pad2 = (n) => String(n).padStart(2, '0');
 // Short names written on the phasing chart's blocks (the key and the table keep the full names).
-const plantName = (p) => `${TECH[p.tech] ? TECH[p.tech].name : p.tech} (${p.role === 'bridge' ? 'bridging' : p.role === 'bridgeKept' ? 'bridging share kept as prime' : p.role === 'backupPrime' ? 'backup as primary power' : 'prime'})`;
+const plantName = (p) => `${TECH[p.tech] ? TECH[p.tech].name : p.tech} (${p.role === 'bridge' ? 'bridging' : p.role === 'hire' ? 'hired until the grid or the campus\'s own engines take over' : p.role === 'bridgeKept' ? 'bridging share kept as prime' : p.role === 'backupPrime' ? 'backup as primary power' : 'prime'})`;
 
 // Inspections by run and option (weights never change dispatch, so re-scoring keeps them); small LRU.
 const inspCache = new Map();

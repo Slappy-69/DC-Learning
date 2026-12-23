@@ -261,7 +261,7 @@ function planFacts(run, L, li) {
   const en = li.en;
   const it = en.powered === en.buildings ? `all ${en.buildings} building${en.buildings === 1 ? '' : 's'} (${sig(en.poweredIT, 3)} MW IT)` : `${en.powered} of ${en.buildings} buildings (${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT)`;
   const lateS = li.onPlan ? `The leading option powers ${it} on the planned dates.`
-    : li.late.length ? `The leading option powers ${it}, with a late start: ${lateLine(li.worst).replace(/^Building/, 'building')}${li.late.length > 1 ? `; ${li.late.length - 1} more building${li.late.length - 1 === 1 ? ' is' : 's are'} late` : ''}.`
+    : li.late.length ? `The leading option powers ${it}, with a late start: ${lateLine(li.worst).replace(/^Building/, 'building').replace(/ \((?!planned)[^()]*\)/g, '')}${li.late.length > 1 ? `; ${li.late.length - 1} more building${li.late.length - 1 === 1 ? ' is' : 's are'} late` : ''}.`
     : `The leading option powers ${it}: ${li.notBuilt.why}.`;
   const d = L.deliv;
   const tierS = d.tier === 'A' ? 'It is tier A: buildable, with no conditions beyond the standard consents.'

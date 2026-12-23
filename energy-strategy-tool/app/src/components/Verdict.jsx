@@ -60,7 +60,7 @@ function leaderChips(run, L, start, siteBeta = false) {
 export default function Verdict({ run, leader: L, start, siteBeta = false, monteCarlo = null, settingsNotes = [], compact = false, onFullSummary, onDetail, onSensitivity }) {
   const second = useMemo(() => run.options.find((o) => o.rank === 2) || null, [run]);
   const pc = useMemo(() => prosCons(L, run.options, run.sortedFigures || new Map()), [L, run]);
-  const within1 = useMemo(() => run.options.filter((o) => o.id !== L.id && Math.abs(o.score - L.score) <= 1).length, [run, L]);
+  const within1 = useMemo(() => run.options.filter((o) => o.id !== L.id && (L.groupRank === undefined || o.groupRank === L.groupRank) && Math.abs(o.score - L.score) <= 1).length, [run, L]);
   const lcoeShare = useMemo(() => betterShare(run.options, (o) => o.eco.lcoe, L.eco.lcoe), [run, L]);
   const chips = leaderChips(run, L, start, siteBeta);
   const worst = Math.max(0, ...chips.map(([c]) => LEVEL[c]));

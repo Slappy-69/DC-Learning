@@ -223,13 +223,12 @@ function BuildingLane({ items, top, height, left, width, narrow }) {
                 <line x1={b.pp + 8} y1={cy} x2={b.px - 12} y2={cy} className="ph-arrow" />
                 <path d={`M${b.px - 10},${cy - 4}l6,4l-6,4z`} className="ph-arrow-head" />
                 {b.px - b.pp > 70 ? <text x={(b.pp + b.px) / 2} y={cy - 10} textAnchor="middle" className="ph-late-t">{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}
-                <text x={b.pp - 8} y={cy + 19} className="ph-ev-s">B{b.k + 1} planned {b.planned}</text>
+                <text x={b.pp - 8} y={cy + 19} className="ph-ev-s">B{b.k + 1} planned {b.planned}{b.px - b.pp <= 70 ? <tspan className={`${lateCls}-s`}> {b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</tspan> : null}</text>
               </g>
             ) : null}
             <circle cx={b.px} cy={cy} r={11} className="ph-b" />
             <text x={b.px} y={cy} textAnchor="middle" dominantBaseline="central" className="ph-b-t">B{b.k + 1}</text>
             <text x={b.px + 13} y={cy + 1} className="ph-ev-t">{b.text}</text>
-            {b.pp != null && b.px - b.pp <= 70 ? <text x={b.px + 13} y={cy + 15} className={`ph-ev-s ${lateCls}-s`}>{b.kind === 'beyond' ? '✕' : '▲'} {b.late} month{b.late === 1 ? '' : 's'} late</text> : null}
           </g>
         );
       })}
@@ -276,7 +275,8 @@ export default function PhasingChart({
     const i = geom.design.findIndex((v) => v >= dMax * 0.5);
     const lx = x(i) + 10, ly = y(geom.design[i]) + 8;
     const w = textW('Design load') + 12;
-    if (lx + w < M.l + plotW && !(callout && lx < callout.left + callout.w && lx + w > callout.left && ly < callout.top + 36 && ly + 20 > callout.top)) loadLabel = { x: lx, y: ly, w };
+    if (lx + w < M.l + plotW && !(callout && lx < callout.left + callout.w && lx + w > callout.left && ly < callout.top + 36 && ly + 20 > callout.top)
+      && !labels.some((b) => lx < b.cx + b.w / 2 + 4 && lx + w > b.cx - b.w / 2 - 4 && ly < b.cy + 12 && ly + 20 > b.cy - 12)) loadLabel = { x: lx, y: ly, w };
   }
 
   // Right-hand labels at the end of the view: supply, load and the spare between them.
