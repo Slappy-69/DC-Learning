@@ -13,7 +13,7 @@ import { defaultAnalysisStart, addMonths, monthsBetween } from './dates.js';
 import { makeProjection, meanLatLon, validateRing } from './geometry.js';
 import { nearbyPlants, mergeDuplicates, plantValue, parsePlantValue, PLANT_SOURCE } from './plants.js';
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
-import { PRICE_ITEMS, PRICE_ADDERS, PRICE_WHOLESALE, PRICE_PER_MW, LEGACY_PRICES } from './prices-2026-12-data.js';
+import { PRICE_ITEMS, PRICE_ADDERS, PRICE_WHOLESALE, PRICE_PER_MW, LEGACY_PRICES, PPA_BY_COUNTRY, PPA_BY_COUNTRY_SOURCE } from './prices-2026-12-data.js';
 import { RESEARCH_NOTE } from './countryrules.js';
 import { renewCandidates, renewChoiceValues, renewLabel } from './renewplants.js';
 import { offMenuLabel } from './sizeparts.js';
@@ -1285,6 +1285,20 @@ if (!LEGACY_PRICES) for (const k of ['wind', 'hybrid']) {
   setPrice(`ppa.strike.${k}`, { ...e, low: e.low ?? REGISTRY[`ppa.strike.${k}`].low, high: e.high ?? REGISTRY[`ppa.strike.${k}`].high });
 }
 
+// The price of a PPA before the shaping cost (work package 50, decision 9): the engineer's figure, or the country's, or the
+// European index where the country has none. Returns { value, low, high, basis, source }.
+export function ppaStrike(inputs, country, type) {
+  const x = inputs && inputs.utilities ? inputs.utilities.ppaPrice : null;
+  if (x !== null && x !== undefined && x !== '' && Number.isFinite(Number(x))) return { value: Number(x), basis: 'entered', source: 'entered by the engineer' };
+  const c = !LEGACY_PRICES && PPA_BY_COUNTRY[country] && PPA_BY_COUNTRY[country][type];
+  if (c) return { value: c[0], low: c[1], high: PPA.strike[type], basis: 'country', ...PPA_BY_COUNTRY_SOURCE };
+  const r = REGISTRY[`ppa.strike.${type}`] || {};
+  return { value: PPA.strike[type], low: r.low, high: r.high, basis: 'europe', source: r.source, year: r.year, url: r.url, accessed: r.accessed, note: 'No figure for this country: the European index.' };
+}
+// The share of the hours in which gas-fired plant sets the power price (the power price link, decision 10). Judgement.
+export const POWER_LINK_SHARE = { GB: 0.7, IE: 0.7, IT: 0.7, NL: 0.5, DE: 0.45, BE: 0.4, ES: 0.3, PT: 0.3, FR: 0.2, other: 0.4 };
+rec('economics.powerPriceLinkShares', POWER_LINK_SHARE, 'share of a gas-fired plant\'s running cost that reaches the grid price, by country', { basis: 'judgement', ref: '§5.6', dist: 'fixed', note: 'Judgement, 2026-12-23, no source: high where gas sets the price in most hours (Great Britain, Ireland, Italy), low where nuclear or solar does (France, Spain, Portugal). Used only when the power price link is on.' });
+
 export const PRESETS = {
   Balanced: { cost: 35, carbon: 25, ttp: 25, deliverability: 15 },
   'Lowest cost': { cost: 70, carbon: 10, ttp: 10, deliverability: 10 },
@@ -1353,6 +1367,22 @@ export const REQUIRED_EXAMPLE = {
 };
 // The T1 values that were required before work package 2 (referenceT1 sets them).
 const T1_EXAMPLE = { itMW: 100, gridNowMW: 20, gridFullMW: 120, gridFullMonthsFromStart: 30 };
+
+// Size of the order → price and delivery (work package 50, decision 11): straight lines between the points of
+// economics.orderSizes, flat outside them. { price: × unit price, months: added to the delivery }.
+export const ORDER_SIZES = [[100, 1, 0], [300, 0.97, 2], [800, 0.94, 4]];
+export function orderSize(inputs, mw) {
+  const pts = (realismOn(inputs) && inputs.economics && Array.isArray(inputs.economics.orderSizes) ? inputs.economics.orderSizes : [])
+    .filter((x) => Array.isArray(x) && x.every((y) => Number.isFinite(Number(y)))).map((x) => x.map(Number)).sort((a, b) => a[0] - b[0]);
+  if (!pts.length || !(mw > 0)) return { price: 1, months: 0 };
+  let a = pts[0], b = pts[0];
+  if (mw >= pts[pts.length - 1][0]) a = b = pts[pts.length - 1];
+  else for (let i = 1; i < pts.length; i++) if (mw < pts[i][0]) { a = mw <= pts[0][0] ? pts[0] : pts[i - 1]; b = mw <= pts[0][0] ? pts[0] : pts[i]; break; }
+  const f = b[0] > a[0] ? (mw - a[0]) / (b[0] - a[0]) : 0;
+  return { price: a[1] + f * (b[1] - a[1]), months: Math.max(0, Math.round(a[2] + f * (b[2] - a[2]))) };
+}
+const ORDERED = new Set(['gasRecip', 'gasRecipHs', 'dieselPrime', 'backupHvo', 'backupDiesel', 'backupGas']);
+export const orderSized = (tech) => ORDERED.has(tech);
 
 export function buildDefaultInputs(opts = {}) {
   const start = opts.analysisStart || defaultAnalysisStart(opts.today);
@@ -1490,6 +1520,7 @@ export function buildDefaultInputs(opts = {}) {
       // Offsite PPA (OPEN-QUESTIONS 49, 62): off unless ticked; one type and one coverage, each strategy with and without.
       ppaInclude: rec('utilities.ppaInclude', false, 'toggle', { basis: 'judgement', ref: '§8 C13', note: "Owner, 2026-10-22: off unless the engineer ticks it. Options without a PPA use the national grid's standard price and carbon." }),
       ppaType: rec('utilities.ppaType', 'hybrid', 'solar / wind / hybrid / baseload / cfe247', { basis: 'judgement', ref: '§8 C13' }),
+      ppaPrice: rec('utilities.ppaPrice', null, '€/MWh, before the shaping cost (blank = by country and type)', { low: 20, high: 150, basis: 'source', derived: true, ref: '§9.5', note: 'Work package 50, decision 9. Blank: the figure for the country and the type of PPA (KYOS, June 2026), or the European index (LevelTen, second quarter of 2026) where the country has none. The shaping cost (ppa.shapingAdder) is added either way.' }),
       ppaCoverage: rec('utilities.ppaCoverage', 100, '% of each year\'s facility consumption', { low: 25, high: 100, basis: 'judgement', ref: '§8 C14', note: 'One coverage, set by the engineer (OPEN-QUESTIONS 49).' }),
     },
     requirements: {
@@ -1518,6 +1549,7 @@ export function buildDefaultInputs(opts = {}) {
       limitedRunHours: rec('requirements.limitedRunHours', 500, 'h/yr', { basis: 'source', ref: '§9.8', src: SRC.mcpd500, note: 'Plant that runs no more than this many hours a year can be exempted from the emission limits. Plant that runs longer is treated as prime plant by the buildability tests.' }),
       lateAllowanceM: rec('requirements.lateAllowanceM', 24, 'months a building may start after its planned date', { low: 0, high: 36, basis: 'judgement', ref: '§11', note: 'Latest acceptable start: set by the owner, 2026-11-12, "Make it 24 months" (OPEN-QUESTIONS 257; Claude\'s default of 12 months before). An option that starts any building later than this ranks below every option that does not. It is also the end of the fixed scale of the delay axis: 24 months late scores 0.' }),
       // Work package 50 (technical director, 2026-12-23): what a month of delay is worth, when the engineer knows it.
+      standbyOrderAtRisk: rec('requirements.standbyOrderAtRisk', false, 'toggle', { basis: 'judgement', ref: '§9.8', note: 'Work package 50, decision 12. Off: standby sets are ordered when their permit is in hand. On: they are ordered on day one, before the permit, so the permit runs beside the delivery. If the permit is refused or changed, the order is at risk.' }),
       delayValuePerMWMonth: rec('requirements.delayValuePerMWMonth', null, '€ per MW of IT per month of delay (blank = the weights set it)', { low: 0, high: 500000, basis: 'judgement', ref: '§11', note: 'Blank: the delay is scored on its own axis with its own weight, and the run shows the value that implies. Entered: the delay is turned into this money, added to the cost that is scored (the LCOE and NPV shown do not change), and the weight of the delay moves to cost. In the money of today; discounted once, at the average planned start.' }),
       rentalConditionM: rec('requirements.rentalConditionM', 24, 'months of rented generation before it is a condition', { low: 12, high: 36, basis: 'judgement', ref: '§9.9', note: 'Rented generation on site longer than this is a named condition (permit and contract for long-running temporary plant). Judgement.' }),
       rentalUnlikelyM: rec('requirements.rentalUnlikelyM', 60, 'months of rented generation before it is unlikely', { low: 36, high: 96, basis: 'judgement', ref: '§9.9', note: 'Rented generation on site longer than this is treated as unlikely to be built. Judgement.' }),
@@ -1541,6 +1573,11 @@ export function buildDefaultInputs(opts = {}) {
       capexFactor: rec('economics.capexFactor', 1, '× every capex line', { low: 0.7, high: 1.5, basis: 'judgement', ref: '§13.3', note: 'Tornado driver "capex"; range the AACE Class 5 band (−30 % / +50 %).' }),
       bessCapexFactor: rec('economics.bessCapexFactor', 1, '× battery capex', { low: 0.7, high: 1.3, basis: 'judgement', ref: '§13.3', note: 'Tornado driver "battery capex". No source.' }),
       gridCapexFactor: rec('economics.gridCapexFactor', 1, '× grid connection capex', { low: 0.5, high: 2, basis: 'judgement', ref: '§13.3', note: 'Tornado driver "grid connection capex". Scales the grid connection charge and the grid cable route only, not the substation, which moves with the capex driver (owner, 2026-10-26). No source.' }),
+      // Work package 50, decision 10: grid energy price linked to the gas and carbon paths; off by default (nothing changes).
+      powerPriceLink: rec('economics.powerPriceLink', false, 'toggle', { basis: 'judgement', ref: '§5.6', note: 'Off: the grid energy price stays at its 2025 average, with the escalation entered. On: it also moves year by year with the running cost of a gas-fired power station (gas and carbon paths), by the share below. Plant is still dispatched at the base prices.' }),
+      powerPriceLinkShare: rec('economics.powerPriceLinkShare', null, 'share, 0 to 1 (blank = by country)', { low: 0, high: 1, basis: 'judgement', ref: '§5.6', note: 'Blank: by country, judgement (economics.powerPriceLinkShares). Used only when the link is on.' }),
+      // Decision 11: price and delivery of standby sets and owned engines by the size of the order; straight lines between.
+      orderSizes: rec('economics.orderSizes', ORDER_SIZES, 'list of [MW of the order, × unit price, months added to delivery]', { basis: 'judgement', ref: '§5.6, §9.8', note: 'Judgement, 2026-12-23, no source: makers give a small discount on a large order, and a large order takes longer to fill. Standby sets and owned engines only. The price goes by the whole order, the months by what the first building needs (standby) or the whole bridging or firm plant (engines). Straight lines between the points, so no single MW moves a date by itself.' }),
       elecEscalation: rec('economics.elecEscalation', 0, 'real per yr', { low: -0.02, high: 0.02, basis: 'source', verify: 'ENTSO-E / forward curves', ref: '§5.6' }),
       gasEscalation: rec('economics.gasEscalation', LEGACY_ADDERS ? 0 : 'published forecast', 'real per yr, or the published forecast path', { low: -0.02, high: 0.02, basis: 'source', verify: 'TTF/NBP forward curves', ref: '§5.6', src: SRC.escalation, note: 'Owner 2026-11-07 (OPEN-QUESTIONS 232): World Bank outlook for 2026 and 2027, then the TYNDP 2026 path (2024 money), flat after 2040; applied as the ratio of the forecast in each year to the forecast in the year of the gas price\'s date. A number replaces it with a constant real rate. Both forecasts sit far below the price of November 2026 (TTF €85.6/MWh), so gas gets cheaper over time; a flag says so.' }),
       salvageFraction: rec('economics.salvageFraction', 0.5, 'of remaining book value when removed', { low: 0.2, high: 0.7, basis: 'judgement', ref: '§9.5' }),
@@ -1765,8 +1802,12 @@ export function normalizeInputs(inputs) {
   // Inputs saved before work package 44: the sizing search with its first count limit.
   if (out.settings.sizingMethod !== 'search' && out.settings.sizingMethod !== 'menu') out.settings.sizingMethod = LEGACY_SIZING ? 'menu' : 'search';
   { const n = Number(out.settings.searchCount); out.settings.searchCount = out.settings.searchCount === null || out.settings.searchCount === undefined || out.settings.searchCount === '' || !Number.isFinite(n) ? 2000 : Math.max(0, Math.min(20000, Math.round(n))); }
-  out.requirements = { eiaMWth: 300, eiaAllowanceM: 18, dcoMWe: 50, dcoAllowanceM: 30, limitedRunHours: 500, lateAllowanceM: 24, delayValuePerMWMonth: null, rentalConditionM: 24, rentalUnlikelyM: 60, unitCountCondition: 60, ...out.requirements };
+  out.requirements = { eiaMWth: 300, eiaAllowanceM: 18, dcoMWe: 50, dcoAllowanceM: 30, limitedRunHours: 500, lateAllowanceM: 24, standbyOrderAtRisk: false, delayValuePerMWMonth: null, rentalConditionM: 24, rentalUnlikelyM: 60, unitCountCondition: 60, ...out.requirements };
   out.deliverability = { conditionPenalty: 6, unlikelyPenalty: 30, ...out.deliverability };
+  // Inputs saved before work package 50.
+  if (out.utilities.ppaPrice === undefined) out.utilities.ppaPrice = null;
+  out.economics = { powerPriceLink: false, powerPriceLinkShare: null, ...out.economics };
+  if (!Array.isArray(out.economics.orderSizes)) out.economics.orderSizes = ORDER_SIZES.map((x) => x.slice());
   if (out.utilities.gasCapacityMWth === undefined) out.utilities.gasCapacityMWth = null;
   if (out.site.natureSiteKm === undefined) out.site.natureSiteKm = null;
   // Agreements with the owners of nearby plants (OPEN-QUESTIONS 250): none unless ticked.

@@ -2,7 +2,7 @@
 // and plain sizing sentences. Every option is sized by the same rules before any check.
 // The grid connection is the offered capacity per period and is never resized.
 
-import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin } from './defaults.js';
+import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin, orderSize, orderSized } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
 import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
 import { NA, noDutyRole } from './generator.js';
@@ -262,7 +262,14 @@ function sizeOn(ctx, v, hint = null) {
     const bt = TECH[backup.tech];
     const bp = { role: 'backup', tech: bt.id };
     bp.permitRegimes = permitRegimes(bp, permits);
-    bp.availMonth = techAvailMonth(ctx, bt, bp.permitRegimes.length ? req.permitAllowanceM : 0);
+    const permitM = bp.permitRegimes.length ? req.permitAllowanceM : 0;
+    // Work package 50: ordered before the permit when the engineer accepts the risk (the permit then runs beside the
+    // delivery), and a larger first delivery takes longer to fill.
+    const atRisk = R && req.standbyOrderAtRisk === true;
+    const first = backup.unitsByPhase && backup.unitsByPhase.some((u) => u > 0) ? backup.unitsByPhase.find((u) => u > 0) * backup.unitMW : ctx.phases.length ? (backup.mw * ctx.phases[0].it) / (ctx.phases.reduce((a, p) => a + p.it, 0) || 1) : backup.mw;
+    const orderM = R ? orderSize(inputs, first).months : 0;
+    bp.availMonth = techAvailMonth(ctx, bt, (atRisk ? Math.max(0, permitM - bt.p.procM - orderM) : permitM) + orderM);
+    if (R) { backup.permitM = permitM; backup.orderM = orderM; if (atRisk && permitM > 0) { backup.orderAtRisk = true; sentences.push(`Standby gensets ordered before their permit (at risk): ready in month ${bp.availMonth}, up to ${Math.min(permitM, bt.p.procM + orderM)} months sooner than an order placed after it.`); } }
     const it = permitOutlookItem(bp, ctx.country, loadM);
     if (it) permitOutlook.push(it);
     if (R) { backup.availMonth = bp.availMonth; backup.permitRegimes = bp.permitRegimes; }
@@ -634,15 +641,18 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
     p.consent = cs; p.permitM = cs.months;
     for (const st of cs.steps) if ((st.id === 'EIA' || st.id === 'DCO') && !p.permitRegimes.includes(st.id)) p.permitRegimes.push(st.id);
   }
-  p.availMonth = techAvailMonth(ctx, t, p.permitM);
+  // Engines the campus buys: a larger order takes longer to fill (work package 50, decision 11).
+  p.orderM = R && orderSized(p.tech) ? orderSize(ctx.inputs, p.retainedPhasing ? p.retainedPhasing.bridgingUnits * p.unitMW : p.mw).months : 0;
+  p.availMonth = techAvailMonth(ctx, t, p.permitM + p.orderM);
   const steps = t.existingPlant
     ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
     : t.ownConsent
     ? `${t.p.planM} planning and consent + ${t.p.procM} procurement + ${t.p.buildM} construction`
     : cs && cs.months ? `${cs.months} of consent (${cs.steps.map((x) => x.text).join('; ')}) + ${t.p.procM} procurement + ${t.p.buildM} construction`
     : `${p.permitM ? `${p.permitM} permitting allowance (${p.permitRegimes.join(', ')}) + ` : 'ordered from day one: '}${t.p.procM} procurement + ${t.p.buildM} construction`;
-  const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM) ? `, not before ${t.p.earliestYear}` : '';
-  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+  const order = p.orderM ? ` + ${p.orderM} for the size of the order` : '';
+  const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM + p.orderM) ? `, not before ${t.p.earliestYear}` : '';
+  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${order} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
 }
 
 // Existing plant stops at its closure (work package 19, OPEN-QUESTIONS 121); every reader of the plant's months

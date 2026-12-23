@@ -1,9 +1,11 @@
 // Run context: everything shared by all options in one run (BRIEF §4 incremental recompute:
 // these arrays depend only on inputs, not on the option's choices).
 
+import { GRID_CHARGE_PARTS } from './gridcharges-data.js';
+import { LEGACY_PRICES } from './prices-2026-12-data.js';
 import { CONDITIONAL_RATE, researchedAdder, gridChargeData, GB_RESIDUAL, FLAT_LOAD_MWH_PER_MW, DE_DISCOUNT } from './countryrules.js';
 import { applyWeather } from './weather.js';
-import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf } from './defaults.js';
+import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, realismOn, GAS_PRICE_WB, POWER_LINK_SHARE } from './defaults.js';
 import { parsePlantValue, isTakeover } from './plants.js';
 import { getProfiles, pueProfile, nearestCountry, H } from './profiles.js';
 import { monthsBetween, yearOf, parseYM } from './dates.js';
@@ -219,6 +221,7 @@ export function buildContext(inputs, opts = {}) {
   let priceAdder = adderEntered ? inputs.grid.priceAdder : ((LEGACY_ADDERS ? null : researchedAdder(country, reducedOn)) ?? cdata.adder);
   const gridFixed = gridFixedSetup(inputs, country, adderEntered);
   if (gridFixed.on && !adderEntered) priceAdder = Math.max(0, priceAdder - gridFixed.adderRemoved);
+  const gridCharge = gridChargeParts(country, priceAdder, { entered: adderEntered, reduced: reducedOn, removed: gridFixed.on && !adderEntered ? gridFixed.adderRemoved : 0 });
   const carbonMult = inputs.grid.carbonMultiplier;
   const carbonPrice = Number.isFinite(inputs.economics.carbonPrice) ? inputs.economics.carbonPrice : cdata.carbonPrice;
 
@@ -231,7 +234,7 @@ export function buildContext(inputs, opts = {}) {
 
   const ctx = {
     inputs, country, cdata, prof, seed, nMonths, nMonthsTimeline, existing, plants, gridCap, itInst, shape, baseYear, startMonth,
-    cooling, gasCommodity, gasPrice, priceMult, priceAdder, adderEntered, gridFixed, carbonMult, carbonPrice, phases, firstPhaseM, lastPhaseM, fullGridM, gasM,
+    cooling, gasCommodity, gasPrice, priceMult, priceAdder, adderEntered, gridCharge, powerLink: powerLinkOf(inputs, country, gasCommodity, carbonPrice), gridFixed, carbonMult, carbonPrice, phases, firstPhaseM, lastPhaseM, fullGridM, gasM,
     demandCache: new Map(),
     demandStats: { hits: 0, misses: 0 }, // run-log counters for the hourly demand cache
     site: opts.site || buildSiteModel(inputs), // site model and buildable-envelope raster (§10.1), shared by every option
@@ -427,4 +430,35 @@ function gridFixedSetup(inputs, country, adderEntered) {
     lumpSum, lumpEntered, adderRemoved: adderEntered ? 0 : adderRemoved, data: d,
     discount: !!g.flatLoadDiscount && country === 'DE', discountData: DE_DISCOUNT,
   };
+}
+
+// The grid charge on a MWh as its parts (work package 50, decision 8): network, levies and taxes, system services. Their sum
+// is the charge the run uses. separated false: the country's figure is one number (or the engineer entered one).
+export function gridChargeParts(country, total, { entered = false, reduced = false, removed = 0 } = {}) {
+  const d = GRID_CHARGE_PARTS[country];
+  if (entered) return { total, separated: false, parts: [], text: 'Entered as one figure: it should hold the network charge, levies and taxes, and system services.' };
+  if (!d || LEGACY_ADDERS || LEGACY_PRICES) return { total, separated: false, parts: [], text: 'System services are not shown apart: the figure for this country is one number, and it may leave them out.' };
+  const parts = [['network', 'Network', d.network], ['levies', 'Levies and taxes', reduced && d.leviesReduced ? d.leviesReduced : d.levies], ['services', 'System services', d.services]]
+    .map(([id, label, x]) => ({ id, label, ...x }));
+  // The per-MW charge is taken out of the network part (work package 24); any more than that part holds, out of the next.
+  let left = removed;
+  for (const p of parts) { const x = Math.min(left, p.value); p.value -= x; left -= x; }
+  return { total, separated: true, parts, text: d.services.inNetwork ? 'System services are paid through the network charge here.' : null };
+}
+
+// The power price link (work package 50, decision 10; finding A-13), off by default. The grid energy price is the average of
+// 2025. With the link on it moves, year by year, with what a gas-fired power station would cost to run, by the share of the
+// hours in which gas sets the price in that country:
+//   change in € per MWh = share × ((gas that year − gas in 2025) ÷ 0.5 + (carbon that year − carbon today) × 0.202 ÷ 0.5)
+// for a station of 50 % efficiency. Carbon is measured from today's price, because no 2025 average is in the tool (the
+// change is then a little too small). An entered gas or carbon price moves the grid price too. Null when off.
+const LINK_EFF = 0.5;
+export function powerLinkOf(inputs, country, gasCommodity, carbonPrice) {
+  const E = inputs.economics || {};
+  if (!E.powerPriceLink || !realismOn(inputs)) return null;
+  const s = E.powerPriceLinkShare;
+  const entered = s !== null && s !== undefined && s !== '' && Number.isFinite(Number(s));
+  const share = Math.max(0, Math.min(1, entered ? Number(s) : POWER_LINK_SHARE[country] ?? POWER_LINK_SHARE.other));
+  return { share, entered, gasRef: GAS_PRICE_WB.avg2025, gasNow: gasCommodity, carbonNow: carbonPrice,
+    deltaAt: (gasFactor, carbonFactor) => share * ((gasCommodity * gasFactor - GAS_PRICE_WB.avg2025) + carbonPrice * (carbonFactor - 1) * FUEL.efGas) / LINK_EFF };
 }

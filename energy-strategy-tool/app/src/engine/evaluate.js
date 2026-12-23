@@ -1,7 +1,7 @@
 // Per-option evaluation: time-to-power (§9.8), economics ledger (§9.5), carbon and water (§9.6),
 // resilience check (§9.7), flags (§15) and deliverability (§9.9).
 
-import { TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS } from './defaults.js';
+import { TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS, ppaStrike, orderSize, orderSized } from './defaults.js';
 import { decarbFactor, contractedCap, contractLimit, ctxFor } from './context.js';
 import { assumedFlags } from './assumed.js';
 import { fuelPrice, fuelEF, contractPrice, avgWholesale, plantMarginalCost } from './dispatch.js';
@@ -241,6 +241,21 @@ function monthsInYear(y, from, to) {
   return months;
 }
 
+// The substation is built in step with the grid (work package 50; finding A-18): each year's share is the part of the full
+// connection that arrives in it. Before, a site with 30 MW today paid for the whole 405 MW substation in year 0.
+function gridShareByYear(ctx) {
+  const out = new Map(), full = Math.max(...ctx.gridCap);
+  let have = 0;
+  for (let m = 0; m < ctx.gridCap.length && have < full - 1e-9; m++) {
+    const c = ctx.gridCap[m];
+    if (c > have + 1e-9) { const y = yearOfMonth(m); out.set(y, (out.get(y) || 0) + (c - have) / full); have = c; }
+  }
+  return out.size ? out : new Map([[yearOfMonth(ctx.fullGridM), 1]]);
+}
+
+// The unit price for the size of the order (work package 50, decision 11): standby sets and owned engines only.
+const unitPrice = (inputs, tech, mw) => TECH[tech].p.capexPerKW * (orderSized(tech) ? orderSize(inputs, mw).price : 1);
+
 // Grid connection and substation (offered capacity at full connection; same for every option)
 function bookGridConnection({ ctx, v, sz, inputs, addCapex }) {
   const sp = TECH.substation.p;
@@ -266,7 +281,9 @@ function bookGridConnection({ ctx, v, sz, inputs, addCapex }) {
       // No cable route cost from the POC to the site (the owner, 2026-12-15, OPEN-QUESTIONS 314: the money side covers
       // the energy supply only; the layout is not joined to the costs). The route length is still shown (sizing.js).
     }
-    addCapex(`Substation (${band.toUpperCase()}, ${v.C17})`, gridYear, fullMW * sp[`subCapexPerMW_${band}`] * (v.C17 === 'GIS' ? sp.gisMultiplier : 1), 40);
+    const sub = fullMW * sp[`subCapexPerMW_${band}`] * (v.C17 === 'GIS' ? sp.gisMultiplier : 1);
+    if (!realismOn(inputs)) addCapex(`Substation (${band.toUpperCase()}, ${v.C17})`, gridYear, sub, 40);
+    else for (const [year, share] of gridShareByYear(g0)) addCapex(`Substation (${band.toUpperCase()}, ${v.C17})`, year, sub * share, 40);
   }
   // A nearby plant's grid connection taken over (work package 19, OPEN-QUESTIONS 120): the transfer and works, in the year
   // the campus can use it.
@@ -288,7 +305,7 @@ function bookRenewablesAndStorage({ sz, addCapex, bookPhased, availYear, bessCap
 }
 
 // Firm prime (C4)
-function bookPrime({ sz, addCapex, addStackReplacement }) {
+function bookPrime({ sz, inputs, addCapex, addStackReplacement }) {
   const prime = sz.prime;
   if (!prime) return;
   const t = TECH[prime.tech];
@@ -300,10 +317,10 @@ function bookPrime({ sz, addCapex, addStackReplacement }) {
     const byYear = new Map();
     for (const st of prime.steps) byYear.set(yearOfMonth(st.month), (byYear.get(yearOfMonth(st.month)) || 0) + st.units * prime.unitMW);
     for (const [yr, mw] of byYear) {
-      addCapex(`${t.name} (prime)`, yr, mw * 1000 * t.p.capexPerKW, t.p.life, primeEnd);
+      addCapex(`${t.name} (prime)`, yr, mw * 1000 * unitPrice(inputs, prime.tech, prime.mw), t.p.life, primeEnd);
       addStackReplacement(t, yr, mw);
     }
-  } else addCapex(`${t.name} (prime)`, primeYear, prime.mw * 1000 * t.p.capexPerKW, t.p.life, primeEnd);
+  } else addCapex(`${t.name} (prime)`, primeYear, prime.mw * 1000 * unitPrice(inputs, prime.tech, prime.mw), t.p.life, primeEnd);
   // Existing plant (work package 12): the one-off connection to the campus, when the lease starts.
   if (t.p.linkCapex) addCapex(`${t.name}: connection to the campus`, primeYear, t.p.linkCapex, t.p.life, primeEnd); // ends with the plant (finding 11)
   if (!prime.steps) addStackReplacement(t, primeYear, prime.mw);
@@ -340,7 +357,7 @@ function bridgePlan(v, sz) {
   };
 }
 
-function bookBridge({ sz, addCapex, addStackReplacement }, { removeYear, steps, inSteps }) {
+function bookBridge({ sz, inputs, addCapex, addStackReplacement }, { removeYear, steps, inSteps }) {
   const br = sz.bridge;
   const t = TECH[br.tech];
   const bridgeYear = yearOfMonth(br.availMonth);
@@ -349,20 +366,20 @@ function bookBridge({ sz, addCapex, addStackReplacement }, { removeYear, steps, 
   // No gas connection pipe cost from the gas main (the owner, 2026-12-15, OPEN-QUESTIONS 314: energy only, the layout
   // is not joined to the costs). The pipe length is still shown (sizing.js, sz.gasConnection.km).
   if (t.lease) return; // rented or leased plant is paid by the month (bookFixedCosts)
-  if (inSteps) steps.forEach((b) => addCapex(`${t.name} (${b.label})`, b.year, b.units * br.unitMW * 1000 * t.p.capexPerKW, t.p.life, removeYear));
-  else addCapex(`${t.name} (bridging)`, bridgeYear, br.mw * 1000 * t.p.capexPerKW, t.p.life, removeYear);
+  if (inSteps) steps.forEach((b) => addCapex(`${t.name} (${b.label})`, b.year, b.units * br.unitMW * 1000 * unitPrice(inputs, br.tech, br.mw), t.p.life, removeYear));
+  else addCapex(`${t.name} (bridging)`, bridgeYear, br.mw * 1000 * unitPrice(inputs, br.tech, br.mw), t.p.life, removeYear);
   if (removeYear === null) addStackReplacement(t, bridgeYear, br.mw);
 }
 
 // Backup gensets, BESS-augmented UPS BESS, fuel storage (per phase)
-function bookBackup({ v, sz, addCapex, bookPhased, phaseShares, bessCapex }) {
+function bookBackup({ v, sz, inputs, addCapex, bookPhased, phaseShares, bessCapex }) {
   const { backup, replacementBackup } = sz;
   if (backup.tech) {
     const t = TECH[backup.tech];
     const units = backup.unitsByPhase;
     const unitsTotal = units ? units.reduce((a, b) => a + b, 0) : 0;
     const unitShares = units && unitsTotal > 0 && units.length === phaseShares.length ? units.map((u) => u / unitsTotal) : null;
-    bookPhased(`${choiceLabel('C5', v.C5)} (${v.C6}${v.C5a === 'pooled' ? ', pooled' : ''})`, backup.mw * 1000 * t.p.capexPerKW, t.p.life, unitShares);
+    bookPhased(`${choiceLabel('C5', v.C5)} (${v.C6}${v.C5a === 'pooled' ? ', pooled' : ''})`, backup.mw * 1000 * unitPrice(inputs, backup.tech, backup.mw), t.p.life, unitShares);
     if (backup.bessMW > 0) bookPhased('BESS for UPS augmentation', bessCapex(backup.bessMW, backup.bessMWh), TECH.bess.p.life);
   }
   if (backup.fuelM3 > 0) bookPhased('Bulk fuel storage', backup.fuelM3 * TECH.fuelStorage.p.capexPerM3, 30);
@@ -439,7 +456,8 @@ function bookFixedCosts({ v, sz, N, ledger, availYear, itShareYear, bessCapex },
 
 // Energy, fuel and carbon by year (explicit dispatch years, then the last year repeats). Returns the PPA hedge.
 function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear, elecEscAt }) {
-  const ppaPrice = sz.ppa ? PPA.strike[sz.ppa.type] + PPA.shapingAdder : 0;
+  const strike = sz.ppa ? ppaStrike(inputs, ctx.country, sz.ppa.type) : null;
+  const ppaPrice = sz.ppa ? strike.value + PPA.shapingAdder : 0;
   // PPA settlement (owner decision 2026-10-18: no PPA income without physical delivery). The ledger books the PPA
   // price (strike + shaping) only on PPA energy physically delivered over the grid connection to the load. The
   // settlement on contracted volume that is not delivered (its wholesale value less the PPA price, + = net income)
@@ -450,7 +468,7 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
   // energy it cannot take, so a year's net loss on it is a real cost and counts in the ledger (column ppaLoss); a year's
   // net gain still does not (the owner's decision above). Realism runs only.
   const lossCounts = realismOn(inputs);
-  const hedge = sz.ppa ? { ...(lossCounts ? { lossCounted: 0, lossCountedPV: 0 } : {}), byYear: [], total: 0, pv: 0, contractMWh: 0, deliveredMWh: 0, undeliveredMWh: 0, limitedMWh: 0, mslBackMWh: 0, price: ppaPrice } : null;
+  const hedge = sz.ppa ? { ...(lossCounts ? { lossCounted: 0, lossCountedPV: 0 } : {}), byYear: [], total: 0, pv: 0, contractMWh: 0, deliveredMWh: 0, undeliveredMWh: 0, limitedMWh: 0, mslBackMWh: 0, price: ppaPrice, ...(lossCounts ? { strike } : {}) } : null;
   // A year of the standby gensets' test running, at full build.
   let testRun = null;
   if (sz.backup.tech) {
@@ -469,6 +487,8 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
     const gasEsc = Number.isFinite(E.gasEscalation) ? Math.pow(1 + E.gasEscalation, y) : gasPathFactor(calYear);
     const cEsc = Number.isFinite(E.carbonEscalation) ? Math.pow(1 + E.carbonEscalation, y) : carbonPathFactor(calYear, ctx.carbonPrice);
     const cPrice = ctx.carbonPrice * cEsc;
+    // The power price link (context.js powerLinkOf): the change of the grid energy price this year, € per MWh; 0 when off.
+    const link = ctx.powerLink ? ctx.powerLink.deltaAt(gasEsc, cEsc) * (ctx.priceMult ?? 1) : 0;
     let scope1 = 0;
     for (const pr of d.plants) {
       const t = TECH[pr.tech];
@@ -476,6 +496,7 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
       // counted with the grid's (scope 2), and its carbon cost is in the price.
       if (t && t.contract) {
         L.contract += pr.mwh * contractPrice(ctx, t) * (t.p.contractMethod === 'market' ? elecEsc : t.p.contractMethod === 'costPlus' ? gasEsc : 1);
+        if (link && t.p.contractMethod === 'market') L.contract += pr.mwh * link;
         const tco2 = pr.fuelMWhTh * fuelEF(t.fuel);
         L.scope2LocT += tco2; L.scope2MktT += tco2;
         continue;
@@ -493,9 +514,10 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
       scope1 += itShare * testRun.fuelMWhTh * fuelEF(testRun.fuel);
     }
     L.grid += (d.gridCost + d.ppaNetworkCost) * elecEsc; // network/non-commodity adder also applies to PPA energy over the grid, escalated the same way (known issue 2, work package 11)
+    if (link) L.grid += (d.gridMWh || 0) * link;
     if (hedge) {
       L.ppa += d.ppaDeliveredMWh * ppaPrice;
-      const settlement = d.ppaUndeliveredSpotValue * elecEsc - d.ppaUndeliveredMWh * ppaPrice;
+      const settlement = d.ppaUndeliveredSpotValue * elecEsc + d.ppaUndeliveredMWh * link - d.ppaUndeliveredMWh * ppaPrice;
       hedge.byYear.push(settlement);
       if (lossCounts && settlement < 0) { L.ppaLoss -= settlement; hedge.lossCounted -= settlement; hedge.lossCountedPV -= settlement * Math.pow(1 + r, -(y + 1)); }
       hedge.total += settlement;
@@ -507,7 +529,7 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
       hedge.mslBackMWh += d.ppaMslBackMWh || 0;
     }
     L.carbon += scope1 * cPrice;
-    L.revenue += d.exportRevenue * elecEsc;
+    L.revenue += d.exportRevenue * elecEsc + (link ? (d.exportMWh || 0) * link * inputs.grid.exportFactor : 0);
     // Delivered energy: demand less unmet load and less IT load shed by flexibility (owner 2026-10-30, OPEN-QUESTIONS 113):
     // shed load is not supplied, as it is not for adequacy (OPEN-QUESTIONS 61).
     L.deliveredMWh += d.grossDemandMWh - d.unmetMWh - (d.flexMWh || 0);
@@ -879,6 +901,14 @@ function gridFlags(ctx, v, sz, disp, eco) {
     const exPk = disp.years.reduce((s, y) => Math.max(s, y.exceedPeakMW), 0);
     out.push(flag('grid-exceed', 'major', 'Grid', `Import exceeds grid capacity: peak ${exPk.toFixed(1)} MW, ${exH.toLocaleString('en-GB')} h, ${Math.round(exMWh).toLocaleString('en-GB')} MWh`, { value: exMWh }));
   }
+  if (realismOn(inputs) && v.C1 !== 'islanded' && ctx.gridCharge) {
+    const g = ctx.gridCharge, e1 = (x) => `€${x.toFixed(1)}`;
+    out.push(flag('grid-charge-parts', 'info', 'Grid', g.separated
+      ? `Charge on each MWh from the grid: ${e1(g.total)} = ${g.parts.map((p) => `${p.label.toLowerCase()} ${e1(p.value)}`).join(' + ')}.${g.text ? ` ${g.text}` : ''}`
+      : `Charge on each MWh from the grid: ${e1(g.total)}. ${g.text}`, { value: g.total }));
+    if (ctx.powerLink) out.push(flag('grid-price-link', 'minor', 'Grid', `Power price link on: the grid energy price moves with the gas and carbon paths by ${Math.round(ctx.powerLink.share * 100)} % of a gas-fired power station's running cost (${ctx.powerLink.entered ? 'entered' : 'judgement'}). Plant is still dispatched at the base prices.`));
+  }
+  if (sz.backup && sz.backup.orderAtRisk) out.push(flag('standby-at-risk', 'minor', 'Programme', `Standby gensets are ordered before their permit (${sz.backup.permitM} months): if the permit is refused or changed, the order is at risk`));
   out.push(...ppaHedgeFlags(eco.ppaHedge, inputs.economics.periodYears));
   if (sz.shortfallBess && !sz.shortfallBess.rechargeOK) out.push(flag('bess-recharge', 'minor', 'Grid', `Battery for the shortfall cannot recharge from the grid headroom on the design day from month ${sz.shortfallBess.failMonth}: it does not count as firm supply against the design load`));
   if (sz.storage.role === 'peakShave' && sz.storage.mw > 0 && disp.years.some((y) => y.designDayShortfall)) {

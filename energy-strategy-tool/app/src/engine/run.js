@@ -186,6 +186,7 @@ export function* runModelSteps(rawInputs, opts = {}) {
     verification,
     runFlags: runFlagsOf({ ctx, inputs, generation: s, options, search, layoutSummary, truncated: simulated.truncated, plan, rulesOfCountry, rep }),
     planCheck: plan,
+    gridCharge: ctx.gridCharge, // the charge on a MWh from the grid, as its parts (work package 50)
     countryRules: rulesOfCountry,
     shortfall: shortfallAnalysis(ctx, [COOLING_ID]),
     flexAnalysis: triggerAnalysis(ctx),
