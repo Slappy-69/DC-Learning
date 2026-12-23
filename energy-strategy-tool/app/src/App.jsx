@@ -153,9 +153,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Results first (work package 37; review O1 at every width): the run progress panel, its event log, the run summary
   // and the run notes sit in one "Run details" line, closed after a run so the verdict, the map and the tabs come
-  // first. It opens by itself while a run is in progress, when a run fails, and when a run brings a run note at
-  // Caution or Problem level that the results do not show elsewhere, or a run summary entry that is new since the
-  // last run (Claude's reading, OPEN-QUESTIONS 289). The phone width keeps the map card folded.
+  // first. It opens by itself while a run is in progress and when a run fails (Claude's reading, OPEN-QUESTIONS 289;
+  // since 2026-12-23 a run note no longer opens it). The phone width keeps the map card folded.
   const narrow = useMediaQuery('(max-width: 767px)');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const autoOpen = useRef(false); // Run details was opened by a run, not by the engineer
@@ -233,9 +232,9 @@ export default function App() {
     const nf = applyFlagNotes(r.options, inputs.flagNotes, normalizeInputs(inputs));
     r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf, keepRanks: keepDominance && !nf && sameRankRules(compute.run.inputs, normalizeInputs(inputs)) });
     r.sortedFigures = sortedFigures;
-    r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst } };
+    r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst }, requirements: { ...r.inputs.requirements, delayValuePerMWMonth: (inputs.requirements || {}).delayValuePerMWMonth ?? null } };
     return r;
-  }, [compute.run, inputs.weights, inputs.flagNotes, inputs.settings.costMetric, inputs.settings.carbonMetric, inputs.settings.rankCompliantFirst]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [compute.run, inputs.weights, inputs.flagNotes, inputs.settings.costMetric, inputs.settings.carbonMetric, inputs.settings.rankCompliantFirst, (inputs.requirements || {}).delayValuePerMWMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   // Work package 23 (owner 2026-11-06, "Keep detail for the top 2,000"): options below the best 2,000 hold light records.
   // Those the screens read in full (the top 50, the strategy cards, the options on the Dispatch, Site, Sensitivity and
   // Compare tabs) are rebuilt here; an option opened further down the list is rebuilt by its detail panel.
@@ -335,7 +334,7 @@ export default function App() {
       const created = new Date();
       // Work package 42 (OPEN-QUESTIONS 300): a report of out-of-date results says so on its first page.
       const stale = outOfDate ? { ranAt: compute.ranAt } : null;
-      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, outOfDate: stale, appVersion: APP_VERSION_LABEL });
+      const r = buildReport(run, { compareIds, sensitivity: sens ? sens.result : null, sensitivityMeasure: sens ? sens.measure : null, created, summaryNote, breakevens: latestBreakevens(run), monteCarlo: latestMonteCarlo(run), details: reportDetails, showPartial: view.showPartial === true, outOfDate: stale, appVersion: APP_VERSION_LABEL });
       const saving = saveFile(reportFileName(run, created), r.bytes, 'application/pdf');
       if (__HOSTED__) {
         setPdfMsg(`PDF report made (${r.pages} pages): confirm the save to keep the file.`);
@@ -355,7 +354,9 @@ export default function App() {
     const wNow = effectiveWeights(inputs.weights).w;
     const sameRun = prev && prev.ranAt === compute.ranAt;
     const wDesc = sameRun && prev.w ? describeWeightChange(prev.w, wNow, prev, leader, run.options) : null;
+    // The first run has no earlier leader to compare with (study finding B-21: "Leader unchanged" after a first run).
     const msg = wDesc ? wDesc
+      : !prev ? `Options ready. Leader: ${leader.name}.`
       : prev && prev.id !== leader.id ? `Options updated. New leader: ${leader.name}.`
         : prev && prev.name !== leader.name ? `Options updated. Leader unchanged (same choices, re-sized): ${leader.name}.`
           : 'Options updated. Leader unchanged.';
@@ -374,20 +375,15 @@ export default function App() {
     else if (er.right > br.right) bar.scrollLeft += er.right - br.right + 8;
   }, [tab, run ? 1 : 0]);
 
-  // Expand the run summary when any entry is new since the last run (§12); a run note at Caution or Problem level that
-  // the results do not show elsewhere (the plan check has its own line on the Options tab) opens Run details too.
-  const prevNotes = useRef(null);
+  // Expand the run summary when any entry is new since the last run (§12). It sits inside Run details, which closes
+  // after every run that finishes: until 2026-12-23 a run note at Caution level opened it again and pushed the answer
+  // about 300 px down the page (study finding B-21). The closed line now says how many notes there are to check.
   useEffect(() => {
     if (!compute.run) return;
     const sig2 = JSON.stringify([compute.run.rules.map((r) => r.removed), compute.run.generation.valuesNotGenerated.map((v) => v.id + v.omitted.length), compute.run.generation.sampled]);
-    const notes = compute.run.runFlags.filter((f) => (f.severity === 'major' || f.severity === 'minor') && f.id !== 'plan-check').map((f) => f.id).sort().join('|');
-    const newRules = prevRunRules.current !== null && prevRunRules.current !== sig2;
-    const newNotes = notes !== '' && notes !== prevNotes.current;
-    if (newRules) setSummaryOpen(true);
-    if (newRules || newNotes) { setDetailsOpen(true); autoOpen.current = false; }
-    else if (autoOpen.current) { setDetailsOpen(false); autoOpen.current = false; }
+    if (prevRunRules.current !== null && prevRunRules.current !== sig2) setSummaryOpen(true);
+    if (autoOpen.current) { setDetailsOpen(false); autoOpen.current = false; }
     prevRunRules.current = sig2;
-    prevNotes.current = notes;
   }, [compute.run]);
   // Run details opens by itself while a run is in progress and when a run fails.
   useEffect(() => {
@@ -520,7 +516,7 @@ export default function App() {
               <SiteView run={run} inputs={inputs} update={update} optionId={siteOptionId} setOptionId={setSiteOptionId} planner={sitePlan} onRunPlan={runSitePlan} onRunLoad={runWithSiteLoad} simulating={compute.status === 'running'} focusPlan={focusPlan} onPlanFocused={() => setFocusPlan(false)} />
             </div>
           ) : null}
-          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} placeName={placeName} onGo={(id) => { setPage(id); setTimeout(() => { document.getElementById(`rib-${id}`)?.focus(); window.scrollTo(0, 0); }, 0); }} />
+          <InputsPanel inputs={inputs} update={update} setWeights={setWeights} siteBeta={siteBeta} impliedDelay={run && run.scoring ? run.scoring.impliedDelay || null : null} report={reportDetails} onReport={setReportDetails} page={page} mapEl={mapEl} placeName={placeName} onGo={(id) => { setPage(id); setTimeout(() => { document.getElementById(`rib-${id}`)?.focus(); window.scrollTo(0, 0); }, 0); }} />
         </div>
 
         <main id="results" className="main" tabIndex={-1} role="tabpanel" aria-labelledby="rib-results" hidden={page !== 'results'}>
@@ -580,7 +576,7 @@ export default function App() {
                   </div>
                 ) : null}
                 {tab === 'options' ? <NearbyPlantsBox inputs={inputs} update={update} /> : null}
-                {tab === 'overview' ? <Overview run={run} start={start} onDetail={openDetail} onCompare={toggleCompare} compareIds={compareIds} onShowTab={(t) => { setTab(t); focusSoon(`tab-${t}`); }} />
+                {tab === 'overview' ? <Overview run={run} start={start} view={view} setView={setView} onDetail={openDetail} onCompare={toggleCompare} compareIds={compareIds} onShowTab={(t) => { setTab(t); focusSoon(`tab-${t}`); }} />
                   : tab === 'options' ? <RankedList run={run} view={view} setView={setView} tableMode={tableMode} onTableMode={setTableMode} start={start} onShowSite={showSite} onShowDispatch={showDispatch} siteBeta={siteBeta} onCompare={toggleCompare} compareIds={compareIds} openRequest={openRequest}
                   summary={<SummaryPanel run={run} sensitivity={latestSensitivity(run) ? latestSensitivity(run).result : null} breakevens={latestBreakevens(run)} monteCarlo={latestMonteCarlo(run)} siteBeta={siteBeta} note={summaryNote} onSaveNote={setSummaryNote} onDiscardNote={() => setSummaryNote(null)}
                     onShowSensitivity={openSensitivity} open={summaryShown} onToggle={setSummaryShown} />} />
@@ -605,7 +601,7 @@ export default function App() {
 
       <footer className="footer">
         <p>{GUARDRAIL}</p>
-        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. PPA settlement counts only on PPA energy delivered over the grid connection. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
+        <p className="sub">Not built yet: parallel coordinates, choice-impact and radar charts, the rest of the tornado drivers, scenarios, manual layout editing, 2.5D massing, exports, a range for every numeric input in the Monte Carlo, an automatic Monte Carlo. Site layouts and noise figures are concept-stage proxies. The loss on PPA energy that the grid connection cannot deliver counts in the cost; a gain does not. Profiles are synthetic and seeded; every default is indicative — unverified.</p>
       </footer>
     </div>
     </ResolveContext.Provider>

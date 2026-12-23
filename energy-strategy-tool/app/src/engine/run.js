@@ -1,8 +1,8 @@
 // Run pipeline: inputs -> context -> generate -> size -> dispatch (8760 h, cached by dispatch
 // configuration) -> evaluate -> score -> rank. Pure; no UI and no browser APIs.
 
-import { buildContext } from './context.js';
-import { normalizeInputs, phasingMode, getRegistry, PLANT_DEFAULTS, COOLING_ID } from './defaults.js';
+import { buildContext, usedUtilisation, SHAPE_NAMES } from './context.js';
+import { normalizeInputs, phasingMode, getRegistry, PLANT_DEFAULTS, COOLING_ID, WORKLOADS } from './defaults.js';
 import { generateOptions, optionName, RULES, RULE_D } from './generator.js';
 import { sizeOption } from './sizing.js';
 import { dispatchConfig, dispatchKey, dispatchAll, dispatchYearsNeeded, MERIT_ORDER, representativeHours } from './dispatch.js';
@@ -12,7 +12,7 @@ import { scoreOptions } from './scoring.js';
 import { strategyOf } from './cards.js';
 import { hashString } from './prng.js';
 import { PROFILE_LABEL } from './profiles.js';
-import { PLANT_SOURCE } from './plants.js';
+import { PLANT_SOURCE, plantLeftOut } from './plants.js';
 import { createRunLog, STAGE, hashInputs, shortHash, mergeLogs } from './runlog.js';
 import { paretoView } from './pareto.js';
 import { siteSummary } from './site.js';
@@ -400,6 +400,8 @@ function runFlagsOf({ ctx, inputs, generation: s, options, search, layoutSummary
   if (s.sampled) runFlags.push(flag('gen-sampling', 'info', 'Generation', `Sampling above cap active: ${s.screened.toLocaleString('en-GB')} of ${s.totalCombinations.toLocaleString('en-GB')} combinations screened`));
   const windNote = s.valuesNotGenerated.find((x) => x.id === 'C11' && x.note);
   if (windNote) runFlags.push(flag('tech-wind-default', 'info', 'Technology', windNote.note));
+  // An unknown word in a study file made by hand was accepted without a message (study finding B-21).
+  if (!WORKLOADS.includes(inputs.load.workload)) runFlags.push(flag('load-workload-unknown', 'minor', 'Load', `Workload "${inputs.load.workload}" is not known to the tool, so the figures for a mixed cloud are used. The workloads are: ${WORKLOADS.join(', ')}`));
   if (inputs.load.workload === 'ai-training') runFlags.push(flag('load-ai', 'info', 'Load', 'AI training transient load not modelled'));
   runFlags.push(...pueFlags(ctx.cooling[COOLING_ID], inputs.load.coolingFactor ?? 1));
   if (layoutSummary.onDemand) runFlags.push(flag('site-layout-on-demand', 'info', 'Site', `Site layout: this large campus was not laid out option by option in the run (layout work ${(layoutSummary.work / 1e6).toFixed(1)} million block², limit ${Number(((inputs.settings.siteLayoutWorkLimit ?? 2e7) / 1e6).toPrecision(3)).toLocaleString('en-GB')} million), because site fit does not change the ranking. Only the leader is laid out, after the run. To lay out every option in the run, set "Site layout in the run" to every option`));
@@ -410,7 +412,7 @@ function runFlagsOf({ ctx, inputs, generation: s, options, search, layoutSummary
     const pl = ctx.plants.all.filter((p) => !p.manual);
     const share = s.plantSampling || {};
     runFlags.push(flag('plants-found', pl.length ? 'minor' : 'info', 'Existing plant', pl.length
-      ? `${pl.length} gas plant${pl.length === 1 ? '' : 's'} of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km of the site, from the bundled list (${PLANT_SOURCE.credit}): ${pl.map((p) => `${p.name} (${Math.round(p.mw)} MW, ${p.km.toFixed(1)} km, ${p.include ? `${p.dataCentre ? 'probably a data centre\'s own plant, ticked in; ' : ''}${p.status}${share[p.id] ? `; ${share[p.id].drawn.toLocaleString('en-GB')} of ${share[p.id].combinations.toLocaleString('en-GB')} combinations screened` : ''}` : p.dataCentre ? 'left out: probably a data centre\'s own plant' : 'left out by the engineer'})`).join('; ')}. Their values come from the list and labelled defaults: check them with the plants' owners.`
+      ? `${pl.length} gas plant${pl.length === 1 ? '' : 's'} of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km of the site, from the bundled list (${PLANT_SOURCE.credit}): ${pl.map((p) => `${p.name} (${Math.round(p.mw)} MW, ${p.km.toFixed(1)} km, ${p.include ? `${p.dataCentre ? 'probably a data centre\'s own plant, ticked in; ' : ''}${p.status}${share[p.id] ? `; ${share[p.id].drawn.toLocaleString('en-GB')} of ${share[p.id].combinations.toLocaleString('en-GB')} combinations screened` : ''}` : p.dataCentre ? 'left out: probably a data centre\'s own plant' : plantLeftOut(p, inputs)})`).join('; ')}. Their values come from the list and labelled defaults: check them with the plants' owners.`
       : `No gas plant of ${PLANT_DEFAULTS.minMW} MW or more within ${PLANT_DEFAULTS.radiusKm} km of the site in the bundled list (${PLANT_SOURCE.credit}).`));
   }
   if (truncated.length) {
@@ -420,7 +422,7 @@ function runFlagsOf({ ctx, inputs, generation: s, options, search, layoutSummary
   runFlags.push(adequacyRunFlag(options));
   runFlags.push(...realismRunFlags(plan, rulesOfCountry));
   if (rep) runFlags.push(screeningRunFlag(inputs, rep));
-  runFlags.push(flag('load-util', 'info', 'Load', `IT utilisation assumption ${(inputs.load.utilisation * 100).toFixed(0)} % of installed IT (energy); sizing uses 100 %`));
+  runFlags.push(flag('load-util', 'info', 'Load', `IT utilisation used for the energy: ${(usedUtilisation(inputs.load).value * 100).toFixed(0)} % of installed IT on average (${SHAPE_NAMES[inputs.load.shape || 'daily'] || inputs.load.shape} load shape); sizing uses 100 %`));
   return runFlags;
 }
 

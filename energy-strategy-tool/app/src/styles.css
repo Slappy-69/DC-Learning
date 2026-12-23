@@ -1965,6 +1965,7 @@ ul.plain.od-attn-list > li, ul.plain.od-attn-list > li.od-attn-major { border-le
 .spl-field input, .spl-field select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 4px 8px; font: inherit; font-weight: 400; font-size: 15px; }
 .spl-field select { text-overflow: ellipsis; font-size: 14px; }
 .spl-field .unit { flex: none; color: var(--ink-2); }
+.spl-whose { margin: 0 0 6px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); }
 .spl-more { margin-top: 6px; } .spl-more summary { cursor: pointer; font-size: 13px; min-height: 24px; }
 .spl-map svg { width: 100%; height: auto; }
 .spl-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 16px; }
@@ -2163,3 +2164,30 @@ ul.plain.od-attn-list > li, ul.plain.od-attn-list > li.od-attn-major { border-le
   .fn { grid-template-columns: minmax(0, 1fr); gap: 8px; } .fn li { grid-template-columns: 54px minmax(0, 1fr); column-gap: 12px; } .fn svg { display: block; height: 100%; min-height: 40px; grid-row: 1 / span 2; margin: 0; transform: none; }
   .tech-ticks .tick-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; } .tech-ticks .tick { min-height: 44px; padding: 5px 8px; }
 }
+
+/* Work package 50 (2026-12-23): the tick box for options that do not power the whole campus, the sentence above a view when
+   none does, the cheapest strategy's mark, the hire bill and the near-limit line, and the list grouped by strategy. */
+.campus-tick { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink); min-height: 28px; }
+.campus-tick input { width: 16px; height: 16px; flex: none; margin: 0; }
+.campus-tick label { cursor: pointer; }
+.campus-tick-none { color: var(--ink-3); } .campus-tick-none label { cursor: default; }
+.campus-note { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius); background: var(--surface); font-size: 13.5px; }
+.campus-note .mk { color: var(--warn); }
+.campus-row { margin: 14px 0 6px; } .campus-row:empty { display: none; }
+.ov-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 18px; }
+.ov-cheap { margin-left: 8px; padding: 1px 7px; border-radius: 4px; background: var(--ok-bg); color: var(--ok); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ov-figs > div { flex: 1 1 0; min-width: 0; } .ov-figs > div:last-child { flex: 0 1 24%; } .ov-figs > div + div { padding-left: 12px; } .ov-figs dd { font-size: 20px; }
+.top5-card .badge-late { white-space: normal; }
+.ov-figs dd.ov-fig-sub { font-size: 12px; line-height: 1.3; font-weight: 400; letter-spacing: 0; color: var(--ink-2); margin-top: 2px; }
+.ov-near { flex: 1 1 100%; font-size: 12.5px; color: var(--ink-2); } .ov-near .mk { color: var(--warn); }
+.od-near { margin-bottom: 8px; }
+.rl-merged { margin: 6px 0; color: var(--ink-2); }
+.tc-kind .badge-ok.badge-step { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.rl-tag-btn { cursor: pointer; font: inherit; font-size: 11px; color: var(--accent); background: none; }
+.rl-other td { background: var(--surface-2); } .rl-other .rl-name { padding-left: 26px; }
+.delay-value { margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); max-width: 720px; } .delay-implied { margin: 4px 0 0; }
+.order-sizes { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 10px; margin: 8px 0; } .order-sizes legend { font-weight: 600; padding: 0 6px; }
+.order-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+.hire-limits { margin: 6px 0; } .hire-limits summary { cursor: pointer; min-height: 28px; font-weight: 600; }
+.rl-tag + .rl-tag { margin-left: 4px; }
+.order-row + .order-row .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

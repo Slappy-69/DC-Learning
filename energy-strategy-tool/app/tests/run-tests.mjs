@@ -106,6 +106,7 @@ import { searchTests } from './search-tests.mjs';
 import { lookTests } from './look-tests.mjs';
 import { faultTests } from './fault-tests.mjs';
 import { package50bTests } from './package50-b-tests.mjs';
+import { package50cTests } from './package50-c-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -298,6 +299,8 @@ await review48Tests(test, siteRuns);
 await faultTests(test, siteRuns);
 // 50b. Work package 50: the ranking, the money and the prices (tests/package50-b-tests.mjs).
 await package50bTests(test, siteRuns);
+// 220 onwards. Work package 50, builder C: words, PDF and screens after the campus studies (tests/package50-c-tests.mjs).
+await package50cTests(test, siteRuns);
 const { streetTests } = await import('./streets-tests.mjs');
 await streetTests(test);
 

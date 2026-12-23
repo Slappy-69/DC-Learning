@@ -15,7 +15,7 @@ import { adequacyOf, adequacyText } from './adequacy.js';
 import { addMonths } from './dates.js';
 import { PLANT_SOURCE } from './plants.js';
 import { utilitiesText } from './utilities.js';
-import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
+import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, GAS_PATH_SOURCE, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
 import { equipmentFlags, noxCleanUp } from './equipment.js';
 import { supplyLoss, supplySources, lossMonths, SUPPLY_NAMES } from './supplyloss.js';
 import { priceBias } from './pricebias.js';
@@ -1067,7 +1067,7 @@ function fuelFlags(ctx, v, sz, disp, carb) {
   const out = [];
   const usesGas = burnsGasOnSite(sz);
   // Work package 25 (OPEN-QUESTIONS 229, 232): the gas price's date and the published forecast it follows.
-  if (usesGas && !Number.isFinite(inputs.economics.gasEscalation)) out.push(flag('fuel-gas-path', 'info', 'Fuel and utilities', `Gas price follows the published forecast (World Bank outlook April 2026, then TYNDP 2026): from €${ctx.gasCommodity.toFixed(1)}/MWh_th it falls to about €${(ctx.gasCommodity * gasPathFactor(ctx.baseYear)).toFixed(0)} in ${ctx.baseYear} and €${(ctx.gasCommodity * gasPathFactor(2030)).toFixed(0)} in 2030, far below the TTF price of November 2026 (€85.6/MWh), so gas gets cheaper over time in this model (OPEN-QUESTIONS 232)`));
+  if (usesGas && !Number.isFinite(inputs.economics.gasEscalation)) out.push(flag('fuel-gas-path', 'info', 'Fuel and utilities', `Gas price follows the published forecast (${GAS_PATH_SOURCE}): from €${ctx.gasCommodity.toFixed(1)}/MWh_th it falls to about €${(ctx.gasCommodity * gasPathFactor(ctx.baseYear)).toFixed(0)} in ${ctx.baseYear} and €${(ctx.gasCommodity * gasPathFactor(2030)).toFixed(0)} in 2030, far below the TTF price of November 2026 (€85.6/MWh), so gas gets cheaper over time in this model (OPEN-QUESTIONS 232)`));
   if (usesGas && !Number.isFinite(inputs.utilities.gasPrice) && typeof GAS_PRICE_WB === 'object' && ctx.gasCommodity === GAS_PRICE_WB.value) out.push(flag('fuel-gas-month', 'info', 'Fuel and utilities', `Gas commodity price €${GAS_PRICE_WB.value}/MWh_th: the World Bank "Natural gas, Europe" price for July 2026, the latest month read (later months exist and were not read); 2025 average €${GAS_PRICE_WB.avg2025} for comparison. Enter a current quote to replace it (OPEN-QUESTIONS 229)`));
   if (usesGas && inputs.utilities.gasAvailable === 'Unknown') out.push(flag('fuel-gas-unknown', 'minor', 'Fuel and utilities', 'Gas connection unconfirmed (gas availability "Unknown")'));
   if (usesGas && inputs.utilities.gasAvailable !== 'No') out.push(flag('fuel-gas-assumed', 'info', 'Fuel and utilities', 'Gas capacity and date assumed, not confirmed'));

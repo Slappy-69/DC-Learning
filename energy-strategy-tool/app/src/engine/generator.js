@@ -620,7 +620,7 @@ export function noDutyRole(v) {
 export function optionName(v, s) {
   const parts = [];
   if (v.C1 === 'wait') parts.push('Grid');
-  const c2 = isPlantPower(v.C2) ? choiceLabel('C2', v.C2) : choiceLabel('C2', v.C2).toLowerCase(); // plant names keep their case
+  const c2 = isPlantPower(v.C2) ? choiceLabel('C2', v.C2) : choiceLabel('C2', v.C2).toLowerCase().replace(/\bhvo\b/g, 'HVO'); // plant names and HVO keep their case
   // Realism rebuild: a bridging plant that cannot be ready before the grid has nothing to bridge and is not bought
   // (sizing.js); the name says so, with what is kept of it.
   if (v.C1 === 'bridge' && s && s.bridgeDropped) {

@@ -14,7 +14,10 @@ export function computeKeyOf(inputs) {
   delete s.costMetric; delete s.carbonMetric; delete s.rankCompliantFirst; delete s.absoluteScaling; delete s.hideDominated;
   const p = { ...rest.project };
   delete p.currency;
-  return JSON.stringify({ ...rest, project: p, settings: s });
+  // The value of a month of delay (work package 50) is money in the score, like a weight: the run is re-scored with it.
+  const q = { ...rest.requirements };
+  delete q.delayValuePerMWMonth;
+  return JSON.stringify({ ...rest, ...(rest.requirements ? { requirements: q } : {}), project: p, settings: s });
 }
 
 // What the page shows about the run.

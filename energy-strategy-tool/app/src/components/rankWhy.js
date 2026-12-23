@@ -51,9 +51,14 @@ export function rankWhy(o, idx, cards, run) {
 
 // The top three (Claude's reading, OPEN-QUESTIONS 332): the strategy cards of engine/cards.js (five strategies, each the
 // best-ranked option of its strategy), leading strategies first in rank order, then any step-down card; the first three.
-export function topThree(run) {
-  const all = topCards(run.options, 5, run.sortedFigures || new Map()).cards;
+// Work package 50 (study finding B-05): the cheapest workable strategy always has a card among the five, and here too: it
+// takes the third place when it is not one of the first two, so a strategy that is much cheaper is on the first screen.
+export function topThree(run, { showPartial = false } = {}) {
+  const all = topCards(run.options, 5, run.sortedFigures || new Map(), { showPartial }).cards;
   const lead = all.filter((c) => !c.step).sort((a, b) => a.o.rank - b.o.rank);
   const rest = all.filter((c) => c.step);
-  return [...lead, ...rest].slice(0, 3);
+  const three = [...lead, ...rest].slice(0, 3);
+  const cheap = all.find((c) => c.cheapest);
+  if (cheap && !three.includes(cheap)) three[Math.min(2, three.length)] = cheap;
+  return three;
 }

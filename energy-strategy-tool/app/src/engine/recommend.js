@@ -62,6 +62,20 @@ export function runnerUp(ranked) {
   return ranked.slice(1).find((o) => !sameFigures(L, o)) || null;
 }
 
+// The months the leader's bridging plant is needed on the option's own dates: from its first building's start (or the
+// first month the grid falls short of its buildings) until the grid carries the design load. hireFrom: the month hired or
+// leased plant arrives. null when the option bridges nothing (study finding B-14: the text used the plan's dates).
+export function bridgeDates(o) {
+  const s = (o && o.sizing) || {}, br = s.bridge;
+  if (!br || !(br.mw > 0) || !o.v || o.v.C1 !== 'bridge' || s.bridgeNoDuty || s.bridgeDropped) return null;
+  const po = (s.permitOutlook || []).find((p) => p.role === 'bridge' && p.neededMonth != null);
+  const st = s.energise && s.energise.starts ? s.energise.starts.filter((m) => m != null) : [];
+  const from = po ? po.neededMonth : st.length ? Math.min(...st) : null;
+  if (from == null) return null;
+  const until = Number.isFinite(s.T) && s.T > from ? s.T : null;
+  return { from, until, hireFrom: TECH[br.tech] && TECH[br.tech].lease ? br.availMonth : null };
+}
+
 // Gap facts used by the report and the rules: from the run's shortfall analysis (design load against grid import).
 export function gapFacts(run) {
   const sf = run.shortfall && run.shortfall.byCooling && run.shortfall.byCooling[0];
@@ -74,6 +88,7 @@ export function recommendations(run, opts = {}) {
   if (!run || !run.options || !run.options.length) return { items: [], note: '' };
   const I = normalizeInputs(run.inputs);
   const start = (run.meta && run.meta.analysisStart) || I.project.analysisStart;
+  const country = (run.meta && run.meta.country) || run.country || (run.ctx && run.ctx.country) || null;
   const ranked = run.options.slice().sort((a, b) => a.rank - b.rank);
   const L = ranked[0];
   const items = [];
@@ -114,7 +129,11 @@ export function recommendations(run, opts = {}) {
     const hire = TECH[br.tech] && TECH[br.tech].rental ? hirePerYear(L) : 0;
     const bought = capexOf(L, /\((bridging|retained as backup)\)$/);
     const budget = hire > 0 ? ` Budget about ${money(hire, 2)} a year of hire while it runs, with fuel and carbon on top.` : bought > 0 ? ` Budget about ${money(bought, 2)} of capex for it, with fuel and carbon on top.` : '';
-    add('bridge', `**Secure the bridging plant now.** ${sig(br.mw, 3)} MW of ${techName(br.tech).toLowerCase()}${br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : ''}, needed from ${monthText(start, g.temporary.firstMonth)} for ${plural(g.temporary.months, 'month')} until the grid carries the design load${g.fullGridMonth != null ? ` (${monthText(start, g.fullGridMonth)})` : ''}${after ? `, then ${after}` : ''}.${budget}${permit}`);
+    // The option's own dates (B-14), with the plan's first month beside them when the two differ.
+    const bd = bridgeDates(L), end = bd && bd.until != null ? bd.until : g.fullGridMonth;
+    const from = bd ? bd.from : g.temporary.firstMonth;
+    const neededText = `needed from ${monthText(start, from)}${bd && bd.from > g.temporary.firstMonth ? ` (this option's first building; the plan's was ${monthText(start, g.temporary.firstMonth)})` : ''} ${end != null ? `for ${plural(end - from, 'month')} until the grid carries the design load (${monthText(start, end)})` : 'until the grid carries the design load'}${bd && bd.hireFrom != null && end != null && bd.hireFrom < from ? `, and hired from ${monthText(start, bd.hireFrom)}, ${plural(end - bd.hireFrom, 'month')} in all` : ''}`;
+    add('bridge', `**Secure the bridging plant now.** ${sig(br.mw, 3)} MW of ${techName(br.tech).toLowerCase()}${br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : ''}, ${neededText}${after ? `, then ${after}` : ''}.${budget}${permit}`);
   }
 
   // 3b. A staged bridge (work package 50, decision 23): the hire comes first, the engines take over.
@@ -137,16 +156,20 @@ export function recommendations(run, opts = {}) {
   if (po.length) {
     const allowance = Number(I.requirements.permitAllowanceM) || 0;
     const late = po.filter((p) => p.readyMonth > p.neededMonth);
-    add('permits', `**Start the consents now.** ${po.slice(0, 4).map((p) => `${cap(lower(p.name))} (${p.role === 'bridge' ? 'bridging' : p.role}): ${p.regimes.join(' and ')} permit, outlook ${p.outlook}; needed ${monthText(start, p.neededMonth)}, ready ${monthText(start, p.readyMonth)} on the tool's programme${p.readyMonth > p.neededMonth ? `, ${p.readyMonth - p.neededMonth} months late` : ''}.`).join(' ')} The tool allows ${plural(allowance, 'month')} for a significant permit; ask planning advisers whether that holds${late.length ? ', and close the late ones first' : ''}.`);
+    // The months the programme gives each plant's consents (its own consent steps; else the general allowance).
+    const consentOf = (p) => { const q = p.role === 'bridge' ? L.sizing.bridge : p.role === 'prime' ? L.sizing.prime : null; return q && q.consent && q.consent.months > 0 ? q.consent.months : allowance; };
+    const ms = po.slice(0, 4).map((p) => ({ name: lower(p.name), m: consentOf(p) }));
+    const allowText = ms.every((x) => x.m === ms[0].m) ? `${plural(ms[0].m, 'month')} for ${ms.length === 1 ? 'it' : 'each'}` : listText(ms.map((x) => `${plural(x.m, 'month')} for the ${x.name}`));
+    add('permits', `**Start the consents now.** ${po.slice(0, 4).map((p) => `${cap(lower(p.name))} (${p.role === 'bridge' ? 'bridging' : p.role}): ${p.regimes.join(' and ')} permit, outlook ${p.outlook}; needed ${monthText(start, p.neededMonth)}, ready ${monthText(start, p.readyMonth)} on the tool's programme${p.readyMonth > p.neededMonth ? `, ${p.readyMonth - p.neededMonth} months late` : ''}.`).join(' ')} The programme allows ${allowText}; ask planning advisers whether that holds${late.length ? ', and close the late ones first' : ''}.`);
   }
 
-  // 5c. The fuel store against the hazardous-substances (COMAH) threshold.
+  // 5c. The fuel store against the hazardous-substances threshold (COMAH in Great Britain, Seveso elsewhere).
   const sev = L.flags.find((f) => f.id === 'permit-seveso-fuel');
   const sx = sev && /([\d,.]+) t .*?(?:\u2265|>=)\s*([\d,.]+) t/.exec(sev.message);
   if (sx) {
     const t = Number(sx[1].replace(/,/g, '')), thr = Number(sx[2].replace(/,/g, '')), h = Number(I.requirements.autonomyH);
     const hBelow = t > 0 && h > 0 ? Math.floor((h * thr) / t) : null;
-    add('fuel', `**Decide the standby fuel hours early.** ${h} h of fuel is about ${sig(t, 3)} t, above the ${sig(thr, 3)} t lower-tier hazardous-substances (COMAH) threshold, which brings a safety regime and a longer consent.${hBelow ? ` ${hBelow} h (about ${sig((t * hBelow) / h, 3)} t) stays below it.` : ''} Check what the customers' resilience requirements allow.`);
+    add('fuel', `**Decide the standby fuel hours early.** ${h} h of fuel is about ${sig(t, 3)} t, above the ${sig(thr, 3)} t lower-tier hazardous-substances (${country === 'GB' ? 'COMAH' : 'Seveso'}) threshold, which brings a safety regime and a longer consent.${hBelow ? ` ${hBelow} h (about ${sig((t * hBelow) / h, 3)} t) stays below it.` : ''} Check what the customers' resilience requirements allow.`);
   }
 
   // 5d. The gas supply the leader's running plant needs.

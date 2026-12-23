@@ -10,6 +10,7 @@ import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
 import { RealismDetail, allowanceOf, Mk, TierBadge, ItBadge } from './Realism.jsx';
 import { splitOptionName, fullBuildSupply, laterWhen, steadyMix } from './optionParts.js';
+import { hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
 import EquipmentSuggestions from './EquipmentSuggestions.jsx';
 import { resCls, resMk, SiteFitBadge } from './statusBadge.jsx';
 
@@ -97,6 +98,18 @@ function PpaHedgeRow({ h }) {
   // The present value names its own sign when it differs from the total's (Opus review 2026-10-18).
   const word = (x) => (x >= 0 ? 'income' : 'cost');
   const pvWord = word(h.pv) === word(h.total) ? '' : `net ${word(h.pv)} `;
+  // Work package 50, decision 6: the loss counts in the LCOE and the rank, a gain does not.
+  if (h.lossCounted !== undefined) {
+    return (
+      <tr className="hedge-row">
+        <th scope="row">Loss on PPA energy the campus cannot take</th>
+        <td className="num">
+          {und <= 1e-6 ? <>none: all {sig(h.contractMWh / 1e6, 3)} TWh contracted is delivered</>
+            : <>{h.lossCounted > 0 ? <>{money(h.lossCounted)} (present value {money(h.lossCountedPV)}), counted in the LCOE and the rank</> : 'none; a gain is not counted'} · {sig(und / 1e6, 3)} TWh not delivered of {sig(h.contractMWh / 1e6, 3)} TWh contracted</>}
+        </td>
+      </tr>
+    );
+  }
   return (
     <tr className="hedge-row">
       <th scope="row">PPA hedge (not counted)</th>
@@ -165,6 +178,8 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
   const planned = late && late.en && late.en.planned && late.en.planned.length ? monthLabel(start, late.en.planned[0]) : null;
   const ppa = o.v && o.v.C13 && o.v.C13 !== 'none' && o.v.C13 !== NA ? `PPA ${choiceLabel('C13', o.v.C13).toLowerCase()}${o.v.C14 && o.v.C14 !== NA ? ` ${choiceLabel('C14', o.v.C14)}` : ''}` : null;
 
+  const hire = hireOf(o), exPpa = lcoeWithoutPpaLoss(o), near = nearLimitsOf(o);
+
   // What it is: where a steady year's energy comes from, and the plant at the end of the timeline (as on the cards).
   const fb = fullBuildSupply(o, run);
   const sm = steadyMix(o);
@@ -216,8 +231,8 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
         );
       })() : null}
       <dl className="od-figs">
-        <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd><dd className="od-fig-sub">{scoringYears ? `${scoringYears} years` : 'scoring period'}{otherPer.length ? ` · ${otherPer.map((p) => `${p.years} years ${perMWh(p.lcoe)}`).join(' · ')}` : ''}</dd></div>
-        <div><dt>Capex</dt><dd>{money(o.eco.capex)}</dd><dd className="od-fig-sub">range {money(o.eco.capexLow, 2)} to {money(o.eco.capexHigh, 2)}</dd></div>
+        <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd><dd className="od-fig-sub">{scoringYears ? `${scoringYears} years` : 'scoring period'}{otherPer.length ? ` · ${otherPer.map((p) => `${p.years} years ${perMWh(p.lcoe)}`).join(' · ')}` : ''}{exPpa != null ? ` · ${perMWh(exPpa)} without the PPA loss` : ''}</dd></div>
+        <div><dt>Capex</dt><dd>{money(o.eco.capex)}</dd><dd className="od-fig-sub">range {money(o.eco.capexLow, 2)} to {money(o.eco.capexHigh, 2)}{hire ? ` · plus ${money(hire.total, 3)} of hire` : ''}</dd></div>
         <div><dt>Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd><dd className="od-fig-sub">location-based · market {sig(o.carbon.marketG)}{(() => { // known issue 52: gas plant dispatched at the base year's prices
           const d = new Set(o.flags.filter((f) => f.id === 'dispatch-base-prices').map((f) => f.carbonDir));
           return d.size ? ` · ${d.size === 1 && d.has('upper') ? 'an upper estimate' : d.size === 1 && d.has('lower') ? 'a lower estimate' : 'an estimate'} (gas prices: see Flags)` : '';
@@ -267,6 +282,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
         <div className="od-card od-attn">
           <h4>What needs attention <button type="button" className="link-btn od-all" onClick={() => go('flags')}>All {realFlags.length} flags<span aria-hidden="true"> ▸</span></button></h4>
           {a && !a.adequate ? <AdequacySummary a={a} /> : null}
+          {near.length ? <div className="od-near"><p className="od-mix-h">Close to a limit</p><ul className="plain od-attn-list">{near.map((x, i) => <li key={i} className="od-attn-minor"><Mk c="▲" />{x.text}</li>)}</ul></div> : null}
           {major.length || minor.length ? (
             <ul className="plain od-attn-list">
               {[...major, ...minor].slice(0, 8).map((f, i) => (
@@ -329,19 +345,21 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
           {onShowDispatch ? <button type="button" className="link-btn" onClick={() => onShowDispatch(o.id)}>Show this option's phasing and hourly dispatch on the Dispatch tab</button> : null}
         </details>
         <details className="od-sec" id={sec('cost')}>
-          <summary><strong>Cost</strong> <span className="od-sum">capex {money(o.eco.capex)} · opex {money(o.eco.opexYear1)} first year with load, {money(o.eco.opexSteady)} steady{o.eco.ppaHedge ? ' · PPA hedge, not counted' : ''}</span></summary>
+          <summary><strong>Cost</strong> <span className="od-sum">capex {money(o.eco.capex)} · opex {money(o.eco.opexYear1)} first year with load, {money(o.eco.opexSteady)} steady{o.eco.ppaHedge ? (o.eco.ppaHedge.lossCounted === undefined ? ' · PPA hedge, not counted' : o.eco.ppaHedge.lossCounted > 0 ? ' · PPA loss counted' : '') : ''}</span></summary>
           <h4>Economics</h4>
           <table className="mini">
             <tbody>
               <tr><th scope="row">LCOE</th><td className="num">{perMWh(o.eco.lcoe)}</td></tr>
               <tr><th scope="row">NPV of net cost</th><td className="num">{money(o.eco.npvCost)}</td></tr>
               <tr><th scope="row">Capex (incl. contingency)</th><td className="num">{money(o.eco.capex)} <span className="range">({money(o.eco.capexLow, 2)}–{money(o.eco.capexHigh, 2)})</span></td></tr>
+              {hire ? <tr><th scope="row">Hire of plant over the period{hire.months ? ` (${hire.months} months)` : ''}, in the running costs</th><td className="num">{money(hire.total)}{hire.pv != null ? ` (present value ${money(hire.pv)})` : ''}</td></tr> : null}
+              {exPpa != null ? <tr><th scope="row">LCOE without the loss on undelivered PPA energy</th><td className="num">{perMWh(exPpa)}</td></tr> : null}
               <tr><th scope="row">Opex, first year with load / steady state</th><td className="num">{money(o.eco.opexYear1)} / {money(o.eco.opexSteady)}</td></tr>
               <tr><th scope="row">Capex share of PV cost</th><td className="num">{pct(o.eco.capexShare)}</td></tr>
               {o.eco.ppaHedge ? <PpaHedgeRow h={o.eco.ppaHedge} /> : null}
             </tbody>
           </table>
-          <p className="note">Capex scope: energy, backup (including the resilience reserve battery), grid connection, substation and cooling delta only. Data hall shell and IT fit-out excluded.{o.eco.ppaHedge ? ' PPA settlement counts only on PPA energy delivered over the grid connection; the PPA hedge is reported outside the ledger, LCOE, NPV and score.' : ''}</p>
+          <p className="note">Capex scope: energy, backup (including the resilience reserve battery), grid connection, substation and cooling delta only. Data hall shell and IT fit-out excluded.{o.eco.ppaHedge ? (o.eco.ppaHedge.lossCounted === undefined ? ' PPA settlement counts only on PPA energy delivered over the grid connection; the PPA hedge is reported outside the ledger, LCOE, NPV and score.' : ' The campus pays for contracted PPA energy it cannot take: a year’s loss on it counts, a year’s gain does not.') : ''}</p>
         </details>
         <details className="od-sec" id={sec('carbon')}>
           <summary><strong>Carbon and energy</strong> <span className="od-sum">Scope 1 {sig(o.carbon.scope1Annual)} t, Scope 2 {sig(o.carbon.scope2LocAnnual)} t a year · the steady-state year's energy</span></summary>

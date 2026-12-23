@@ -1346,6 +1346,8 @@ export function ppaStrike(inputs, country, type) {
 export const POWER_LINK_SHARE = { GB: 0.7, IE: 0.7, IT: 0.7, NL: 0.5, DE: 0.45, BE: 0.4, ES: 0.3, PT: 0.3, FR: 0.2, other: 0.4 };
 rec('economics.powerPriceLinkShares', POWER_LINK_SHARE, 'share of a gas-fired plant\'s running cost that reaches the grid price, by country', { basis: 'judgement', ref: '§5.6', dist: 'fixed', note: 'Judgement, 2026-12-23, no source: high where gas sets the price in most hours (Great Britain, Ireland, Italy), low where nuclear or solar does (France, Spain, Portugal). Used only when the power price link is on.' });
 
+// The workloads the load shape knows (the Load page's list).
+export const WORKLOADS = Object.freeze(['cloud', 'ai-training', 'ai-inference', 'enterprise']);
 export const PRESETS = {
   Balanced: { cost: 35, carbon: 25, ttp: 25, deliverability: 15 },
   'Lowest cost': { cost: 70, carbon: 10, ttp: 10, deliverability: 10 },

@@ -9,12 +9,13 @@ import { mwh, resText, adeqText, resCell, adeqCell } from './words.js';
 import { energyBalance, rankingRuleText } from './facts.js';
 import { drawScatter } from './figures.js';
 import { CHOICES, choiceLabel, LABEL, LABEL_SOURCED, plantCandidates, PLANT_DEFAULTS } from '../engine/defaults.js';
-import { PLANT_SOURCE } from '../engine/plants.js';
+import { PLANT_SOURCE, plantLeftOut } from '../engine/plants.js';
 import { addMonths } from '../engine/dates.js';
 import { NA } from '../engine/generator.js';
 import { isRealismRun } from '../engine/labels.js';
 import { noteText } from '../engine/flagnotes.js';
 import { isSiteFlag } from '../engine/view.js';
+import { hireOf, lcoeWithoutPpaLoss } from '../engine/optionfacts.js';
 import { GUARDRAIL, sig, money, monthLabel, pct, perMWh, cur, displayCurrency, inDisplayCurrency, lastFullText } from '../format.js';
 
 // "Default: indicative — unverified (judgement)" → "Default (judgement)"; sourced defaults say so.
@@ -62,7 +63,7 @@ function nearbyPlants(R) {
       pc.map((p) => [`${p.name}${p.mergedFrom.length ? ` (merged with ${p.mergedFrom.map((m) => m.name).join(', ')})` : ''}`, p.km.toFixed(1),
         `${Math.round(p.mw)} (${B[p.basis.mw]}); ${p.units} × ${Math.round(p.unitMW)} (${B[p.basis.units]})`,
         `${p.firstYear ?? '—'} (${B[p.basis.firstYear]}) · ${p.closeYear ?? '—'} (${p.basis.closeYear === 'default' ? `${PLANT_DEFAULTS.lifeYears} years` : B[p.basis.closeYear]})`,
-        !p.include ? (p.dataCentre && !(I.plants.edits && I.plants.edits[p.id] && I.plants.edits[p.id].include === false) ? 'left out: probably a data centre\'s own plant' : 'left out by the engineer') : [p.offersPower ? 'power, leased or bought' : null, p.offersTakeover ? `grid connection from ${addMonths(I.project.analysisStart, p.takeoverM)}` : null].filter(Boolean).join('; ') || 'nothing within the study']), { size: 7, headSize: 7.5, headFill: HEAD_FILL });
+        !p.include ? (p.dataCentre && !(I.plants.edits && I.plants.edits[p.id] && I.plants.edits[p.id].include === false) ? 'left out: probably a data centre\'s own plant' : plantLeftOut(p, I)) : [p.offersPower ? 'power, leased or bought' : null, p.offersTakeover ? `grid connection from ${addMonths(I.project.analysisStart, p.takeoverM)}` : null].filter(Boolean).join('; ') || 'nothing within the study']), { size: 7, headSize: 7.5, headFill: HEAD_FILL });
   }
 }
 
@@ -81,7 +82,7 @@ export function appendixDefaults(R) {
 
 // Appendix C · Ranked list
 export function appendixRankedList(R) {
-  const { doc, H1, run, I, Wt, nAdeq, lead, start, tc5, tcAll, ranked } = R;
+  const { doc, H1, run, I, Wt, nAdeq, lead, start, tc5, tcAll, listed, partialOut } = R;
   H1(11, true);
   doc.para(`${run.options.length.toLocaleString('en-GB')} options were modelled hour by hour and ranked by the weighted score: cost ${sig(Wt.cost, 3)} %, carbon ${sig(Wt.carbon, 3)} %, time-to-power ${sig(Wt.ttp, 3)} %, deliverability ${sig(Wt.deliverability, 3)} % (cost measured as ${I.settings.costMetric === 'npv' ? 'NPV' : 'LCOE'}, carbon ${I.settings.carbonMetric}-based). Options that meet the power need in every hour (power adequacy) rank first: ${nAdeq.toLocaleString('en-GB')} of ${run.options.length.toLocaleString('en-GB')} are adequate.`, { size: 8.5 });
   if (lead) doc.para(`Leader: #${lead.rank} ${lead.name}, score ${sig(lead.score, 4)}, LCOE ${perMWh(lead.eco.lcoe, 3)}, ${sig(lead.carbon.locationG, 3)} gCO2e/kWh (location-based), supply ready for the full design load ${monthLabel(start, lead.ttp.fullLoadM)}, last building at full load ${lastFullText(lead, start)}.`, { size: 9, bold: true });
@@ -95,12 +96,14 @@ export function appendixRankedList(R) {
       [[sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), monthLabel(start, o.ttp.firstPowerM), lastFullText(o, start), resCell(o), adeqCell(o)]], { size: 7.3, headSize: 7.3, zebra: false, headFill: HEAD_FILL });
     if (c.pros.length) doc.bullets(c.pros.map((p) => `Pro: ${p.text}`), { size: 8 });
     if (c.cons.length) doc.bullets(c.cons.map((p) => `Con: ${p.text}`), { size: 8 });
+    { const h = hireOf(o), x = lcoeWithoutPpaLoss(o), t = [c.cheapest ? 'The cheapest strategy that could be built.' : null, h ? `Hire of plant ${money(h.total, 3)} over the period, in the running costs.` : null, x != null ? `LCOE without the loss on undelivered PPA energy ${perMWh(x, 3)}.` : null].filter(Boolean); if (t.length) doc.para(t.join(' '), { size: 8 }); }
     const major = c.majorFlags.filter((f) => !isSiteFlag(f));
     doc.para(major.length ? `Main flags: ${major.slice(0, 4).map((f) => inDisplayCurrency(f.message.split(':')[0].split('.')[0])).join(' · ')}${major.length > 4 ? ` · +${major.length - 4} more` : ''}` : 'No major flags.', { size: 8, color: major.length ? FLAG : MUTED, gap: 8 });
   }
   doc.heading('Ranked list (top 20)', 3);
+  if (partialOut) doc.para(`${partialOut.toLocaleString('en-GB')} option${partialOut === 1 ? '' : 's'} that ${partialOut === 1 ? 'does' : 'do'} not power the whole campus ${partialOut === 1 ? 'is' : 'are'} left out of this list, as on the screens; tick "Also show options that do not power the whole campus" and make the report again to include ${partialOut === 1 ? 'it' : 'them'}.`, { size: 8, color: MUTED });
   doc.table([{ label: '#', w: 0.3, align: 'right' }, { label: 'Option', w: 3 }, { label: 'Score', w: 0.55, align: 'right' }, { label: `LCOE ${cur().trim()}/MWh`, w: 0.55, align: 'right' }, { label: 'Capex', w: 0.7, align: 'right' }, { label: 'g/kWh', w: 0.55, align: 'right' }, { label: 'Last building at full load', w: 0.75 }, { label: 'Adequate', w: 0.6 }],
-    ranked.slice(0, 20).map((o) => [String(o.rank), `${o.name}${o.search ? ' (sized by the search)' : ''}${tcAll.identical.has(o.id) ? ' (same results as a better-ranked option)' : ''}`, sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), lastFullText(o, start), o.adequacy && o.adequacy.status === 'Adequate' ? `${MARK.ok}yes` : `${MARK.bad}no`]), { size: 6.8, headSize: 7.3, headFill: HEAD_FILL });
+    listed.slice(0, 20).map((o) => [String(o.rank), `${o.name}${o.search ? ' (sized by the search)' : ''}${tcAll.identical.has(o.id) ? ' (same results as a better-ranked option)' : ''}`, sig(o.score, 4), sig(o.eco.lcoe * displayCurrency().rate, 3), money(o.eco.capex, 3), sig(o.carbon.locationG, 3), lastFullText(o, start), o.adequacy && o.adequacy.status === 'Adequate' ? `${MARK.ok}yes` : `${MARK.bad}no`]), { size: 6.8, headSize: 7.3, headFill: HEAD_FILL });
   doc.ensure(330); // keep the heading, its line and the chart together
   doc.heading('Trade-offs: cost against carbon', 3);
   doc.para('Cost (LCOE, up) against carbon (location-based, across) for every option. Filled dots are adequate options, hollow dots are not; the top five are numbered by rank.', { size: 8.5 });

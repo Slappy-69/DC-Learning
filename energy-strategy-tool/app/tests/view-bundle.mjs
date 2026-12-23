@@ -65,6 +65,14 @@ export async function getViewBundle() {
       export function renderTopFive(run, siteBeta = false) {
         return renderToStaticMarkup(React.createElement(TopFive, { run, onOpen: () => {}, onCompare: null, siteBeta }));
       }
+      import Overview from ${src('src/components/Overview.jsx')};
+      import Verdict from ${src('src/components/Verdict.jsx')};
+      export function renderOverview(run, view = {}) {
+        return renderToStaticMarkup(React.createElement(Overview, { run, start: run.inputs.project.analysisStart, view, setView: () => {} }));
+      }
+      export function renderVerdict(run) {
+        return renderToStaticMarkup(React.createElement(Verdict, { run, leader: run.options.find((o) => o.rank === 1), start: run.inputs.project.analysisStart }));
+      }
       export function renderTornado(result, measure) {
         return renderToStaticMarkup(React.createElement(TornadoChart, { result, measure, initialWidth: 900 }));
       }

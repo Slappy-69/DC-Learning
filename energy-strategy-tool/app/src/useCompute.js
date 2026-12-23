@@ -49,7 +49,7 @@ export function createWorker() {
 
 const SLICE_MS = 30; // main-thread fallback: work per time slice before yielding to the browser
 const UI_THROTTLE_MS = 150;
-const WORKER_SILENCE_MS = 30000; // watchdog: no message from a working worker for this long = failed (run setting)
+const WORKER_SILENCE_MS = 90000; // watchdog: no message from a working worker for this long = failed (run setting; 30 s until 2026-12-23, when a busy shared computer reached it with a worker that was alive: study finding B-21)
 const WATCHDOG_EVERY_MS = 2000;
 
 const IDLE = IDLE_COMPUTE;
