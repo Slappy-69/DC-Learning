@@ -341,7 +341,7 @@ Deliverability is a score out of 100 for how hard an option will be to deliver: 
 **Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, this axis is **buildability**. New tests: a new reactor (unlikely where the law bars it, a condition elsewhere) and the size of a hire (a condition above 100 MW, unlikely above 300 MW). The points lost for a long hire rise in a straight line from 0 at 24 months to 30 at 60 months, and go on; the length alone makes it unlikely only above 120 months. Being close to a limit is said, and costs no points.
 
 - **Many engines.** From 60 engines or turbines the points rise from 6 to 30 at 800 units, and no further.
-- **A short use.** Plant bought to bridge and sold again loses 6 points at 36 months of use, rising to 30 at none.
+- **A short use.** Plant bought to bridge and sold again loses 6 points at 36 months of use, rising to 30 at none. Plant that is kept as standby loses none of these points, even when it never runs.
 - **Only the buildings at risk.** When the bridging plant leaves and there is no other running plant, its conditions count by the share of the planned IT that would start before the grid. Conditions on the whole campus count in full.
 
 The 800 units and the 36 months are judgements and have no field on screen yet.

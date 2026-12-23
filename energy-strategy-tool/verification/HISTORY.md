@@ -225,3 +225,13 @@ No Opus review (the owner's rule of 2026-12-09: Sonnet reviews instead). No Haik
 | GitHub's checks on 28dc031 (package 44 with B56; CI run 49014957809, 2026-12-12 19:15:16 to 20:02:13 UTC) | GitHub runner | **Passed**: Node suite, build, installable web app and every browser check |
 | "Desktop builds" run 31 on 28dc031 (49014957816, 2026-12-12 19:15:16 to 19:17:15 UTC) | GitHub runner | Passed on Windows and Linux (the Linux launch test included); artifact `desktop-win32-x64`, 221 MB, kept until 2027-03-12: the Windows program 1.0 with the sizing search |
 | Sonnet review of the December work of 14 and 15 December 2026 (work package 48, step 3; 2615b39 to 2ad3f3a: the Site tab out of Beta, the road round each building, "Buildings on the site", the site picture, no run on opening, Beta wording, route costs removed): `december-work-48/SONNET-review.md` | Claude Sonnet 5.5 (reviewer) | 0 High, 5 Medium, 6 Low; Node suite 153/153 and browser checks B37, B57, B58 pass; Medium: opened study keeps the old run alive (N-1), known issue 78 "fixed" on one-worker evidence (N-2), two screen sentences still say the route costs exist (N-3), a new run drops the Site tab state (N-4), checks moved to T1 with a test-only address in the product (N-5) |
+
+## The campus studies and work package 50 (2026-12-22 and 23)
+
+Reports in `campus-studies-50/`. The test results of the package are in `../app/BUILD-NOTES.md`.
+
+| What was checked | Who | Result |
+|---|---|---|
+| Two studies of 100, 300 and 800 MW campuses in five countries, on `main` at e0ee89b: `STUDY-portugal-spain-france.md`, `STUDY-gb-germany-app.md` | Two Claude agents | 40 findings, 13 of them High. The arithmetic was right; several leaders were not ones to put to a client |
+| Independent review of work package 50 at 98f8c7a: `REVIEW.md` | A Claude agent that built none of it | 11 findings: 2 High, 7 Medium, 2 Low. The owner's whole-campus rule held in every test made |
+| Second look at acddaa1 and 86723b7: `REVIEW.md`, last section | The same reviewer | R-03, R-06 and R-09 fixed; the first evidence for R-06 withdrawn. Three new: S-01 High (known issue 103), S-02 Medium (104), S-03 Low |

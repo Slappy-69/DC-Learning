@@ -2923,7 +2923,7 @@ A clean-up only: unused code removed, copied code shared, very long functions an
 
 ## Work package 50: the fixes from the campus studies (2026-12-23, branch feature/studies-fixes; not merged)
 
-The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93, 94 and 96 to 102. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code at 86723b7.
+The decisions are OPEN-QUESTIONS 375 to 409; what is left is in known issues 93, 94 and 96 to 104. Everything here applies with the realism rebuild on; the older pinned tests run with it off. This section describes the joined code at 86723b7.
 
 **New files.** `engine/supplyloss.js` (losing one supply, month by month), `engine/delivery.js` (which options power the whole campus), `engine/optionfacts.js` (facts the screens and the PDF both say), `components/CampusTick.jsx` (the tick box).
 
@@ -2985,7 +2985,7 @@ The section on the prices of December 2026 above says Spain's adder leaves out a
 | DE 300 | Grid + hired gas until the grid · HVO N+1 · PPA hybrid 100 % | 194.8 | 3.3 | Grid + hired gas, then own engines · HVO N+1 pooled | 178.4 | 7.3 |
 | DE 800 | Grid + own engines, kept as standby · no other standby · PPA hybrid 100 % | 156.3 | 7.5 | Grid + hired gas, then own engines · HVO N+1 | 175.8 | 3.8 |
 
-Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, GB and DE at 300 and 800 MW. Four have a building exactly 24 months late, at the latest acceptable start: PT and ES at 800 MW, GB at 300 and 800 MW. Each says so on screen.
+Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, GB and DE at 300 and 800 MW. Four have a building exactly 24 months late, at the latest acceptable start: PT and ES at 800 MW, GB at 300 and 800 MW. Each says so on screen. The independent reviewer does not believe the leaders of GB at 300 and 800 MW (known issue 103) or of PT and ES at 800 MW, and doubts DE at 300 and 800 MW.
 
 **The technical director's own checks (2026-12-23).** The first two were run again after the review fixes; the third was made at 98f8c7a.
 - German 300 MW leader against the grid date, months 72 to 110. Before: €185.7 to €200.2 per MWh, then a fall to €157.6 at month 92. Now: €176.7, rising smoothly to €184.0, with the same strategy throughout.
