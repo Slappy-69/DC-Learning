@@ -110,6 +110,20 @@ function ppaShape(ctx, type, Dyear) {
   return s;
 }
 
+// What a farm with the PPA's own hourly shape would earn at the tool's hourly grid prices, € per MWh (work package 50).
+export function ppaMarketValue(ctx, type) {
+  if (!ctx.ppaValue) ctx.ppaValue = new Map();
+  let x = ctx.ppaValue.get(type);
+  if (x === undefined) {
+    const s = ppaShape(ctx, type, demandYear(ctx, Object.keys(ctx.cooling)[0], Math.max(0, Math.floor(ctx.nMonths / 12) - 1)).D);
+    x = 0;
+    for (let h = 0; h < H; h++) x += s[h] * ctx.prof.price[h];
+    x *= ctx.priceMult ?? 1;
+    ctx.ppaValue.set(type, x);
+  }
+  return x;
+}
+
 // The share of a PPA contract that is in force in each month of model year y (work package 50, decision 6): the part of the
 // month's load the grid connection can carry. 0 before there is a connection (the contract starts when the grid can
 // deliver it), 1 once the connection carries the whole load. Before, the whole contract ran from the first load, years

@@ -3,7 +3,8 @@
 // rebuild on in its own inputs.
 
 import assert from 'node:assert/strict';
-import { referenceT1, normalizeInputs, getRegistry, LABEL } from '../src/engine/defaults.js';
+import { execFileSync } from 'node:child_process';
+import { referenceT1, normalizeInputs, getRegistry, TECH, orderSize } from '../src/engine/defaults.js';
 import { runModel } from '../src/engine/run.js';
 import { evaluateOption } from '../src/engine/option.js';
 import { buildContext } from '../src/engine/context.js';
@@ -17,6 +18,9 @@ import { breakevens } from '../src/engine/breakeven.js';
 import { tornado } from '../src/engine/sensitivity.js';
 import { monteCarlo } from '../src/engine/montecarlo.js';
 import { HOOKS } from '../src/engine/run.js';
+import { ppaInForce } from '../src/engine/dispatch.js';
+import { generateOptions } from '../src/engine/generator.js';
+import { gasPathFactor, carbonPathFactor } from '../src/engine/countryrules.js';
 
 const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
 const ranked = (r) => r.options.slice().sort((a, b) => a.rank - b.rank);
@@ -214,5 +218,131 @@ export async function package50bTests(test, { START }) {
       }
     }
     return 'three options re-run and re-scored: the run\'s own score, order score and group, with the weights and with €150,000 per MW and month';
+  });
+
+  const ledgerOK = (o) => {
+    const E = o.eco, L = E.ledger;
+    // One ledger: the cost, its two halves, the energy and every new figure come from the same rows.
+    assert.ok(near(E.npvCost, L.reduce((a, y) => a + y.pvCapex + y.pvOpex, 0)) && near(E.lcoe * E.pvEnergy, E.npvCost));
+    const opex = (y) => y.fom + y.vom + y.fuel + y.grid + y.gridFixed + y.contract + y.ppa + y.ppaLoss + y.carbon + y.rental + y.testRun + y.flex - y.revenue;
+    for (const y of L) assert.ok(near(y.opex, opex(y)), `year ${y.year}: the columns add up to the opex`);
+  };
+  const pv = (o, wacc, k) => o.eco.ledger.reduce((a, y) => a + y[k] / Math.pow(1 + wacc, y.year + 1), 0);
+
+  await test('50b.7. Work package 50, decision 6: a loss on PPA energy that is not delivered counts in the ledger, the LCOE and the rank; a gain does not; both LCOE figures are kept; the contract starts with the grid and is scaled to what the connection can carry', () => {
+    const r = getPlain(), w = r.inputs.economics.wacc;
+    let n = 0;
+    for (const o of r.options) {
+      ledgerOK(o);
+      const h = o.eco.ppaHedge;
+      if (!h) { assert.equal(o.eco.lcoe, o.eco.lcoeExPpaLoss); assert.equal(o.eco.ppaLossPV, 0); continue; }
+      n++;
+      const loss = h.byYear.map((x) => Math.max(0, -x));
+      o.eco.ledger.slice(0, loss.length).forEach((y, k) => assert.ok(near(y.ppaLoss, loss[k]), "each year's loss, never its gain"));
+      assert.ok(near(o.eco.ppaLossPV, pv(o, w, 'ppaLoss')) && near(h.lossCountedPV, o.eco.ppaLossPV));
+      assert.ok(near(o.eco.lcoe - o.eco.lcoeExPpaLoss, o.eco.ppaLossPV / o.eco.pvEnergy, 1e-7));
+      assert.ok(near(o.metrics.cost, o.eco.lcoe), 'the rank reads the figure with the loss');
+      for (const y of o.dispatch.years) assert.ok(near(y.ppaDeliveredMWh + y.ppaUndeliveredMWh, y.ppaContractMWh, 1e-6), 'delivered + not delivered = contracted');
+    }
+    // No grid for four years: no contract before it, all of it after.
+    const rl = runModel(t1real(START, (i) => { i.grid.nowMW = 0; i.grid.fullDate = '2031-01'; }, 60)), o = rl.options.find((x) => x.v.C13 !== 'none' && x.v.C1 === 'bridge' && x.dispatch.years.length > 5);
+    const ys = o.dispatch.years;
+    for (let y = 0; y < 4; y++) assert.equal(ys[y].ppaContractMWh, 0, `year ${y}: no connection, no contract`);
+    const last = ys[ys.length - 1];
+    assert.ok(near(last.ppaContractMWh, o.sizing.ppa.coverage * last.grossDemandMWh, 0.02), 'the whole contract once the grid carries the load');
+    // By hand: half the load can be carried, half the contract is in force.
+    const f = ppaInForce(new Float64Array(8760).fill(10), new Float64Array(24).fill(5), Infinity, 0);
+    assert.ok(f.every((x) => near(x, 0.5)));
+    const p = o.flags.filter((x) => /^ppa-(import|above)/.test(x.id)).map((x) => x.message).join(' ');
+    assert.ok((p.match(/loss of/g) || []).length <= 1, 'the loss is given once (finding B-17)');
+    return `${n} options with a PPA; no contract in the four years before the grid`;
+  });
+
+  await test('50b.8. Work package 50, decision 7: hired sets come in step with the buildings: never fewer than the design load needs, never more than the fleet; the rent follows; the hire bill is given as paid and as a present value', () => {
+    const r = runModel(t1real(START, (i) => { i.grid.nowMW = 0; i.grid.fullDate = '2033-01'; }, 300)), w = r.inputs.economics.wacc;
+    let n = 0, text = '';
+    for (const o of r.options) {
+      ledgerOK(o);
+      assert.ok(near(o.eco.hireTotal, o.eco.ledger.reduce((a, y) => a + y.rental, 0)) && near(o.eco.hirePV, pv(o, w, 'rental')));
+      const b = o.sizing.bridge;
+      if (!b || !b.hireSteps) continue;
+      n++;
+      assert.equal(b.hireSteps.reduce((a, x) => a + x.units, 0), b.units);
+      const at = (m) => b.hireSteps.reduce((a, x) => a + (x.month <= m ? x.units : 0), 0) * b.unitMW;
+      let mwm = 0;
+      for (let m = b.availMonth; m < o.sizing.T; m++) { assert.ok(at(m) + 1e-6 >= o.sizing.designByMonth[m] - o.sizing.grid.byMonth[m], `${o.id} month ${m}: ${at(m)} MW hired`); mwm += at(m); }
+      const rate = 1000 * TECH[b.tech].p.rentalPerKWMonth, rent = mwm * rate, all = (o.sizing.T - b.availMonth) * b.mw * rate;
+      assert.ok(near(o.eco.hireTotal, rent), 'the bill by hand'); assert.ok(rent < all);
+      if (!text) text = `${b.hireSteps.map((x) => `${x.units} in month ${x.month}`).join(', ')}: €${(rent / 1e6).toFixed(1)} m against €${(all / 1e6).toFixed(1)} m for the whole fleet from the first building`;
+    }
+    assert.ok(n > 0, 'options with hired plant in steps');
+    return `${n} options; ${text}`;
+  });
+
+  await test("50b.9. Work package 50, decisions 8 and 9: the grid charge is the sum of its parts, with one definition in the five study countries and a plain sentence where system services are not shown apart; the PPA price goes by country and type, an entered price wins, and a blank one is never below what the farm would earn at the tool's prices; every figure has its source", () => {
+    const url = (f) => new URL(`../src/engine/${f}`, import.meta.url).href;
+    const code = `const d = await import('${url('defaults.js')}'); const c = await import('${url('context.js')}'); const D = await import('${url('dispatch.js')}');
+      const out = {}; for (const [cc, lat, lon] of [['PT', 38, -8.8], ['ES', 41.8, -0.8], ['FR', 48.6, 2.8], ['DE', 52.6, 13], ['GB', 53.6, -0.4], ['AT', 48.2, 16.4]]) for (const red of [false, true]) {
+        const i = d.buildDefaultInputs({ analysisStart: '2027-01' }); i.project.lat = lat; i.project.lon = lon; i.project.country = cc; i.grid.dcReducedRate = red; const x = c.buildContext(d.normalizeInputs(i));
+        out[cc + (red ? '-reduced' : '')] = { ...x.gridCharge, adder: x.priceAdder, ppa: d.ppaStrike(x.inputs, cc, 'solar'), ppa247: d.ppaStrike(x.inputs, cc, 'cfe247'), market: D.ppaMarketValue(x, 'solar') }; }
+      const e = d.buildDefaultInputs({}); e.utilities.ppaPrice = 31; out.entered = d.ppaStrike(e, 'ES', 'solar');
+      const p = d.buildDefaultInputs({ analysisStart: '2027-01' }); p.project.country = 'PT'; p.grid.perMWInclude = true; const px = c.buildContext(d.normalizeInputs(p)); out.perMW = { ...px.gridCharge, adder: px.priceAdder };
+      const n = d.buildDefaultInputs({}); n.grid.priceAdder = 9; out.own = c.buildContext(d.normalizeInputs(n)).gridCharge; console.log(JSON.stringify(out));`;
+    const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, ESTOOL_LEGACY_PRICES: '0', ESTOOL_LEGACY_ADDERS: '0', ESTOOL_LEGACY_ENGINE: '0' } }).toString());
+    for (const cc of ['PT', 'ES', 'FR', 'DE', 'GB', 'FR-reduced', 'GB-reduced', 'perMW']) {
+      const g = out[cc];
+      assert.ok(g.separated && g.parts.length === 3 && near(g.total, g.adder));
+      assert.ok(Math.abs(g.parts.reduce((a, p) => a + p.value, 0) - g.adder) < 0.11, `${cc}: parts ${g.parts.map((p) => p.value)} against ${g.adder}`);
+      for (const p of g.parts) assert.ok(p.source && p.year && p.accessed && p.how && (p.url || p.source === 'judgement'), `${cc} ${p.id}: source record`);
+    }
+    assert.equal(out.AT.separated, false); assert.match(out.AT.text, /System services are not shown apart/);
+    assert.equal(out.own.total, 9); assert.match(out.own.text, /Entered as one figure/);
+    assert.deepEqual([out.ES.ppa.value, out.ES.ppa.basis, out.AT.ppa.basis, out.ES.ppa247.basis], [37, 'country', 'europe', 'europe']);
+    assert.deepEqual([out.entered.value, out.entered.basis], [31, 'entered']);
+    assert.ok(out.ES.market > out.ES.ppa.value, "the tool's own prices pay a Spanish solar farm more than the market study");
+    // In a run: a blank price is raised to the market value, an entered one is used as it is.
+    const h = getPlain().options.find((o) => o.eco.ppaHedge).eco.ppaHedge;
+    assert.ok(near(h.strike.value, Math.max(h.strike.sourceValue, h.strike.marketValue)) && near(h.price, h.strike.value + 5));
+    const e = runModel(t1real(START, (i) => { i.utilities.ppaPrice = 31; }, 30)).options.find((o) => o.eco.ppaHedge);
+    assert.ok(near(e.eco.ppaHedge.price, 36)); assert.ok(e.flags.some((f) => f.id === 'ppa-price' && /\(entered\)/.test(f.message)));
+    return ['PT', 'ES', 'FR', 'DE', 'GB'].map((c) => `${c} ${out[c].parts.map((p) => p.value).join(' + ')}`).join('; ');
+  });
+
+  await test('50b.10. Work package 50, decisions 10 to 12 and finding A-18: the power price link is off by default and changes nothing, and on it moves the grid energy by hand; a larger order costs less and takes longer, with no jump; the substation is paid for as the grid arrives; standby sets ordered at risk are ready sooner, with a flag', () => {
+    const one = (mod) => {
+      const i = normalizeInputs(t1real(START, mod, 60)), ctx = buildContext(i);
+      const g = generateOptions({ ...i, settings: { ...i.settings, screenAllBelow: 1e7, sampleAboveCap: false, generationCap: 1e7 } }).options.find((x) => x.v.C1 === 'wait' && x.v.C4 === 'none' && x.v.C13 === 'none' && x.v.C5 === 'hvo');
+      return { ctx, e: evaluateOption(ctx, g.v, { skipLayout: true }) };
+    };
+    const a = one(null), on = one((i) => { i.economics.powerPriceLink = true; i.economics.powerPriceLinkShare = 0.5; });
+    assert.equal(a.ctx.powerLink, null);
+    const ds = a.e.disp.years, E = a.ctx.inputs.economics;
+    a.e.eco.ledger.slice(0, E.periodYears).forEach((y, k) => {
+      const d = ds[Math.min(k, ds.length - 1)], cal = a.ctx.baseYear + k;
+      const gas = Number.isFinite(E.gasEscalation) ? Math.pow(1 + E.gasEscalation, k) : gasPathFactor(cal), co2 = Number.isFinite(E.carbonEscalation) ? Math.pow(1 + E.carbonEscalation, k) : carbonPathFactor(cal, a.ctx.carbonPrice);
+      const delta = (0.5 * (a.ctx.gasCommodity * gas - 42.9 + a.ctx.carbonPrice * (co2 - 1) * 0.202)) / 0.5;
+      assert.ok(near(on.e.eco.ledger[k].grid, y.grid + d.gridMWh * delta, 1e-9), `year ${k}`);
+    });
+    const I = a.ctx.inputs;
+    assert.deepEqual([50, 100, 300, 5000].map((mw) => orderSize(I, mw)), [{ price: 1, months: 0 }, { price: 1, months: 0 }, { price: 0.97, months: 2 }, { price: 0.94, months: 4 }]);
+    assert.ok(near(orderSize(I, 200).price, 0.985) && orderSize(I, 200).months === 1);
+    for (let mw = 1; mw < 1000; mw++) { const x = orderSize(I, mw).price - orderSize(I, mw + 1).price; assert.ok(x >= -1e-12 && x < 0.001); }
+    assert.deepEqual(orderSize({ ...I, settings: { ...I.settings, realism: false } }, 300), { price: 1, months: 0 });
+    const b = a.e.sz.backup, gen = a.e.eco.capexLines.filter((l) => /HVO/.test(l.item)).reduce((s, l) => s + l.amount, 0);
+    assert.ok(near(gen, b.mw * 1000 * TECH[b.tech].p.capexPerKW * orderSize(I, b.mw).price, 1e-9), `${gen}`);
+    // The substation: T1 has 20 MW now and 120 MW from month 30.
+    const sub = a.e.eco.capexLines.filter((l) => /^Substation/.test(l.item)), tot = sub.reduce((s, l) => s + l.amount, 0);
+    assert.deepEqual(sub.map((l) => l.year), [0, 2]); assert.ok(near(sub[0].amount / tot, 20 / 120));
+    // Ordered at risk.
+    const risk = one((i) => { i.requirements.standbyOrderAtRisk = true; });
+    assert.equal(a.e.sz.standbyReadyM - risk.e.sz.standbyReadyM, Math.min(I.requirements.permitAllowanceM, TECH[b.tech].p.procM));
+    assert.ok(risk.e.flags.some((f) => f.id === 'standby-at-risk') && !a.e.flags.some((f) => f.id === 'standby-at-risk'));
+    assert.ok(risk.e.sz.energise.late[0] <= a.e.sz.energise.late[0]);
+    // Studies saved before these inputs still open.
+    const old = t1real(START);
+    for (const [s, k] of [['economics', 'powerPriceLink'], ['economics', 'orderSizes'], ['utilities', 'ppaPrice'], ['requirements', 'standbyOrderAtRisk'], ['requirements', 'delayValuePerMWMonth']]) delete old[s][k];
+    const N = normalizeInputs(old);
+    assert.deepEqual([N.economics.powerPriceLink, N.economics.orderSizes.length, N.utilities.ppaPrice, N.requirements.standbyOrderAtRisk, N.requirements.delayValuePerMWMonth], [false, 3, null, false, null]);
+    return `standby sets ready in month ${risk.e.sz.standbyReadyM} at risk against ${a.e.sz.standbyReadyM}; substation ${sub.map((l) => `€${(l.amount / 1e6).toFixed(1)} m in year ${l.year}`).join(', ')}`;
   });
 }

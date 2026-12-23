@@ -4,7 +4,7 @@
 import { TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS, ppaStrike, orderSize, orderSized } from './defaults.js';
 import { decarbFactor, contractedCap, contractLimit, ctxFor } from './context.js';
 import { assumedFlags } from './assumed.js';
-import { fuelPrice, fuelEF, contractPrice, avgWholesale, plantMarginalCost } from './dispatch.js';
+import { fuelPrice, fuelEF, contractPrice, ppaMarketValue, avgWholesale, plantMarginalCost } from './dispatch.js';
 import { techAvailMonth } from './sizing.js';
 import { primeMWAt, supplyByMonth, burnsGasOnSite } from './supply.js';
 import { buildabilityTests, TIER_TEXT } from './buildability.js';
@@ -456,7 +456,14 @@ function bookFixedCosts({ v, sz, N, ledger, availYear, itShareYear, bessCapex },
 
 // Energy, fuel and carbon by year (explicit dispatch years, then the last year repeats). Returns the PPA hedge.
 function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear, elecEscAt }) {
-  const strike = sz.ppa ? ppaStrike(inputs, ctx.country, sz.ppa.type) : null;
+  // The PPA price: entered, or the country's figure, but never below what the same farm would earn at the tool's own hourly
+  // prices (work package 50, decision 9): no seller takes less than the market pays, and a gain that comes only from two
+  // sources that disagree is not a saving.
+  const strike = sz.ppa ? { ...ppaStrike(inputs, ctx.country, sz.ppa.type) } : null;
+  if (strike && realismOn(inputs) && strike.basis !== 'entered') {
+    strike.sourceValue = strike.value; strike.marketValue = ppaMarketValue(ctx, sz.ppa.type);
+    strike.value = Math.max(strike.sourceValue, strike.marketValue);
+  }
   const ppaPrice = sz.ppa ? strike.value + PPA.shapingAdder : 0;
   // PPA settlement (owner decision 2026-10-18: no PPA income without physical delivery). The ledger books the PPA
   // price (strike + shaping) only on PPA energy physically delivered over the grid connection to the load. The
@@ -907,6 +914,12 @@ function gridFlags(ctx, v, sz, disp, eco) {
       ? `Charge on each MWh from the grid: ${e1(g.total)} = ${g.parts.map((p) => `${p.label.toLowerCase()} ${e1(p.value)}`).join(' + ')}.${g.text ? ` ${g.text}` : ''}`
       : `Charge on each MWh from the grid: ${e1(g.total)}. ${g.text}`, { value: g.total }));
     if (ctx.powerLink) out.push(flag('grid-price-link', 'minor', 'Grid', `Power price link on: the grid energy price moves with the gas and carbon paths by ${Math.round(ctx.powerLink.share * 100)} % of a gas-fired power station's running cost (${ctx.powerLink.entered ? 'entered' : 'judgement'}). Plant is still dispatched at the base prices.`));
+  }
+  const st = eco.ppaHedge && eco.ppaHedge.strike;
+  if (st) {
+    const e1 = (x) => `€${x.toFixed(1)}/MWh`;
+    out.push(flag('ppa-price', 'info', 'Grid', st.basis === 'entered' ? `PPA price: ${e1(st.value)} (entered), plus ${e1(PPA.shapingAdder)} to shape it`
+      : `PPA price: ${e1(st.value)}, plus ${e1(PPA.shapingAdder)} to shape it. ${st.basis === 'country' ? `The figure for this country is ${e1(st.sourceValue)}` : `There is no figure for this country; the European index is ${e1(st.sourceValue)}`} (${st.source})${st.marketValue > st.sourceValue ? `; the same farm would earn ${e1(st.marketValue)} at the tool's own hourly prices, so that is used: no seller takes less than the market pays. Enter a quote to replace it` : ''}`, { value: st.value }));
   }
   if (sz.backup && sz.backup.orderAtRisk) out.push(flag('standby-at-risk', 'minor', 'Programme', `Standby gensets are ordered before their permit (${sz.backup.permitM} months): if the permit is refused or changed, the order is at risk`));
   out.push(...ppaHedgeFlags(eco.ppaHedge, inputs.economics.periodYears));

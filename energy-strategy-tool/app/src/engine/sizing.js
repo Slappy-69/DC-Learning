@@ -266,7 +266,7 @@ function sizeOn(ctx, v, hint = null) {
     // Work package 50: ordered before the permit when the engineer accepts the risk (the permit then runs beside the
     // delivery), and a larger first delivery takes longer to fill.
     const atRisk = R && req.standbyOrderAtRisk === true;
-    const first = backup.unitsByPhase && backup.unitsByPhase.some((u) => u > 0) ? backup.unitsByPhase.find((u) => u > 0) * backup.unitMW : ctx.phases.length ? (backup.mw * ctx.phases[0].it) / (ctx.phases.reduce((a, p) => a + p.it, 0) || 1) : backup.mw;
+    const first = backup.unitsByPhase && backup.unitsByPhase.some((u) => u > 0) ? backup.unitsByPhase.find((u) => u > 0) * backup.unitMW : firstBuildingShare(ctx, backup.mw);
     const orderM = R ? orderSize(inputs, first).months : 0;
     bp.availMonth = techAvailMonth(ctx, bt, (atRisk ? Math.max(0, permitM - bt.p.procM - orderM) : permitM) + orderM);
     if (R) { backup.permitM = permitM; backup.orderM = orderM; if (atRisk && permitM > 0) { backup.orderAtRisk = true; sentences.push(`Standby gensets ordered before their permit (at risk): ready in month ${bp.availMonth}, up to ${Math.min(permitM, bt.p.procM + orderM)} months sooner than an order placed after it.`); } }
@@ -630,6 +630,12 @@ function batteryForShortfall({ ctx, L, coolingId, gridByMonth, T, sentences }) {
   return { mw: MW, mwh, usableMWh: Emax, rechargeOK, worstMonth: worstM, failMonth: failM, availMonth: techAvailMonth(ctx, TECH.bess) };
 }
 
+// The part of a plant's MW that the first building needs, by its share of the IT.
+function firstBuildingShare(ctx, mw) {
+  const tot = ctx.phases.reduce((a, p) => a + p.it, 0);
+  return tot > 0 ? (mw * ctx.phases[0].it) / tot : mw;
+}
+
 // The permits a firm or bridging plant needs and the month it can first supply.
 function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
   const t = TECH[p.tech];
@@ -641,8 +647,9 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
     p.consent = cs; p.permitM = cs.months;
     for (const st of cs.steps) if ((st.id === 'EIA' || st.id === 'DCO') && !p.permitRegimes.includes(st.id)) p.permitRegimes.push(st.id);
   }
-  // Engines the campus buys: a larger order takes longer to fill (work package 50, decision 11).
-  p.orderM = R && orderSized(p.tech) ? orderSize(ctx.inputs, p.retainedPhasing ? p.retainedPhasing.bridgingUnits * p.unitMW : p.mw).months : 0;
+  // Engines the campus buys: a larger order takes longer to fill (work package 50, decision 11). The months go by the units the
+  // first building needs, as for standby sets: the first sets of a large order do not wait for its last ones.
+  p.orderM = R && orderSized(p.tech) ? orderSize(ctx.inputs, firstBuildingShare(ctx, p.mw)).months : 0;
   p.availMonth = techAvailMonth(ctx, t, p.permitM + p.orderM);
   const steps = t.existingPlant
     ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
