@@ -209,7 +209,7 @@ export function sceneViews({ model, plan, beside, where: { placed } }, whole, fi
   const grid = placed.find((c) => c.key === 'gridSub'), fuel = placed.find((c) => c.key === 'fuel'), rented = placed.find((c) => c.to != null);
   if (grid) views.push({ key: 'sub', label: 'Grid substation', rect: grid.rect, el: 24, az: -38 });
   if (fuel) views.push({ key: 'fuel', label: 'Fuel store', rect: fuel.rect, el: 26, az: -32 });
-  if (rented) views.push({ key: 'temp', label: 'Rented plant', rect: rented.rect, el: 27, az: -35, month: rented.from });
+  if (rented) views.push({ key: 'temp', label: /^rented/.test(String(rented.tech)) ? 'Rented plant' : 'Bridging plant', rect: rented.rect, el: 27, az: -35, month: rented.from });
   const hired = rented ? [] : beside.filter((c) => c.arr === 'rentedYard');
   if (hired.length) {
     views.push({

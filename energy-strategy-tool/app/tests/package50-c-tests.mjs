@@ -12,6 +12,7 @@ import { buildReport, screenedText } from '../src/report/report.js';
 import { waitReference, refName } from '../src/report/facts.js';
 import { flagHeadline } from '../src/report/plain.js';
 import { pdfPageTexts, toWinAnsi } from '../src/report/pdf.js';
+import { planSpecOf, planKeyOf, plantNeedMW } from '../src/components/site/sitePlan.js';
 import { getViewBundle } from './view-bundle.mjs';
 
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -137,5 +138,20 @@ export async function package50cTests(test, ctxRuns) {
     const none = { ...r, options: r.options.map((o) => ({ ...o, siteFit: { status: 'Not laid out', skipped: true } })) };
     const html = B.renderSummary(none, true);
     assert.ok(/not checked option by option/.test(html) && !/<strong>0<\/strong> fit/.test(html));
+  });
+
+  await test('226. Work package 50, C (finding B-13): the Site page sizes its own plant from the maximum PUE entered, not 1.5; after a simulation it says plainly that the plant is not the leader\'s, with one press to use the leader\'s; an owned bridging plant is not called rented', async () => {
+    const i = t1(START); i.load.itMW = 300; i.load.phases = null; i.load.pueMax = 1.35; i.load.ancillaryFrac = 0; i.grid.fullMW = 300;
+    const spec = planSpecOf(i);
+    assert.equal(spec.peakFactor, 1.35);
+    assert.ok(Math.abs(plantNeedMW({ ...spec, itMW: 300, gridMW: 300 }) - 105) < 1e-9, 'IT 300 MW x 1.35 less 300 MW of grid is 105 MW');
+    assert.notEqual(planKeyOf(i), planKeyOf({ ...i, load: { ...i.load, pueMax: 1.4 } }), 'another PUE does not put the plan out of date');
+    const B = await getViewBundle(), r = ai(), L = r.options.find((o) => o.rank === 1);
+    const own = B.renderSite(r, r.inputs), picked = B.renderSite(r, r.inputs, L.id), none = B.renderSite(null, r.inputs);
+    assert.ok(/This is the design’s own plant, not the leader’s\./.test(own) && /id="spl-use-leader"/.test(own));
+    assert.ok(new RegExp(`This is the plant of #1 of the last simulation`).test(picked) && !/spl-use-leader/.test(picked));
+    assert.ok(!/spl-whose/.test(none), 'said with no simulation');
+    assert.match(src('components/site/SitePlanPanel.jsx'), /'bridging plant, owned'/);
+    return `peak factor ${spec.peakFactor}; own plant 105 MW, not 150 MW`;
   });
 }

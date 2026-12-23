@@ -1965,6 +1965,7 @@ ul.plain.od-attn-list > li, ul.plain.od-attn-list > li.od-attn-major { border-le
 .spl-field input, .spl-field select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 4px 8px; font: inherit; font-weight: 400; font-size: 15px; }
 .spl-field select { text-overflow: ellipsis; font-size: 14px; }
 .spl-field .unit { flex: none; color: var(--ink-2); }
+.spl-whose { margin: 0 0 6px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); }
 .spl-more { margin-top: 6px; } .spl-more summary { cursor: pointer; font-size: 13px; min-height: 24px; }
 .spl-map svg { width: 100%; height: auto; }
 .spl-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 16px; }

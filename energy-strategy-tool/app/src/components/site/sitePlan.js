@@ -32,6 +32,9 @@ export function planSpecOf(inputs) {
   const spec = {
     buildings: Math.round(pick('buildings', study.buildings)), mwEach: pick('mwEach', study.mwEach), gridMW: pick('gridMW', study.gridMW),
     plant: PLAN_PLANTS.some(([k]) => k === p.plant) ? p.plant : 'gasRecipHs', plantMW: pick('plantMW', null), batteryMWh: pick('batteryMWh', 0),
+    // The peak load of a MW of IT: the study's entered maximum PUE and any load outside it, as every simulation uses
+    // (study finding B-13: the building design's own 1.5 was used, whatever was entered).
+    peakFactor: Math.round(((Number(n.load && n.load.pueMax) || 1.5) + (Number(n.load && n.load.ancillaryFrac) || 0)) * 1000) / 1000,
     engines: p.engines === 'yards' ? 'yards' : 'halls', layout: p.layout === 'campus' ? 'campus' : 'each',
   };
   return { ...spec, itMW: spec.buildings * spec.mwEach, study: { ...study, itMW: it }, given: Object.keys(PLAN_LIMITS).filter((k) => num(p[k]) != null) };
@@ -66,14 +69,14 @@ export function planInputs(inputs, spec = planSpecOf(inputs), mwEach = spec.mwEa
   return { ...out, grid: { ...out.grid, fullMW: spec.gridMW } };
 }
 
-// The on-site plant, MW: as entered, or what the grid connection does not carry at the building design's peak load.
-export function plantNeedMW(spec, model) {
+// The on-site plant, MW: as entered, or what the grid connection does not carry at the study's peak load.
+export function plantNeedMW(spec) {
   if (spec.plant === 'none') return 0;
-  return spec.plantMW != null ? spec.plantMW : Math.max(0, spec.itMW * model.P.facFactor - spec.gridMW);
+  return spec.plantMW != null ? spec.plantMW : Math.max(0, spec.itMW * spec.peakFactor - spec.gridMW);
 }
 // The power plant of the design, in the shape the drawing reads an option in. own: it is not an option of a run.
 function ownOption(spec, model, nInputs) {
-  const n = spec.buildings, sets = model.block.generators.sets, needMW = plantNeedMW(spec, model), t = needMW > 0 ? TECH[spec.plant] : null;
+  const n = spec.buildings, sets = model.block.generators.sets, needMW = plantNeedMW(spec), t = needMW > 0 ? TECH[spec.plant] : null;
   const dates = ((nInputs.load && nInputs.load.phases) || []).map((p) => p.date), starts = Array.from({ length: n }, (_, i) => (dates[0] && dates[i] ? Math.max(0, monthsBetween(dates[0], dates[i])) : 0));
   let prime = null;
   if (t) {

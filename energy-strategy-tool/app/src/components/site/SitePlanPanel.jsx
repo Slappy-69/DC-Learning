@@ -4,7 +4,7 @@ import { pictureForPlan } from './SitePicturePanel.jsx';
 import CampusPlan from './CampusPlan.jsx';
 import { PLAN_LIMITS, PLAN_PLANTS, planInputs, planKeyOf, planSpecOf, plantNeedMW } from './sitePlan.js';
 import { BUILDING_INPUTS } from '../../engine/building.js';
-import { geometry as G, normalizeInputs, buildSiteModel } from '../../engine/index.js';
+import { TECH, geometry as G, normalizeInputs, buildSiteModel } from '../../engine/index.js';
 
 // The Site page (owner, 2026-12-22; OPEN-QUESTIONS 365): design the campus, press "Run site plan", see it in 3D, read
 // whether everything fits, and send the full load or the load that fits to the simulation. It needs no simulation, and
@@ -71,8 +71,10 @@ export default function SitePlanPanel({ inputs, update, site, run, option, optio
   const planSite = useMemo(() => (plan && plan.ok ? buildSiteModel(normalizeInputs(planInputs(plan.inputs, plan.spec))) : null), [plan && plan.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = plan && plan.ok ? plan.scene : null, sameSite = !!planSite && planSite.key === site.key, shown = sameSite ? planSite : site;
   const areaHa = site.areas && site.areas.grossM2 > 0 ? site.areas.grossM2 / 1e4 : 0;
-  const factor = plan && plan.ok ? plan.model.facFactor : inputs.siteDesign && inputs.siteDesign.type === 'ai' ? 1.3 : 1.5;
-  const need = plantNeedMW({ ...spec, plantMW: null }, { P: { facFactor: factor } });
+  const need = plantNeedMW({ ...spec, plantMW: null });
+  // After a simulation the page still draws the design's own plant until an option's is picked, and says so (study
+  // finding B-13; the owner, 2026-12-22, OPEN-QUESTIONS 365: the page runs apart from the simulation).
+  const leader = run && optionList.length ? optionList[0] : null;
   // The plan's month slider counts from the first building's date (the design's own plant) or as the run did (an option's).
   const first = useMemo(() => {
     if (!plan || !plan.ok) return null;
@@ -94,7 +96,7 @@ export default function SitePlanPanel({ inputs, update, site, run, option, optio
   };
   const planLabel = `Site plan: ${f0(areaHa)} ha${scene && sameSite && !drawing ? `, ${scene.placedBuildings} buildings on the site` : ''}${drawing ? `; drawing a new outline, ${drawing.length} corners so far` : ''}`;
   const z = plan && plan.ok && plan.option ? (scene.limit && scene.limit.option ? scene.limit.option : plan.option).sizing : null, units = (p, what) => (p && p.units > 0 ? [[`${f0(p.units)} × ${f1(p.unitMW)} MW`, what]] : []);
-  const facts = plan && plan.ok ? [[`${scene.limit ? scene.limit.buildings : scene.placedBuildings} × ${f1(plan.model.mwEach)} MW`, 'buildings on the site'], [`${f0(plan.spec.gridMW)} MW`, 'grid connection'], ...units(z.prime, 'on-site plant'), ...units(z.backup, 'standby sets'), ...units(z.bridge, 'rented plant'), [`${f0(plan.areaHa)} ha`, 'site']] : [];
+  const facts = plan && plan.ok ? [[`${scene.limit ? scene.limit.buildings : scene.placedBuildings} × ${f1(plan.model.mwEach)} MW`, 'buildings on the site'], [`${f0(plan.spec.gridMW)} MW`, 'grid connection'], ...units(z.prime, 'on-site plant'), ...units(z.backup, 'standby sets'), ...units(z.bridge, z.bridge && TECH[z.bridge.tech] && TECH[z.bridge.tech].rental ? 'rented plant' : plan.option.v && plan.option.v.C3 === 'remove' ? 'bridging plant, owned' : 'bridging plant, owned, then kept'), [`${f0(plan.areaHa)} ha`, 'site']] : [];
   return (
     <div className="s3-panel spl" data-plan={status} data-ms={plan ? plan.ms : ''}>
       <div className="spl-design">
@@ -115,7 +117,12 @@ export default function SitePlanPanel({ inputs, update, site, run, option, optio
             {option || spec.plant === 'none' ? null : <Num id="spl-plantmw" k="plantMW" label="Size of the plant" unit="MW" value={has('plantMW') ? spec.plantMW : null} fallback={f0(need)} onSet={set} />}
             {option ? null : <Num id="spl-bess" k="batteryMWh" label="Batteries" unit="MWh" step={10} value={has('batteryMWh') ? spec.batteryMWh : null} fallback="0" onSet={set} />}
           </div>
-          <p className="small" id="spl-sum"><strong>{many(spec.buildings, 'building')} of {f1(spec.mwEach)} MW: {f1(spec.itMW)} MW of IT</strong> on {f0(areaHa)} ha. Empty boxes use the figure shown in grey{option ? '; the plant is the simulation’s, scaled to this load' : spec.plant !== 'none' && spec.plantMW == null ? `: the plant covers what the grid does not at ${f1(factor)} × the IT load, plus one spare unit in ten` : ''}. Change the building itself under “Building”.</p>
+          <p className="small" id="spl-sum"><strong>{many(spec.buildings, 'building')} of {f1(spec.mwEach)} MW: {f1(spec.itMW)} MW of IT</strong> on {f0(areaHa)} ha. Empty boxes use the figure shown in grey{option ? '; the plant is the simulation’s, scaled to this load' : spec.plant !== 'none' && spec.plantMW == null ? `: the plant covers what the grid does not at ${spec.peakFactor.toLocaleString('en-GB', { maximumFractionDigits: 3 })} × the IT load (the maximum PUE entered), plus one spare unit in ten` : ''}. Change the building itself under “Building”.</p>
+          {leader ? (
+            <p className="small spl-whose" id="spl-whose">{option
+              ? <><strong>This is the plant of #{option.rank} of the last simulation</strong>{option.id === leader.id ? ', the leader' : ''}: {option.name}.{option.id === leader.id ? '' : <> <button type="button" className="link-btn" onClick={() => setOptionId(leader.id)}>Use the leader’s plant (#{leader.rank})</button></>}</>
+              : <><strong>This is the design’s own plant, not the leader’s.</strong> The last simulation’s leader is #{leader.rank} {leader.name}. <button type="button" className="link-btn" id="spl-use-leader" onClick={() => setOptionId(leader.id)}>Use the leader’s plant</button></>}</p>
+          ) : null}
           <details className="spl-more"><summary>How it is laid out</summary>
             <div className="s3-picks">
               <label className="small site-pick">Buildings{' '}<select id="site3d-layout" value={spec.layout} onChange={(e) => set('layout', e.target.value === 'each' ? null : e.target.value)}><option value="each">Each placed on its own</option><option value="campus">As one campus block</option></select></label>
