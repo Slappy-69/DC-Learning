@@ -153,9 +153,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Results first (work package 37; review O1 at every width): the run progress panel, its event log, the run summary
   // and the run notes sit in one "Run details" line, closed after a run so the verdict, the map and the tabs come
-  // first. It opens by itself while a run is in progress, when a run fails, and when a run brings a run note at
-  // Caution or Problem level that the results do not show elsewhere, or a run summary entry that is new since the
-  // last run (Claude's reading, OPEN-QUESTIONS 289). The phone width keeps the map card folded.
+  // first. It opens by itself while a run is in progress and when a run fails (Claude's reading, OPEN-QUESTIONS 289;
+  // since 2026-12-23 a run note no longer opens it). The phone width keeps the map card folded.
   const narrow = useMediaQuery('(max-width: 767px)');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const autoOpen = useRef(false); // Run details was opened by a run, not by the engineer
@@ -355,7 +354,9 @@ export default function App() {
     const wNow = effectiveWeights(inputs.weights).w;
     const sameRun = prev && prev.ranAt === compute.ranAt;
     const wDesc = sameRun && prev.w ? describeWeightChange(prev.w, wNow, prev, leader, run.options) : null;
+    // The first run has no earlier leader to compare with (study finding B-21: "Leader unchanged" after a first run).
     const msg = wDesc ? wDesc
+      : !prev ? `Options ready. Leader: ${leader.name}.`
       : prev && prev.id !== leader.id ? `Options updated. New leader: ${leader.name}.`
         : prev && prev.name !== leader.name ? `Options updated. Leader unchanged (same choices, re-sized): ${leader.name}.`
           : 'Options updated. Leader unchanged.';
@@ -374,20 +375,15 @@ export default function App() {
     else if (er.right > br.right) bar.scrollLeft += er.right - br.right + 8;
   }, [tab, run ? 1 : 0]);
 
-  // Expand the run summary when any entry is new since the last run (§12); a run note at Caution or Problem level that
-  // the results do not show elsewhere (the plan check has its own line on the Options tab) opens Run details too.
-  const prevNotes = useRef(null);
+  // Expand the run summary when any entry is new since the last run (§12). It sits inside Run details, which closes
+  // after every run that finishes: until 2026-12-23 a run note at Caution level opened it again and pushed the answer
+  // about 300 px down the page (study finding B-21). The closed line now says how many notes there are to check.
   useEffect(() => {
     if (!compute.run) return;
     const sig2 = JSON.stringify([compute.run.rules.map((r) => r.removed), compute.run.generation.valuesNotGenerated.map((v) => v.id + v.omitted.length), compute.run.generation.sampled]);
-    const notes = compute.run.runFlags.filter((f) => (f.severity === 'major' || f.severity === 'minor') && f.id !== 'plan-check').map((f) => f.id).sort().join('|');
-    const newRules = prevRunRules.current !== null && prevRunRules.current !== sig2;
-    const newNotes = notes !== '' && notes !== prevNotes.current;
-    if (newRules) setSummaryOpen(true);
-    if (newRules || newNotes) { setDetailsOpen(true); autoOpen.current = false; }
-    else if (autoOpen.current) { setDetailsOpen(false); autoOpen.current = false; }
+    if (prevRunRules.current !== null && prevRunRules.current !== sig2) setSummaryOpen(true);
+    if (autoOpen.current) { setDetailsOpen(false); autoOpen.current = false; }
     prevRunRules.current = sig2;
-    prevNotes.current = notes;
   }, [compute.run]);
   // Run details opens by itself while a run is in progress and when a run fails.
   useEffect(() => {

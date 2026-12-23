@@ -36,7 +36,7 @@ export function RunDetailsLine({ compute, run, running }) {
       {progress ? ` · ${stagesDone} of ${progress.stages.length} stages` : ''}
       {run ? ` · ${run.generation.screened.toLocaleString('en-GB')} of ${run.generation.totalCombinations.toLocaleString('en-GB')} screened${status === 'done' ? ` in ${sig(compute.ms / 1000, 2)} s` : ''}` : ''}
       {nWarn ? <> · <span className="rd-warn"><span aria-hidden="true">▲ </span>{nWarn} warning{nWarn === 1 ? '' : 's'}</span></> : ''}
-      {run ? ` · ${nNotes} run note${nNotes === 1 ? '' : 's'}${nCaution ? ` (${nCaution} to check)` : ''}` : ''}
+      {run ? ` · ${nNotes} run note${nNotes === 1 ? '' : 's'}` : ''}{run && nCaution ? <> (<span className="rd-warn"><span aria-hidden="true">▲ </span>{nCaution} to check</span>)</> : null}
       <span className="rd-hint">{' · event log, rules applied, values not generated'}</span>
     </>
   );
@@ -74,11 +74,13 @@ export function RunFacts({ run, view, inputs, settings, penaltyOn, siteBeta }) {
     for (const o of run.options) if (o.siteFit) c[o.siteFit.status]++;
     return c;
   }, [run]);
+  const laidOut = fitCounts.Fits + fitCounts['Fits with flags'] + fitCounts['Does not fit'] > 0; // a large campus is not (study finding B-21: "0 fit, 0 with flags, 0 do not fit")
   return (
     <dl className="run-facts">
       <div><dt>Options</dt><dd>{shown.toLocaleString('en-GB')} shown / {run.options.length.toLocaleString('en-GB')} screened / {run.generation.totalCombinations.toLocaleString('en-GB')} combinations · {dominated.toLocaleString('en-GB')} dominated</dd></div>
       <div><dt>Power adequacy</dt><dd><span aria-hidden="true">✓ </span>{adequate.toLocaleString('en-GB')} adequate · <span aria-hidden="true">✕ </span>{(run.options.length - adequate).toLocaleString('en-GB')} not adequate. Adequate options rank first; none is hidden.</dd></div>
-      {siteBeta ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} The POC and gas-main positions set the route lengths, which are shown and not costed.</dd></div> : null}
+      {siteBeta && !laidOut ? <div><dt>Site fit</dt><dd>Not checked option by option in the run on a campus this size. Press Run site plan on the Site page to see whether the campus and its plant fit.</dd></div> : null}
+      {siteBeta && laidOut ? <div><dt>Site fit</dt><dd><span aria-hidden="true">✓ </span>{fitCounts.Fits.toLocaleString('en-GB')} fit · <span aria-hidden="true">▲ </span>{fitCounts['Fits with flags'].toLocaleString('en-GB')} with flags · <span aria-hidden="true">✕ </span>{fitCounts['Does not fit'].toLocaleString('en-GB')} do not fit. {penaltyOn ? 'Site-fit penalty on: deliverability includes site fit.' : 'Status only: it changes no score or rank.'} The POC and gas-main positions set the route lengths, which are shown and not costed.</dd></div> : null}
       <div><dt>Model</dt><dd>{run.verification ? `Screening (representative days); best ${run.verification.verified} verified with the full year` : 'Full-year hourly (8760 h)'} · synthetic profiles · {COUNTRIES[run.country].name}</dd></div>
       <div><dt>Settings</dt><dd>Sample above cap: {settings.sampleAboveCap ? 'On' : 'Off'} · Hide dominated: {view.hideDominated ? 'On' : 'Off'} · View filters: {viewFilterCount}{settings.gridHandling === 'exceedance' ? <> · <strong className="warn-text">Grid capacity: exceedance mode</strong></> : null}{settings.rankCompliantFirst ? <> · <strong>Requirement-compliant options ranked first</strong></> : null}{penaltyOn ? <> · <strong>Site-fit penalty in deliverability: on</strong></> : null}</dd></div>
       <div><dt>Weights</dt><dd>Cost {(w.cost * 100).toFixed(0)} · Carbon {(w.carbon * 100).toFixed(0)} · {realismOn(inputs) ? 'Delay' : 'TTP'} {(w.ttp * 100).toFixed(0)} · {realismOn(inputs) ? 'Buildability' : penaltyOn ? 'Deliverability (incl. site fit)' : 'Deliv.'} {(w.deliverability * 100).toFixed(0)} %</dd></div>

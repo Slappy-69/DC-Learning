@@ -15,7 +15,7 @@ import { adequacyOf, adequacyText } from './adequacy.js';
 import { addMonths } from './dates.js';
 import { PLANT_SOURCE } from './plants.js';
 import { utilitiesText } from './utilities.js';
-import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
+import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, GAS_PATH_SOURCE, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
 import { equipmentFlags } from './equipment.js';
 import { priceBias } from './pricebias.js';
 
@@ -902,12 +902,12 @@ function ppaHedgeFlags(hd, periodYears) {
     // O3 (walkthrough 2026-10-21): two flags, each with its share of the undelivered volume (the shares add to 100 %).
     const share = (x) => (hd.undeliveredMWh > 0 ? (x / hd.undeliveredMWh) * 100 : 0);
     const pctTxt = (x) => `${share(x) < 0.01 && x > 0 ? share(x).toFixed(3) : share(x) < 1 ? share(x).toFixed(2) : share(x).toFixed(1)} %`;
-    const hedgeTxt = `Its settlement, a net ${word(hd.total)} of ${eur(hd.total)} (${pvText}), is reported as "PPA hedge (not counted)": it is not in the cost ledger, LCOE, NPV or score, because PPA settlement counts only on energy delivered over the grid connection.`;
+    const hedgeTxt = `The settlement of all the undelivered energy, a net ${word(hd.total)} of ${eur(hd.total)} (${pvText}), is reported as "PPA hedge (not counted)": it is not in the cost ledger, LCOE, NPV or score, because PPA settlement counts only on energy delivered over the grid connection.`;
     if (lim > 1e-6) out.push(flag('ppa-import-limited', 'minor', 'Grid',
       `PPA limited by import capacity: ${mwh(lim)} (${pctTxt(lim)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period could not be delivered because the grid connection was full. ${hedgeTxt}`,
       { value: lim, share: share(lim), hedge: hd.total }));
     if (above > 1e-6) out.push(flag('ppa-above-load', 'info', 'Grid',
-      `PPA volume above the load: ${mwh(above)} (${pctTxt(above)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period exceeded the load still to serve in its hour${hd.mslBackMWh > 1e-6 ? ` (${mwh(hd.mslBackMWh)} of it because firm plant needed at its minimum stable load served that load instead)` : ''}. ${hedgeTxt}`,
+      `PPA volume above the load: ${mwh(above)} (${pctTxt(above)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period exceeded the load still to serve in its hour${hd.mslBackMWh > 1e-6 ? ` (${mwh(hd.mslBackMWh)} of it because firm plant needed at its minimum stable load served that load instead)` : ''}. ${lim > 1e-6 ? 'Its settlement is part of the one total given under "PPA limited by import capacity", which is for all the undelivered energy.' : hedgeTxt}`,
       { value: above, share: share(above), hedge: hd.total }));
   }
   return out;
@@ -956,7 +956,7 @@ function fuelFlags(ctx, v, sz, disp, carb) {
   const out = [];
   const usesGas = burnsGasOnSite(sz);
   // Work package 25 (OPEN-QUESTIONS 229, 232): the gas price's date and the published forecast it follows.
-  if (usesGas && !Number.isFinite(inputs.economics.gasEscalation)) out.push(flag('fuel-gas-path', 'info', 'Fuel and utilities', `Gas price follows the published forecast (World Bank outlook April 2026, then TYNDP 2026): from €${ctx.gasCommodity.toFixed(1)}/MWh_th it falls to about €${(ctx.gasCommodity * gasPathFactor(ctx.baseYear)).toFixed(0)} in ${ctx.baseYear} and €${(ctx.gasCommodity * gasPathFactor(2030)).toFixed(0)} in 2030, far below the TTF price of November 2026 (€85.6/MWh), so gas gets cheaper over time in this model (OPEN-QUESTIONS 232)`));
+  if (usesGas && !Number.isFinite(inputs.economics.gasEscalation)) out.push(flag('fuel-gas-path', 'info', 'Fuel and utilities', `Gas price follows the published forecast (${GAS_PATH_SOURCE}): from €${ctx.gasCommodity.toFixed(1)}/MWh_th it falls to about €${(ctx.gasCommodity * gasPathFactor(ctx.baseYear)).toFixed(0)} in ${ctx.baseYear} and €${(ctx.gasCommodity * gasPathFactor(2030)).toFixed(0)} in 2030, far below the TTF price of November 2026 (€85.6/MWh), so gas gets cheaper over time in this model (OPEN-QUESTIONS 232)`));
   if (usesGas && !Number.isFinite(inputs.utilities.gasPrice) && typeof GAS_PRICE_WB === 'object' && ctx.gasCommodity === GAS_PRICE_WB.value) out.push(flag('fuel-gas-month', 'info', 'Fuel and utilities', `Gas commodity price €${GAS_PRICE_WB.value}/MWh_th: the World Bank "Natural gas, Europe" price for July 2026, the latest month read (later months exist and were not read); 2025 average €${GAS_PRICE_WB.avg2025} for comparison. Enter a current quote to replace it (OPEN-QUESTIONS 229)`));
   if (usesGas && inputs.utilities.gasAvailable === 'Unknown') out.push(flag('fuel-gas-unknown', 'minor', 'Fuel and utilities', 'Gas connection unconfirmed (gas availability "Unknown")'));
   if (usesGas && inputs.utilities.gasAvailable !== 'No') out.push(flag('fuel-gas-assumed', 'info', 'Fuel and utilities', 'Gas capacity and date assumed, not confirmed'));

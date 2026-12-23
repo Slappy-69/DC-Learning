@@ -15,18 +15,19 @@ import { PdfDoc, A4, INK, MUTED, FLAG, HEAD_FILL, STATUS_RGB, wrap } from './pdf
 import { flagHeadline, lower } from './plain.js';
 import { inputRows } from './inputs.js';
 import { monthName, plural, listText, techName, firstPart, resText, adeqText, plantText, noBridgeClause, dispatchPriceNote, mainIssue } from './words.js';
-import { againstNoBridge, rankingRuleText, programmeLate, bridgeClaim, gapSeries, leaderPhasing, costBuildUp, carbonByYear } from './facts.js';
+import { againstNoBridge, waitReference, refName, refWhat, rankingRuleText, programmeLate, bridgeClaim, gapSeries, leaderPhasing, costBuildUp, carbonByYear } from './facts.js';
 import { drawGap, drawAlternatives, drawTornado, drawPhasing, timelineRows, drawTimeline, drawBuildUp, drawMix, drawCarbon } from './figures.js';
 import { appendixInputs, appendixDefaults, appendixRankedList, appendixCompared, appendixEnergyBalance, appendixFlags, appendixMethod } from './appendices.js';
+import { usedUtilisation, SHAPE_NAMES } from '../engine/context.js';
 import { getRegistry, normalizeInputs, LABEL, LABEL_SOURCED, COUNTRIES } from '../engine/defaults.js';
 import { noDutyRole } from '../engine/generator.js';
 import { weatherSummary } from '../engine/weather.js';
 import { topCards, cardOptions } from '../engine/cards.js';
 import { measureById, sortRows } from '../engine/sensitivity.js';
 import { plainSummary, summaryKey } from '../engine/summary.js';
-import { isRealismOption, lateInfo, lateLine } from '../engine/labels.js';
+import { isRealismOption, isRealismRun, axisLabels, lateInfo, lateLine } from '../engine/labels.js';
 import { nearestFlips, gridDateAt } from '../engine/breakeven.js';
-import { recommendations, gapFacts, runnerUp } from '../engine/recommend.js';
+import { recommendations, gapFacts, runnerUp, bridgeDates } from '../engine/recommend.js';
 import { equipmentSuggestions } from '../engine/equipment.js';
 import { ensureDetail, detailIds } from '../engine/detail.js';
 import { isSiteFlag } from '../engine/view.js';
@@ -81,6 +82,8 @@ function reportContext(run0, view) {
   if (run !== run0) {
     ensureDetail(run, detailIds(run, { topN: 20, extra: compareIds }));
     ensureDetail(run, cardOptions(run.options, 10).map((c) => c.o.id));
+    const w = waitReference(run);
+    if (w) ensureDetail(run, [w.o.id]);
   }
   const details = view.details || {};
   const I = normalizeInputs(run.inputs);
@@ -111,9 +114,9 @@ function reportContext(run0, view) {
   const cards = tcAll.cards;
   const tc5 = topCards(run.options, 5);
   const second = lead ? runnerUp(ranked) : null; // the runner-up
-  // The best option with no bridging plant (it waits for the grid): the reference for "what keeping the programme costs".
-  const W = ranked.find((o) => o.v.C1 === 'wait') || null;
-  const Wref = W && W !== lead ? W : null;
+  // The best option that waits for the grid (facts.js): the reference for "what keeping the programme costs".
+  const ref = waitReference(run, ranked);
+  const Wref = ref && ref.o !== lead ? ref.o : null;
   // The alternatives the report compares: the best option of each strategy, and that reference.
   const alts = cards.map((c) => c.o);
   if (Wref && !alts.includes(Wref)) alts.push(Wref);
@@ -137,7 +140,7 @@ function reportContext(run0, view) {
     view, created, appVersion, compareIds, sensitivityMeasure, details, stale, dateLong,
     doc, sections, H1, P, fig,
     run, I, start, ml, lastPhase, country, ws, designT,
-    ranked, lead, second, Wref, alts, cards, tcAll, tc5, nAdeq, Wt,
+    ranked, lead, second, Wref, ref, alts, cards, tcAll, tc5, nAdeq, Wt,
     be, mc, tor, sm, rec, g, gs,
     rows, rowOf, defs, allRecs, unverified, sourced,
   };
@@ -146,13 +149,13 @@ function reportContext(run0, view) {
 // ---- Front page ----
 
 function frontPage(R) {
-  const { doc, lead, g, Wref, gs, ml, I, lastPhase, sm } = R;
+  const { doc, lead, g, Wref, ref, gs, ml, I, lastPhase, sm } = R;
   titleBlock(R);
   runNotices(R);
   if (lead) {
     answer(R);
     if (isRealismOption(lead)) againstThePlan(R);
-    doc.tiles(frontTiles({ lead, g, Wref, gs, ml, I, lastPhase }));
+    doc.tiles(frontTiles({ lead, g, Wref, ref, gs, ml, I, lastPhase }));
     if (sm) {
       doc.heading('What decides it', 2);
       const order = ['why', 'gives-up', 'change', 'confidence', 'inputs'];
@@ -203,17 +206,23 @@ function lastBuildingText(lead, pl, ml) {
 }
 // The gap before the grid, and what the leader's bridging plant does about it (claim = bridgeClaim(lead, gs)).
 function gapText(lead, g, claim, ml) {
-  const gap = ` The grid leaves a gap of up to ${sig(g.temporary.peakMW, 3)} MW at design for ${plural(g.temporary.months, 'month')} from ${ml(g.temporary.firstMonth)}`;
+  const gap = ` On the plan's dates the grid leaves a gap of up to ${sig(g.temporary.peakMW, 3)} MW at design for ${plural(g.temporary.months, 'month')} from ${ml(g.temporary.firstMonth)}`;
   if (!claim) return `${gap}.`;
   const plant = `${sig(lead.sizing.bridge.mw, 3)} MW of ${lower(techName(lead.sizing.bridge.tech))}`;
-  if (claim.bridges) return `${gap}, which the leader bridges with ${plant}.`;
+  if (claim.bridges) {
+    // The leader's own dates, when its first building starts later than planned (B-14: 60 months here, 53 of hire there).
+    const bd = bridgeDates(lead);
+    return bd && bd.from > g.temporary.firstMonth
+      ? `${gap}. The leader's first building starts in ${ml(bd.from)}, and ${plant} carries the load from then${bd.until != null ? ` until ${ml(bd.until)}, ${plural(bd.until - bd.from, 'month')}` : ''}.`
+      : `${gap}, which the leader bridges with ${plant}.`;
+  }
   return `${gap}. The leader's ${plant} ${noBridgeClause(claim, ml)}${claim.noDuty ? `; it is a ${noDutyRole(lead.v)}` : ''}.`;
 }
-// The leader against the best option with no bridging plant: the building dates first, then the cost.
-function againstReferenceText(lead, Wref) {
-  const c = againstNoBridge(lead, Wref);
+// The leader against the reference (waitReference): the building dates first, then the cost.
+function againstReferenceText(lead, ref) {
+  const Wref = ref.o, c = againstNoBridge(lead, Wref);
   const cost = `costs ${money(Math.abs(c.d), 3)} ${c.d >= 0 ? 'more' : 'less'} in present value`;
-  const against = ` Against the best option with no bridging plant (#${Wref.rank}, which waits for the grid), it`;
+  const against = ` Against ${refName(ref)} (#${Wref.rank}: ${refWhat(ref)}), it`;
   if (!c.dated) return `${against} ${cost}.`;
   const dates = c.same ? 'starts every building in the same month'
     : c.more > 0 ? `powers ${plural(c.more, 'more building')}`
@@ -226,7 +235,7 @@ function againstReferenceText(lead, Wref) {
 
 // The answer in one paragraph.
 function answer(R) {
-  const { P, lead, second, Wref, g, gs, ml, rec } = R;
+  const { P, lead, second, Wref, ref, g, gs, ml, rec } = R;
   // Known issue 49 (OPEN-QUESTIONS 285, both): the month the supply is ready for the full design load and the month the
   // last building reaches it are two months; "on the programme" means every building on its planned date.
   const pl = programmeLate(lead);
@@ -236,7 +245,7 @@ function answer(R) {
   const gapS = g && g.temporary.months > 0 ? gapText(lead, g, bridgeClaim(lead, gs), ml)
     : g ? ' The grid import carries the design load in every month of the programme.' : '';
   const permS = g && g.permanent.months > 0 ? ` At full build the design load is above the grid import by up to ${sig(g.permanent.peakMW, 3)} MW for the life of the campus.` : '';
-  const wS = Wref ? againstReferenceText(lead, Wref) : '';
+  const wS = Wref ? againstReferenceText(lead, ref) : '';
   const rS = second && rec.items.some((x) => x.id === 'runner-up') ? ` #${second.rank} is close behind, ${(lead.score - second.score) < 0.995 ? (lead.score - second.score).toFixed(2) : sig(lead.score - second.score, 2)} points below it on the weighted score.` : '';
   const adeqS = lead.adequacy && lead.adequacy.adequate === false ? ' No option meets the power need in every hour, so this is the best of a set that falls short.' : '';
   P(`**The answer.** The leading option is **#1 ${lead.name}**. It supplies the campus at **${perMWh(lead.eco.lcoe, 3)}** with ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; ${fullS}${lastS}. Its capex is ${money(lead.eco.capex, 3)}.${gapS}${permS}${wS}${rS}${adeqS}`, { size: 10.5, lead: 1.45, gap: 12 });
@@ -269,7 +278,7 @@ function engineersNote(R) {
 
 // Four headline figures in the order of the study report: the gap, the bridging plant, the cost against waiting for
 // the grid (or per MW-month of IT on time) and the months late; LCOE, capex and carbon fill any place left.
-function frontTiles({ lead, g, Wref, gs, ml, I, lastPhase }) {
+function frontTiles({ lead, g, Wref, ref, gs, ml, I, lastPhase }) {
   const t = [];
   if (g && g.temporary.months > 0) t.push({ big: `${sig(g.temporary.peakMW, 3)} MW`, caption: `gap to bridge at design: grid import below the facility load for ${plural(g.temporary.months, 'month')} from ${ml(g.temporary.firstMonth)}` });
   else if (g && g.permanent.months > 0) t.push({ big: `${sig(g.permanent.peakMW, 3)} MW`, caption: 'permanent shortfall at full build: design load above the grid import for the life of the campus' });
@@ -288,8 +297,8 @@ function frontTiles({ lead, g, Wref, gs, ml, I, lastPhase }) {
     const c = againstNoBridge(lead, Wref);
     const d = c.d;
     const itMWm = c.dated ? (c.same ? 0 : c.itMWm) : ((Wref.ttp.gapMWm || 0) - (lead.ttp.gapMWm || 0)) / gs.perMWIT;
-    if (d > 0 && itMWm > 1) t.push({ big: money(d / itMWm, 3), caption: `per MW-month of IT handed over on time: the extra present value of keeping the programme (${money(d, 3)}) over ${Math.round(itMWm).toLocaleString('en-GB')} MW-months` });
-    else t.push({ big: `${money(Math.abs(d), 3)} ${d >= 0 ? 'more' : 'less'}`, caption: `present value of net cost than the best option with no bridging plant (#${Wref.rank}), over ${I.economics.periodYears} years${c.dated && c.same ? ', with the same building dates' : ''}` });
+    if (d > 0 && itMWm > 1) t.push({ big: money(d / itMWm, 3), caption: `per MW-month of IT handed over on time: the extra present value of keeping the programme (${money(d, 3)} against #${Wref.rank}, ${ref.waits ? 'which waits for the grid' : 'which has no bridging plant'}) over ${Math.round(itMWm).toLocaleString('en-GB')} MW-months` });
+    else t.push({ big: `${money(Math.abs(d), 3)} ${d >= 0 ? 'more' : 'less'}`, caption: `present value of net cost than ${refName(ref)} (#${Wref.rank}), over ${I.economics.periodYears} years${c.dated && c.same ? ', with the same building dates' : ''}` });
   }
   // Known issue 49 (OPEN-QUESTIONS 285, both): the months late are the most delayed building's (every building, not only
   // the last); the caption gives both months, the supply ready for the full design load and the last building at full load.
@@ -311,14 +320,24 @@ function frontTiles({ lead, g, Wref, gs, ml, I, lastPhase }) {
   return out;
 }
 
+// How many options were screened, counted by where they came from (study finding B-14: "1,658 of 1,112 possible").
+export function screenedText(run) {
+  const n = run.options.length, g = run.generation, f = (x) => x.toLocaleString('en-GB');
+  if (!g || !(g.totalCombinations > 0)) return `It screened ${plural(n, 'strategy', 'strategies')};`;
+  const added = run.search && run.search.added > 0 ? run.search.added : 0, own = n - added;
+  const base = own >= g.totalCombinations ? (own === 1 ? 'the one possible combination of the technology choices' : `all ${f(own)} possible combinations of the technology choices`) : `${f(own)} of the ${f(g.totalCombinations)} possible combinations of the technology choices`;
+  return `It screened ${plural(n, 'strategy', 'strategies')}: ${base}${added ? `, and ${plural(added, 'further size')} found by the sizing search` : ''};`;
+}
+
 // 1 · The question and what was modelled
 function sectionQuestion(R) {
   const { doc, H1, P, details, I, start, lastPhase, country, Wt, run, nAdeq, rowOf, ws, designT, ml, defs } = R;
   H1(0, true);
+  const AX = axisLabels(isRealismRun(run));
   if (details.question && String(details.question).trim()) P(`**The question.** ${String(details.question).trim()}`);
   const ph = I.load.phases;
   P(`**The campus.** ${sig(I.load.itMW, 4)} MW of IT in ${plural(ph.length, 'phase')} from ${monthName(ph[0] ? ph[0].date : start)} to ${monthName(lastPhase)}, on a site of ${sig(I.site.areaHa, 3)} ha at ${I.project.lat}, ${I.project.lon}${country ? ` (${country.name})` : ''}. The grid offers ${sig(I.grid.nowMW, 3)} MW of import now and ${sig(I.grid.fullMW, 3)} MW from ${monthName(I.grid.fullDate)}.`);
-  P(`**What the tool did.** It built each strategy's plant, ran it hour by hour (8,760 hours a year) over ${I.economics.periodYears} years from ${monthName(start)} and scored it on cost (${sig(Wt.cost, 3)} %), carbon (${sig(Wt.carbon, 3)} %), time-to-power (${sig(Wt.ttp, 3)} %) and deliverability (${sig(Wt.deliverability, 3)} %). It screened ${run.options.length.toLocaleString('en-GB')}${run.generation ? ` of ${run.generation.totalCombinations.toLocaleString('en-GB')} possible` : ''} strategies; ${nAdeq.toLocaleString('en-GB')} meet the power need in every hour and rank first.`);
+  P(`**What the tool did.** It built each strategy's plant, ran it hour by hour (8,760 hours a year) over ${I.economics.periodYears} years from ${monthName(start)} and scored it on cost (${sig(Wt.cost, 3)} %), carbon (${sig(Wt.carbon, 3)} %), ${AX.ttp.toLowerCase()} (${sig(Wt.ttp, 3)} %) and ${AX.deliverability.toLowerCase()} (${sig(Wt.deliverability, 3)} %). ${screenedText(run)} ${nAdeq.toLocaleString('en-GB')} ${nAdeq === 1 ? 'meets' : 'meet'} the power need in every hour and ${nAdeq === 1 ? 'ranks' : 'rank'} first.`);
   {
     const st = (paths, names) => {
       const ds = paths.map((p, i) => [rowOf.get(p), names[i]]).filter(([r]) => r);
@@ -332,7 +351,7 @@ function sectionQuestion(R) {
       ['Site', `${sig(I.site.areaHa, 3)} ha at ${I.project.lat}, ${I.project.lon}${country ? `, ${country.name}` : ''}`, st(['site.areaHa', 'project.lat', 'project.country'], ['area', 'location', 'country profile'])],
       ['Weather', ws ? ws.text : `synthetic ${country ? country.name : 'country'} profile (made-up hourly temperatures)${designT ? `; design day ${designT} °C` : ''}`, rowOf.get('weather').isDefault ? `Tool default (${LABEL})` : 'Entered'],
       ['IT load and programme', `${sig(I.load.itMW, 4)} MW: ${ph.slice(0, 8).map((p) => `${sig(Number(p.itMW), 3)} MW in ${monthName(p.date)}`).join('; ')}${ph.length > 8 ? `; and ${ph.length - 8} more` : ''}`, st(['load.itMW', 'load.phases'], ['IT load', 'phasing'])],
-      ['Load', `${I.load.shape} shape, ${pct(I.load.utilisation, 0)} average utilisation; each phase starts at ${pct(I.load.rampStart, 0)} and reaches full over ${plural(I.load.rampMonths, 'month')}`, st(['load.shape', 'load.utilisation', 'load.rampStart', 'load.rampMonths'], ['shape', 'utilisation', 'ramp start', 'ramp months'])],
+      ['Load', `${SHAPE_NAMES[I.load.shape] || I.load.shape} shape, ${pct(usedUtilisation(I.load).value, 0)} average utilisation; each phase starts at ${pct(I.load.rampStart, 0)} and reaches full over ${plural(I.load.rampMonths, 'month')}`, st(['load.shape', usedUtilisation(I.load).path, 'load.rampStart', 'load.rampMonths'], ['shape', 'utilisation', 'ramp start', 'ramp months'])],
       ['PUE', `annual ${sig(I.load.pueAnnual, 3)}, maximum ${sig(I.load.pueMax, 3)} at the design day${designT ? ` (${designT} °C)` : ''}; the hourly PUE follows the weather between them${I.load.ancillaryFrac ? `; plus ${pct(I.load.ancillaryFrac, 1)} of IT outside the PUE` : ''}`, st(['load.pueAnnual', 'load.pueMax'], ['annual PUE', 'maximum PUE'])],
       ['Grid', `${sig(I.grid.nowMW, 3)} MW now, ${sig(I.grid.fullMW, 3)} MW from ${monthName(I.grid.fullDate)}${I.grid.steps && I.grid.steps.length ? ` (${I.grid.steps.length} steps between)` : ''}; export ${sig(I.grid.exportMW, 3)} MW; connection charge ${money(I.grid.connectionCharge, 3)}`, st(['grid.nowMW', 'grid.fullMW', 'grid.fullDate', 'grid.connectionCharge'], ['import now', 'full import', 'full date', 'connection charge'])],
       ['Gas', `${({ yes: 'available', no: 'not available', unknown: 'availability not known' })[String(I.utilities.gasAvailable).toLowerCase()] || String(I.utilities.gasAvailable)}${Number(I.utilities.gasDateMonths) > 0 ? ` from ${ml(Number(I.utilities.gasDateMonths))}` : ''}; commodity price ${byCountry('utilities.gasPrice', '€/MWh')}`, st(['utilities.gasAvailable', 'utilities.gasDateMonths', 'utilities.gasPrice'], ['availability', 'date', 'price'])],
@@ -347,7 +366,7 @@ function sectionQuestion(R) {
 
 // 2 · Power need against grid supply
 function sectionPowerNeed(R) {
-  const { doc, H1, P, g, gs, ml, I, start, fig, alts, lead, Wref, run } = R;
+  const { doc, H1, P, g, gs, ml, I, start, fig, alts, lead, Wref, ref, run } = R;
   H1(1, true);
   const ph = I.load.phases;
   if (g) {
@@ -369,7 +388,7 @@ function sectionPowerNeed(R) {
   }
 
   {
-    const rowsT = timelineRows(alts, lead, Wref);
+    const rowsT = timelineRows(alts, lead, Wref, !!(ref && ref.waits));
     if (rowsT.length) {
       doc.ensure(120 + rowsT.reduce((a, r) => a + r.h, 0));
       P(`**What drives the dates.** Figure ${fig.n + 1} sets the programme beside the grid and the on-site plant of each strategy: when its plant could be ready (the tool orders it from day one and allows its permits and delivery) and when the programme needs it.`, { gap: 5 });
@@ -396,22 +415,21 @@ function sectionPowerNeed(R) {
 
 // 3 · The alternatives
 function sectionAlternatives(R) {
-  const { doc, H1, P, alts, Wref, lead, fig, I, start, ml, run } = R;
+  const { doc, H1, P, alts, Wref, ref, lead, fig, I, start, ml, run } = R;
   H1(2, true);
-  const ref = Wref || lead;
-  P(`The best-ranked option of each distinct strategy (grid approach, bridging, permanent on-site generation and backup), skipping options with the same results as a better-ranked one. Figure ${fig.n + 1} shows what each costs against ${Wref ? `the best option with no bridging plant (#${Wref.rank}, which waits for the grid)` : 'the leader'}, as the present value of net cost over ${I.economics.periodYears} years.`);
+  P(`The best-ranked option of each distinct strategy (grid approach, bridging, permanent on-site generation and backup), skipping options with the same results as a better-ranked one. Figure ${fig.n + 1} shows what each costs against ${Wref ? `${refName(ref)} (#${Wref.rank}: ${refWhat(ref)})` : 'the leader'}, as the present value of net cost over ${I.economics.periodYears} years.`);
   fig.n++;
-  doc.figure(Math.max(120, alts.length * 21 + 40), (x0, y0, w, h) => drawAlternatives(doc, alts, ref, lead, x0, y0, w, h));
-  doc.caption(`Figure ${fig.n}. Present value of net cost of each strategy's best option minus that of ${Wref ? 'the best option with no bridging plant' : 'the leader'} (${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real). The leading option is the dark bar.${Wref ? ' A strategy that starts its buildings earlier supplies more energy in the early years, so part of its extra cost buys energy the reference does not supply.' : ''}`);
+  doc.figure(Math.max(120, alts.length * 21 + 40), (x0, y0, w, h) => drawAlternatives(doc, alts, Wref || lead, lead, x0, y0, w, h));
+  doc.caption(`Figure ${fig.n}. Present value of net cost of each strategy's best option minus that of ${Wref ? refName(ref) : 'the leader'} (${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real). The leading option is the dark bar.${Wref ? ' A strategy that starts its buildings earlier supplies more energy in the early years, so part of its extra cost buys energy the reference does not supply.' : ''}`);
   doc.table([{ label: 'Option', w: 1.9 }, { label: 'On-site plant', w: 1.5 }, { label: 'LCOE', w: 0.6, align: 'right' }, { label: 'Carbon g/kWh', w: 0.55, align: 'right' }, { label: 'Last building at full load', w: 0.75 }, { label: 'Main issue', w: 1.45 }, { label: 'Rank', w: 0.4, align: 'right' }],
-    alts.map((o) => [`${o === lead ? '**' : ''}${o.name}${o === lead ? '** (leading)' : ''}${o === Wref ? ' (no bridging plant)' : ''}`, plantText(o), perMWh(o.eco.lcoe, 3), sig(o.carbon.locationG, 3), lastFullText(o, start, (_, m) => ml(m)), mainIssue(o, start), `#${o.rank}`]),
+    alts.map((o) => [`${o === lead ? '**' : ''}${o.name}${o === lead ? '** (leading)' : ''}${o === Wref ? (ref.waits ? ' (waits for the grid)' : ' (no bridging plant)') : ''}`, plantText(o), perMWh(o.eco.lcoe, 3), sig(o.carbon.locationG, 3), lastFullText(o, start, (_, m) => ml(m)), mainIssue(o, start), `#${o.rank}`]),
     { size: 7, headSize: 7.5, zebra: false, highlight: new Set([alts.indexOf(lead)]), headFill: HEAD_FILL });
   doc.caption(`LCOE: present value of all energy costs ÷ present value of energy supplied. Carbon: location-based, Scope 1 and 2. Rank: the tool's, out of ${run.options.length.toLocaleString('en-GB')}; the full list is in Appendix C.`);
 }
 
 // 4 · Does it make financial sense?
 function sectionFinance(R) {
-  const { doc, H1, P, lead, second, Wref, gs, I, fig, cards } = R;
+  const { doc, H1, P, lead, second, Wref, ref, gs, I, fig, cards } = R;
   H1(3, true);
   if (lead) {
     const e = lead.eco;
@@ -422,7 +440,7 @@ function sectionFinance(R) {
       const itMWm = c.dated ? c.itMWm : ((Wref.ttp.gapMWm || 0) - (lead.ttp.gapMWm || 0)) / gs.perMWIT;
       const dates = !c.dated ? '' : c.same ? ' Both start every building in the same month, so the programme is the same and the difference is not time to power.' : c.more > 0 ? ` The leader powers ${plural(c.more, 'more building')}.` : c.more < 0 ? ` The leader powers ${plural(-c.more, 'building')} fewer.` : ` The leader starts its buildings ${sig(Math.abs(c.avgEarlier), 2)} months ${c.avgEarlier >= 0 ? 'earlier' : 'later'} on average.`;
       const split = ` Of the difference, ${money(Math.abs(c.dCap), 3)} is ${c.dCap >= 0 ? 'more' : 'less'} capex and ${money(Math.abs(c.dRun), 3)} is ${c.dRun >= 0 ? 'more' : 'less'} running cost, energy, fuel and carbon, in present value.`;
-      P(`**Against no bridging plant.** The best option with no bridging plant (#${Wref.rank}, ${Wref.name}, which waits for the grid) has a present value of net cost of ${money(Wref.eco.npvCost, 3)}, so the leader costs ${money(Math.abs(d), 3)} ${d >= 0 ? 'more' : 'less'}.${dates}${split}${d > 0 && itMWm > 1 && !(c.dated && c.same) ? ` The reference leaves about ${Math.round(itMWm).toLocaleString('en-GB')} MW-months of IT ${c.dated ? 'handed over later' : 'without power at design'}; the leader's extra cost is about ${money(d / itMWm, 3)} per MW-month of IT handed over on time. If the value of earlier IT to the customer is above that, keeping the programme pays for itself.` : ''}`);
+      P(`**Against ${ref.waits ? 'waiting for the grid' : 'no bridging plant'}.** ${refName(ref).replace(/^t/, 'T')} (#${Wref.rank}, ${Wref.name}: ${refWhat(ref)}) has a present value of net cost of ${money(Wref.eco.npvCost, 3)}, so the leader costs ${money(Math.abs(d), 3)} ${d >= 0 ? 'more' : 'less'}.${dates}${split}${d > 0 && itMWm > 1 && !(c.dated && c.same) ? ` The reference leaves about ${Math.round(itMWm).toLocaleString('en-GB')} MW-months of IT ${c.dated ? 'handed over later' : 'without power at design'}; the leader's extra cost is about ${money(d / itMWm, 3)} per MW-month of IT handed over on time. If the value of earlier IT to the customer is above that, keeping the programme pays for itself.` : ''}`);
     }
     // Capex of the leader by line.
     const by = new Map();
@@ -434,8 +452,8 @@ function sectionFinance(R) {
     const bu = [lead, second, Wref].filter((o, k, arr) => o && arr.indexOf(o) === k && costBuildUp(o));
     if (bu.length) {
       fig.n++;
-      doc.figure(60 + bu.length * 34, (x0, y0, w, h) => drawBuildUp(doc, bu, lead, Wref, x0, y0, w, h));
-      doc.caption(`Figure ${fig.n}. What makes up the LCOE (present value of each cost ÷ present value of energy supplied, ${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real), for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and the best option with no bridging plant (#${Wref.rank})` : ''}. Grid import includes the network charges and levies. The parts add up to each option's LCOE, from the same ledger.`);
+      doc.figure(60 + bu.length * 34, (x0, y0, w, h) => drawBuildUp(doc, bu, lead, Wref ? { o: Wref, tag: ref.waits ? 'waits for the grid' : 'no bridge' } : null, x0, y0, w, h));
+      doc.caption(`Figure ${fig.n}. What makes up the LCOE (present value of each cost ÷ present value of energy supplied, ${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real), for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and ${refName(ref)} (#${Wref.rank})` : ''}. Grid import includes the network charges and levies. The parts add up to each option's LCOE, from the same ledger.`);
     }
     doc.heading("The leader's capex", 2);
     doc.table([{ label: 'Item', w: 2.6 }, { label: 'Capex', w: 0.8, align: 'right' }, { label: 'Share', w: 0.6, align: 'right' }],
@@ -452,7 +470,7 @@ function sectionFinance(R) {
 
 // 5 · Energy and carbon over the years
 function sectionEnergyCarbon(R) {
-  const { doc, H1, P, lead, second, Wref, fig, start } = R;
+  const { doc, H1, P, lead, second, Wref, ref, fig, start } = R;
   H1(4, true);
   if (lead) {
     const ys = ((lead.dispatch && lead.dispatch.years) || []).map((y, k) => ({ k, y })).filter(({ y }) => (y.demandMWh || 0) > 0);
@@ -471,7 +489,7 @@ function sectionEnergyCarbon(R) {
       P(`**Carbon.** The leader's location-based carbon goes from ${sig(a0.g, 3)} gCO2e/kWh in its first year with load to ${sig(a1.g, 3)} gCO2e/kWh in year ${a1.k + 1} of the evaluation period, as the grid decarbonises and its on-site plant ${lead.sizing.bridge && lead.sizing.bridge.mw > 0 && lead.v.C3 === 'remove' ? 'leaves the site' : 'runs less or keeps running'}. Over the period it averages ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; its hourly carbon-free energy is ${pct(lead.carbon.cfePct, 0)}.${dispatchPriceNote(lead)}`);
       fig.n++;
       doc.figure(190, (x0, y0, w, h) => drawCarbon(doc, series, lead, start, x0, y0, w, h));
-      doc.caption(`Figure ${fig.n}. Location-based carbon intensity (Scope 1 and 2) each year of the evaluation period, for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and the best option with no bridging plant (#${Wref.rank})` : ''}.`);
+      doc.caption(`Figure ${fig.n}. Location-based carbon intensity (Scope 1 and 2) each year of the evaluation period, for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and ${refName(ref)} (#${Wref.rank})` : ''}.`);
     }
   }
 }

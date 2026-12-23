@@ -1,5 +1,5 @@
 import React from 'react';
-import { breakevenSteps, nearestFlips, gridDateAt, breakevenCompetitorCount, breakevenDriverCount } from '../engine/breakeven.js';
+import { breakevenSteps, nearestFlips, atOnceWhy, gridDateAt, breakevenCompetitorCount, breakevenDriverCount } from '../engine/breakeven.js';
 import { normalizeInputs } from '../engine/defaults.js';
 import { UnverifiedTag } from './Field.jsx';
 import { sig } from '../format.js';
@@ -26,7 +26,8 @@ function cellText(row, cell, be, side) {
   const f = cell.flips[side];
   if (!f) return 'no flip';
   if (row.id === 'grid-date') return `${f.text} (${gridDateAt(be, f.at)})`;
-  return f.text;
+  const why = atOnceWhy(be, row, side, f);
+  return why ? `${f.text} (${why})` : f.text;
 }
 
 export default function BreakevenPanel({ run, onResult = null }) {

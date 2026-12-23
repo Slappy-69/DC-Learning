@@ -5,7 +5,7 @@
 // Pure: no UI, no browser APIs.
 
 import { getRegistry, COUNTRIES, TECH, LABEL, buildDefaultInputs } from './defaults.js';
-import { pinCountryInfo } from './context.js';
+import { pinCountryInfo, usedUtilisation } from './context.js';
 import { weatherSummary } from './weather.js';
 
 const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -29,7 +29,9 @@ export const KEY_INPUTS = [
   ['grid.fullMW', 'Grid import at full connection', gridConnected],
   ['grid.fullDate', 'Grid full-connection date', gridConnected],
   ['project.analysisStart', 'Analysis start', () => true],
-  ['load.utilisation', 'Average IT utilisation', () => true],
+  ['load.utilisation', 'Average IT utilisation', () => true], // flat and daily shapes; the AI shapes use their own (assumedBase)
+  ['load.aiTrainUtil', 'Average IT utilisation (AI training)', () => true],
+  ['load.aiInfUtil', 'Average IT utilisation (AI inference)', () => true],
   ['load.rampStart', 'Ramp: share at energisation', () => true],
   ['load.shape', 'Load shape', () => true],
   ['load.pueAnnual', 'Annual PUE', () => true], // work package 20: entered in place of the cooling type
@@ -82,7 +84,9 @@ export function assumedBase(ctx) {
   const A = inputs.assumedInputs || {};
   const cname = COUNTRIES[ctx.country] ? COUNTRIES[ctx.country].name : ctx.country;
   const list = [];
+  const utilPath = usedUtilisation(inputs.load).path;
   for (const [path, name, when] of KEY_INPUTS) {
+    if (/^load\.(utilisation|aiTrainUtil|aiInfUtil)$/.test(path) && path !== utilPath) continue; // only the average the load shape uses
     const r = reg[path];
     const cur = getPath(inputs, path);
     let text = null;

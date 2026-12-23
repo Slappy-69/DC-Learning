@@ -244,13 +244,13 @@ export function drawPhasing(doc, PH, start, x0, y0, w, h) {
 }
 
 // Rows of the programme timeline: the handovers, the grid, then each strategy with its plant (from the permit outlook).
-export function timelineRows(alts, lead, Wref) {
+export function timelineRows(alts, lead, Wref, waits = false) {
   const rows = [{ kind: 'handovers', h: 22 }, { kind: 'grid', h: 20 }];
   const pick = alts.filter((o) => o !== Wref).slice(0, 5);
   if (Wref) pick.push(Wref);
   for (const o of pick) {
     const pl = ((o.sizing && o.sizing.permitOutlook) || []).filter((p) => ['bridge', 'prime', 'backup'].includes(p.role));
-    rows.push({ kind: 'option', o, lead: o === lead, wait: o === Wref, plants: pl, h: Math.max(17, 7 + pl.length * 6) });
+    rows.push({ kind: 'option', o, lead: o === lead, wait: o === Wref, waits, plants: pl, h: Math.max(17, 7 + pl.length * 6) });
   }
   return rows;
 }
@@ -286,7 +286,7 @@ export function drawTimeline(doc, rows, gs, I, start, x0, y0, w, h) {
       }
     } else {
       const o = r.o;
-      const lab = wrap(`#${o.rank} ${firstPart(o.name)}${r.wait ? ' (no bridge)' : ''}`, L - 8, 6.6, r.lead ? 'F2' : 'F1');
+      const lab = wrap(`#${o.rank} ${firstPart(o.name)}${r.wait ? (r.waits ? ' (waits for the grid)' : ' (no bridge)') : ''}`, L - 8, 6.6, r.lead ? 'F2' : 'F1');
       lab.slice(0, 2).forEach((l, j) => doc.text(x0, yc + (lab.length > 1 ? 1.5 - j * 7.5 : -2.4), j === 1 && lab.length > 2 ? cutShort(l) : l, 6.6, r.lead ? 'F2' : 'F1', INK));
       r.plants.forEach((q, j) => {
         const yy = yc + (r.plants.length - 1) * 3 - j * 6;
@@ -306,7 +306,7 @@ export function drawTimeline(doc, rows, gs, I, start, x0, y0, w, h) {
   }
 }
 
-export function drawBuildUp(doc, opts, lead, Wref, x0, y0, w, h) {
+export function drawBuildUp(doc, opts, lead, ref, x0, y0, w, h) {
   const L = 150, R = 50, T = 4, B = 40;
   const bus = opts.map((o) => costBuildUp(o));
   const neg = Math.min(0, ...bus.map((b) => b.parts.revenue));
@@ -318,7 +318,7 @@ export function drawBuildUp(doc, opts, lead, Wref, x0, y0, w, h) {
   const rowH = (h - B - T) / opts.length;
   opts.forEach((o, i) => {
     const yc = y0 + h - T - (i + 0.5) * rowH, b = bus[i];
-    const lab = wrap(`#${o.rank} ${firstPart(o.name)}${o === Wref ? ' (no bridge)' : ''}`, L - 10, 6.8, o === lead ? 'F2' : 'F1');
+    const lab = wrap(`#${o.rank} ${firstPart(o.name)}${ref && o === ref.o ? ` (${ref.tag})` : ''}`, L - 10, 6.8, o === lead ? 'F2' : 'F1');
     lab.slice(0, 2).forEach((l0, j) => { const l = j === 1 && lab.length > 2 ? cutShort(l0) : l0; doc.text(x0 + L - 8 - textWidth(l, 6.8, o === lead ? 'F2' : 'F1'), yc + (lab.length > 1 ? 1.5 - j * 8 : -2.4), l, 6.8, o === lead ? 'F2' : 'F1', INK); });
     let at = 0;
     for (const [k, , c] of BUILD_UP) {

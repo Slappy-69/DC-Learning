@@ -2,7 +2,8 @@
 // split of the LCOE. Pure: no browser APIs.
 
 import { ACCENT, PALE, TECH_RGB } from './pdf.js';
-import { monthName } from './words.js';
+import { monthName, techName } from './words.js';
+import { lower } from './plain.js';
 import { inspectOption } from '../engine/inspect.js';
 import { tightestMonth, buildPeriod } from '../components/phasing.js';
 import { normalizeInputs } from '../engine/defaults.js';
@@ -12,7 +13,36 @@ import { itInstalledByMonth, gridCapByMonth, monthOf } from '../engine/context.j
 import { gapFacts } from '../engine/recommend.js';
 import { sig } from '../format.js';
 
-// Known issue 51: the reference is the best option with no bridging plant (it waits for the grid). The comparison is
+// The reference for "what keeping the programme costs" (known issue 51; study finding B-10, 2026-12-23): the best option
+// that waits for the grid, so its buildings start when the grid can carry them. An option with no bridging plant is not
+// enough: its own firm plant can start buildings years before the grid. An option waits when no plant of its own
+// supplies the campus before the full grid connection, and it takes over no other connection. In order: serves every
+// hour, powers the most buildings, has no firm plant at all, rank. When no option waits, the best-ranked option with no
+// bridging plant is used, and the words say so. Returns { o, waits, plant (its own firm plant in words, or null) }.
+export function waitReference(run, ranked = run.options.slice().sort((a, b) => a.rank - b.rank)) {
+  const cands = ranked.filter((o) => o.v.C1 === 'wait');
+  if (!cands.length) return null;
+  const full = run.shortfall ? run.shortfall.fullGridMonth : null;
+  const prime = (o) => (o.sizing && o.sizing.prime && o.sizing.prime.mw > 0 ? o.sizing.prime : null);
+  const waits = (o) => {
+    const sz = o.sizing || {}, p = prime(o);
+    if (o.v.C21 && o.v.C21 !== 'none' && o.v.C21 !== 'n/a') return false;
+    if (sz.shortfallBess && sz.shortfallBess.mw > 0 && sz.shortfallBess.rechargeOK) return false;
+    return !p || (full != null && Math.max(p.availMonth, p.fuelMonth || 0) >= full);
+  };
+  const short = (o) => (o.adequacy && o.adequacy.adequate === false ? 1 : 0);
+  const powered = (o) => (o.sizing && o.sizing.energise ? o.sizing.energise.powered : 0);
+  const best = cands.filter(waits).sort((a, b) => short(a) - short(b) || powered(b) - powered(a) || (prime(a) ? 1 : 0) - (prime(b) ? 1 : 0) || a.rank - b.rank)[0] || null;
+  const o = best || cands[0], p = prime(o);
+  return { o, waits: !!best, plant: p ? `${sig(p.mw, 3)} MW of ${lower(techName(p.tech))}` : null };
+}
+// The reference in words: its name for headings and captions, and what it is.
+export const refName = (ref) => (ref.waits ? 'the best option that waits for the grid' : 'the best option with no bridging plant');
+export const refWhat = (ref) => (ref.waits
+  ? (ref.plant ? `the grid first, then ${ref.plant}` : 'the grid and standby plant only')
+  : ref.plant ? `which does not wait: its own ${ref.plant} can start buildings before the grid is complete` : 'which does not wait for the full grid connection');
+
+// Known issue 51: the comparison is
 // on the months the buildings start, not on the "full load" month, and it says where a cost difference comes from.
 export function againstNoBridge(lead, W) {
   const d = lead.eco.npvCost - W.eco.npvCost;

@@ -58,6 +58,14 @@ export function mergeDuplicates(list, { mergeKm = 1, sizeFrac = 0.25, split = ne
   }).sort((a, b) => a.km - b.km || (a.id < b.id ? -1 : 1));
 }
 
+// Why a listed plant is not in the analysis (study finding B-18): since work package 28 a plant is in only when it is
+// ticked, so one nobody ticked was not "left out by the engineer"; an older study can hold a plant switched off by hand.
+export function plantLeftOut(p, inputs) {
+  const P = (inputs && inputs.plants) || {};
+  if (P.edits && P.edits[p.id] && P.edits[p.id].include === false) return 'left out by the engineer';
+  return 'not ticked, so not in the analysis';
+}
+
 // Option values for a plant: power leased, power bought, grid connection taken over (C2, C4, C21).
 // OPEN-QUESTIONS 124 (owner, 2026-10-31, "C"): bought in part (xb:, the units used) and bought whole (xw:).
 // OPEN-QUESTIONS 126 (owner, 2026-10-31, "C"): a taken-over connection in place of part of the new one (tk:) or as well

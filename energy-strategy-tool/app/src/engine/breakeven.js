@@ -189,7 +189,10 @@ export function* breakevenSteps(run, { site = null } = {}) {
           yield { done, total, label: `${d.label}: #1 against #${C.rank} near ${d.text(m)}` };
           if (Math.sign(lead(sL, sC, L.id, C.id)) === sa) a = m; else b = m;
         }
-        flips[side] = { from: a, to: b, at: whole ? b : (a + b) / 2, text: d.text(whole ? b : (a + b) / 2), leaderAheadBefore: sa > 0 };
+        const at = whole ? b : (a + b) / 2;
+        // The order changes within the test's own step from today's value: "× 1" said nothing (study finding B-19).
+        const atOnce = !whole && a === b0;
+        flips[side] = { from: a, to: b, at, atOnce, text: atOnce ? `any ${side === 'up' ? 'rise' : 'fall'} from today's ${d.text(b0)}` : d.text(at), leaderAheadBefore: sa > 0 };
       }
       cells.push({ competitorId: C.id, flips, baseLeaderAhead: sign(b0) > 0 });
     }
@@ -202,6 +205,7 @@ export function* breakevenSteps(run, { site = null } = {}) {
     baseModel: rescoreBase ? 'full-year re-run' : 'run',
     baseLines: Object.fromEntries([L, ...comps].map((o) => [o.id, baseOf(o).line])), // the weighted scores the base points used
     gridDate: inputs.grid.fullDate,
+    gridNoMargin: gridHasNoMargin(run),
   };
 }
 
@@ -212,15 +216,24 @@ export function breakevens(run, opts = {}) {
   return r.value;
 }
 
+// The grid connection equals the design load at full build (within 0.1 %): any more load leaves a shortfall.
+function gridHasNoMargin(run) {
+  const c = run.shortfall && run.shortfall.byCooling && run.shortfall.byCooling[0];
+  return !!(c && c.fullGridMW > 0 && Math.abs(c.designMW / c.fullGridMW - 1) <= 1e-3);
+}
+// Why a flip comes at once, when the tool knows: more load on a grid connection with no margin.
+export const atOnceWhy = (be, row, side, flip) => (flip && flip.atOnce && side === 'up' && (row.id === 'pue' || row.id === 'it-load') && be.gridNoMargin ? 'the grid connection equals the design load, with no margin' : '');
+
 // Words for one flip: "#7 leads if the grid full-connection date slips by more than 9 months (2031-04)".
-function flipText(row, cell, flip, compRank, side) {
+function flipText(row, cell, flip, compRank, side, why = '') {
   const who = flip.leaderAheadBefore ? `#${compRank} would lead` : `#1 would lead #${compRank}`;
   if (row.id === 'grid-date') {
     const m = Math.abs(flip.at);
     return `${who} if the grid full-connection date ${side === 'up' ? 'slipped by' : 'came forward by'} ${m} month${m === 1 ? '' : 's'} or more`;
   }
-  const dir = side === 'up' ? 'rose to' : 'fell to';
-  return `${who} if ${row.label.replace(/\s*\([^)]*\)$/, '').replace(/^[A-Z][a-z]/, (x) => x.toLowerCase())} ${dir} ${flip.text}`;
+  const name = row.label.replace(/\s*\([^)]*\)$/, '').replace(/^[A-Z][a-z]/, (x) => x.toLowerCase());
+  if (flip.atOnce) return `${who} if ${name} ${side === 'up' ? 'rose' : 'fell'} at all${why ? ` (${why})` : ''}`;
+  return `${who} if ${name} ${side === 'up' ? 'rose to' : 'fell to'} ${flip.text}`;
 }
 
 // The flips nearest the current values, as a share of each driver's range (for the summary, part 5).
@@ -233,7 +246,7 @@ export function nearestFlips(be, n = 2) {
         const f = cell.flips[side];
         if (!f) continue;
         const comp = be.competitors.find((c) => c.id === cell.competitorId);
-        out.push({ row, cell, side, flip: f, comp, distance: Math.abs(f.at - row.base) / width, text: flipText(row, cell, f, comp.rank, side) });
+        out.push({ row, cell, side, flip: f, comp, distance: Math.abs(f.at - row.base) / width, text: flipText(row, cell, f, comp.rank, side, atOnceWhy(be, row, side, f)) });
       }
     });
   }

@@ -1285,6 +1285,8 @@ if (!LEGACY_PRICES) for (const k of ['wind', 'hybrid']) {
   setPrice(`ppa.strike.${k}`, { ...e, low: e.low ?? REGISTRY[`ppa.strike.${k}`].low, high: e.high ?? REGISTRY[`ppa.strike.${k}`].high });
 }
 
+// The workloads the load shape knows (the Load page's list).
+export const WORKLOADS = Object.freeze(['cloud', 'ai-training', 'ai-inference', 'enterprise']);
 export const PRESETS = {
   Balanced: { cost: 35, carbon: 25, ttp: 25, deliverability: 15 },
   'Lowest cost': { cost: 70, carbon: 10, ttp: 10, deliverability: 10 },

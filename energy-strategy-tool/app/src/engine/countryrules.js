@@ -94,12 +94,14 @@ export const DC_TAX = {
 };
 
 // Published price paths (owner 2026-11-07, OPEN-QUESTIONS 232; work package 25). Gas: World Bank Commodity Markets
-// Outlook (April 2026) for 2026 and 2027, then the TYNDP 2026 scenarios methodology (June 2026, Table 6, 2024 money);
+// Outlook (October 2026 for 2026 to 2028; the April 2026 edition with the older prices) then the TYNDP 2026 scenarios methodology (June 2026, Table 6, 2024 money);
 // straight lines between the years given, flat after 2040. The factor is the forecast in a year over the forecast in the
 // year of the gas price's own date (2026: the July 2026 price), so an entered price keeps its level and follows the
 // forecast's shape. Carbon: from today's price (October 2026) in a straight line to the TYNDP values.
 export const GAS_PATH = LEGACY_PRICES ? [[2026, 45.8], [2027, 36.6], [2030, 33.1], [2035, 35.3], [2040, 37.4]]
   : [[2026, 58.0], [2027, 53.4], [2028, 38.2], [2030, 33.1], [2035, 35.3], [2040, 37.4]]; // World Bank, October 2026
+// The outlook the path comes from, in the words of the flag (study finding A-19: the flag named the older edition).
+export const GAS_PATH_SOURCE = LEGACY_PRICES ? 'World Bank outlook April 2026, then TYNDP 2026' : 'World Bank outlook October 2026, then TYNDP 2026';
 const GAS_PATH_ANCHOR = 2026;
 const CARBON_PATH = [[2030, 97.5], [2035, 197.5], [2040, 297.5]];
 const CARBON_ANCHOR = 2026;

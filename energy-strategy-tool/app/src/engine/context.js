@@ -123,6 +123,14 @@ export function decarbFactor(country, calYear, baseYear) {
 // workload unless entered, small seeded noise); AI training (high, near-flat with a checkpoint dip every few hours);
 // AI inference (a daily cycle peaking in the afternoon, a night trough and lower weekends). Each shape is scaled to
 // its average (the average utilisation input, or the AI profile's own) and capped at 100 %.
+// The average IT utilisation the energy is worked out with, and the input it comes from (study finding B-11): the AI
+// shapes have averages of their own, so "Average IT utilisation" does not apply to them.
+export function usedUtilisation(load) {
+  const L = load || {};
+  const path = L.shape === 'aiTraining' ? 'load.aiTrainUtil' : L.shape === 'aiInference' ? 'load.aiInfUtil' : 'load.utilisation';
+  return { value: Number(L[path.slice(5)]), path };
+}
+export const SHAPE_NAMES = Object.freeze({ flat: 'flat', daily: 'daily fluctuation', aiTraining: 'AI training', aiInference: 'AI inference' });
 export function itShape(inputs, seed) {
   const L = inputs.load;
   const shape = L.shape || 'daily';

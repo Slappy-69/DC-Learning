@@ -9,7 +9,7 @@ import { mwh, resText, adeqText, resCell, adeqCell } from './words.js';
 import { energyBalance, rankingRuleText } from './facts.js';
 import { drawScatter } from './figures.js';
 import { CHOICES, choiceLabel, LABEL, LABEL_SOURCED, plantCandidates, PLANT_DEFAULTS } from '../engine/defaults.js';
-import { PLANT_SOURCE } from '../engine/plants.js';
+import { PLANT_SOURCE, plantLeftOut } from '../engine/plants.js';
 import { addMonths } from '../engine/dates.js';
 import { NA } from '../engine/generator.js';
 import { isRealismRun } from '../engine/labels.js';
@@ -62,7 +62,7 @@ function nearbyPlants(R) {
       pc.map((p) => [`${p.name}${p.mergedFrom.length ? ` (merged with ${p.mergedFrom.map((m) => m.name).join(', ')})` : ''}`, p.km.toFixed(1),
         `${Math.round(p.mw)} (${B[p.basis.mw]}); ${p.units} × ${Math.round(p.unitMW)} (${B[p.basis.units]})`,
         `${p.firstYear ?? '—'} (${B[p.basis.firstYear]}) · ${p.closeYear ?? '—'} (${p.basis.closeYear === 'default' ? `${PLANT_DEFAULTS.lifeYears} years` : B[p.basis.closeYear]})`,
-        !p.include ? (p.dataCentre && !(I.plants.edits && I.plants.edits[p.id] && I.plants.edits[p.id].include === false) ? 'left out: probably a data centre\'s own plant' : 'left out by the engineer') : [p.offersPower ? 'power, leased or bought' : null, p.offersTakeover ? `grid connection from ${addMonths(I.project.analysisStart, p.takeoverM)}` : null].filter(Boolean).join('; ') || 'nothing within the study']), { size: 7, headSize: 7.5, headFill: HEAD_FILL });
+        !p.include ? (p.dataCentre && !(I.plants.edits && I.plants.edits[p.id] && I.plants.edits[p.id].include === false) ? 'left out: probably a data centre\'s own plant' : plantLeftOut(p, I)) : [p.offersPower ? 'power, leased or bought' : null, p.offersTakeover ? `grid connection from ${addMonths(I.project.analysisStart, p.takeoverM)}` : null].filter(Boolean).join('; ') || 'nothing within the study']), { size: 7, headSize: 7.5, headFill: HEAD_FILL });
   }
 }
 
