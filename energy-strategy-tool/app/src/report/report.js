@@ -171,6 +171,7 @@ function frontPage(R) {
     }
     engineersNote(R);
   }
+  doc.ensure(22); // its two lines stay together
   doc.para(GUARDRAIL, { size: 7.5, color: MUTED, gap: 2 });
 }
 

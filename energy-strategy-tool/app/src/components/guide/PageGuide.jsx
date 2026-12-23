@@ -5,7 +5,7 @@ import { sig } from '../../format.js';
 import { Icon, CLASS_ICON } from './icons.jsx';
 import { itInstalledByMonth, gridCapByMonth, monthOf } from '../../engine/context.js';
 import { COUNTRIES, EQUIPMENT_CLASSES, EQUIPMENT_BASE, TECH_TICKS, techTicked, realismOn } from '../../engine/defaults.js';
-import { effectiveWeights } from '../../engine/scoring.js';
+import { weightsInUse } from '../weightsInUse.js';
 
 
 // The picture at the top of each input page (owner, 2026-12-22: "some more visual sort of cues and graphics ... or
@@ -191,7 +191,7 @@ function Outage({ norm }) {
   );
 }
 function Priorities({ inputs }) {
-  const { w } = effectiveWeights(inputs.weights), real = realismOn(inputs);
+  const w = weightsInUse(inputs), real = realismOn(inputs);
   const parts = [['cost', 'Cost', '#3987e5'], ['carbon', 'Carbon', '#199e70'], ['ttp', real ? 'Delay' : 'Time to power', '#9a6bd0'], ['deliverability', real ? 'Ease of building' : 'Deliverability', '#c9822b']];
   return (
     <figure className="pg-fig">

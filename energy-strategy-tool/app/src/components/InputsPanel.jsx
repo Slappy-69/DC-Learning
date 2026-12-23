@@ -9,6 +9,7 @@ import { money, perMWh, displayCurrency } from '../format.js';
 import { getRegistry, PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge } from '../engine/index.js';
 import DayCharts, { RampChart } from './LoadCharts.jsx';
 import GridPrices from './GridPrices.jsx';
+import { weightsInUse } from './weightsInUse.js';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
 import PageGuide from './guide/PageGuide.jsx';
@@ -488,7 +489,7 @@ function DelayValueField({ inputs, set, implied, on }) {
 function RequirementsSection({ inputs, update, setWeights, siteBeta, w: w0, equal, impliedDelay = null, set, sum, page }) {
   const delayField = realismOn(inputs) && known('requirements.delayValuePerMWMonth'), dv = inputs.requirements.delayValuePerMWMonth;
   const delayOn = delayField && dv !== null && dv !== undefined && dv !== '';
-  const w = delayOn ? { ...w0, cost: w0.cost + w0.ttp, ttp: 0 } : w0; // as the score uses them (engine/scoring.js)
+  const w = delayOn ? weightsInUse(inputs) : w0; // as the score uses them
   return (
     <Section title="Requirements and priorities" sum={sum} {...page}>
       <div className="row2">

@@ -10,7 +10,9 @@ import { runModel, toTransferable, ENGINE_VERSION } from '../src/engine/run.js';
 import { gridChargeOf, buildContext } from '../src/engine/context.js';
 import { bridgeRoute, strategyKey, routeText, cardOptions, topCards, cheapestWorkable, CHEAPEST_LABEL } from '../src/engine/cards.js';
 import { hireOf } from '../src/engine/optionfacts.js';
-import { applyView } from '../src/engine/scoring.js';
+import { applyView, effectiveWeights } from '../src/engine/scoring.js';
+import { paretoView } from '../src/engine/pareto.js';
+import { weightsInUse } from '../src/components/weightsInUse.js';
 import { inspectOption } from '../src/engine/inspect.js';
 import { HELP_TEXT } from '../src/data/help-text.js';
 import { buildReport } from '../src/report/report.js';
@@ -129,6 +131,26 @@ export async function package50fTests(test) {
     const all = r.options.map((o) => ({ ...o, rawScores: { ...o.rawScores, cost: -1 } }));
     assert.equal(cardOptions(all, 5)[0].o.rank, 1, 'the leader keeps its card');
     return `${cards.length} cards in the case, ${got.length} when only two strategies are within the scale`;
+  });
+
+  await test('247. Work package 50: with a value of delay entered, the Requirements page and its picture show the weights the score uses: the delay weight shared between the other three in proportion', async () => {
+    const r = runModel(t1((i) => { i.requirements.delayValuePerMWMonth = 100000; }, 40)), w = weightsInUse(r.inputs);
+    for (const k of ['cost', 'carbon', 'ttp', 'deliverability']) assert.ok(near(w[k], r.scoring.weights[k]), `${k}: ${w[k]} on the page, ${r.scoring.weights[k]} in the score`);
+    assert.deepEqual(weightsInUse(t1()), effectiveWeights(t1().weights).w);
+    const t = plain((await getViewBundle()).renderInputs(r.inputs, 'requirements'));
+    for (const x of ['47 %', '33 %', '20 %']) assert.ok(t.includes(x), `${x} is not on the page`);
+    assert.ok(!/Cost 60 %/.test(t));
+    return ['cost', 'carbon', 'deliverability'].map((k) => `${k} ${(100 * w[k]).toFixed(1)} %`).join(', ');
+  });
+
+  await test('248. Work package 50 (browser fault, check B48): a full row of an option that does not fit the site and has no shortfall figure still draws; the trade-off frontier is drawn through options on the chart only', async () => {
+    const r = runModel(t1((i) => { i.grid.fullMW = 60; i.utilities.gasAvailable = 'No'; })), B = await getViewBundle();
+    const o = { ...r.options[0], siteFit: { status: 'Does not fit', landTakeHa: 3, landTakeM2: 30000 } };
+    assert.match(plain(B.renderRankedList({ ...r, options: [o, ...r.options.slice(1)] }, true, 'full')), /Does not fit/);
+    const m = paretoView(r, null), shown = new Set(m.points.map((p) => p.id));
+    assert.ok(r.options.some((q) => q.deliversAll === false) && r.options.some((q) => q.deliversAll), 'the case has both kinds');
+    assert.ok(m.frontier.length && m.frontier.every((id) => r.options.find((q) => q.id === id).deliversAll || !shown.size));
+    return `${m.frontier.length} options on the frontier, all of them on the chart's side of the tick box`;
   });
 }
 

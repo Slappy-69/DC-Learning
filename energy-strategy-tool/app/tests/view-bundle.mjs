@@ -56,8 +56,8 @@ export async function getViewBundle() {
       import { defaultView as dv } from ${src('src/engine/view.js')};
       export { setDisplayCurrency, inDisplayCurrency } from ${src('src/format.js')};
       export { activeFilterChips } from ${src('src/engine/view.js')};
-      export function renderRankedList(run, siteBeta = false) {
-        return renderToStaticMarkup(React.createElement(RankedList, { run, view: dv(), setView: () => {}, start: run.inputs.project.analysisStart, onShowSite: () => {}, siteBeta }));
+      export function renderRankedList(run, siteBeta = false, tableMode = null) {
+        return renderToStaticMarkup(React.createElement(RankedList, { run, view: dv(), setView: () => {}, start: run.inputs.project.analysisStart, onShowSite: () => {}, siteBeta, tableMode }));
       }
       export function renderCompare(run, ids, siteBeta = false) {
         return renderToStaticMarkup(React.createElement(CompareView, { run, ids, onRemove: () => {}, onClear: () => {}, start: run.inputs.project.analysisStart, siteBeta }));
