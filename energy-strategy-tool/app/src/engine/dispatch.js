@@ -23,7 +23,7 @@
 
 import { H } from './profiles.js';
 import { demandYear, contractLimit, ctxFor } from './context.js';
-import { TECH, FUEL } from './defaults.js';
+import { TECH, FUEL, realismOn } from './defaults.js';
 import { techAvailMonth } from './sizing.js';
 import { triggerMask } from './triggers.js';
 export { triggerAnalysis } from './triggers.js';
@@ -110,6 +110,19 @@ function ppaShape(ctx, type, Dyear) {
   return s;
 }
 
+// The share of a PPA contract that is in force in each month of model year y (work package 50, decision 6): the part of the
+// month's load the grid connection can carry. 0 before there is a connection (the contract starts when the grid can
+// deliver it), 1 once the connection carries the whole load. Before, the whole contract ran from the first load, years
+// before the grid could deliver it, and the energy in between was settled at a loss.
+export function ppaInForce(D, gridCap, gridLimit, y) {
+  const num = new Float64Array(12), den = new Float64Array(12);
+  for (let h = 0; h < H; h++) {
+    const k = Math.min(11, Math.floor(h / 730)), cap = Math.min(gridCap[y * 12 + k] ?? gridCap[gridCap.length - 1], gridLimit);
+    den[k] += D[h]; num[k] += D[h] < cap ? D[h] : cap;
+  }
+  return num.map((x, k) => (den[k] > 0 ? x / den[k] : 0));
+}
+
 // Build the dispatch configuration from sizing: everything the hourly loop needs.
 export function dispatchConfig(ctx, v, sz) {
   ctx = ctxFor(ctx, v, sz); // the option's own context: a taken-over grid connection (work package 19), its own building dates (realism rebuild)
@@ -138,7 +151,7 @@ export function dispatchConfig(ctx, v, sz) {
     bessMW: sz.storage.mw, bessMWh: sz.storage.mwh, bessAvailM: sz.storage.mw > 0 ? techAvailMonth(ctx, TECH.bess) : Infinity,
     bessRole: sz.storage.role, bessDurN: durationH >= 8 ? 12 : durationH >= 3 ? 4 : durationH >= 1.5 ? 2 : 1,
     rte: TECH.bess.p.rte,
-    ppaType: sz.ppa ? sz.ppa.type : null, ppaCoverage: sz.ppa ? sz.ppa.coverage : 0,
+    ppaType: sz.ppa ? sz.ppa.type : null, ppaCoverage: sz.ppa ? sz.ppa.coverage : 0, ppaFit: realismOn(inputs),
     // Work package 33: a nearby renewable plant (C23).
     nrMW: sz.renewPlant ? sz.renewPlant.mw : 0, nrProfile: sz.renewPlant ? sz.renewPlant.profile : null, nrCF: sz.renewPlant ? sz.renewPlant.cf : null,
     nrGrid: !!(sz.renewPlant && sz.renewPlant.route === 'grid'), nrAvailM: sz.renewPlant ? sz.renewPlant.availM : Infinity, nrEndM: sz.renewPlant ? sz.renewPlant.endM : 0,
@@ -230,7 +243,6 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
   const dear = p.dear[cfg.bessDurN];
   const ppaShp = cfg.ppaType ? ppaShape(ctx, cfg.ppaType, D) : null;
   const ppaVol = cfg.ppaType ? cfg.ppaCoverage * dem.sum : 0;
-  out.ppaContractMWh = ppaVol;
   const designDay = Math.floor(indexOfMax(p.temp) / 24);
   const flexMax = ctx.inputs.load.flexMaxPct;
   let flexHoursLeft = cfg.flex ? ctx.inputs.load.flexHours : 0;
@@ -244,6 +256,9 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
   let flexEvents = 0, flexTrigHours = 0, flexTrigMWh = 0, flexShortMWh = 0, flexShortHours = 0, battRespMWh = 0;
   const gridCap = cfg.gridCap || ctx.gridCap;
   const gridLimit = cfg.gridLimit ?? Infinity;
+  const ppaOn = ppaShp && cfg.ppaFit ? ppaInForce(D, gridCap, cfg.islanded ? 0 : gridLimit, y) : null; // by month; null = all of it
+  out.ppaContractMWh = ppaVol;
+  if (ppaOn) { let sum = 0; for (let h = 0; h < H; h++) sum += ppaShp[h] * ppaOn[Math.min(11, Math.floor(h / 730))]; out.ppaContractMWh = ppaVol * sum; }
   // Hoisted locals for the hot loop
   const islanded = cfg.islanded;
   const exceedance = cfg.exceedance;
@@ -345,7 +360,7 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
     let capRem = capLoad;
     let ppaV = 0;
     if (ppaShp) {
-      ppaV = ppaShp[h] * ppaVol;
+      ppaV = ppaShp[h] * ppaVol * (ppaOn ? ppaOn[m - y12] : 1);
       const want = ppaV < R ? ppaV : R;
       ppaUse = want < capPhys ? want : capPhys;
       if (want - ppaUse > 1e-9) { ppaLimitedMWh += (want - ppaUse) * w; ppaLimitedHours += w; }
@@ -354,7 +369,7 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
       ppaDeliveredMWh += ppaUse * w;
       ppaNetworkCost += ppaUse * adder * w;
       // Contracted volume not delivered physically, at the wholesale price (no non-commodity adder: a financial
-      // settlement is not energy taken from the grid). Not in the cost ledger: "PPA hedge (not counted)".
+      // settlement is not energy taken from the grid). A gain is never counted; a loss is, in realism runs (evaluate.js).
       ppaUndeliveredMWh += (ppaV - ppaUse) * w;
       ppaUndeliveredSpotValue += (ppaV - ppaUse) * pPrice[h] * priceMult * w;
     }

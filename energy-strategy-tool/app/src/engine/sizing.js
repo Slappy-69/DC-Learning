@@ -267,6 +267,7 @@ function sizeOn(ctx, v, hint = null) {
     if (it) permitOutlook.push(it);
     if (R) { backup.availMonth = bp.availMonth; backup.permitRegimes = bp.permitRegimes; }
   }
+  if (R && bridge && TECH[bridge.tech].rental && v.C1 === 'bridge' && !bridge.retainedPhasing) hireInSteps(job, bridge);
   const standbyReadyM = R ? standbyReadyMonth(job, bridge, bridgeBess, backup) : 0;
   if (R && prime && prime.sizing === 'shortfall' && !TECH[prime.tech].existingPlant && !TECH[prime.tech].lease && prime.units > 0) buyPrimeInSteps(job, prime);
 
@@ -751,6 +752,33 @@ function buyPrimeInSteps({ ctx, v, req, designByMonth, gridByMonth, T, sentences
     prime.steps = steps;
     sentences.push(`${TECH[prime.tech].name} bought in step with the need: ${steps.map((x) => `${x.units} unit${x.units === 1 ? '' : 's'} in month ${x.month}`).join(', ')}.`);
   }
+}
+
+// Rented bridging plant is hired in step with the buildings (work package 50, decision 7; findings A-12, B-06): when a
+// building starts, a lead before it, the sets on site cover the full design load of the buildings started so far, less
+// what the grid gives then, with the same spare units as the whole fleet. Never more than the fleet sized for the largest
+// gap. Before, the whole fleet was hired for the first building.
+function hireInSteps({ ctx, inputs, req, itMW, designMW, gridByMonth, T, sentences }, bridge) {
+  const lead = inputs.settings.rentalLeadMonths ?? 1;
+  const totIT = ctx.phases.reduce((a, p) => a + p.it, 0) || itMW;
+  const steps = [];
+  let have = 0, cum = 0;
+  for (const p of ctx.phases) {
+    cum += p.it;
+    if (p.m >= T || have >= bridge.units) break;
+    const need = Math.max(0, (designMW * cum) / totIT - (gridByMonth[p.m] || 0));
+    const n = Math.ceil(need / bridge.unitMW - 1e-9);
+    const want = Math.min(bridge.units, n > 0 ? n + Math.ceil(n / req.blockSize) : 0);
+    if (want <= have) continue;
+    const month = Math.max(bridge.availMonth, p.m - lead), last = steps[steps.length - 1];
+    if (last && last.month === month) last.units += want - have; else steps.push({ month, units: want - have });
+    have = want;
+  }
+  if (!steps.length || (steps.length === 1 && steps[0].month <= bridge.availMonth && have >= bridge.units)) return; // all at once
+  // Fewer sets than the fleet at the end: the fleet was sized on a month these steps do not see; the rest comes first.
+  if (have < bridge.units) steps[0].units += bridge.units - have;
+  bridge.hireSteps = steps;
+  sentences.push(`${TECH[bridge.tech].name} hired in step with the buildings: ${steps.map((x) => `${x.units} set${x.units === 1 ? '' : 's'} in month ${x.month}`).join(', ')}.`);
 }
 
 function siteAreas(ctx) {

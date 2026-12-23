@@ -129,11 +129,11 @@ function economicsFor(ctx, v, sz, disp) {
 
   // Totals and discounting
   const { ledger, capexLines, E, N, r } = books;
-  let pvEnergy = 0, pvCapex = 0, pvOpex = 0, capexTotal = 0, contTotal = 0;
+  let pvEnergy = 0, pvCapex = 0, pvOpex = 0, capexTotal = 0, contTotal = 0, pvPpaLoss = 0, pvHire = 0, hire = 0;
   for (let y = 0; y <= N; y++) {
     const L = ledger[y];
     L.capexTotal = L.capex + L.contingency + L.replacement + L.residual + L.deposit;
-    L.opex = L.fom + L.vom + L.fuel + L.grid + L.gridFixed + L.contract + L.ppa + L.carbon + L.rental + L.testRun + L.flex - L.revenue;
+    L.opex = L.fom + L.vom + L.fuel + L.grid + L.gridFixed + L.contract + L.ppa + L.ppaLoss + L.carbon + L.rental + L.testRun + L.flex - L.revenue;
     const dfC = Math.pow(1 + r, -y);
     const dfO = Math.pow(1 + r, -(y + 1));
     L.pvCapex = L.capexTotal * dfC;
@@ -141,6 +141,7 @@ function economicsFor(ctx, v, sz, disp) {
     pvCapex += L.pvCapex;
     pvOpex += L.pvOpex;
     pvEnergy += L.deliveredMWh * dfO;
+    pvPpaLoss += L.ppaLoss * dfO; pvHire += L.rental * dfO; hire += L.rental;
     capexTotal += L.capex;
     contTotal += L.contingency;
   }
@@ -153,6 +154,11 @@ function economicsFor(ctx, v, sz, disp) {
   return {
     ledger, capexLines,
     npvCost: pvCost, pvCapex, pvOpex, lcoe,
+    // Work package 50, decision 6: the loss on PPA energy that is not delivered counts (it is in the ledger, column ppaLoss);
+    // the same figures without it, and its present value.
+    lcoeExPpaLoss: pvEnergy > 0 ? (pvCost - pvPpaLoss) / pvEnergy : Infinity, npvExPpaLoss: pvCost - pvPpaLoss, ppaLossPV: pvPpaLoss,
+    // Decision 7: what is paid to hire or lease plant over the period, not discounted and as a present value (in the opex).
+    hireTotal: hire, hirePV: pvHire,
     capex: capexInitial, capexExContingency: capexTotal, contingency: contTotal,
     capexLow: capexInitial * (1 + E.capexLow), capexHigh: capexInitial * (1 + E.capexHigh),
     capexPerMWIT: capexInitial / Math.max(1e-9, sz.itMW),
@@ -184,7 +190,7 @@ function openBooks(ctx, v, sz, disp) {
   for (let y = 0; y <= N; y++) {
     ledger.push({
       year: y, capex: 0, contingency: 0, replacement: 0, residual: 0, fom: 0, vom: 0, fuel: 0, grid: 0, gridFixed: 0, deposit: 0, contract: 0, ppa: 0,
-      carbon: 0, rental: 0, testRun: 0, flex: 0, revenue: 0, deliveredMWh: 0, scope1T: 0, scope2LocT: 0, scope2MktT: 0, cfeMWh: 0, netDemandMWh: 0, unmetMWh: 0,
+      carbon: 0, rental: 0, ppaLoss: 0, testRun: 0, flex: 0, revenue: 0, deliveredMWh: 0, scope1T: 0, scope2LocT: 0, scope2MktT: 0, cfeMWh: 0, netDemandMWh: 0, unmetMWh: 0,
     });
   }
 
@@ -316,6 +322,7 @@ function bridgePlan(v, sz) {
   const phasing = br.retainedPhasing;
   const steps = []; // { month, year, units, label }
   const buy = (month, units, label) => steps.push({ month, year: yearOfMonth(month), units, label });
+  const hired = br.hireSteps || null; // hired in step with the buildings (sizing.js hireInSteps)
   if (phasing) {
     if (phasing.bridgingUnits > 0) buy(br.availMonth, phasing.bridgingUnits, 'bridging');
     let owned = phasing.bridgingUnits;
@@ -324,9 +331,10 @@ function bridgePlan(v, sz) {
       if (add > 0) { buy(Math.max(br.availMonth, phasing.phaseMonths[k]), add, 'retained as backup'); owned += add; }
     });
     if (owned < br.units) buy(br.availMonth, br.units - owned, 'retained as backup');
-  } else buy(br.availMonth, br.units, 'bridging');
+  } else if (hired) hired.forEach((x) => buy(x.month, x.units, 'bridging'));
+  else buy(br.availMonth, br.units, 'bridging');
   return {
-    removeYear, steps, inSteps: !!phasing,
+    removeYear, steps, inSteps: !!phasing || !!hired,
     ownedMW: (y) => steps.reduce((a, b) => a + (b.year <= y ? b.units : 0), 0) * br.unitMW,
     mwAtMonth: (m) => steps.reduce((a, b) => a + (b.month <= m ? b.units : 0), 0) * br.unitMW,
   };
@@ -420,7 +428,7 @@ function bookFixedCosts({ v, sz, N, ledger, availYear, itShareYear, bessCapex },
       for (let m = y * 12; m < y * 12 + 12; m++) {
         if (m < br.availMonth || m >= (br.endMonth ?? Infinity)) continue; // a leased existing plant ends at its closure (work package 19)
         const onSite = v.C1 === 'islanded' || m < sz.T || v.C3 !== 'remove';
-        if (onSite) rentedMWMonths += bridge.inSteps ? bridge.mwAtMonth(m) : br.mw; // hired in step with the buildings when retained (known issue 16)
+        if (onSite) rentedMWMonths += bridge.inSteps ? bridge.mwAtMonth(m) : br.mw; // hired in step with the buildings (known issue 16; work package 50)
       }
       L.rental += rentedMWMonths * 1000 * TECH[br.tech].p.rentalPerKWMonth;
     }
@@ -438,7 +446,11 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
   // is the "PPA hedge (not counted)": reported here, never added to the ledger, so it is outside LCOE, NPV, the
   // capex/opex split and the score. Before the decision the ledger booked the PPA price on the whole contract and
   // netted the undelivered volume at the hourly grid price (incl. the non-commodity adder) as income.
-  const hedge = sz.ppa ? { byYear: [], total: 0, pv: 0, contractMWh: 0, deliveredMWh: 0, undeliveredMWh: 0, limitedMWh: 0, mslBackMWh: 0, price: ppaPrice } : null;
+  // Work package 50, decision 6 (technical director, 2026-12-23): under a pay-as-produced contract the campus pays for the
+  // energy it cannot take, so a year's net loss on it is a real cost and counts in the ledger (column ppaLoss); a year's
+  // net gain still does not (the owner's decision above). Realism runs only.
+  const lossCounts = realismOn(inputs);
+  const hedge = sz.ppa ? { ...(lossCounts ? { lossCounted: 0, lossCountedPV: 0 } : {}), byYear: [], total: 0, pv: 0, contractMWh: 0, deliveredMWh: 0, undeliveredMWh: 0, limitedMWh: 0, mslBackMWh: 0, price: ppaPrice } : null;
   // A year of the standby gensets' test running, at full build.
   let testRun = null;
   if (sz.backup.tech) {
@@ -485,6 +497,7 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
       L.ppa += d.ppaDeliveredMWh * ppaPrice;
       const settlement = d.ppaUndeliveredSpotValue * elecEsc - d.ppaUndeliveredMWh * ppaPrice;
       hedge.byYear.push(settlement);
+      if (lossCounts && settlement < 0) { L.ppaLoss -= settlement; hedge.lossCounted -= settlement; hedge.lossCountedPV -= settlement * Math.pow(1 + r, -(y + 1)); }
       hedge.total += settlement;
       hedge.pv += settlement * Math.pow(1 + r, -(y + 1)); // discounted as opex (end of year)
       hedge.contractMWh += d.ppaContractMWh;
@@ -902,12 +915,17 @@ function ppaHedgeFlags(hd, periodYears) {
     // O3 (walkthrough 2026-10-21): two flags, each with its share of the undelivered volume (the shares add to 100 %).
     const share = (x) => (hd.undeliveredMWh > 0 ? (x / hd.undeliveredMWh) * 100 : 0);
     const pctTxt = (x) => `${share(x) < 0.01 && x > 0 ? share(x).toFixed(3) : share(x) < 1 ? share(x).toFixed(2) : share(x).toFixed(1)} %`;
-    const hedgeTxt = `Its settlement, a net ${word(hd.total)} of ${eur(hd.total)} (${pvText}), is reported as "PPA hedge (not counted)": it is not in the cost ledger, LCOE, NPV or score, because PPA settlement counts only on energy delivered over the grid connection.`;
+    const counted = hd.lossCounted !== undefined;
+    // The settlement is one figure for both parts of the undelivered volume: it is given once (finding B-17).
+    const hedgeTxt = counted ? (hd.lossCounted > 0
+      ? `The campus still pays for all the energy it cannot take: a loss of ${eur(hd.lossCounted)} over the period (present value ${eur(hd.lossCountedPV)}), counted in the LCOE, the NPV and the score. A year with a gain is not counted.`
+      : 'Selling it on would bring no loss in any year. A gain is not counted in the LCOE, the NPV or the score.')
+      : `Its settlement, a net ${word(hd.total)} of ${eur(hd.total)} (${pvText}), is reported as "PPA hedge (not counted)": it is not in the cost ledger, LCOE, NPV or score, because PPA settlement counts only on energy delivered over the grid connection.`;
     if (lim > 1e-6) out.push(flag('ppa-import-limited', 'minor', 'Grid',
       `PPA limited by import capacity: ${mwh(lim)} (${pctTxt(lim)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period could not be delivered because the grid connection was full. ${hedgeTxt}`,
       { value: lim, share: share(lim), hedge: hd.total }));
     if (above > 1e-6) out.push(flag('ppa-above-load', 'info', 'Grid',
-      `PPA volume above the load: ${mwh(above)} (${pctTxt(above)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period exceeded the load still to serve in its hour${hd.mslBackMWh > 1e-6 ? ` (${mwh(hd.mslBackMWh)} of it because firm plant needed at its minimum stable load served that load instead)` : ''}. ${hedgeTxt}`,
+      `PPA volume above the load: ${mwh(above)} (${pctTxt(above)} of the ${mwh(hd.undeliveredMWh)} undelivered) of contracted PPA volume over the ${periodYears}-year evaluation period exceeded the load still to serve in its hour${hd.mslBackMWh > 1e-6 ? ` (${mwh(hd.mslBackMWh)} of it because firm plant needed at its minimum stable load served that load instead)` : ''}. ${counted && lim > 1e-6 ? 'Its cost is part of the loss given with the energy the connection could not carry.' : hedgeTxt}`,
       { value: above, share: share(above), hedge: hd.total }));
   }
   return out;
