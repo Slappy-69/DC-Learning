@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { referenceT1, normalizeInputs, plantCandidates, plantTwin } from '../src/engine/defaults.js';
 import { buildContext } from '../src/engine/context.js';
 import { runModel } from '../src/engine/run.js';
-import { generateOptions, enumerate } from '../src/engine/generator.js';
+import { generateOptions, enumerate, RULES } from '../src/engine/generator.js';
 import { parsePlantValue, isPlantPower } from '../src/engine/plants.js';
 import { evaluateOption } from '../src/engine/option.js';
 import { plainSummary } from '../src/engine/summary.js';
@@ -157,7 +157,11 @@ export async function correctnessTests(test, ctxRuns) {
     out.push('summary names the rank group');
     // B7 and B8 (known issues 57, 58).
     assert.ok(all.includes(toWinAnsi(rankingRuleText(r).slice(0, 60))) && !all.includes('the one exception agreed by the owner'), 'ranking rule in the PDF');
-    assert.ok(/R1 to R4/.test(rankingRuleText(r)));
+    // Work package 50 (decisions 1, 20 and 23) added a rank key, the whole campus, and three generation rules, R5 to R7: the
+    // PDF's text names the rules the generator holds, no more and no fewer.
+    const ruleIds = RULES.map((x) => x.id).filter((x) => /^R\d+$/.test(x)).sort();
+    assert.deepEqual(ruleIds, ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']);
+    assert.ok(/R1 to R7/.test(rankingRuleText(r)) && /powering every planned building above not/.test(rankingRuleText(r)));
     assert.ok(all.includes('so the shown score can rise a little down the list'), 'score note in the method');
     assert.match(src('components/RankedList.jsx'), /a shown score can rise a little down the list/);
     const off = { ...r, scoring: { ...r.scoring, realism: false } };
