@@ -31,7 +31,8 @@
 - Capex covers differences only (energy, backup, grid, substation, cooling delta), not the building or IT.
 
 - The dispatch does not count the NOx clean-up when it chooses which plant runs, and with the power price link on it still uses the base prices (23 December 2026).
-- The limits on hired plant, the price of NOx clean-up, the size-of-order rows and the ends of the cost and carbon scales are judgements. A hire held at the 300 MW limit can decide the leader.
+- The limits on hired plant, the price of NOx clean-up, the size-of-order rows and the ends of the cost and carbon scales are judgements. So are the share of bought plant that can be sold (60 %), the 36 months of use and the 300 units. A hire held at the 300 MW limit can decide the leader.
+- A building that starts one month after the latest acceptable start puts its option in a lower group. That line can decide the leader.
 
 **Carbon**
 
@@ -181,7 +182,7 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Work package 45: the look of the app: tabs along the top (one full-screen page per input section, then Results); the results open on an Overview with the top three strategies and a supply diagram by stage; the number of buildings with automatic phasing (a tick box to edit the phases by hand); plain help text behind every "?" | Built (16 Dec 2026; rebuilt 18 Dec 2026 after that copy was lost), merged with the release of 19 Dec 2026 | 3, 4, 16, 22 |
 | Work package 49: the whole site in 3D on the Site tab (space planning only); fuel cells take 210 m² per MW (was 120) | Built (15 and 16 Dec 2026), merged with the release of 19 Dec 2026 | 28, 36 |
 | The Site tab as one page; the flat "Campus layout" plan, its site-fit panel, block table and small plans removed; one road network (OPEN-QUESTIONS 360) | Built (21 Dec 2026), not merged | 28 |
-| Work package 50: the fixes from the campus studies of December 2026: the whole campus first and its tick box; fixed cost and carbon scales; the value of a month of delay; the cheapest workable strategy; PPA losses counted; the hire bill; the grid charge in parts; PPA prices by country; resilience by supply; limits on hired plant and the staged bridge; NOx clean-up costed; built-in options follow the ticks | Built (23 Dec 2026), not merged | 3, 7, 8, 9, 13, 17 to 24, 27 to 29, 34, 35, 39, 41 to 44, 50 |
+| Work package 50: the fixes from the campus studies of December 2026: the whole campus first and its tick box; fixed cost and carbon scales; the value of a month of delay; the cheapest workable strategy; PPA losses counted; the hire bill; the grid charge in parts; PPA prices by country; resilience by supply; limits on hired plant and the staged bridge; only the machine sold on; points for many engines and a short use; NOx clean-up costed; built-in options follow the ticks | Built (23 Dec 2026), not merged | 3, 7, 8, 9, 13, 17 to 24, 27 to 29, 34, 35, 39, 41 to 44, 50 |
 
 ## Open points
 

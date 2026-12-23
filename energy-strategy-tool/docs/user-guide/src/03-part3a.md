@@ -156,7 +156,7 @@ Site coverage 35 % (the walkthrough's figure), the storeys and the gross-up are 
 | Full-connection date | Not known: start + 48 months (T1: 2029-07) | When the full capacity is available |
 | Grid export capacity | 0 MW | Used only by C1 "Grid + export" |
 | Grid price multiplier | × 1 | Scales the country's hourly wholesale prices (import and, since 24 October 2026, export) |
-| Network charges and levies on grid energy | country default | €/MWh added to every MWh taken from the grid and to PPA energy carried over it; leave blank for the country value (built 24 October 2026; before, an entered value was ignored) |
+| Charge on each MWh from the grid (until 23 December 2026 "Network charges and levies on grid energy"; a table under it shows the parts and their sources) | country default | €/MWh added to every MWh taken from the grid and to PPA energy carried over it; leave blank for the country value (built 24 October 2026; before, an entered value was ignored) |
 | Grid carbon multiplier | × 1 | Scales the country's hourly grid carbon |
 | Gas available | Unknown | Yes, No or Unknown |
 | Gas available from | 18 months after start | Gas supply date (unlimited from then) |
@@ -223,13 +223,19 @@ Two inputs exist in the engine but are not on screen in the current version: **g
 
 | Field | Default | What it does |
 |---|---|---|
-| Value of a month of delay | blank | € per MW of IT. Blank: the delay weight decides, and the page shows the value the weights imply. Entered: each month of delay is added as this money to the cost that is scored, and the delay weight moves to cost. The LCOE shown does not change, and no new run is needed |
+| Value of a month of delay | blank | € per MW of IT. Blank: the delay weight decides, and the page shows the value the weights imply. Entered: each month of delay is added as this money to the cost that is scored, and the delay weight is shared between the other three in proportion. Typing in the value the weights imply therefore keeps the order they gave. The LCOE shown does not change, and no new run is needed |
 | Order the standby sets before their permit is in hand | off | On: the permit runs beside the delivery, so building 1 can start sooner. Each such option carries a flag that the order is at risk |
-| Rented generation: a condition above | 100 MW | A larger hire is a named condition and takes longer to deliver |
-| Rented generation: unlikely above | 300 MW | A larger hire is rated unlikely (tier C). The largest temporary plant found on one site in Europe is about 260 MW |
-| Rented generation: extra delivery time | 2 months | For each further 100 MW above the condition size |
 
-A long hire loses points in a straight line from 24 months on. Its length alone makes it unlikely only above 120 months (before, 60).
+**Hired generating sets: how large and for how long** is one folded group; its line shows the figures in force.
+
+| Field | Default | What it does |
+|---|---|---|
+| Size of the hire: a condition above | 100 MW | A larger hire is a named condition and takes longer to deliver |
+| Size of the hire: unlikely above | 300 MW | A larger hire is rated unlikely (tier C). The largest temporary plant found on one site in Europe is about 260 MW |
+| Extra delivery time of a large hire | 2 months | For each further 100 MW above the condition size |
+| Length of the hire: a condition above | 24 months | From here the points lost rise in a straight line |
+| Length of the hire: full points lost at | 60 months | As many points as an "unlikely" finding costs; the line goes on rising |
+| Length of the hire: unlikely above | 120 months | The option is tier C (before 23 December 2026, above 60 months) |
 :::
 
 ::: {.callout .built}
