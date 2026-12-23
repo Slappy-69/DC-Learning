@@ -184,6 +184,10 @@ Diesel and HVO (hydrotreated vegetable oil, a renewable diesel) are stored in bu
 | T1: 105.1 MW × 48 h × 0.26 L/kWh = 1,311 m³ (about 1,101 tonnes)
 :::
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). The fuel use per kWh now follows from the efficiency of the sets and the energy in a litre of their fuel (HVO 34 MJ/L, diesel 36 MJ/L), so a 48-hour store lasts 48 hours. At 38 % efficiency that is about 0.28 L/kWh with HVO and 0.26 with diesel. The example above uses the earlier single figure of 0.26.
+:::
+
 Autonomy is set in hours (12, 24, 48 or 72). The former choice "belly tanks only" was removed on 22 October 2026 (OPEN-QUESTIONS 52). Gas gensets store no fuel: they depend on the gas network staying up during a grid outage, which the tool flags.
 
 Large fuel stores can trigger major-hazard rules (in the EU, the Seveso III directive's lower tier starts at 2,500 tonnes of petroleum products); the tool flags this.
@@ -205,6 +209,10 @@ Resilience is a **requirement check, not a score**. Each option gets one of thre
 - **Meets**: backed load, topology and autonomy all meet the requirement.
 - **Meets with flags**: meets, but depends on the gas network or uses BESS-augmented UPS.
 - **Does not meet**: at least one item fails, and the failing item is named.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **No plant can be its own standby.** In every month from the first building, losing any one supply (the grid, the gas network or a hydrogen supply) must leave the critical load covered by plant that does not depend on it. Gas engines that feed the campus before the grid arrives need standby sets that burn another fuel. An option that fails is "Does not meet", with the MW and the months, and ranks lower for it (chapters 41 and 44).
+:::
 
 An option that does not meet the requirement is still scored and ranked (flag, don't enforce). You can choose to rank requirement-compliant options first (chapter 19).
 
@@ -292,6 +300,12 @@ plus a shaping cost of €5/MWh on all types. **Coverage** is the share of the s
 
 The tool counts PPA energy only where it is **physically delivered**: up to the remaining load in each hour, and up to the grid import capacity. Contracted volume that cannot be delivered (for example at a sunny, windy midday when the contract produces far more than the site uses) is settled financially; the tool reports that settlement separately as the "PPA hedge (not counted)" and leaves it out of the costs and scores. This rule was decided by the owner on 18 October 2026 (chapter 39).
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **Price.** It goes by country and type for Germany, France, Spain, Portugal, Great Britain and the Netherlands; other countries keep the European index. You can enter your own price (chapter 17). A price left blank is never below what the same wind or solar farm would earn at the tool's own hourly prices.
+
+**Energy the campus cannot take.** A yearly loss on it now counts in the cost, the LCOE and the ranking. A yearly gain still does not. The contract starts when the grid can deliver it, and grows with the connection.
+:::
+
 ## On-site solar
 
 Photovoltaic panels on the data-hall roofs or on the ground. You give two areas in the Site section, and the solar choice C10 is None, Roof only or Roof + ground (built 22 October 2026, OPEN-QUESTIONS 52–54):
@@ -339,6 +353,12 @@ Lithium-ion batteries in containers. Sized as a share of the design load (25 or 
 
 When chosen as the site's main ("prime") supply, any of these is sized to the site's average facility load in the steady-state year. Each firm plant has a **minimum stable load**: below it, a unit cannot run steadily (30 % of rating for gas engines, for example).
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **NOx clean-up is costed.** Plant that runs above the exempt hours and cannot meet its NOx limit pays for the clean-up (SCR): bought plant as a capex line and a cost per MWh, hired sets as a cost per MWh. All four prices are judgements. Where the maker's low-NOx setting is enough, nothing is costed and the flag says so. An engine below 15 MW of heat is judged by its own size, and Germany has its own, stricter limit for gas engines.
+
+**A new small reactor.** It is rated "unlikely" in Germany, Ireland, Switzerland and Austria, where the tool lists the law as a bar, and carries a licence condition elsewhere. Its value left at the end of the period is not counted in the score. This is a screening view, not legal advice.
+:::
+
 ## Standby generators
 
 Diesel, HVO or gas gensets of 2.5 MW (2 MW for gas; 2.75 MW before 9 December 2026) installed only for backup. In the current version they do not take part in normal supply; they run only for testing (and that test fuel, cost and carbon is counted).
@@ -346,6 +366,10 @@ Diesel, HVO or gas gensets of 2.5 MW (2 MW for gas; 2.75 MW before 9 December 20
 ## Bridging
 
 **Bridging** means supplying the site from on-site generation until the grid connection is big enough. After the grid arrives, the bridging plant can be removed (sold at 50 % of its remaining value), kept as backup, kept as a prime supply, or kept for grid services.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **Hire first, then your own engines.** A bridge can now start with hired gas sets and hand over to the campus's own engines when they are ready. The hire is held at the size limit (300 MW unless you change it), so a later building may wait for the engines. A third form hires up to the limit and then waits for the grid. Hired sets now arrive, and are paid for, in step with the buildings.
+:::
 
 # 9. The grid connection {#ch9}
 
@@ -388,6 +412,12 @@ The band sets the connection and substation cost per MW and the substation footp
 ## Prices
 
 The hourly grid price is the wholesale price for that hour (from the country profile, times an optional multiplier) **plus a non-commodity adder**: the network charges, levies and other costs paid on every MWh taken from the grid. The adder is a single number per country (for example €55/MWh for the United Kingdom and Germany), which you can replace with your own figure (field "Network charges and levies on grid energy", built 24 October 2026). PPA energy, which also travels over the grid, pays the adder too.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). **What the charge holds.** For Portugal, Spain, France, Germany and Great Britain it is now the sum of three parts: the network, levies and taxes, and system services (keeping the grid in balance). Each option has a note with the parts. For other countries it is one figure, and the note says that system services are not shown apart. Portugal went from €11.5 to €24.7 per MWh and Spain from €22.4 to €26.9.
+
+**A link to gas and carbon prices** (off by default, chapter 19) moves the grid energy price year by year with what a gas-fired power station costs to run.
+:::
 
 ## Carbon
 
@@ -598,6 +628,18 @@ Weights do not have to add up to 100: the tool divides each by their sum.
 ![How the T1 leader's metrics become its weighted score of 92.71.](img/d06-scoring.png)
 
 **Reading a score.** Because scores are relative, a weighted score of 92.7 does not mean "92.7 % good". It means the option is close to the best of this run on most axes. Add a much worse option to the run and every other score can go up; remove the best and they go down. Compare scores within a run, never between runs.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, scores no longer depend on the worst option of the run:
+
+- **Cost** runs from the lowest cost in the leading group (100) to 1.5 times it (0).
+- **Carbon** runs from 0 g/kWh (100) to 500 g/kWh (0), in every run and country.
+- **Delay** runs from none (100) to the latest acceptable start (0). **Buildability** is used as it is.
+
+Past the end of a scale an option shows 0, and the order still counts how far past it is. Both ends are judgements.
+
+**The order of the groups:** serves every hour; **powers every planned building**; likely to be built; meets resilience; the most IT; starts in time; then the score.
+:::
 
 ## Dominance
 

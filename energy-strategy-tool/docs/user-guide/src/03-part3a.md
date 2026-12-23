@@ -152,7 +152,7 @@ Site coverage 35 % (the walkthrough's figure), the storeys and the gross-up are 
 | Field | Default | What it does |
 |---|---|---|
 | Grid import now | Not known: 0 MW (T1: 20 MW) | Import capacity from the analysis start |
-| Grid import at full connection | Not known: IT load × 1.4 (T1: 120 MW) | Import capacity from the full-connection date |
+| Grid import at full connection | Not known: the campus's own peak demand, IT load × (maximum PUE + other load) (since 23 December 2026; before, IT load × 1.4) (T1: 120 MW) | Import capacity from the full-connection date |
 | Full-connection date | Not known: start + 48 months (T1: 2029-07) | When the full capacity is available |
 | Grid export capacity | 0 MW | Used only by C1 "Grid + export" |
 | Grid price multiplier | × 1 | Scales the country's hourly wholesale prices (import and, since 24 October 2026, export) |
@@ -161,6 +161,7 @@ Site coverage 35 % (the walkthrough's figure), the storeys and the gross-up are 
 | Gas available | Unknown | Yes, No or Unknown |
 | Gas available from | 18 months after start | Gas supply date (unlimited from then) |
 | Gas commodity price | country default | €/MWh of gas; the transport adder (€4) is added either way |
+| PPA price (shown when a PPA is included; built 23 December 2026) | by country and type | €/MWh before the shaping cost. Blank = the tool's figure for the country, or what the same farm would earn at the tool's own prices when that is higher. An entered price is used as it is |
 | Hydrogen availability | No | Hydrogen plant runs only if Yes |
 | District heating offtake nearby | No | Allows heat-reuse values of C15 (not costed) |
 | Existing plant near the site (not in the list) | off | A plant beside the site that is not in the bundled list (built 24 October 2026; bought as well as leased since 31 October); see below |
@@ -184,7 +185,7 @@ Each plant then appears in the design choices (chapter 20): its power as bridgin
 
 Two inputs exist in the engine but are not on screen in the current version: **grid steps** (intermediate capacities between "now" and "full", each from a date) and **water available** (m³ a day, for the water flag).
 
-**What "Unknown" gas means.** Gas plant is generated and runs (from the gas date), but every gas-using option gets a minor flag ("Gas connection unconfirmed") and loses 10 deliverability points. With "No", gas CHP is not generated at all, and any other gas plant is flagged major and never runs. With "Yes", gas plant runs from the gas date with an information flag that the capacity and date are assumed.
+**What "Unknown" gas means.** Gas plant is generated and runs (from the gas date), but every gas-using option gets a minor flag ("Gas connection unconfirmed") and loses 10 deliverability points. With "No", no option buys or hires gas plant (since 23 December 2026; before, only gas CHP was left out). A nearby plant with its own gas supply stays. With "Yes", gas plant runs from the gas date with an information flag that the capacity and date are assumed.
 
 **Multipliers.** The price and carbon multipliers scale the whole hourly profile, for example to test a high-price future. The tornado (chapter 27) uses ranges of 0.7 to 1.5 for price and 0.8 to 1.2 for carbon.
 
@@ -216,6 +217,20 @@ Two inputs exist in the engine but are not on screen in the current version: **g
 **Requirements are checks, targets are flags.** The resilience requirement decides the backup sizing and the resilience status. The carbon target, capex ceiling, land-take ceiling and run-hour limit only raise flags; none of them removes an option.
 
 **Weights.** Drag the sliders or pick a preset (Balanced, Lowest cost, Lowest carbon, Speed to market, Lowest risk). The effective weight of each axis is its raw value divided by the sum of all four. If all four are zero, the tool uses 25 % each and warns. Changing weights re-scores instantly, without re-running the model.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). New inputs on this page, all optional:
+
+| Field | Default | What it does |
+|---|---|---|
+| Value of a month of delay | blank | € per MW of IT. Blank: the delay weight decides, and the page shows the value the weights imply. Entered: each month of delay is added as this money to the cost that is scored, and the delay weight moves to cost. The LCOE shown does not change, and no new run is needed |
+| Order the standby sets before their permit is in hand | off | On: the permit runs beside the delivery, so building 1 can start sooner. Each such option carries a flag that the order is at risk |
+| Rented generation: a condition above | 100 MW | A larger hire is a named condition and takes longer to deliver |
+| Rented generation: unlikely above | 300 MW | A larger hire is rated unlikely (tier C). The largest temporary plant found on one site in Europe is about 260 MW |
+| Rented generation: extra delivery time | 2 months | For each further 100 MW above the condition size |
+
+A long hire loses points in a straight line from 24 months on. Its length alone makes it unlikely only above 120 months (before, 60).
+:::
 
 ::: {.callout .built}
 **Built 23 October 2026 (work package 4).** New inputs: **resilience reserve battery** (minutes of UPS at full IT, default 5), **genset test running** (6 h a year per unit), **genset test load** (75 %), **backup gensets as primary power** (h a year, default 0), and **client-perceived risk of pooled backup** (minor or major).
@@ -265,6 +280,13 @@ Since 23 October 2026 the economic inputs have their own section, **5 · Economi
 | Contingency | 10 % | Added to every capex line |
 | Carbon price (Scope 1) | country default | €/t CO₂e (EU ETS or UK ETS) |
 | Electricity, gas and carbon escalation | 0 %, 0 %, 2 % a year real | Price change per year over the period |
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). Also here:
+
+- **Move the grid energy price with the gas and carbon prices** (off). On, a share of a gas-fired station's cost change reaches the grid price. Blank = by country, a judgement: 70 % in Great Britain, Ireland and Italy, 45 % in Germany, 30 % in Spain and Portugal, 20 % in France.
+- **Large orders of standby sets and engines.** Three rows give the price and the extra delivery months by the size of the order: 100 MW (100 %, 0 months), 300 MW (97 %, 2) and 800 MW (94 %, 4), with straight lines between. The price goes by the whole order, the months by what the first building needs. A judgement: change it when you have offers.
+:::
 
 The currency is the euro; revenue options (export, battery grid services, heat reuse) stay off unless opened in the choices. When the results are shown in the site's currency (pounds for a UK site), every result screen converts: the options table's LCOE, the tornado's axis and the capex filter, which takes and shows its ceiling in that currency. Flag texts are written in euro; each euro amount in them is shown with the converted figure first and the euro figure in brackets, for example "£12.4 m (€14.8 m)". Tariffs quoted from a published price list ("8.77 €/kVA a year") stay as published (work package 41, known issues 45 to 47). Capex range (−30 %/+50 %) and salvage value (50 %) have no field.
 
@@ -319,6 +341,10 @@ The table lists every choice, its values, and the values included by default (ma
 | C22 Backup after a bought existing plant stops | **Flag only**, **New standby gensets from then**; only with C5 "Retained" and a bought existing plant that stops within the period (OPEN-QUESTIONS 129, built 2 November 2026) |
 | C21 Grid connection taken over from a closing plant | **None**, and **each nearby plant's connection** that comes free within the study (work package 19, built 31 October 2026) |
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). C2 has three new values: **Rented gas sets, then own high-speed engines**, **Rented gas sets, then own medium-speed engines** and **Rented gas sets up to the hire limit**. They are offered when their technologies are ticked. The built-in options (chapter 34) now follow the technology ticks too.
+:::
+
 **Which choices do something in the current engine.** Most choices change sizing, dispatch, costs or the layout. A few are recorded but have little or no effect yet:
 
 - **C15 Heat reuse**: values are generated only with district heating nearby, and heat reuse is not costed.
@@ -362,6 +388,10 @@ The **Run progress** panel lists the stages of the run (chapter 31; 14 since 12 
 ![Current version: the "values not generated" list. Each choice with values left out says why (default subset, locked, wind default) and offers an Include link.](img/s10-values-not-generated.png)
 
 This list matters: it tells you which strategies the run did **not** look at. If a strategy you care about is missing, select **Include** next to it and the run repeats with it. For C17 and C18 the note also says how many options do not fit the site, because GIS substations and double-deck gensets save space.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). The list also names the built-in options that were left out, each with the reason: a technology it uses is not ticked, or gas is not available. These lines have no **Include** link: tick the technology, or change "Gas available", and run again.
+:::
 
 ## Dispatch summary
 

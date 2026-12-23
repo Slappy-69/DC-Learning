@@ -226,6 +226,10 @@ Only logically impossible combinations are removed, each by a named rule:
 - **(p)** A plant's grid connection (C21) is generated only for a plant that offers it: one whose connection can be used within the study period (its closure plus the 12-month transfer falls before the period ends), or that has closed (built 31 October 2026).
 - **(q)** An option uses at most two existing plants (bridging, firm and a taken-over connection from three different plants is not generated; OPEN-QUESTIONS 118, built 31 October 2026 after the Opus review).
 
+- **(R5)** Gas plant needs a gas supply: with gas available "No", gas engines, turbines, CHP, fuel cells, hired gas sets and gas standby sets are not generated (built 23 December 2026).
+- **(R6)** A staged bridge (hired sets, then own engines) is generated only as a bridge with standby sets of its own (built 23 December 2026).
+- **(R7)** A hire held at its limit is generated only as a bridge that leaves when the grid arrives, with its own standby sets, and only where the campus could need more than the limit (built 23 December 2026).
+
 **Options with an existing plant** (work package 19). Each nearby plant adds two values to C2 and to C4 and one to C21, which would multiply the whole space (at Eemshaven, about 500,000 combinations against 52,000 without plants). So these combinations are not enumerated as a product: each is reached from exactly one base row, in which its plant values are replaced by a stand-in value that no rule names (and C21 by "None"), and checked against every rule; plant combinations count against the 3-million leaf limit like the others (test 50c compares this with the full product on a small space and on the review's harder cases). The projected count on the Choices panel stops at a million and then says "more than". With options that use an existing plant the run screens five times the generation cap (10,000 at the default; OPEN-QUESTIONS 130, the owner's wish to "find the best of the best"), so run time grows about five times. When sampling, half of the sample is kept for options with a plant (`plants.sampleShare`, judgement), split equally between the plants, so each plant gets its own share; room the base space cannot fill goes to the plant options; the run flag "plants found" gives each plant's count.
 - **(o)** Without rooftop solar (C10 "None") the heat rejection location changes no cost, carbon, time-to-power, deliverability or flag of the option (only the Site tab drawing): only the first open location is generated (built 24 October 2026, OPEN-QUESTIONS 85). Scores can move by a few hundredths of a point, because the run's axis ranges include options with rooftop solar whose PV size depends on it. In T1 it removes 24,168 combinations that would have repeated others.
 
@@ -234,7 +238,7 @@ T1 (run of 21 October 2026): rule (e) removes 5,184; the others none. **57,024**
 
 ## Step 4. Archetypes
 
-Eleven reference strategies are always generated, whatever the choice settings, so every run includes recognisable baselines:
+Eleven reference strategies are generated beside the open choices, so a run includes recognisable baselines. Since 23 December 2026 (work package 50) one is generated only when every technology it uses is ticked and, for gas plant, gas is not ruled out; before, all eleven always were:
 
 | Archetype | Main choices |
 |---|---|
@@ -272,6 +276,8 @@ The owner chose a sizing search on 8 December 2026 (OPEN-QUESTIONS 2, decisions 
 - **The count limit.** The mixes are searched best first until the run's **Search count limit** is used (2,000 sizes, labelled "a setting to be tuned"). There are no random numbers, so the same inputs always give the same list.
 - **What joins the list.** For each mix, up to three of its best sizes, and only those that rank above the mix's best menu size. Every menu option stays in the list, unchanged, as the cross-check, and the whole list is scored again. **How options are sized: Menu sizes only (the cross-check)** gives the menu alone.
 - **The layout.** The sizes tried are not laid out unless the Beta site-fit penalty is on, because site fit cannot change the ranking otherwise; the Site tab does not lay them out either (21 December 2026).
+
+- **The smallest size is the best** (23 December 2026). When the best battery or PPA of a mix is the smallest one tried, the search is saying the mix is better without it. The menu already holds that option, so nothing is added, and the run note counts these mixes.
 
 **T1, 12 December 2026** (the app's defaults; `verification/sizing-search-44/COMPARISON-T1.md`): the menu gives 10,710 options. The search tried 2,000 sizes for the best 267 of 7,226 mixes with sizes to search and added 201 options, so the list holds 10,911. The leader is unchanged. The best option found is #14: the battery of a menu option cut from 2 h at 25 % (37.5 MW, 75 MWh) to 1 h at 5 % (7.5 MW, 7.5 MWh). Every option found changes the battery, and the options with no battery still lead: on T1 a battery does not pay its way under the default figures. Fourteen of the menu's top 20 stay in the top 20. No menu option's figures change; their ranks move only because options were added above them. The search adds about 5 to 7 seconds to the run on the computer used (about 7 seconds of a 49-second first run in the browser), because most sizes tried reuse a dispatch already worked out.
 
@@ -333,6 +339,17 @@ Fuel storage is sized for the critical load the gensets back up, and genset cape
 :::
 
 *Fuel storage: 105 MW × 48 h × 0.26 L/kWh = 1,311 m³ (1,101 t).*
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). The 0.26 L/kWh and 0.84 t/m³ are replaced by figures for each fuel:
+
+::: formula
+| litres per kWh = 3.6 ÷ (efficiency of the set × MJ per litre)      HVO 34 MJ/L, diesel 36 MJ/L
+| tonnes = volume × density      HVO 0.78 t/m³, diesel 0.84 t/m³
+:::
+
+The Seveso test below uses the same figures.
+:::
 
 Gas gensets: no storage, unlimited autonomy while the gas network stays up (flagged).
 
@@ -406,6 +423,15 @@ With "BESS + solar only" bridging, the battery is S MW for 24 hours. After the f
 
 - **Rented plant** is hired one month (`settings.rentalLeadMonths`, judgement, 0–6) before the first month of shortfall (islanded: before the first load), not from the month it could first arrive. Dispatch, time-to-power and the rental all start then; the sizing sentence gives both months. In T1 every rented option is hired later than it could arrive (test 36 checks each one).
 - **Plant kept as the backup** (C5 "retained") is bought in step with the buildings: the bridging units at the bridging date, then the units each later building's critical load needs, with its redundancy, at that building's date. Fixed O&M follows the units owned; rented plant kept as the backup is hired in the same steps. Dispatch still counts the whole kept fleet from its first date, because after the grid arrives it serves only as backup or above-grid prime.
+
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged).
+
+- **Hired in step.** Rented bridging sets come as the buildings start, a month before each, with the spare units of the fleet. Before, the whole fleet was hired for the first building.
+- **Delivery of a large hire:** 2 months more for each further 100 MW above 100 MW, rounded up.
+- **Staged bridge.** The hired sets are sized for the gap before the engines are ready, held at 300 MW with their spare units, and paid until one month after the engines take over. Hired sets and engines both wait for the consent of the larger of the two.
+- **Large orders.** Standby sets and owned engines take up to 4 months longer, by what the first building needs (chapter 19).
+:::
 
 **Existing plant near the site** (built 24 October 2026, work package 12) is sized differently: as bridging plant or as firm plant it is exactly the units offered, with no N+1 added (the standby gensets cover a unit trip), and the sentence says if it falls short of the need. A plant from the bundled list (work package 19) gives the units the need takes, up to the plant's own, and is available from the analysis start; a bought plant is bought, like a leased one is hired, a month before it is first needed. Either stops at its closure (bought: after the refurbished life), and every reader of the plant's months (firm supply, dispatch, time-to-power, the ledger) stops with it; when the same option takes over its grid connection, the plant runs on until the campus can use the connection (assumed, and flagged, for a leased plant). The manual plant is available from the month entered, with no permitting allowance, and its lease starts a month before it is first needed: as bridging plant, before the first month of shortfall; as firm plant, before the first month the design load exceeds the grid and any bridging plant still on site (as baseload, before the first load). One availability date covers both roles: a study that needs the plant later as firm plant than as bridging plant relies on the lease rule, which starts the firm lease only when it is needed.
 

@@ -107,6 +107,29 @@ The owner approved these figures on 13 November 2026 (OPEN-QUESTIONS 266 and 268
 | Hybrid, baseload, 24/7 | €62, €80, €95/MWh | Pexapark European composite, September 2026: €48.34; no like-for-like figures found | Research |
 | Shaping cost | €5/MWh | not checked | Research |
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). PPA prices by country, €/MWh before the shaping cost, from KYOS, PPA Insights No. 19 (June 2026). They are market values for 2027 to 2036, not prices from signed contracts; the hybrid is the mean of solar and wind. Sourced, not independently checked.
+
+| Country | Solar | Wind | Hybrid | Baseload |
+|---|---|---|---|---|
+| Germany | 47.2 | 65.2 | 56.2 | 78.5 |
+| France | 41.0 | 61.9 | 51.5 | 67.8 |
+| Spain | 37.0 | 52.7 | 44.9 | 65.1 |
+| Portugal | 39.1 | 50.1 | 44.6 | 63.1 |
+| Great Britain | 64.6 | 52.6 | 58.6 | 73.5 |
+| Netherlands | 42.2 | 64.3 | 53.2 | 78.2 |
+
+The grid charge by part, €/MWh:
+
+| Country | Network | Levies and taxes | System services | Total |
+|---|---|---|---|---|
+| Portugal | 10.5 | 1.0 | 13.2 (average of 2025) | 24.7 |
+| Spain | 4.6 | 4.5 | 17.8 (July 2026 only) | 26.9 |
+| France | 4.1 | 28.9 | in the network charge (judgement) | 33.0 |
+| Germany | 14.0 | 36.0 | in the network charge | 50.0 |
+| Great Britain | 12.9 | 87.0 | 15.7 | 115.6 |
+:::
+
 ## Data centre
 
 | Default | App | Published | Status |

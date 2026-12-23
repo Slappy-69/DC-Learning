@@ -149,6 +149,10 @@ The PDF report, the Compare tab and the Sensitivity tab work on the results on s
 **Built 18 December 2026** (work package 45, the look of the app; owner, 15 December 2026, OPEN-QUESTIONS 313, 315 and 316; Claude's readings in rows 330 to 333; on the branch `feature/app-look`, not merged). Until then the inputs were a narrow column on the left (a drawer below 1,280 px, opened with an **Inputs** button), and the results opened with the verdict and the map. The verdict described next is now at the top of the **Options** view, and the map is on the **Project** tab.
 :::
 
+::: {.callout .built}
+**Built 23 December 2026** (work package 50; not merged). Every option in the top three powers the whole campus. Options that leave a building without power are left out until you tick **Also show options that do not power the whole campus** (chapter 22). When the first two cards do not show it, the third goes to the **cheapest workable strategy**. **Run details** now closes after every run that finishes; its line says how many notes to check.
+:::
+
 **The verdict** (on Options). The verdict names the leading strategy under your weights and its score. It shows its status as marks and words: power adequate, resilience, how much IT it powers against the plan, its buildability tier and any late start. It gives four key figures (LCOE, capex, carbon and first power), says why it leads and what to watch out for, and links to the full summary, the option's detail and the Sensitivity tab. The verdict ranks nothing and hides no option: every figure on it is the leader's own, from the same yearly ledger as the rest of the results.
 
 Under them, **Run details** is one closed line: the stages done, the options screened and the run time, the warnings and the run notes. Open it for the run notes, the run's facts (options shown, screened and possible; power adequacy; the model; the settings; the weights; the count of unverified defaults), the run progress with its event log, and the run summary. It opens by itself while a run is in progress and closes again when the run ends.
