@@ -13,6 +13,7 @@ const BOX_W = 168, BOX_H = 40, GAP = 10, BUS_X = 196, CAMPUS_X = 220, CAMPUS_W =
 
 function SourceBox({ i, y }) {
   const lines = [i.label, i.key === 'grid' ? `${mwText(i.mw)} MW${i.ppa ? ` · ${i.ppa}` : ''}`
+    : i.spare ? `${i.units} × ${mwText(i.unitMW)} MW, ${i.spare} spare`
     : i.units && i.unitMW ? `${i.units} × ${mwText(i.unitMW)} MW = ${mwText(i.mw)} MW${i.mwFrom != null ? ` (from ${mwText(i.mwFrom)})` : ''}`
       : i.mwh ? `${mwText(i.mw)} MW / ${mwText(i.mwh)} MWh` : `${mwText(i.mw)} ${i.unit || 'MW'}`];
   return (

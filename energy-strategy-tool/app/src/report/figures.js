@@ -2,7 +2,7 @@
 // w, h). The colours are those of the tool's screens (work package 40, item 12). Pure: no browser APIs.
 
 import { INK, MUTED, ACCENT, FLAG, LINE, ORANGE, PALE, TECH_RGB, STATUS_RGB, paleOf, textWidth, wrap, toWinAnsi } from './pdf.js';
-import { firstPart, monthName } from './words.js';
+import { strategyName, monthName } from './words.js';
 import { BUILD_UP, costBuildUp } from './facts.js';
 import { plantSource } from '../engine/inspect.js';
 import { addMonths } from '../engine/dates.js';
@@ -110,7 +110,7 @@ export function drawAlternatives(doc, alts, ref, lead, x0, y0, w, h) {
   doc.line(X(0), y0 + B, X(0), y0 + h - T, { color: INK, lw: 0.7 });
   alts.forEach((o, i) => {
     const yc = y0 + h - T - (i + 0.5) * rowH;
-    const lab = wrap(`#${o.rank} ${firstPart(o.name)}`, L - 10, 6.8, o === lead ? 'F2' : 'F1');
+    const lab = wrap(`#${o.rank} ${strategyName(o, alts)}`, L - 10, 6.8, o === lead ? 'F2' : 'F1');
     const ls = lab.length > 2 ? [lab[0], cutShort(lab[1])] : lab;
     ls.forEach((l, j) => doc.text(x0 + L - 8 - textWidth(l, 6.8, o === lead ? 'F2' : 'F1'), yc + (ls.length === 1 ? -2.4 : 1.6 - j * 8), l, 6.8, o === lead ? 'F2' : 'F1', INK));
     const bh = Math.min(12, rowH * 0.62);
@@ -250,6 +250,11 @@ export function timelineRows(alts, lead, Wref, waits = false) {
   if (Wref) pick.push(Wref);
   for (const o of pick) {
     const pl = ((o.sizing && o.sizing.permitOutlook) || []).filter((p) => ['bridge', 'prime', 'backup'].includes(p.role));
+    // Hired sets have no consent programme of their own in the permit outlook: from their delivery to the end of the hire.
+    const h = o.sizing && o.sizing.hire;
+    if (h) pl.unshift({ role: 'hire', tech: h.tech, readyMonth: h.availMonth, neededMonth: Math.max(h.availMonth, Math.min(...(o.sizing.energise ? o.sizing.energise.starts.filter((m) => m != null) : [h.availMonth]))), endMonth: h.endMonth });
+    // After a hire the campus's own engines are needed from the month the hire ends.
+    if (h) for (let k = 1; k < pl.length; k++) if (pl[k].role === 'bridge') pl[k] = { ...pl[k], neededMonth: h.endMonth };
     rows.push({ kind: 'option', o, lead: o === lead, wait: o === Wref, waits, plants: pl, h: Math.max(17, 7 + pl.length * 6) });
   }
   return rows;
@@ -272,10 +277,12 @@ export function drawTimeline(doc, rows, gs, I, start, x0, y0, w, h) {
     const yc = y - r.h / 2;
     if (r.kind === 'handovers') {
       doc.label(x0, yc - 2.4, 'IT handovers (programme)', 7, 'F2', INK);
+      let lastLabel = -Infinity;
       for (const ph of I.load.phases) {
         const m = monthOf(I, ph.date), px = X(m + 0.5);
         doc.path([[px, yc + 4], [px + 3.5, yc], [px, yc - 4], [px - 3.5, yc]], { fill: INK });
-        doc.labelCentre(px, yc + 6, `${sig(Number(ph.itMW), 3)} MW`, 5.8, 'F1', MUTED);
+        // Close handovers: the MW of the first of them only, so the figures never run into each other.
+        if (px - lastLabel >= 26) { doc.labelCentre(px, yc + 6, `${sig(Number(ph.itMW), 3)} MW`, 5.8, 'F1', MUTED); lastLabel = px; }
       }
     } else if (r.kind === 'grid') {
       doc.label(x0, yc - 2.4, `Grid import (${sig(I.grid.nowMW, 3)} MW now, ${sig(I.grid.fullMW, 3)} MW full)`, 7, 'F2', INK);
@@ -286,16 +293,16 @@ export function drawTimeline(doc, rows, gs, I, start, x0, y0, w, h) {
       }
     } else {
       const o = r.o;
-      const lab = wrap(`#${o.rank} ${firstPart(o.name)}${r.wait ? (r.waits ? ' (waits for the grid)' : ' (no bridge)') : ''}`, L - 8, 6.6, r.lead ? 'F2' : 'F1');
+      const lab = wrap(`#${o.rank} ${strategyName(o)}${r.wait ? (r.waits ? ' (waits for the grid)' : ' (no bridge)') : ''}`, L - 8, 6.6, r.lead ? 'F2' : 'F1');
       lab.slice(0, 2).forEach((l, j) => doc.text(x0, yc + (lab.length > 1 ? 1.5 - j * 7.5 : -2.4), j === 1 && lab.length > 2 ? cutShort(l) : l, 6.6, r.lead ? 'F2' : 'F1', INK));
       r.plants.forEach((q, j) => {
         const yy = yc + (r.plants.length - 1) * 3 - j * 6;
         // Work package 40 (item 12): each plant in its technology's colour, as on the screens (bridging plant pale,
         // permanent plant full colour); backup grey.
         const tc = TECH_RGB[plantSource(q.tech)];
-        const c = q.role === 'backup' ? TECH_RGB.diesel : tc ? (q.role === 'bridge' ? paleOf(tc, 0.55) : tc) : ROLE[q.role] || MUTED;
+        const c = q.role === 'backup' ? TECH_RGB.diesel : tc ? (q.role === 'bridge' || q.role === 'hire' ? paleOf(tc, 0.55) : tc) : ROLE[q.role] || MUTED;
         doc.line(X(m0), yy, X(q.readyMonth), yy, { color: [0.7, 0.7, 0.72], lw: 0.6 });
-        doc.rect(X(q.readyMonth), yy - 2, Math.max(0.8, X(m1 + 1) - X(q.readyMonth)), 4, { fill: c });
+        doc.rect(X(q.readyMonth), yy - 2, Math.max(0.8, X(q.endMonth != null ? Math.min(q.endMonth, m1 + 1) : m1 + 1) - X(q.readyMonth)), 4, { fill: c });
         const nx = X(q.neededMonth);
         doc.line(nx, yy - 3.5, nx, yy + 3.5, { color: q.readyMonth > q.neededMonth ? FLAG : INK, lw: 1 });
       });
@@ -318,7 +325,7 @@ export function drawBuildUp(doc, opts, lead, ref, x0, y0, w, h) {
   const rowH = (h - B - T) / opts.length;
   opts.forEach((o, i) => {
     const yc = y0 + h - T - (i + 0.5) * rowH, b = bus[i];
-    const lab = wrap(`#${o.rank} ${firstPart(o.name)}${ref && o === ref.o ? ` (${ref.tag})` : ''}`, L - 10, 6.8, o === lead ? 'F2' : 'F1');
+    const lab = wrap(`#${o.rank} ${strategyName(o, opts)}${ref && o === ref.o ? ` (${ref.tag})` : ''}`, L - 10, 6.8, o === lead ? 'F2' : 'F1');
     lab.slice(0, 2).forEach((l0, j) => { const l = j === 1 && lab.length > 2 ? cutShort(l0) : l0; doc.text(x0 + L - 8 - textWidth(l, 6.8, o === lead ? 'F2' : 'F1'), yc + (lab.length > 1 ? 1.5 - j * 8 : -2.4), l, 6.8, o === lead ? 'F2' : 'F1', INK); });
     let at = 0;
     for (const [k, , c] of BUILD_UP) {
@@ -398,7 +405,7 @@ export function drawCarbon(doc, series, lead, start, x0, y0, w, h) {
   const labs = series.map((s, i) => ({ s, i, y: Y(s.pts[s.pts.length - 1].g), x: X(s.pts[s.pts.length - 1].k) })).sort((a, b) => b.y - a.y);
   for (let j = 1; j < labs.length; j++) if (labs[j - 1].y - labs[j].y < 17) labs[j].y = labs[j - 1].y - 17;
   for (const { s, i, y, x } of labs) {
-    const l2 = wrap(`#${s.o.rank} ${firstPart(s.o.name)}`, R - 12, 6.2, s.o === lead ? 'F2' : 'F1');
+    const l2 = wrap(`#${s.o.rank} ${strategyName(s.o)}`, R - 12, 6.2, s.o === lead ? 'F2' : 'F1');
     l2.slice(0, 2).forEach((l, j) => doc.text(x + 6, y - 2 + 3.5 - j * 7.2, j === 1 && l2.length > 2 ? cutShort(l) : l, 6.2, s.o === lead ? 'F2' : 'F1', COL[i % 3]));
   }
 }

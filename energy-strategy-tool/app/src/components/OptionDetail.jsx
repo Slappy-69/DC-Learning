@@ -232,7 +232,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
       })() : null}
       <dl className="od-figs">
         <div><dt>LCOE</dt><dd>{perMWh(o.eco.lcoe)}</dd><dd className="od-fig-sub">{scoringYears ? `${scoringYears} years` : 'scoring period'}{otherPer.length ? ` · ${otherPer.map((p) => `${p.years} years ${perMWh(p.lcoe)}`).join(' · ')}` : ''}{exPpa != null ? ` · ${perMWh(exPpa)} without the PPA loss` : ''}</dd></div>
-        <div><dt>Capex</dt><dd>{money(o.eco.capex)}</dd><dd className="od-fig-sub">range {money(o.eco.capexLow, 2)} to {money(o.eco.capexHigh, 2)}{hire ? ` · plus ${money(hire.total, 3)} of hire` : ''}</dd></div>
+        <div><dt>Capex</dt><dd>{money(o.eco.capex)}</dd><dd className="od-fig-sub">range {money(o.eco.capexLow, 2)} to {money(o.eco.capexHigh, 2)}{hire ? ` · plus ${money(hire.total, 3)} of hire${hire.months ? ` over ${hire.months} months` : ''}` : ''}</dd></div>
         <div><dt>Carbon</dt><dd>{sig(o.carbon.locationG)} g/kWh</dd><dd className="od-fig-sub">location-based · market {sig(o.carbon.marketG)}{(() => { // known issue 52: gas plant dispatched at the base year's prices
           const d = new Set(o.flags.filter((f) => f.id === 'dispatch-base-prices').map((f) => f.carbonDir));
           return d.size ? ` · ${d.size === 1 && d.has('upper') ? 'an upper estimate' : d.size === 1 && d.has('lower') ? 'a lower estimate' : 'an estimate'} (gas prices: see Flags)` : '';
@@ -282,7 +282,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
         <div className="od-card od-attn">
           <h4>What needs attention <button type="button" className="link-btn od-all" onClick={() => go('flags')}>All {realFlags.length} flags<span aria-hidden="true"> ▸</span></button></h4>
           {a && !a.adequate ? <AdequacySummary a={a} /> : null}
-          {near.length ? <div className="od-near"><p className="od-mix-h">Close to a limit</p><ul className="plain od-attn-list">{near.map((x, i) => <li key={i} className="od-attn-minor"><Mk c="▲" />{x.text}</li>)}</ul></div> : null}
+          {near.length ? <div className="od-near"><p className="od-mix-h">Close to a limit</p><ul className="plain od-attn-list">{near.map((x, i) => <li key={i} className="od-attn-minor"><Mk c="▲" />{' '}{x.text}</li>)}</ul></div> : null}
           {major.length || minor.length ? (
             <ul className="plain od-attn-list">
               {[...major, ...minor].slice(0, 8).map((f, i) => (

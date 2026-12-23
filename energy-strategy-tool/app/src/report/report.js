@@ -14,7 +14,7 @@
 import { PdfDoc, A4, INK, MUTED, FLAG, HEAD_FILL, STATUS_RGB, wrap } from './pdf.js';
 import { flagHeadline, lower } from './plain.js';
 import { inputRows } from './inputs.js';
-import { monthName, plural, listText, techName, firstPart, resText, adeqText, plantText, noBridgeClause, dispatchPriceNote, mainIssue } from './words.js';
+import { monthName, plural, listText, techName, firstPart, resText, adeqText, plantText, noBridgeClause, dispatchPriceNote, mainIssue, strategyName, techPlain } from './words.js';
 import { againstNoBridge, waitReference, refName, refWhat, rankingRuleText, programmeLate, bridgeClaim, gapSeries, leaderPhasing, costBuildUp, carbonByYear } from './facts.js';
 import { drawGap, drawAlternatives, drawTornado, drawPhasing, timelineRows, drawTimeline, drawBuildUp, drawMix, drawCarbon } from './figures.js';
 import { appendixInputs, appendixDefaults, appendixRankedList, appendixCompared, appendixEnergyBalance, appendixFlags, appendixMethod } from './appendices.js';
@@ -224,8 +224,8 @@ function gapText(lead, g, claim, ml) {
   // buildings wait for what comes after them.
   const h = lead.sizing.hire;
   if (h) {
-    const br = lead.sizing.bridge, own = br && br.mw > 0 ? `${sig(br.mw, 3)} MW of ${lower(techName(br.tech))}` : null;
-    return `${gap}. The leader bridges it with ${hireText(h)} from ${ml(h.availMonth)} to ${ml(h.endMonth)}, ${plural(h.endMonth - h.availMonth, 'month')}${own ? `; then its own ${own} ${claim && claim.bridges && lead.sizing.T > h.endMonth ? `carries the load until the grid does in ${ml(lead.sizing.T)}` : 'takes over'}` : ', when the grid takes over'}.${heldText(lead, ml)}`;
+    const br = lead.sizing.bridge, own = br && br.mw > 0 ? `${sig(br.mw, 3)} MW of ${techPlain(br.tech)}` : null;
+    return `${gap}. The leader bridges it with ${hireText(h)} from ${ml(h.availMonth)} to ${ml(h.endMonth)}${own ? `; then its own ${own} ${claim && claim.bridges && lead.sizing.T > h.endMonth ? `carries the load until the grid does in ${ml(lead.sizing.T)}` : 'takes over'}` : ', when the grid takes over'}.${heldText(lead, ml)}`;
   }
   if (!claim) return `${gap}.`;
   const plant = `${sig(lead.sizing.bridge.mw, 3)} MW of ${lower(techName(lead.sizing.bridge.tech))}`;
@@ -238,7 +238,7 @@ function gapText(lead, g, claim, ml) {
   }
   return `${gap}. The leader's ${plant} ${noBridgeClause(claim, ml)}${claim.noDuty ? `; it is a ${noDutyRole(lead.v)}` : ''}.`;
 }
-const hireText = (h) => `${sig(h.mw, 3)} MW of ${lower(techName(h.tech))} (${h.units} × ${sig(h.unitMW, 3)} MW, spare sets included)`;
+const hireText = (h) => `${sig(h.mw, 3)} MW of rented gas sets (${h.units} × ${sig(h.unitMW, 3)} MW, spare sets included)`;
 // The buildings that wait for the end of the hire, each with its month; and the limit, when the hire is held at it.
 function heldText(lead, ml) {
   const h = lead.sizing.hire, en = lead.sizing.energise, wait = waitingForHireEnd(en, h);
@@ -281,7 +281,7 @@ function answer(R) {
   const adeqS = lead.adequacy && lead.adequacy.adequate === false ? ' No option meets the power need in every hour, so this is the best of a set that falls short.' : '';
   // The hire bill beside the capex (study finding B-05): a rented fleet can cost more than everything that is bought.
   const hire = hireOf(lead), exPpa = lcoeWithoutPpaLoss(lead);
-  const hireS = hire ? `, and it pays ${money(hire.total, 3)} to hire plant${hire.months ? ` for ${plural(hire.months, 'month')}` : ''}, a running cost that is not in the capex` : '';
+  const hireS = hire ? `, and it pays ${money(hire.total, 3)} to hire plant${hire.months ? ` for ${plural(hire.months, 'month')}${lead.sizing.hire && lead.sizing.hire.payTo > lead.sizing.hire.endMonth ? ' (with the overlap)' : ''}` : ''}, a running cost that is not in the capex` : '';
   const exS = exPpa != null ? ` The cost per MWh counts the loss on contracted PPA energy that the grid connection cannot deliver; without that loss it is ${perMWh(exPpa, 3)}.` : '';
   P(`**The answer.** The leading option is **#1 ${lead.name}**. It supplies the campus at **${perMWh(lead.eco.lcoe, 3)}** with ${sig(lead.carbon.locationG, 3)} gCO2e/kWh; ${fullS}${lastS}. Its capex is ${money(lead.eco.capex, 3)}${hireS}.${exS}${gapS}${permS}${wS}${rS}${adeqS}`, { size: 10.5, lead: 1.45, gap: 12 });
 }
@@ -292,11 +292,12 @@ function againstThePlan(R) {
   const { P, lead, start } = R;
   const li = lateInfo(lead, start), en = lead.sizing.energise, d = lead.deliv;
   const itS = en.powered === en.buildings ? `all ${plural(en.buildings, 'building')} (${sig(en.poweredIT, 3)} MW IT)` : `${en.powered} of ${en.buildings} buildings (${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT)`;
-  const lateS = li.onPlan ? 'Every building starts on its planned date.' : `${li.late.length ? `**Late against the plan:** ${li.late.map(lateLine).join('. ')}.` : ''}${li.notBuilt ? ` **Not built:** building${li.notBuilt.to > li.notBuilt.from ? `s ${li.notBuilt.from} to ${li.notBuilt.to}` : ` ${li.notBuilt.from}`}: ${li.notBuilt.why}.` : ''}`;
+  const lateS = li.onPlan ? 'Every building starts on its planned date.' : `${li.late.length ? `**Late against the plan:** ${li.late.map((x) => lateLine(x).replace(/ \([^()]*MW units\)/g, '')).join('. ')}.` : ''}${li.notBuilt ? ` **Not built:** building${li.notBuilt.to > li.notBuilt.from ? `s ${li.notBuilt.from} to ${li.notBuilt.to}` : ` ${li.notBuilt.from}`}: ${li.notBuilt.why}.` : ''}`;
   const tierS = d.tier === 'A' ? 'Tier A: buildable with no conditions beyond the standard consents.' : d.tier === 'B' ? `Tier B: buildable with ${plural(d.conditions.length, 'condition')}, each someone else's decision: ${d.conditions.map((c) => c.text).join('; ')}.` : `Tier C: unlikely to be built as it stands: ${d.unlikely.map((c) => c.text).join('; ')}.`;
   P(`**Against the plan.** The leading option powers ${itS}. ${lateS}`, { size: 10, lead: 1.4, gap: 6 });
-  const near = nearLimitsOf(lead);
-  P(`**Buildability.** ${tierS}`, { size: 10, lead: 1.4, gap: near.length ? 6 : 10 });
+  // The hire held at its limit is said in the answer, with the building that waits.
+  const near = nearLimitsOf(lead).filter((x) => x.id !== 'hire-held');
+  P(`**Buildability.** ${tierS.replace(/ \([^()]*MW units\)/g, '')}`, { size: 10, lead: 1.4, gap: near.length ? 6 : 10 });
   if (near.length) P(`**Close to a limit.** ${near.slice(0, 3).map((x) => x.text.replace(/\.?$/, '.')).join(' ')}${near.length > 3 ? ` And ${near.length - 3} more in section 6.` : ''}`, { size: 10, lead: 1.4, gap: 10 });
 }
 
@@ -323,7 +324,7 @@ function frontTiles({ lead, g, Wref, ref, gs, ml, I, lastPhase }) {
   const br = lead.sizing && lead.sizing.bridge, hs = lead.sizing && lead.sizing.hire;
   if (hs) {
     const hire = hireOf(lead), wait = waitingForHireEnd(lead.sizing.energise, hs), own = br && br.mw > 0;
-    t.push({ big: `${sig(hs.mw, 3)} MW`, caption: `${lower(techName(hs.tech))} bridging the gap (${hs.units} × ${sig(hs.unitMW, 3)} MW) for ${plural(hs.endMonth - hs.availMonth, 'month')} from ${ml(hs.availMonth)}${own ? `, then ${sig(br.mw, 3)} MW of the campus's own ${lower(techName(br.tech))}` : ''}${wait.length ? `; ${buildingsText(wait)} ${wait.length === 1 ? 'waits' : 'wait'} for ${own ? 'the engines' : 'the grid'}` : ''}${hire ? `; hire ${money(hire.total, 3)} in all` : ''}` });
+    t.push({ big: `${sig(hs.mw, 3)} MW`, caption: `rented gas sets bridging the gap (${hs.units} × ${sig(hs.unitMW, 3)} MW) from ${ml(hs.availMonth)} to ${ml(hs.endMonth)}${own ? `, then ${sig(br.mw, 3)} MW of the campus's own ${techPlain(br.tech)}` : ''}${wait.length ? `; ${buildingsText(wait)} ${wait.length === 1 ? 'waits' : 'wait'} for ${own ? 'the engines' : 'the grid'}` : ''}${hire ? `; hire ${money(hire.total, 3)} in all` : ''}` });
   } else if (br && br.mw > 0) {
     const after = { remove: 'removed when the grid is ready', backup: 'then kept as backup', prime: 'then kept as prime power', split: 'then kept for the shortfall', gridServices: 'then kept for grid services' }[lead.v.C3] || '';
     // Known issue 50: plant ready only after the gap bridges none of it, and the tile says so.
@@ -503,7 +504,7 @@ function sectionFinance(R) {
     if (bu.length) {
       fig.n++;
       doc.figure(60 + bu.length * 34, (x0, y0, w, h) => drawBuildUp(doc, bu, lead, Wref ? { o: Wref, tag: ref.waits ? 'waits for the grid' : 'no bridge' } : null, x0, y0, w, h));
-      doc.caption(`Figure ${fig.n}. What makes up the LCOE (present value of each cost ÷ present value of energy supplied, ${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real), for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and ${refName(ref)} (#${Wref.rank})` : ''}. Grid import includes the network charges and levies. The parts add up to each option's LCOE, from the same ledger.`);
+      doc.caption(`Figure ${fig.n}. What makes up the LCOE (present value of each cost ÷ present value of energy supplied, ${I.economics.periodYears} years at ${pct(I.economics.wacc, 1)} real), for the leader${second ? `, #${second.rank}` : ''}${Wref && Wref !== second ? ` and ${refName(ref)} (#${Wref.rank})` : ''}. Grid import includes the charge on each MWh: network, levies and taxes, and system services. The parts add up to each option's LCOE, from the same ledger.`);
     }
     doc.heading("The leader's capex", 2);
     doc.table([{ label: 'Item', w: 2.6 }, { label: 'Capex', w: 0.8, align: 'right' }, { label: 'Share', w: 0.6, align: 'right' }],
@@ -513,7 +514,7 @@ function sectionFinance(R) {
   const periods = cards.length && cards[0].o.eco.byPeriod ? cards[0].o.eco.byPeriod.map((p) => p.years) : [];
   doc.heading('Cost of each strategy over each evaluation period', 2);
   doc.table([{ label: 'Option', w: 2.2 }, { label: 'Capex', align: 'right' }, ...(periods.length ? periods : [I.economics.periodYears]).flatMap((y) => [{ label: `LCOE ${y} yr`, align: 'right' }, { label: `NPV ${y} yr`, align: 'right' }])],
-    cards.slice(0, 6).map((c) => [`#${c.o.rank} ${firstPart(c.o.name)}`, money(c.o.eco.capex, 3), ...(periods.length ? periods : [I.economics.periodYears]).flatMap((y) => { const p = (c.o.eco.byPeriod || []).find((q) => q.years === y); return p ? [perMWh(p.lcoe, 3), money(p.npvCost, 3)] : [perMWh(c.o.eco.lcoe, 3), money(c.o.eco.npvCost, 3)]; })]),
+    cards.slice(0, 6).map((c) => [`#${c.o.rank} ${strategyName(c.o)}`, money(c.o.eco.capex, 3), ...(periods.length ? periods : [I.economics.periodYears]).flatMap((y) => { const p = (c.o.eco.byPeriod || []).find((q) => q.years === y); return p ? [perMWh(p.lcoe, 3), money(p.npvCost, 3)] : [perMWh(c.o.eco.lcoe, 3), money(c.o.eco.npvCost, 3)]; })]),
     { size: 7, headSize: 7, zebra: false, highlight: new Set([0]), headFill: HEAD_FILL });
   doc.caption(`NPV of net cost: present value of capex, running costs, energy, fuel and carbon less any revenue. The ${I.economics.periodYears}-year period sets the ranking. Every figure comes from the same yearly cash-flow ledger.`);
 }
@@ -562,7 +563,7 @@ function sectionPermitting(R) {
     const others = alts.filter((o) => o !== lead).slice(0, 6);
     if (others.length) {
       doc.heading('The main issue of each other strategy', 2);
-      doc.list(others.map((o) => `**#${o.rank} ${firstPart(o.name)}.** ${mainIssue(o, start)}.`), { size: 9 });
+      doc.list(others.map((o) => `**#${o.rank} ${strategyName(o)}.** ${mainIssue(o, start)}.`), { size: 9 });
     }
   }
 }

@@ -11,7 +11,7 @@ const BLUE = '#3987e5', AQUA = '#199e70', ORANGE = '#d95926';
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
 const HOUR_TICKS = [0, 6, 12, 18, 23].map((h) => ({ at: h, text: HOURS[h] }));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const eur = (v) => `€${Math.round(v).toLocaleString('en-GB')}`;
+const eur = (v) => { const x = Math.round(v) || 0; return `${x < 0 ? '−' : ''}€${Math.abs(x).toLocaleString('en-GB')}`; };
 const longDate = (s) => { const [y, m, d] = s.split('-').map(Number); return `${d} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`; };
 
 function Tile({ value, label, sub = null }) {
