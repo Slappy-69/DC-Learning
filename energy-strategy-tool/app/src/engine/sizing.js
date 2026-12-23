@@ -144,7 +144,7 @@ export function sizeOption(ctx, v) {
   // A bridging choice with nothing to bridge from the first sizing (a grid connection taken over early, or a grid that
   // already carries the ramp): no bridging plant is sized or bought, and the option's name says so.
   if (!dropped && v.C1 === 'bridge' && !sz.hire && !(sz.bridge && sz.bridge.units > 0) && !(sz.bridgeBess && sz.bridgeBess.mw > 0)) {
-    sz.bridgeDropped = { tech: v.C2, units: 0, mw: 0, readyMonth: null, gridMonth: sz.T, reason: 'none' };
+    sz.bridgeDropped = { tech: v.C2, units: 0, mw: 0, readyMonth: null, gridMonth: sz.T, reason: sz.hireLate || first.hireLate || first.hire ? 'late' : 'none' };
   }
   if (dropped) {
     sz.bridgeDropped = dropped;
@@ -246,6 +246,8 @@ function sizeOn(ctx, v, hint = null) {
   for (const p of [prime, bridge]) if (p) setPlantEnd(job, p);
   const replacementBackup = sizeReplacementBackup(job, bridge);
   const hire = R ? sizeStagedHire(job, prime, bridge, cFacts) : null;
+  // "Rented gas sets up to the hire limit" with a gap before the grid and no hire in time for it.
+  const hireLate = R && v.C2 === 'rentedCap' && !hire && firstGap(designByMonth, gridByMonth, T) != null;
 
   // --- Permitting outlook (OPEN-QUESTIONS 46): held plant, its outlook, and its float against the month it is first
   // needed: bridging plant at the first month of shortfall (islanded: of load); a baseload prime at the first month of
@@ -329,7 +331,7 @@ function sizeOn(ctx, v, hint = null) {
     sentences,
     T,
     rejectedMW,
-    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(hire ? { hire } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
+    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(hire ? { hire } : {}), ...(hireLate ? { hireLate } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
   };
 }
 
@@ -728,6 +730,11 @@ function sizeStagedHire({ ctx, v, inputs, req, designByMonth, gridByMonth, T, se
   Object.assign(out, { steps, availMonth: steps[0].month, units: top.units, nUnits: top.n, mw: top.units * unit, firmMW: top.n * unit });
   sentences.push(`${t.name}, before the ${alone ? 'grid arrives' : 'engines are ready'}: ${out.units} × ${unit} MW = ${r1(out.mw)} MW with N+1 per block of ${bs}${out.capped ? `, held at the hire limit of ${r1(req.rentalUnlikelyMW)} MW: the buildings it cannot carry wait for the ${alone ? 'grid' : 'engines'}` : ''}; on site from month ${out.availMonth} (it could be from month ${out.readyMonth}), hired in step with the buildings (${steps.map((s) => `${s.units} sets from month ${s.month}`).join(', ')}), until ${alone ? `the grid's full connection in month ${ready}` : `the ${lowerFirst(TECH[bridge.tech].name)} are ready in month ${ready}, with ${out.payTo - ready} month${out.payTo - ready === 1 ? '' : 's'} of overlap paid`}.`);
   return out;
+}
+// The first month before the grid's full connection in which the design load is above the grid's supply; null when none is.
+function firstGap(designByMonth, gridByMonth, T) {
+  for (let m = 0; m < T && m < designByMonth.length; m++) if (designByMonth[m] - gridByMonth[m] > 1e-6) return m;
+  return null;
 }
 const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const STAGED_C2 = new Set(['stagedHs', 'stagedMs']);

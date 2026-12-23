@@ -254,6 +254,13 @@ const COMPACT_CELL = {
   },
 };
 
+// An option whose bridging plant is not bought is named "Grid": the row says so, with the reason on hover (and in the detail).
+const noBridgeFlag = (o) => (o.sizing && o.sizing.bridgeDropped && !(o.sizing.bridge && o.sizing.bridge.units > 0) ? (o.flags || []).find((f) => f.id === 'bridge-not-bought') : null);
+function NoBridgeTag({ o }) {
+  const f = noBridgeFlag(o);
+  return f ? <span className="rl-tag rl-tag-nobridge" title={f.message}>{o.sizing.bridgeDropped.reason === 'late' ? 'bridge too late, not bought' : 'no bridge needed'}<span className="sr-only">: {f.message}</span></span> : null;
+}
+
 function CompactRow({ o, t }) {
   const { realism, nameById, sameAs, pageFacts, onOpen } = t;
   const open = t.openId === o.id;
@@ -278,13 +285,14 @@ function CompactRow({ o, t }) {
           <span className="rl-strategy">{strategy}</span>{variant ? <><span className="rl-sep"> · </span><span className="rl-variant">{variant}</span></> : null}
         </button>
         {/* The tags and the late start share one line under the name (work package 36: twelve rows within a screen). */}
-        {o.archetype || o.search || same || dom || lateWords || nStrat || nSame ? (
+        {o.archetype || o.search || same || dom || lateWords || nStrat || nSame || noBridgeFlag(o) ? (
           <span className="rl-sub">
-            {o.archetype || o.search || same || dom || nStrat || nSame ? (
+            {o.archetype || o.search || same || dom || nStrat || nSame || noBridgeFlag(o) ? (
               <span className="rl-tags">
                 {o.archetype ? <span className="rl-tag" title={`Archetype ${o.archetype}: ${o.archetypeName}`}>{o.archetype}<span className="sr-only"> archetype: {o.archetypeName}</span></span> : null}
                 {/* Work package 44: a size found by the sizing search, with the menu option it started from. */}
                 {o.search ? <span className="rl-tag rl-tag-search" title={searchTitle(o)}>sized by search<span className="sr-only">: {searchTitle(o)}</span></span> : null}
+                <NoBridgeTag o={o} />
                 {nStrat ? <button type="button" className="rl-tag rl-tag-btn" aria-expanded={t.openStrategies.has(sk)} onClick={() => t.onStrategy(sk)}><span aria-hidden="true">{t.openStrategies.has(sk) ? '▾' : '▸'} </span>{nStrat.toLocaleString('en-GB')} more of this strategy</button> : null}
                 {nSame ? <span className="rl-tag" title="These options have exactly the same figures: the choices that differ change no number">+{nSame.toLocaleString('en-GB')} with the same results</span> : null}
                 {same ? <span className="rl-tag" title={`Same results as #${same.rank}: every figure equals a better-ranked option's; the choices that differ change no number`}>same as #{same.rank}</span> : null}

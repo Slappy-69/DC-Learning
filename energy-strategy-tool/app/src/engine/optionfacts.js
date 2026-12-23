@@ -66,8 +66,19 @@ export function hireOf(o) {
   if (!(total > 0)) return null;
   const sz = o.sizing || {}, br = sz.bridge, t = br && TECH[br.tech];
   const leaves = o.v && o.v.C1 === 'bridge' && o.v.C3 === 'remove' && Number.isFinite(sz.T);
+  // Hired sets of a staged bridge, or held at the hire limit: from the first delivery until they are paid off.
+  const h = sz.hire;
+  if (h && h.payTo > h.availMonth) return { total, pv, months: h.payTo - h.availMonth };
   return { total, pv, months: t && t.lease && leaves && sz.T > br.availMonth ? sz.T - br.availMonth : null };
 }
+
+// The buildings that wait for what comes after a hire: they start only when it ends (the grid, or the campus's own engines
+// after a staged hire), later than planned. Building numbers from 1; en: sizing.energise.
+export function waitingForHireEnd(en, hire) {
+  if (!en || !hire || !Array.isArray(en.starts) || !en.planned) return [];
+  return en.starts.map((m, k) => (m != null && m >= hire.endMonth && m > en.planned[k] ? k + 1 : null)).filter((x) => x != null);
+}
+export const buildingsText = (ns) => (ns.length === 1 ? `building ${ns[0]}` : `buildings ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`);
 
 // ---- Two LCOE figures with a PPA ------------------------------------------------------------------------------------------
 // The LCOE counts what the campus loses on contracted energy the grid cannot deliver; the other figure leaves it out. Null

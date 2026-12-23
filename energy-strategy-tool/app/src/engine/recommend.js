@@ -68,12 +68,20 @@ export function runnerUp(ranked) {
 export function bridgeDates(o) {
   const s = (o && o.sizing) || {}, br = s.bridge;
   if (!br || !(br.mw > 0) || !o.v || o.v.C1 !== 'bridge' || s.bridgeNoDuty || s.bridgeDropped) return null;
+  // After a hire (a staged bridge) the plant is needed from the month it takes over.
+  if (s.hire) return { from: s.hire.endMonth, until: Number.isFinite(s.T) && s.T > s.hire.endMonth ? s.T : null, hireFrom: null, afterHire: true };
   const po = (s.permitOutlook || []).find((p) => p.role === 'bridge' && p.neededMonth != null);
   const st = s.energise && s.energise.starts ? s.energise.starts.filter((m) => m != null) : [];
   const from = po ? po.neededMonth : st.length ? Math.min(...st) : null;
   if (from == null) return null;
   const until = Number.isFinite(s.T) && s.T > from ? s.T : null;
   return { from, until, hireFrom: TECH[br.tech] && TECH[br.tech].lease ? br.availMonth : null };
+}
+
+// "The hire is held at the 300 MW limit; building 3 waits for the grid." (buildability.js nearLimits); '' when it is not held.
+function heldText(o) {
+  const x = ((o.deliv && o.deliv.nearLimits) || []).find((q) => q.id === 'hire-held');
+  return x ? ` ${x.text}.` : '';
 }
 
 // Gap facts used by the report and the rules: from the run's shortfall analysis (design load against grid import).
@@ -132,14 +140,14 @@ export function recommendations(run, opts = {}) {
     // The option's own dates (B-14), with the plan's first month beside them when the two differ.
     const bd = bridgeDates(L), end = bd && bd.until != null ? bd.until : g.fullGridMonth;
     const from = bd ? bd.from : g.temporary.firstMonth;
-    const neededText = `needed from ${monthText(start, from)}${bd && bd.from > g.temporary.firstMonth ? ` (this option's first building; the plan's was ${monthText(start, g.temporary.firstMonth)})` : ''} ${end != null ? `for ${plural(end - from, 'month')} until the grid carries the design load (${monthText(start, end)})` : 'until the grid carries the design load'}${bd && bd.hireFrom != null && end != null && bd.hireFrom < from ? `, and hired from ${monthText(start, bd.hireFrom)}, ${plural(end - bd.hireFrom, 'month')} in all` : ''}`;
+    const neededText = `needed from ${monthText(start, from)}${bd && bd.afterHire ? ' (when the hired sets hand over)' : bd && bd.from > g.temporary.firstMonth ? ` (this option's first building; the plan's was ${monthText(start, g.temporary.firstMonth)})` : ''} ${end != null ? `for ${plural(end - from, 'month')} until the grid carries the design load (${monthText(start, end)})` : 'until the grid carries the design load'}${bd && bd.hireFrom != null && end != null && bd.hireFrom < from ? `, and hired from ${monthText(start, bd.hireFrom)}, ${plural(end - bd.hireFrom, 'month')} in all` : ''}`;
     add('bridge', `**Secure the bridging plant now.** ${sig(br.mw, 3)} MW of ${techName(br.tech).toLowerCase()}${br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : ''}, ${neededText}${after ? `, then ${after}` : ''}.${budget}${permit}`);
   }
 
   // 3b. A staged bridge (work package 50, decision 23): the hire comes first, the engines take over.
   const hireFirst = L.sizing && L.sizing.hire;
-  if (hireFirst && !br) add('hire-first', `**Get a firm offer for the hire.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the grid's full connection in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${hireFirst.capped ? ' The hire is held at its size limit, so a later building waits for the grid.' : ''}`);
-  else if (hireFirst) add('hire-first', `**Hire first, and order the engines at the same time.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the campus's own ${lower(techName(br.tech))} are ready in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${hireFirst.capped ? ' The hire is held at its size limit, so a later building waits for the engines.' : ''}`);
+  if (hireFirst && !br) add('hire-first', `**Get a firm offer for the hire.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the grid's full connection in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${heldText(L)}`);
+  else if (hireFirst) add('hire-first', `**Hire first, and order the engines at the same time.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the campus's own ${lower(techName(br.tech))} are ready in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${heldText(L)}`);
 
   // 4. The grid margin at full build.
   if (g && g.fullGridMW > 0) {

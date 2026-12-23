@@ -229,7 +229,12 @@ export async function realismTests(test, ctxRuns) {
     let dropped = 0;
     for (const o of r.options) {
       const sz = o.sizing;
-      if (sz.bridgeDropped) { dropped++; assert.ok(!(sz.bridge && sz.bridge.shortfallMW > 0)); assert.match(o.name, /too late|not needed|for the shortfall left/); assert.ok(sz.sentences.some((s) => /bridging share is not bought/.test(s))); }
+      if (sz.bridgeDropped) { dropped++; assert.ok(!(sz.bridge && sz.bridge.shortfallMW > 0)); 
+        // Work package 50 (technical director, 2026-12-23): with nothing of the bridge bought the option is the plain grid and is
+        // named so; its flag gives the reason. Where part is still bought, the name says what for.
+        if (sz.bridge && sz.bridge.units > 0) assert.match(o.name, /for the shortfall left/); else assert.match(o.name, /^Grid · /);
+        assert.ok(o.flags.some((f) => f.id === 'bridge-not-bought'), o.name);
+        assert.ok(sz.sentences.some((s) => /bridging share is not bought/.test(s))); }
     }
     // Known issue 39.
     const res = e.res.items.find((x) => x.item === 'Backed load');
@@ -505,7 +510,10 @@ export async function realismTests(test, ctxRuns) {
     const nb = evaluateOption(ctx, vNoBridge, { skipLayout: true });
     assert.ok(!nb.sz.bridge && nb.sz.bridgeDropped && nb.sz.bridgeDropped.reason === 'none');
     const nbName = optionName(nb.v, nb.sz);
-    assert.ok(/^Grid \(no bridge needed\) · /.test(nbName) && !/medium-speed gas engines/i.test(nbName), nbName);
+    // Work package 50 (technical director, 2026-12-23): an option that buys no bridge has the name of the option it is, the
+    // plain grid; the reason is a flag, so three copies of one result no longer read as three strategies.
+    assert.ok(/^Grid · /.test(nbName) && !/medium-speed gas engines/i.test(nbName), nbName);
+    assert.ok(nb.flags.some((x) => x.id === 'bridge-not-bought' && x.severity === 'info' && /nothing for it to bridge/.test(x.message)), 'the reason is a flag');
     assert.ok(near(nb.eco.lcoe, et.eco.lcoe), 'the same figures as the plain grid option');
     assert.equal(supplyKey({ v: nb.v, sizing: nb.sz }), supplyKey({ v: et.v, sizing: et.sz }), 'one strategy');
     const vTop = find(gen, (x) => plain(x) && x.C1 === 'wait' && x.C4 === 'gasRecip' && x.C4s === 'shortfall' && x.C21 === TK);
@@ -554,7 +562,7 @@ export async function realismTests(test, ctxRuns) {
     return out.join('; ');
   });
 
-  await test('78. Realism rebuild: outside the test suite the rebuild is on: the lead times of 2026 with their sources (gas engines 21 months, turbines 40, fuel cells 12 + 5), engine 0.5.2, and a T1 run in which every option balances hour by hour, has a tier and building dates, and none has a power gap', () => {
+  await test('78. Realism rebuild: outside the test suite the rebuild is on: the lead times of 2026 with their sources (gas engines 21 months, turbines 40, fuel cells 12 + 5), engine 0.6.0, and a T1 run in which every option balances hour by hour, has a tier and building dates, and none has a power gap', () => {
     const env = { ...process.env }; delete env.ESTOOL_LEGACY_ENGINE; delete env.ESTOOL_LEGACY_ADDERS; env.ESTOOL_SCREEN_ALL_BELOW = '0';
     const durl = new URL('../src/engine/defaults.js', import.meta.url).href, rurl = new URL('../src/engine/run.js', import.meta.url).href;
     const code = `import { referenceT1, normalizeInputs, TECH, getRegistry, LABEL_SOURCED } from '${durl}'; import { runModel, ENGINE_VERSION } from '${rurl}';
@@ -569,7 +577,7 @@ export async function realismTests(test, ctxRuns) {
         judgement: ['requirements.lateAllowanceM', 'requirements.eiaAllowanceM', 'requirements.dcoAllowanceM'].map((p) => reg[p] && reg[p].basis),
         c3: n.choices.C3.values, options: r.options.length, bal, gap, noTier, noEn, leader: L.name, tier: L.deliv.tier, late: L.sizing.energise.late, adequate: r.options.filter((o) => o.adequacy.adequate).length, plan: !!r.planCheck, rules: r.countryRules.rules.length }));`;
     const x = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env, maxBuffer: 1 << 26 }).toString());
-    assert.equal(x.realism, true); assert.equal(x.version, '0.5.2'); // 0.5.2 since the turbines' land and the battery gap changed (OPEN-QUESTIONS 320, 322)
+    assert.equal(x.realism, true); assert.equal(x.version, '0.6.0'); // 0.6.0 since work package 50 changed the ranking, the money and the options (technical director, 2026-12-23)
     assert.deepEqual(x.lead, [21, 40, 21, 12, 5]);
     assert.ok(x.sourced.every(Boolean), `sourced records: ${x.sourced}`);
     assert.deepEqual(x.judgement, ['judgement', 'judgement', 'judgement']);

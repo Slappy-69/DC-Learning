@@ -297,7 +297,7 @@ function onPlanSentence(run, L) {
 function otherStart(run, L) {
   const en = L.sizing.energise;
   // A bridge with no bridging duty (known issue 50) is a top-up bought early, not a bridge.
-  const real = (o) => o.v.C1 === 'bridge' && o.sizing.bridge && o.sizing.bridge.shortfallMW > 0 && !o.sizing.bridgeDropped && !o.sizing.bridgeNoDuty;
+  const real = (o) => o.v.C1 === 'bridge' && (!!o.sizing.hire || (o.sizing.bridge && o.sizing.bridge.shortfallMW > 0 && !o.sizing.bridgeDropped && !o.sizing.bridgeNoDuty));
   const key = supplyKey(L), lb = real(L);
   let alt = null;
   for (const o of run.options) {

@@ -73,6 +73,12 @@ export async function getViewBundle() {
       export function renderVerdict(run) {
         return renderToStaticMarkup(React.createElement(Verdict, { run, leader: run.options.find((o) => o.rank === 1), start: run.inputs.project.analysisStart }));
       }
+      import InputsPanel from ${src('src/components/InputsPanel.jsx')};
+      import { buildDefaultInputs } from ${src('src/engine/defaults.js')};
+      export function renderInputs(inputs, page) {
+        buildDefaultInputs({}); // fills the bundle's own registry, as the app does on opening
+        return renderToStaticMarkup(React.createElement(InputsPanel, { inputs, update: () => {}, setWeights: () => {}, page }));
+      }
       export function renderTornado(result, measure) {
         return renderToStaticMarkup(React.createElement(TornadoChart, { result, measure, initialWidth: 900 }));
       }

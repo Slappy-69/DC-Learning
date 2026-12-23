@@ -224,12 +224,7 @@ export function buildContext(inputs, opts = {}) {
   // reduced data centre rate (France, Great Britain) applies only when the engineer ticks it; with the per-MW tick the
   // per-MW part comes out of the country default at the flat load it was worked out for. An entered adder is used as
   // entered (Claude's reading, logged as OPEN-QUESTIONS 236: the engineer's figure is not changed by the tool).
-  const adderEntered = Number.isFinite(inputs.grid.priceAdder);
-  const reducedOn = !!inputs.grid.dcReducedRate && !!CONDITIONAL_RATE[country];
-  let priceAdder = adderEntered ? inputs.grid.priceAdder : ((LEGACY_ADDERS ? null : researchedAdder(country, reducedOn)) ?? cdata.adder);
-  const gridFixed = gridFixedSetup(inputs, country, adderEntered);
-  if (gridFixed.on && !adderEntered) priceAdder = Math.max(0, priceAdder - gridFixed.adderRemoved);
-  const gridCharge = gridChargeParts(country, priceAdder, { entered: adderEntered, reduced: reducedOn, removed: gridFixed.on && !adderEntered ? gridFixed.adderRemoved : 0 });
+  const { priceAdder, adderEntered, gridFixed, gridCharge } = gridChargeOf(inputs, country);
   const carbonMult = inputs.grid.carbonMultiplier;
   const carbonPrice = Number.isFinite(inputs.economics.carbonPrice) ? inputs.economics.carbonPrice : cdata.carbonPrice;
 
@@ -438,6 +433,18 @@ function gridFixedSetup(inputs, country, adderEntered) {
     lumpSum, lumpEntered, adderRemoved: adderEntered ? 0 : adderRemoved, data: d,
     discount: !!g.flatLoadDiscount && country === 'DE', discountData: DE_DISCOUNT,
   };
+}
+
+// The charge on a MWh from the grid as a run of these inputs uses it, with its parts: the engine and the Grid page both
+// read it here, so the page cannot show another figure than the run.
+export function gridChargeOf(inputs, country) {
+  const adderEntered = Number.isFinite(inputs.grid.priceAdder);
+  const reducedOn = !!inputs.grid.dcReducedRate && !!CONDITIONAL_RATE[country];
+  let priceAdder = adderEntered ? inputs.grid.priceAdder : ((LEGACY_ADDERS ? null : researchedAdder(country, reducedOn)) ?? COUNTRIES[country].adder);
+  const gridFixed = gridFixedSetup(inputs, country, adderEntered);
+  if (gridFixed.on && !adderEntered) priceAdder = Math.max(0, priceAdder - gridFixed.adderRemoved);
+  const gridCharge = gridChargeParts(country, priceAdder, { entered: adderEntered, reduced: reducedOn, removed: gridFixed.on && !adderEntered ? gridFixed.adderRemoved : 0 });
+  return { priceAdder, adderEntered, gridFixed, gridCharge };
 }
 
 // The grid charge on a MWh as its parts (work package 50, decision 8): network, levies and taxes, system services. Their sum

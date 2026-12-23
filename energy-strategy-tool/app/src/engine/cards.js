@@ -16,7 +16,7 @@ const STRATEGY_KEYS = ['C1', 'C2', 'C4', 'C5'];
 // best-ranked one. Before, the key held the bridging plant, so five cards could show one permanent supply five times.
 // Work package 50 (decision 5): firm plant that runs no hour in the steady year is no strategy of its own (four of five
 // cards were the leader with engines that never ran), and how the gap is bridged is part of the strategy, by its kind:
-// hired, the campus's own plant, staged (hired first, then its own), a battery, or waiting for the grid (bridgeRoute).
+// hired (all of the gap, or up to the hire limit), the campus's own plant, staged (hired first, then its own), a battery, or waiting for the grid (bridgeRoute).
 function plantIdOf(x, sz) { const m = /^x[lbwc]:(.+)$/.exec(String(x)); const id = m ? m[1] : x === 'existing' ? 'manual' : null; return id ? `plant:${id === 'manual' && sz.plantTwin ? sz.plantTwin : id}` : x; }
 // Hours the firm plant runs in the steady year (the last dispatched one); null when not known. The run puts the figure on
 // each option (o.steadyHours), because a light record has no dispatch years (detail.js).
@@ -31,10 +31,13 @@ export function firmOnlyEarly(sizing, dispatch) {
   return !!(p && ys && ys.length && steadyHoursOf(sizing, dispatch) === 0 && ys.some((y) => (y.plants || []).some((q) => q.tech === p.tech && q.role === 'prime' && q.mwh > 0)));
 }
 const firmHours = (o) => (o.steadyHours !== undefined ? o.steadyHours : steadyHoursOf(o.sizing, o.dispatch));
-// How the time before the grid is bridged, by kind: 'hired', 'own', 'staged', 'battery', a nearby plant, or 'waits'.
+// How the time before the grid is bridged, by kind: 'hired', 'hiredCap', 'own', 'staged', 'battery', a nearby plant, or 'waits'.
 export function bridgeRoute(o) {
   const v = o.v, sz = o.sizing || {}, br = sz.bridge;
   if (v.C1 === 'islanded') return '-';
+  // Hired sets with no engines after them ("Rented gas sets up to the hire limit"): the hire is sizing.hire and there is no
+  // bridging plant of the campus's own. Held at the limit it is a route of its own: later buildings wait for the grid.
+  if (v.C1 === 'bridge' && sz.hire && !(br && br.units > 0)) return sz.hire.capped ? 'hiredCap' : 'hired';
   // Firm plant that runs only until the grid arrives is a bridge by another name.
   const early = o.firmEarly !== undefined ? o.firmEarly : firmOnlyEarly(sz, o.dispatch);
   if (early && !(v.C1 === 'bridge' && br && br.units > 0 && !sz.bridgeDropped && !sz.bridgeNoDuty)) { const f = plantIdOf(v.C4, sz); return f === v.C4 ? 'own' : f; }
@@ -46,7 +49,7 @@ export function bridgeRoute(o) {
   const id = plantIdOf(v.C2, sz);
   return id === v.C2 ? 'own' : id;
 }
-export const ROUTE_TEXT = { hired: 'hired plant until the grid arrives', own: 'its own plant until the grid arrives', staged: 'hired plant first, then its own', battery: 'a battery until the grid arrives', waits: 'waits for the grid', '-': 'no grid' };
+export const ROUTE_TEXT = { hired: 'hired plant until the grid arrives', hiredCap: 'hired plant up to the hire limit until the grid arrives', own: 'its own plant until the grid arrives', staged: 'hired plant first, then its own', battery: 'a battery until the grid arrives', waits: 'waits for the grid', '-': 'no grid' };
 export const routeText = (o) => ROUTE_TEXT[bridgeRoute(o)] || 'a nearby plant until the grid arrives';
 export function supplyKey(o) {
   const v = o.v, sz = o.sizing || {};

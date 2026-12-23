@@ -48,7 +48,7 @@ export default function GridPrices({ country }) {
         <Bars id="gp-rank" title={`Against other countries, ${d.full}`} unit="€/MWh" items={ranking} picked={country} />
       </div>
       <p className="note">Source: <a href={PRICE_META.url} target="_blank" rel="noreferrer">Ember, European wholesale electricity price data</a> (CC BY 4.0), from ENTSO-E and the British and Irish market operators; accessed {longDate(PRICE_META.accessed)}.</p>
-      <p className="gp-warn"><strong>The simulation does not use these prices.</strong> It builds its own price profile for {name}: an average of {eur(COUNTRIES[country].price)}/MWh plus {eur(COUNTRIES[country].adder)}/MWh of charges (built-in, indicative), unless you enter your own below.</p>
+      <p className="gp-warn"><strong>The simulation does not use these prices.</strong> It builds its own price profile for {name}: an average of {eur(COUNTRIES[country].price)}/MWh plus {eur(COUNTRIES[country].adder)}/MWh of charges (network, levies and taxes, system services; built-in figures, not independently checked), unless you enter your own below.</p>
     </div>
   );
 }

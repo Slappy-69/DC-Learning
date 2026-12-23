@@ -3,7 +3,8 @@ import { NumberField, TextField, SelectField, ToggleField, Section, UnverifiedTa
 import { HelpButton } from './Help.jsx';
 import { gridChargeData, CONDITIONAL_RATE, DC_TAX, GB_RESIDUAL, GB_FEE, IE_POLICY, carbonPathFactor, GAS_PATH_SOURCE } from '../engine/countryrules.js';
 import { nearbyRenewables } from '../engine/renewables.js';
-import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS } from '../engine/defaults.js';
+import { plantCandidates, TECH_TICKS, techTicked, realismOn, phasingMode, buildingCount, MAX_BUILDINGS, ppaStrike } from '../engine/defaults.js';
+import { gridChargeOf } from '../engine/context.js';
 import { money, perMWh, displayCurrency } from '../format.js';
 import { getRegistry, PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge } from '../engine/index.js';
 import DayCharts, { RampChart } from './LoadCharts.jsx';
@@ -296,8 +297,9 @@ function GridSection({ inputs, update, norm, countryNow, set, sum, page }) {
         <NumberField label="Grid price multiplier" unit="×" value={inputs.grid.priceMultiplier} onCommit={set('grid.priceMultiplier')} path="grid.priceMultiplier" inputs={inputs} min={0} />
         <NumberField label="Grid carbon multiplier" unit="×" value={inputs.grid.carbonMultiplier} onCommit={set('grid.carbonMultiplier')} path="grid.carbonMultiplier" inputs={inputs} min={0} />
       </div>
-      <NumberField label="Network charges and levies on grid energy" unit="€/MWh" value={typeof inputs.grid.priceAdder === 'number' ? inputs.grid.priceAdder : null} onCommit={set('grid.priceAdder')} path="grid.priceAdder" inputs={inputs} nullable min={0}
-        placeholder={`${COUNTRIES[countryNow].adder} (country default)`} hint={`Added to every hour's wholesale price for grid energy: network charges, levies and taxes (VAT out). Empty = the ${COUNTRIES[countryNow].name} default, ${COUNTRIES[countryNow].adder} €/MWh${gridChargeData(countryNow) && Number.isFinite(gridChargeData(countryNow).adder) ? ` (research of November 2026: ${gridChargeData(countryNow).adderHow})` : ' (indicative — unverified: the research did not find both parts published and clear)'}. An entered figure is used as entered.`} />
+      <NumberField label="Charge on each MWh from the grid" unit="€/MWh" value={typeof inputs.grid.priceAdder === 'number' ? inputs.grid.priceAdder : null} onCommit={set('grid.priceAdder')} path="grid.priceAdder" inputs={inputs} nullable min={0}
+        placeholder={`${COUNTRIES[countryNow].adder} (country default)`} hint={`Added to every hour's wholesale price for grid energy: the network charge, levies and taxes, and system services (VAT out). Empty = the ${COUNTRIES[countryNow].name} default, ${COUNTRIES[countryNow].adder} €/MWh; its parts and their sources are in the table below. An entered figure is used as entered, so it should hold all three parts.`} />
+      <GridChargeTable inputs={inputs} countryNow={countryNow} />
       <GridChargesGroup inputs={inputs} set={set} countryNow={countryNow} />
       <SelectField label="Gas available" value={inputs.utilities.gasAvailable} onCommit={set('utilities.gasAvailable')} path="utilities.gasAvailable" inputs={inputs}
         options={[['Unknown', 'Unknown'], ['Yes', 'Yes'], ['No', 'No']]} />
@@ -404,8 +406,32 @@ const known = (path) => path in getRegistry();
 
 // The price of the PPA: by country and type unless the engineer has an offer in hand (decision 9).
 function PpaPriceField({ inputs, set, countryNow }) {
+  const s = ppaStrike({ utilities: { ppaPrice: null } }, countryNow, inputs.utilities.ppaType), of = s.basis === 'country' ? COUNTRIES[countryNow].name : 'European index';
   return <NumberField label="PPA price" unit="€/MWh" value={inputs.utilities.ppaPrice ?? null} onCommit={set('utilities.ppaPrice')} path="utilities.ppaPrice" inputs={inputs} nullable min={0} max={300}
-    placeholder="By country and type" hint={`Empty = the tool's figure for this type of PPA in ${COUNTRIES[countryNow].name}, or the European index where the country has none. Enter an offer to replace it. The cost of shaping the energy to the campus's load is added either way.`} />;
+    placeholder={`${s.value.toFixed(1)} (${of})`} hint={`Empty = ${s.value.toFixed(1)} €/MWh for this type of PPA (${s.basis === 'country' ? COUNTRIES[countryNow].name : `the European index: there is no figure for ${COUNTRIES[countryNow].name}`}), but never less than the same farm would earn at the tool's own hourly prices: no seller takes less than the market pays. Each option says which of the two it used. Enter an offer to replace it (usual range 20 to 150). The cost of shaping the energy to the campus's load is added either way.`} />;
+}
+
+// The size and the length of a hire (work package 50, decisions 17 and 18): six figures, folded, with the ones in force in
+// the closed line.
+function HireLimits({ inputs, set }) {
+  const q = inputs.requirements;
+  const field = (id, label, unit, hint, max) => <NumberField label={label} unit={unit} value={q[id]} onCommit={set(`requirements.${id}`)} path={`requirements.${id}`} inputs={inputs} min={0} max={max} hint={hint} />;
+  return (
+    <details className="project-more" id="hire-limits">
+      <summary>Hired generating sets: how large and for how long <span className="legend-note">(a condition above {q.rentalConditionMW} MW or {q.rentalConditionM} months; unlikely above {q.rentalUnlikelyMW} MW or {q.rentalAbsurdM} months)</span></summary>
+      <p className="note">A hire above a "condition" figure is named on the option and costs it buildability points. A hire above an "unlikely" figure puts the option in tier C, below every option that is likely to be built.</p>
+      <div className="field-row">
+        {field('rentalConditionMW', 'Size of the hire: a condition above', 'MW on site', 'Above this size delivery takes longer too.')}
+        {field('rentalUnlikelyMW', 'Size of the hire: unlikely above', 'MW on site', 'The largest temporary plant found on one site in Europe is about 260 MW (Shannonbridge, Ireland). Options that hire first and then use their own engines keep the hire at or below this size.')}
+      </div>
+      {field('rentalExtraMonths', 'Extra delivery time of a large hire', 'months for each further 100 MW', 'Added to the delivery time of rented sets, for the MW above the condition size.', 24)}
+      <div className="field-row">
+        {field('rentalConditionM', 'Length of the hire: a condition above', 'months', 'From here an option loses points, in a straight line, so one month more changes little.')}
+        {field('rentalUnlikelyM', 'Length of the hire: full points lost at', 'months', 'At this length the option has lost as many points as an "unlikely" finding costs. The line goes on rising after it.')}
+      </div>
+      {field('rentalAbsurdM', 'Length of the hire: unlikely above', 'months', 'Above this length the rent is several times the price of the plant, so nobody would sign it: the option is tier C.')}
+    </details>
+  );
 }
 
 // Price and delivery of standby sets and owned engines by the size of the order (decision 11): three editable rows.
@@ -487,14 +513,7 @@ function RequirementsSection({ inputs, update, setWeights, siteBeta, w: w0, equa
             <NumberField label="Consent allowance: development consent order (England)" unit="months" value={inputs.requirements.dcoAllowanceM} onCommit={set('requirements.dcoAllowanceM')} path="requirements.dcoAllowanceM" inputs={inputs} min={0}
               hint={`Great Britain only: generating plant above ${inputs.requirements.dcoMWe} MW on site waits this long before it is ordered.`} />
           </div>
-          <div className="field-row">
-            <NumberField label="Rented generation: a condition above" unit="MW on site" value={inputs.requirements.rentalConditionMW} onCommit={set('requirements.rentalConditionMW')} path="requirements.rentalConditionMW" inputs={inputs} min={0}
-              hint="Above this size a hire is a named condition, and delivery takes longer." />
-            <NumberField label="Rented generation: unlikely above" unit="MW on site" value={inputs.requirements.rentalUnlikelyMW} onCommit={set('requirements.rentalUnlikelyMW')} path="requirements.rentalUnlikelyMW" inputs={inputs} min={0}
-              hint="The largest temporary plant found on one site in Europe is about 260 MW (Shannonbridge, Ireland)." />
-          </div>
-          <NumberField label="Rented generation: extra delivery time" unit="months for each further 100 MW" value={inputs.requirements.rentalExtraMonths} onCommit={set('requirements.rentalExtraMonths')} path="requirements.rentalExtraMonths" inputs={inputs} min={0} max={24}
-            hint="Added to the delivery time of rented sets, for the MW above the condition size." />
+          <HireLimits inputs={inputs} set={set} />
         </>
       ) : null}
 
@@ -741,6 +760,27 @@ function ChoiceRow({ ch, inputs, norm, update }) {
     </fieldset>
   );
 }
+
+// The charge on a MWh from the grid in its parts (work package 50, decision 8), with the source of each: the figures a run
+// of these inputs uses. A country without parts, or an entered figure, says why there are none.
+function GridChargeTable({ inputs, countryNow }) {
+  const g = gridChargeOf(inputs, countryNow).gridCharge, e1 = (x) => `€${x.toFixed(1)}`, name = COUNTRIES[countryNow].name;
+  if (!g.separated) return <p className="note" id="grid-charge-parts">Charge on each MWh from the grid: {e1(g.total)}. {g.text}</p>;
+  return (
+    <div className="table-wrap gc-parts" id="grid-charge-parts">
+      <table className="mini">
+        <caption>Charge on each MWh from the grid in {name}</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col" className="num">€/MWh</th><th scope="col">What it is, and its source</th></tr></thead>
+        <tbody>
+          {g.parts.map((p) => <tr key={p.id}><th scope="row">{p.label}</th><td className="num">{p.value.toFixed(1)}</td>
+            <td>{cap(p.how)}. <span className="gc-src">{p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.source === 'judgement' ? 'Judgement' : /^docs\//.test(p.source) ? 'Source (research of November 2026)' : p.source}</a> : p.source === 'judgement' ? 'Judgement: no source found' : p.source}{p.year ? `, ${p.year}` : ''}</span></td></tr>)}
+          <tr className="gc-total"><th scope="row">Total</th><td className="num">{g.total.toFixed(1)}</td><td>Added to the wholesale price of every hour. Sourced figures are not independently checked.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 // Grid charges per MW, the flat-load discount and the data centre tax rate (work package 24; OPEN-QUESTIONS 160–165, 203,
 // 216, 217, 233). The per-MW charge is off by default; the reduced tax rate is used only when ticked.
