@@ -97,7 +97,12 @@ await check('B47. Visual rework, package 38: each strategy card shows the supply
       const c = cards.nth(k);
       ok(await c.locator('.tc-supply .tc-bar .tc-seg').count() >= 1, `card ${k + 1}: no supply bar`);
       ok(/First power .+ · last building at full load .+/.test(await c.locator('.tc-dates').innerText()), `card ${k + 1}: no dates line`);
-      ok(await c.locator('.tc-figs dd').count() === 3, `card ${k + 1}: not three figures`);
+      // Work package 50 (decisions 6 and 7, owner's go-ahead of 2026-12-23): three figures always (LCOE, capex, carbon); the
+      // hire bill stands after the capex when the option hires plant, and a second LCOE when its PPA loses money.
+      const figs = (await c.locator('.tc-figs dt').allTextContents()).map((t) => t.trim());
+      const vals = (await c.locator('.tc-figs dd').allTextContents()).map((t) => t.trim());
+      ok(/^LCOE\|(LCOE without the PPA loss\|)?Capex\|(Hire of plant(, \d+ months)?\|)?Carbon$/.test(figs.join('|')), `card ${k + 1}: its figures are ${figs.join(' | ')}`);
+      ok(vals.length === figs.length && vals.every((t) => /\d/.test(t)), `card ${k + 1}: a figure without a number: ${vals.join(' | ')}`);
       ok(/^Axis scores: cost \d+, carbon \d+, .+ \d+, .+ \d+$/.test(await c.locator('.tc-bars').getAttribute('aria-label')), `card ${k + 1}: axis scores not in words`);
     }
     const key0 = (await cards.nth(0).locator('.tc-key').innerText()).replace(/\s+/g, ' ');

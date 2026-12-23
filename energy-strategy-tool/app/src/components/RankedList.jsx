@@ -12,7 +12,7 @@ import { TierBadge, ItBadge, LateBlock, PlanCheck, Mk, allowanceOf } from './Rea
 import { strategyKey } from '../engine/cards.js';
 import TopFive from './TopFive.jsx';
 import { identicalResults } from '../engine/cards.js';
-import { splitOptionName } from './optionParts.js';
+import { splitOptionName, searchChanges } from './optionParts.js';
 import CampusTick, { CampusNote } from './CampusTick.jsx';
 import { campusDelivery, powersAll } from '../engine/optionfacts.js';
 import { resCls, resMk, SiteFitBadge } from './statusBadge.jsx';
@@ -33,7 +33,7 @@ const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
 function searchTitle(o) {
   const s = o.search;
   if (!s) return '';
-  const ch = (s.changes || []).map((c) => `${c.what.toLowerCase()} ${c.from} → ${c.to}`).join('; ');
+  const ch = searchChanges(s);
   return `Sized by the search${ch ? `: ${ch}` : ''}; the menu's size of this mix stays in the list`;
 }
 
