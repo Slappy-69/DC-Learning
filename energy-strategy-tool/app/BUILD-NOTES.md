@@ -2963,7 +2963,7 @@ The section on the prices of December 2026 above says Spain's adder leaves out a
 
 **Tests.** New: A1 to A11 (`package50-a-tests.mjs`), 50b.1 to 50b.10 (`package50-b-tests.mjs`), 220 to 230 (`package50-c-tests.mjs`), 240 to 249 (`package50-f-tests.mjs`), 50d.1 to 50d.9 (`package50-d-tests.mjs`, the review). Earlier tests changed, with the reason in the test: 69 (months for the size of the order), 73 (the new group and scales), 95 (a cheap PPA is entered so that the leader has one), 99 (NOx clean-up costed), 113 (shared scoring), the price test (Spain's charge), a drawing test in `look-tests.mjs` (longer delivery of a large hire left out), the view-settings test (the tick box), 78 (engine version), two of the realism tests (the name of an option whose bridge is not bought), 50b.4 (the delay weight is shared) and browser checks B47 and B56 (more figures on a card; the search may move the PPA).
 
-**Results.** Node suite: to be filled by main. Browser checks: to be filled by main. GitHub run: to be filled by main. Review: `verification/campus-studies-50/REVIEW.md`; its result to be filled by main.
+**Results.** GitHub run 51458323125 on 6f7cc69: Node suite 227 of 227, installable app 12 of 12, browser checks 67 of 67. Review: `verification/campus-studies-50/REVIEW.md`, two looks; every High finding is fixed; R-07 and R-10 are left. The fixes after the second look were not reviewed again.
 
 **The leader of the 15 engineer's cases,** before (e0ee89b) and on the joined code after both looks of the review. LCOE in €/MWh; "late" is the average months late. Every change is in the second set at once: in Portugal the grid charge alone rose by €13.2 per MWh.
 
