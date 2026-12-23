@@ -13,9 +13,10 @@ import { DEFAULT_VIEW } from './scoring.js';
 import { displayCurrency } from '../format.js';
 import { registryValue } from './defaults.js';
 
-// Initial view state: no filter, "Hide dominated options" at its registered default (off).
+// Initial view state: no filter, "Hide dominated options" at its registered default (off), and the options that do not power
+// the whole campus left out (the tick box "Also show options that do not power the whole campus", work package 50).
 export function defaultView() {
-  return { ...DEFAULT_VIEW, hideDominated: registryValue('settings.hideDominated') === true };
+  return { ...DEFAULT_VIEW, hideDominated: registryValue('settings.hideDominated') === true, showPartial: registryValue('view.showPartial') === true };
 }
 
 // A registered view setting, e.g. viewSetting('pareto.canvasAbove') reads 'view.pareto.canvasAbove'.
@@ -90,3 +91,6 @@ export function activeFilterChips(view) {
 export function activeFilterCount(view) {
   return new Set(activeFilterChips(view).map((c) => c.kind)).size;
 }
+
+// The tick box of work package 50 (owner, 2026-12-23): its words, with the number of options it brings back.
+export const partialTickLabel = (n) => `Also show options that do not power the whole campus (${Number(n).toLocaleString('en-GB')})`;

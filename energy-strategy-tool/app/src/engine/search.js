@@ -19,10 +19,11 @@
 // the trade-off view and every card read the searched options like any other. Nothing is hidden or resized: a size with
 // a flag is tried and kept like any other (brief §2, principle 5). Pure: no UI, no browser APIs.
 
-import { registryValue, choiceLabel } from './defaults.js';
-import { choiceKey, optionName, NA } from './generator.js';
+import { registryValue, choiceLabel, realismOn } from './defaults.js';
+import { choiceKey, optionName, NA, canonical } from './generator.js';
 import { evaluateOption } from './option.js';
-import { axisMetrics, axisScore, SCORE_KEYS, effectiveWeights, groupRank, scoreOptions } from './scoring.js';
+import { effectiveWeights, scoreLikeRun, scoreOptions } from './scoring.js';
+import { strategyOf } from './cards.js';
 import { hashString } from './prng.js';
 import { dispatchKey } from './dispatch.js';
 import { blockSetKey } from './blocks.js';
@@ -103,10 +104,8 @@ function applyPoint(base, dims, x) {
 
 // The order the ranked list uses (scoring.js): the rank group, then the weighted score on the menu ranking's scales.
 export function objectiveOf(o, ref) {
-  const m = axisMetrics(o, ref.settings);
-  let s = 0;
-  for (const k of SCORE_KEYS) s += ref.w[k] * axisScore(k, m[k], ref.ranges[k].lo, ref.ranges[k].hi);
-  return { g: groupRank(o, ref.inputs), s };
+  const r = scoreLikeRun(o, ref.scoring, ref.inputs);
+  return { g: r.group, s: r.line };
 }
 const better = (a, b) => (a.g !== b.g ? a.g > b.g : a.s > b.s + 1e-9);
 const order = (a, b) => (a.obj.g !== b.obj.g ? b.obj.g - a.obj.g : Math.abs(a.obj.s - b.obj.s) > 1e-9 ? b.obj.s - a.obj.s : a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
@@ -116,8 +115,7 @@ const order = (a, b) => (a.obj.g !== b.obj.g ? b.obj.g - a.obj.g : Math.abs(a.ob
 function searchPlan(options, scoring, inputs) {
   const S = steps();
   const N = searchCount(inputs);
-  const { w } = effectiveWeights(inputs.weights);
-  const ref = { w, ranges: scoring.ranges, settings: { costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric }, inputs };
+  const ref = { scoring, inputs };
   const ranked = options.slice().sort((a, b) => a.rank - b.rank);
   const mixes = new Map();
   const orderOfMixes = [];
@@ -131,27 +129,31 @@ function searchPlan(options, scoring, inputs) {
   for (const m of orderOfMixes) { const dims = dimsOf(m.start.v, inputs); if (dims.length) searchable.push({ ...m, dims }); }
   // Every mix with a size to search, best first: the stage searches them in this order, each with at most perMix sizes,
   // until the count limit is used (searchStage).
+  const R = realismOn(inputs), menuKeys = new Set(mixes.keys());
   const jobs = searchable.map((m) => {
     const base = m.start.v;
+    // Work package 50: the sizes whose smallest step means "none is better", when the menu holds the same mix without that
+    // battery or that PPA (searchJobSteps).
+    const floors = !R ? [] : m.dims.map((d, k) => ({ d, k })).filter(({ d }) => (d.id === 'bp' && menuKeys.has(mixKeyOf(canonical({ ...base, C12: 'none' })))) || (d.id === 'ppa' && menuKeys.has(mixKeyOf(canonical({ ...base, C13: 'none' }))))).map(({ k }) => k);
     const known = [];
     for (const o of m.members) {
       const x = pointOf(o.v, m.dims);
       // A menu size counts as tried only where the grid holds it exactly (an entered coverage off the 5 % grid does not).
       if (choiceKey(applyPoint(base, m.dims, x)) === o.key) known.push({ x, id: o.id, key: o.key, obj: objectiveOf(o, ref) });
     }
-    return { mix: m.key, mixShort: `M${(hashString(m.key) >>> 0).toString(36).toUpperCase()}`, base, dims: m.dims, start: pointOf(base, m.dims), startId: m.start.id, startRank: m.start.rank, startName: m.start.name, startObj: objectiveOf(m.start, ref), known };
+    return { mix: m.key, mixShort: `M${(hashString(m.key) >>> 0).toString(36).toUpperCase()}`, base, floors, dims: m.dims, start: pointOf(base, m.dims), startId: m.start.id, startRank: m.start.rank, startName: m.start.name, startObj: objectiveOf(m.start, ref), known };
   });
   return { jobs, ref, countLimit: N, perMix: Math.max(1, Math.round(S.perMix)), best: Math.max(1, Math.round(S.best)), mixes: orderOfMixes.length, mixesSearchable: searchable.length };
 }
 
 // One option record, as the run builds it (run.js stage 12).
-export function recordOf(v, e, modelLabel) {
+export function recordOf(v, e, modelLabel, inputs = null) {
   const key = choiceKey(v);
   return {
     id: `O${(hashString(key) >>> 0).toString(36).toUpperCase()}`, key, v, archetype: null, archetypeName: null, custom: false, pinned: false,
     name: optionName(v, e.sz), sizing: e.sz, dispatchKey: dispatchKey(e.cfg), dispatch: e.disp, ttp: e.ttp, eco: e.eco, carbon: e.carb, resilience: e.res, flags: e.flags, deliv: e.deliv, unmet: e.unmet, adequacy: e.adequacy,
     siteFit: e.siteFit, layoutKey: e.bs ? blockSetKey(e.bs) : null,
-    model: modelLabel,
+    model: modelLabel, ...(inputs ? strategyOf(inputs, { v, sizing: e.sz, dispatch: e.disp, deliv: e.deliv }) : {}),
   };
 }
 
@@ -214,7 +216,7 @@ function* searchJobSteps(ctx, plan, job, cap, { dispCache = null, skipLayout = f
     const v = applyPoint(job.base, job.dims, x);
     const e = evaluateOption(ctx, v, { rep, skipLayout, dispCache });
     if (e.siteFit && e.siteFit.skipped) e.siteFit = { ...e.siteFit, reasons: [SEARCH_NOT_LAID_OUT] };
-    return recordOf(v, e, modelLabel);
+    return recordOf(v, e, modelLabel, plan.ref.inputs);
   };
   const { seen, evals } = yield* compass(job, plan.ref, cap, evalAt);
   const all = [...seen.values()].sort(order);
@@ -223,12 +225,16 @@ function* searchJobSteps(ctx, plan, job, cap, { dispCache = null, skipLayout = f
   // size of its mix; where the menu's size is the best, the mix adds nothing and the list stays as the menu has it.
   const menuBest = job.known.reduce((b, k) => (!b || better(k.obj, b) ? k.obj : b), job.startObj);
   const found = [];
-  top.forEach((c, i) => {
+  // Work package 50 (finding A-14): when the best battery or PPA of a mix is the smallest one tried, the search says the mix
+  // is better without it, and the menu already holds that option. Listing "1 h at 5 %" and "PPA 5 %" filled the first ranks
+  // with copies of the leader.
+  const atFloor = !!(all.length && job.floors.some((k) => all[0].x[k] === 0));
+  if (!atFloor) top.forEach((c, i) => {
     if (!c.rec || !better(c.obj, menuBest)) return; // a menu size (already in the list), or no better than the menu's
     c.rec.search = { mix: job.mixShort, place: i + 1, of: top.length, tried: seen.size, evals, fromId: job.startId, fromRank: job.startRank, fromName: job.startName, sizes: sizeWords(c.rec) };
     found.push(c.rec);
   });
-  return { mix: job.mix, mixShort: job.mixShort, startId: job.startId, evals, tried: seen.size, best: top.map((c) => c.id), found };
+  return { mix: job.mix, mixShort: job.mixShort, startId: job.startId, evals, tried: seen.size, best: top.map((c) => c.id), atFloor, found };
 }
 
 // Puts the found options in the list (in the order of the plan) and says what the search did.
@@ -249,7 +255,7 @@ function applySearch(options, plan, results, inputs) {
     added,
     summary: {
       method: 'search', countLimit: plan.countLimit, perMix: plan.perMix, bestPerMix: plan.best, mixes: plan.mixes,
-      mixesSearchable: plan.mixesSearchable, mixesSearched: results.length, evaluations, added: added.length, weights: w,
+      mixesSearchable: plan.mixesSearchable, mixesSearched: results.length, evaluations, added: added.length, atFloor: results.filter((r) => r.atFloor).length, weights: w,
       perMixResults: results.map((r) => ({ mix: r.mixShort, startId: r.startId, evals: r.evals, tried: r.tried, best: r.best })),
     },
   };
@@ -261,7 +267,7 @@ export function searchRunFlagText(s) {
   const n = (x) => Number(x).toLocaleString('en-GB');
   const w = s.weights ? effectiveWeights(s.weights).w : null;
   const under = w ? ` Sizes found under the run's weights (cost ${Math.round(w.cost * 100)}, carbon ${Math.round(w.carbon * 100)}, time-to-power ${Math.round(w.ttp * 100)}, buildability ${Math.round(w.deliverability * 100)} %): a weight changed after the run ranks every option again without searching again; run again to search under the new weights.` : '';
-  return `Sizing search: ${n(s.evaluations)} sizes tried for the best ${n(s.mixesSearched)} of ${n(s.mixesSearchable)} technology mixes with sizes to search (count limit ${n(s.countLimit)}, ${SEARCH_SETTING_LABEL}; up to ${n(s.perMix)} sizes a mix); ${n(s.added)} option${s.added === 1 ? '' : 's'} added: for each mix, up to ${s.bestPerMix} sizes that rank above the menu's best size of that mix. The menu's options stay in the list as the cross-check; "Menu sizes only" (run setting "How options are sized") gives the menu alone.${under}`;
+  return `Sizing search: ${n(s.evaluations)} sizes tried for the best ${n(s.mixesSearched)} of ${n(s.mixesSearchable)} technology mixes with sizes to search (count limit ${n(s.countLimit)}, ${SEARCH_SETTING_LABEL}; up to ${n(s.perMix)} sizes a mix); ${n(s.added)} option${s.added === 1 ? '' : 's'} added: for each mix, up to ${s.bestPerMix} sizes that rank above the menu's best size of that mix.${s.atFloor ? ` For ${n(s.atFloor)} mix${s.atFloor === 1 ? '' : 'es'} the smallest battery or PPA was the best, so the option without it stands and nothing was added.` : ''} The menu's options stay in the list as the cross-check; "Menu sizes only" (run setting "How options are sized") gives the menu alone.${under}`;
 }
 
 // The stage, for the one-thread run (run.js), the pool's merge (run.js mergeRuns) and the app's main-thread phase after

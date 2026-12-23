@@ -12,7 +12,7 @@ import { generateOptions, RULES, optionName } from '../src/engine/generator.js';
 import { sizeOption } from '../src/engine/sizing.js';
 import { supplyByMonth } from '../src/engine/supply.js';
 import { evaluateOption } from '../src/engine/option.js';
-import { topCards, strategyKey, supplyKey, dependsOnOthers, gridAloneITOf } from '../src/engine/cards.js';
+import { topCards, strategyKey, supplyKey, bridgeRoute, dependsOnOthers, gridAloneITOf } from '../src/engine/cards.js';
 import { plainSummary } from '../src/engine/summary.js';
 import { lateInfo, lateLine } from '../src/engine/labels.js';
 import { DC_RULES, campusRules } from '../src/engine/dcrules.js';
@@ -305,7 +305,7 @@ export async function realismTests(test, ctxRuns) {
     return out.join('; ');
   });
 
-  await test('73. Realism rebuild: the ranking: adequate, likely to be built (tier A or B), resilience met, most IT, within the latest acceptable start, then the weighted score; the cost and carbon scales are taken over the leading group; delay and buildability on fixed scales; an option that ranks below says why; no score depends on the keys', () => {
+  await test('73. Realism rebuild: the ranking: adequate, the whole campus powered, likely to be built (tier A or B), resilience met, most IT, within the latest acceptable start, then the weighted score; the cost scale runs from the best cost of the leading group to 1.5 times it; carbon, delay and buildability on fixed scales; an option that ranks below says why; no score depends on the keys', () => {
     const r = getRun();
     const byRank = r.options.slice().sort((a, b) => a.rank - b.rank);
     assert.ok(r.scoring.realism);
@@ -315,9 +315,13 @@ export async function realismTests(test, ctxRuns) {
       assert.ok(a.groupRank >= b.groupRank, `#${a.rank} and #${b.rank}: groups`);
       if (a.groupRank === b.groupRank) assert.ok(a.orderScore >= b.orderScore - 1e-9, `#${a.rank} and #${b.rank}: scores`);
     }
-    const order = (o) => [o.rankKeys.adequate, o.rankKeys.likely, o.rankKeys.resilient, o.rankKeys.poweredIT, o.rankKeys.onTime];
+    // Work package 50 (owner, 2026-12-23: "The top options need to be options that deliver all the power"): the whole campus
+    // comes second, before the tier.
+    const order = (o) => [o.rankKeys.adequate, o.rankKeys.fullCampus, o.rankKeys.likely, o.rankKeys.resilient, o.rankKeys.poweredIT, o.rankKeys.onTime];
     for (const o of r.options) {
       const k = o.rankKeys;
+      assert.equal(k.fullCampus, o.sizing.energise.powered === o.sizing.energise.buildings);
+      assert.equal(o.deliversAll, k.adequate && k.fullCampus);
       assert.equal(k.likely, o.deliv.tier !== 'C');
       assert.equal(k.resilient, o.resilience.status !== 'Does not meet');
       assert.equal(k.poweredIT, o.sizing.energise.poweredIT);
@@ -329,10 +333,14 @@ export async function realismTests(test, ctxRuns) {
       for (let j = 0; j < x.length; j++) { if (x[j] === y[j]) continue; assert.ok(Number(x[j]) > Number(y[j]), `#${byRank[k].rank}: key ${j}`); break; }
     }
     const lead = r.options.filter((o) => o.groupRank === byRank[0].groupRank);
-    for (const o of lead) assert.ok(near(o.orderScore, o.score), 'in the leading group the order score is the score');
+    // Work package 50, decision 3: the scales are fixed, so an option of the leading group can lie past the end of one; its
+    // order score is then lower than the score shown, never higher unless it is past the good end.
+    for (const o of lead) if (['cost', 'carbon', 'ttp', 'deliverability'].every((k) => near(o.rawScores[k], o.axisScores[k]))) assert.ok(near(o.orderScore, o.score), 'on the scales the order score is the score');
     assert.equal(r.scoring.scaleScope, lead.length);
-    const lo = Math.min(...lead.map((o) => o.metrics.cost)), hi = Math.max(...lead.map((o) => o.metrics.cost));
-    assert.ok(near(r.scoring.ranges.cost.lo, lo) && near(r.scoring.ranges.cost.hi, hi), 'cost scale over the leading group');
+    // Before work package 50 both ran to the worst option of the leading group (finding A-03).
+    const lo = Math.min(...lead.map((o) => o.metrics.cost)), hi = 1.5 * lo;
+    assert.ok(near(r.scoring.ranges.cost.lo, lo) && near(r.scoring.ranges.cost.hi, hi), 'cost scale: the best cost of the leading group to 1.5 times it');
+    assert.deepEqual([r.scoring.ranges.carbon.lo, r.scoring.ranges.carbon.hi], [0, 500], 'carbon scale: 0 to 500 g/kWh in every run');
     assert.deepEqual([r.scoring.ranges.ttp.lo, r.scoring.ranges.ttp.hi], [0, allow]);
     assert.deepEqual([r.scoring.ranges.deliverability.lo, r.scoring.ranges.deliverability.hi], [0, 100]);
     for (const o of r.options) {
@@ -345,11 +353,11 @@ export async function realismTests(test, ctxRuns) {
       assert.ok(near(o.score, ['cost', 'carbon', 'ttp', 'deliverability'].reduce((a, k) => a + w[k] * o.axisScores[k], 0)));
     }
     const notes = new Set(r.options.map((o) => o.rankNote).filter(Boolean));
-    assert.ok([...notes].some((n) => /^powers \d+ MW of IT; the leading options power \d+ MW$/.test(n)), [...notes].join(' | '));
+    assert.ok([...notes].some((n) => /^powers \d+ of \d+ planned buildings \(\d+ of \d+ MW of IT\)$/.test(n)), [...notes].join(' | '));
     // Resilience gate (owner, 2026-11-08, row 244): with no backup an option does not meet, and ranks below.
     const rn = runModel(t1(START, (i) => { i.choices.C5 = { state: 'open', values: ['hvo', 'none'] }; }, 200));
-    const worstMeets = Math.max(...rn.options.filter((o) => o.rankKeys.adequate && o.rankKeys.likely && o.resilience.status !== 'Does not meet').map((o) => o.rank));
-    const bestFails = Math.min(...rn.options.filter((o) => o.rankKeys.adequate && o.rankKeys.likely && o.resilience.status === 'Does not meet').map((o) => o.rank));
+    const worstMeets = Math.max(...rn.options.filter((o) => o.deliversAll && o.rankKeys.likely && o.resilience.status !== 'Does not meet').map((o) => o.rank));
+    const bestFails = Math.min(...rn.options.filter((o) => o.deliversAll && o.rankKeys.likely && o.resilience.status === 'Does not meet').map((o) => o.rank));
     assert.ok(Number.isFinite(bestFails) && bestFails > worstMeets, `does not meet from #${bestFails}, meets to #${worstMeets}`);
     return `leading group ${lead.length} of ${r.options.length}; cost scale ${lo.toFixed(1)} to ${hi.toFixed(1)}; notes: ${[...notes].slice(0, 3).join(' | ')}; resilience gate: "Does not meet" from #${bestFails}`;
   });
@@ -382,10 +390,13 @@ export async function realismTests(test, ctxRuns) {
 
   await test('75. Realism rebuild: the cards: a strategy is the permanent supply (a nearby plant is one strategy whether leased, bought or contracted); the first cards are the leading strategies and the last the best option of each lower level of IT that is cheaper than the levels above it', () => {
     const r = getRun();
-    const { cards } = topCards(r.options, 5);
+    // With the tick box on (work package 50): the step-down cards are options that do not power the whole campus.
+    const { cards } = topCards(r.options, 5, new Map(), { showPartial: true });
     assert.ok(cards.length >= 3);
     const lead = cards.filter((c) => !c.step), steps = cards.filter((c) => c.step);
-    assert.equal(new Set(lead.map((c) => supplyKey(c.o))).size, lead.length, 'distinct permanent supplies');
+    // Since work package 50 (finding A-05) the way the gap is bridged is part of the strategy; the cheapest one may share the
+    // strategy of a dearer card.
+    assert.equal(new Set(lead.filter((c) => !c.cheapest).map((c) => strategyKey(c.o))).size, lead.filter((c) => !c.cheapest).length, 'distinct strategies');
     const topIT = cards[0].o.sizing.energise.poweredIT;
     for (const c of lead) assert.equal(c.o.sizing.energise.poweredIT >= topIT - 1e-6 || lead.indexOf(c) >= 3, true);
     // Known issue 53 (OPEN-QUESTIONS 288 (a), 2026-12-09): a step down is shown only when its plant powers more IT than
@@ -412,7 +423,7 @@ export async function realismTests(test, ctxRuns) {
     assert.equal(supplyKey({ v: { ...v, C4: 'xl:abc' } }), supplyKey({ v: { ...v, C4: 'xb:abc' } }));
     assert.notEqual(supplyKey({ v: { ...v, C4: 'xl:abc' } }), supplyKey({ v: { ...v, C4: 'xl:def' } }));
     assert.equal(supplyKey({ v: { ...v, C1: 'bridge', C2: 'rented', C3: 'remove', C4: 'none' } }), supplyKey({ v: { ...v, C4: 'none' } }), 'a bridge that leaves is a variant of the same supply');
-    assert.equal(strategyKey(cards[0].o), supplyKey(cards[0].o));
+    assert.equal(strategyKey(cards[0].o), `${supplyKey(cards[0].o)}|${bridgeRoute(cards[0].o)}`);
     return `${lead.length} leading strategies at ${topIT} MW IT; the grid alone powers ${gridAlone} MW IT; ${steps.length ? `step${steps.length === 1 ? '' : 's'} down: ${steps.map((c) => `${c.o.sizing.energise.poweredIT} MW at ${c.o.eco.lcoe.toFixed(1)}/MWh against ${cards[0].o.eco.lcoe.toFixed(1)}`).join(', ')}` : 'no step down above it (known issue 53)'}`;
   });
 

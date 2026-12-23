@@ -6,23 +6,58 @@
 // Pros and cons are judged against every option in the run, and the card says so. An option whose figures are the
 // same as a better-ranked option's is marked "same results as #k" and never takes a card.
 import { perMWh, money } from '../format.js';
+import { realismOn } from './defaults.js';
+import { campusOptions } from './delivery.js';
 
 const STRATEGY_KEYS = ['C1', 'C2', 'C4', 'C5'];
 // Realism rebuild (2026-11-11, OPEN-QUESTIONS 251): a strategy is the campus's permanent supply: islanded or on the grid,
 // the firm plant and how it is sized, the bridging plant that keeps running after the grid arrives, and a grid
-// connection taken over. How the first buildings are bridged, the standby fuel, solar, batteries and PPAs are variants
-// of one strategy: the card shows the best-ranked one. Before, the key held the bridging plant, so five cards could
-// show one permanent supply five times.
+// connection taken over. The standby fuel, solar, batteries and PPAs are variants of one strategy: the card shows the
+// best-ranked one. Before, the key held the bridging plant, so five cards could show one permanent supply five times.
+// Work package 50 (decision 5): firm plant that runs no hour in the steady year is no strategy of its own (four of five
+// cards were the leader with engines that never ran), and how the gap is bridged is part of the strategy, by its kind:
+// hired, the campus's own plant, staged (hired first, then its own), a battery, or waiting for the grid (bridgeRoute).
+function plantIdOf(x, sz) { const m = /^x[lbwc]:(.+)$/.exec(String(x)); const id = m ? m[1] : x === 'existing' ? 'manual' : null; return id ? `plant:${id === 'manual' && sz.plantTwin ? sz.plantTwin : id}` : x; }
+// Hours the firm plant runs in the steady year (the last dispatched one); null when not known. The run puts the figure on
+// each option (o.steadyHours), because a light record has no dispatch years (detail.js).
+export function steadyHoursOf(sizing, dispatch) {
+  const p = sizing && sizing.prime, ys = dispatch && dispatch.years;
+  if (!p || !(p.mw > 0) || !ys || !ys.length) return null;
+  return (ys[ys.length - 1].plants || []).filter((q) => q.tech === p.tech && q.role === 'prime').reduce((a, q) => Math.max(a, q.mwh > 0 ? q.hours || 0 : 0), 0);
+}
+// The firm plant ran before the steady year and not in it: it only filled the time before the grid.
+export function firmOnlyEarly(sizing, dispatch) {
+  const p = sizing && sizing.prime, ys = dispatch && dispatch.years;
+  return !!(p && ys && ys.length && steadyHoursOf(sizing, dispatch) === 0 && ys.some((y) => (y.plants || []).some((q) => q.tech === p.tech && q.role === 'prime' && q.mwh > 0)));
+}
+const firmHours = (o) => (o.steadyHours !== undefined ? o.steadyHours : steadyHoursOf(o.sizing, o.dispatch));
+// How the time before the grid is bridged, by kind: 'hired', 'own', 'staged', 'battery', a nearby plant, or 'waits'.
+export function bridgeRoute(o) {
+  const v = o.v, sz = o.sizing || {}, br = sz.bridge;
+  if (v.C1 === 'islanded') return '-';
+  // Firm plant that runs only until the grid arrives is a bridge by another name.
+  const early = o.firmEarly !== undefined ? o.firmEarly : firmOnlyEarly(sz, o.dispatch);
+  if (early && !(v.C1 === 'bridge' && br && br.units > 0 && !sz.bridgeDropped && !sz.bridgeNoDuty)) { const f = plantIdOf(v.C4, sz); return f === v.C4 ? 'own' : f; }
+  if (v.C1 !== 'bridge' || sz.bridgeDropped || sz.bridgeNoDuty) return 'waits';
+  if (v.C2 === 'bessSolar') return 'battery';
+  if (!br || !(br.units > 0)) return 'waits';
+  if (sz.staged || br.staged || /^staged/i.test(String(v.C2))) return 'staged';
+  if (/^rented/.test(String(v.C2))) return 'hired';
+  const id = plantIdOf(v.C2, sz);
+  return id === v.C2 ? 'own' : id;
+}
+export const ROUTE_TEXT = { hired: 'hired plant until the grid arrives', own: 'its own plant until the grid arrives', staged: 'hired plant first, then its own', battery: 'a battery until the grid arrives', waits: 'waits for the grid', '-': 'no grid' };
+export const routeText = (o) => ROUTE_TEXT[bridgeRoute(o)] || 'a nearby plant until the grid arrives';
 export function supplyKey(o) {
   const v = o.v, sz = o.sizing || {};
   // What is sized, not what was chosen: bridging plant with nothing to bridge is not kept, and a top-up with no
   // shortfall to cover is not a firm plant.
   const bridged = sz.bridge && sz.bridge.units > 0;
   const kept = v.C1 === 'islanded' ? v.C2 : v.C1 === 'bridge' && bridged && (v.C3 === 'prime' || (v.C3 === 'split' && sz.bridge.primeMW > 0)) ? v.C2 : '-';
-  const firm = v.C4 !== 'none' && (!o.sizing || (sz.prime && sz.prime.mw > 0)) ? v.C4 : 'none';
+  const firm = v.C4 !== 'none' && (!o.sizing || (sz.prime && sz.prime.mw > 0)) && !(firmHours(o) === 0) ? v.C4 : 'none';
   // A nearby plant is one strategy whether it is leased, bought or contracted: the plant, not the deal.
   // A plant entered by hand that is also in the bundled list counts as that plant (sizing.plantTwin).
-  const plantId = (x) => { const m = /^x[lbwc]:(.+)$/.exec(String(x)); const id = m ? m[1] : x === 'existing' ? 'manual' : null; return id ? `plant:${id === 'manual' && sz.plantTwin ? sz.plantTwin : id}` : x; };
+  const plantId = (x) => plantIdOf(x, sz);
   // A connection taken over is one strategy whether it replaces part of the new connection or adds to it.
   const take = v.C21 && v.C21 !== 'n/a' && v.C21 !== 'none' ? `take:${String(v.C21).replace(/^t[ak]:/, '')}` : '-';
   return [v.C1 === 'islanded' ? 'islanded' : 'grid', plantId(firm), firm === 'none' ? '-' : v.C4s, plantId(kept), take].join('|');
@@ -30,7 +65,15 @@ export function supplyKey(o) {
 // Does the option need someone else's plant or grid connection (a finding of the buildability tests)?
 const OTHERS = new Set(['third-party', 'takeover-import']);
 export const dependsOnOthers = (o) => !!(o.deliv && [...(o.deliv.conditions || []), ...(o.deliv.unlikely || [])].some((c) => OTHERS.has(c.id)));
-export const strategyKey = (o) => (o.deliv && o.deliv.buildability ? supplyKey(o) : STRATEGY_KEYS.map((k) => o.v[k]).join('|'));
+export const strategyKey = (o) => o.strategyKey || (o.deliv && o.deliv.buildability ? `${supplyKey(o)}|${bridgeRoute(o)}` : STRATEGY_KEYS.map((k) => o.v[k]).join('|'));
+
+// What tells strategies apart, put on the option itself when its record is made (work package 50): the steady-year hours
+// of its firm plant, which a light record cannot give, and its strategy key. Realism runs only.
+export function strategyOf(inputs, o) {
+  if (!realismOn(inputs)) return {};
+  const steadyHours = steadyHoursOf(o.sizing, o.dispatch), firmEarly = firmOnlyEarly(o.sizing, o.dispatch);
+  return { steadyHours, firmEarly, strategyKey: strategyKey({ v: o.v, sizing: o.sizing, deliv: o.deliv, steadyHours, firmEarly }) };
+}
 
 const near = (a, b) => (a === b) || (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)));
 const FIGS = [(o) => o.eco.lcoe, (o) => o.eco.npvCost, (o) => o.eco.capex, (o) => o.carbon.locationG, (o) => o.carbon.marketG, (o) => o.carbon.cfePct, (o) => o.ttp.metric, (o) => o.deliv.score, (o) => o.unmet.mwh];
@@ -156,45 +199,41 @@ export function gridAloneITOf(options, itOf) {
   return best;
 }
 
-// The options the top-five cards show: five (n) distinct strategies in rank order, skipping identical results.
-export function cardOptions(options, n = 5) {
+// The cheapest workable strategy (work package 50, decision 5): the option with the lowest cost that serves every hour,
+// powers the whole campus, is likely to be built and meets the resilience requirement, whatever its rank. By the cost the
+// run ranks on, without the value of delay. Null when no option is workable.
+export function cheapestWorkable(options) {
+  let best = null;
+  const cost = (o) => (o.metrics ? o.metrics.costPlain ?? o.metrics.cost : Infinity);
+  for (const o of options) {
+    const k = o.rankKeys;
+    if (!k || o.deliversAll === false || !k.likely || !k.resilient || o.sameAs || !Number.isFinite(cost(o))) continue;
+    if (!best || cost(o) < cost(best) - 1e-9 || (Math.abs(cost(o) - cost(best)) <= 1e-9 && o.rank < best.rank)) best = o;
+  }
+  return best;
+}
+export const CHEAPEST_LABEL = 'Cheapest workable strategy';
+// A card's option counts as the cheapest one when it costs no more than this share above it (the same strategy with a small
+// difference, such as pooled standby); otherwise the cheapest option gets a card of its own.
+const CHEAPEST_SAME = 0.01;
+
+// The options the top-five cards show: five (n) distinct strategies in rank order, skipping identical results, and always
+// one for the cheapest workable strategy. Options that do not power the whole campus are left out unless showPartial is
+// set (the tick box, work package 50) or no option powers it all.
+export function cardOptions(options, n = 5, { showPartial = false } = {}) {
   const same = identicalResults(options);
   const seen = new Set();
   const out = [];
   // Realism rebuild (OPEN-QUESTIONS 251): the cards as a ladder. Options that power more IT rank first, so five cards
   // of the leading strategies could hide a sound strategy that powers one building fewer. The first cards are the
-  // leading strategies; the last cards (up to two) are the best-ranked option of each lower level of IT, so the price
-  // of the last buildings can be read off the cards.
-  const ranked = byRank(options);
+  // leading strategies; the last cards (up to two, with the tick box on) are the best-ranked option of each lower level of
+  // IT, so the price of the last buildings can be read off the cards.
+  const pool = campusOptions(options, showPartial);
+  const ranked = pool === options ? byRank(options) : byRank(options).filter((o) => o.deliversAll !== false || o.pinned || o.custom);
   const itOf = (o) => (o.sizing && o.sizing.energise ? Math.round(o.sizing.energise.poweredIT * 100) / 100 : null);
   if (ranked.length && ranked[0].deliv && ranked[0].deliv.buildability && itOf(ranked[0]) != null) {
     const topIT = itOf(ranked[0]);
-    // Known issue 53 (OPEN-QUESTIONS 288 (a), 2026-12-09): a step down needs its plant to power more IT than the grid
-    // alone. The grid alone powers what an option with no firm supply of its own powers: one that waits for the grid
-    // with no firm plant, no connection taken over and no battery counted as firm (all such options power the same IT).
-    const gridAloneIT = gridAloneITOf(ranked, itOf);
-    const steps = [];
-    const seenIT = new Set([topIT]);
-    for (const o of ranked) {
-      const it = itOf(o);
-      if (it == null || it >= topIT || it <= 0 || seenIT.has(it) || same.has(o.id)) continue;
-      // Only a step a developer could build: adequate, tier A or B, resilience met.
-      if (!(o.rankKeys && o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient)) continue;
-      seenIT.add(it);
-      if (gridAloneIT != null && it <= gridAloneIT + 1e-9) continue; // its plant powers no building the grid alone does not
-      steps.push(o);
-    }
-    // A step down is worth a card only when it is cheaper than every step above it (less IT at a higher cost is
-    // no one's choice), with and without the residual credit at the end of the evaluation period (known issue 53:
-    // the credit for a long-lived plant's unused life can make a dearer plant look cheaper).
-    steps.sort((a, b) => itOf(b) - itOf(a));
-    const costOf = (o) => (o.metrics ? o.metrics.cost : Infinity);
-    const costNoRes = (o) => (o.metrics ? o.metrics.costNoResidual ?? o.metrics.cost : Infinity);
-    let floor = costOf(ranked[0]), floorNoRes = costNoRes(ranked[0]);
-    for (let i = 0; i < steps.length;) {
-      const c = costOf(steps[i]), c0 = costNoRes(steps[i]);
-      if (c < floor && c0 < floorNoRes) { floor = c; floorNoRes = c0; i++; } else steps.splice(i, 1);
-    }
+    const steps = stepDowns(ranked, same, itOf, topIT);
     const nSteps = Math.min(2, steps.length);
     for (const o of ranked) {
       if (out.length >= n - nSteps) break;
@@ -204,6 +243,18 @@ export function cardOptions(options, n = 5) {
       seen.add(k);
       out.push({ o, strategy: k });
     }
+    // The cheapest workable strategy always has a card: the one that shows it already, or the last leading place.
+    const ch = cheapestWorkable(ranked);
+    if (ch) {
+      const costOf = (o) => (o.metrics.costPlain ?? o.metrics.cost);
+      const on = out.find((x) => x.o === ch) || out.find((x) => x.strategy === strategyKey(ch) && costOf(x.o) - costOf(ch) <= CHEAPEST_SAME * Math.abs(costOf(ch)));
+      if (on) on.cheapest = true;
+      else {
+        if (out.length > 1 && out.length >= n - nSteps) out.pop();
+        out.push({ o: ch, strategy: strategyKey(ch), cheapest: true });
+        seen.add(strategyKey(ch));
+      }
+    }
     // The fallback card: when every leading card needs someone else's plant or grid connection, the best-ranked
     // buildable option that needs neither takes the last leading place, so the cards show what stands if the deal
     // does not happen.
@@ -212,7 +263,8 @@ export function cardOptions(options, n = 5) {
       if (fb) {
         const at = steps.indexOf(fb);
         if (!(at >= 0 && at < nSteps)) { // otherwise it is already a step-down card, marked below
-          if (out.length > 1 && out.length >= n - nSteps) out.pop();
+          // The last leading place that is not the cheapest's.
+          if (out.length > 1 && out.length >= n - nSteps) { const last = out.length - 1; out.splice(out[last].cheapest && last > 1 ? last - 1 : last, 1); }
           out.push({ o: fb, strategy: strategyKey(fb), fallback: true, stepIT: itOf(fb), topIT });
           seen.add(strategyKey(fb));
         }
@@ -241,10 +293,41 @@ export function cardOptions(options, n = 5) {
   return out;
 }
 
+// The best-ranked buildable option of each lower level of IT, best level first, when it is cheaper than every level above.
+function stepDowns(ranked, same, itOf, topIT) {
+  // Known issue 53 (OPEN-QUESTIONS 288 (a), 2026-12-09): a step down needs its plant to power more IT than the grid
+  // alone. The grid alone powers what an option with no firm supply of its own powers: one that waits for the grid
+  // with no firm plant, no connection taken over and no battery counted as firm (all such options power the same IT).
+  const gridAloneIT = gridAloneITOf(ranked, itOf);
+  const steps = [];
+  const seenIT = new Set([topIT]);
+  for (const o of ranked) {
+    const it = itOf(o);
+    if (it == null || it >= topIT || it <= 0 || seenIT.has(it) || same.has(o.id)) continue;
+    // Only a step a developer could build: adequate, tier A or B, resilience met.
+    if (!(o.rankKeys && o.rankKeys.adequate && o.rankKeys.likely && o.rankKeys.resilient)) continue;
+    seenIT.add(it);
+    if (gridAloneIT != null && it <= gridAloneIT + 1e-9) continue; // its plant powers no building the grid alone does not
+    steps.push(o);
+  }
+  // A step down is worth a card only when it is cheaper than every step above it (less IT at a higher cost is
+  // no one's choice), with and without the residual credit at the end of the evaluation period (known issue 53:
+  // the credit for a long-lived plant's unused life can make a dearer plant look cheaper).
+  steps.sort((a, b) => itOf(b) - itOf(a));
+  const costOf = (o) => (o.metrics ? o.metrics.cost : Infinity);
+  const costNoRes = (o) => (o.metrics ? o.metrics.costNoResidual ?? o.metrics.cost : Infinity);
+  let floor = costOf(ranked[0]), floorNoRes = costNoRes(ranked[0]);
+  for (let i = 0; i < steps.length;) {
+    const c = costOf(steps[i]), c0 = costNoRes(steps[i]);
+    if (c < floor && c0 < floorNoRes) { floor = c; floorNoRes = c0; i++; } else steps.splice(i, 1);
+  }
+  return steps;
+}
+
 // The top-five cards. `sortedCache`: the run's figures sorted for the pros and cons; they do not change with the weights, so the app keeps
 // one per run (work package 23: six sorts of 17,344 figures on every weight change otherwise).
-export function topCards(options, n = 5, sortedCache = new Map()) {
-  const out = cardOptions(options, n).map(({ o, strategy, step = false, fallback = false, stepIT = null, topIT = null }) => ({ o, strategy, step, fallback, stepIT, topIT, ...prosCons(o, options, sortedCache), majorFlags: o.flags.filter((f) => f.severity === 'major') }));
+export function topCards(options, n = 5, sortedCache = new Map(), { showPartial = false } = {}) {
+  const out = cardOptions(options, n, { showPartial }).map(({ o, strategy, step = false, fallback = false, cheapest = false, stepIT = null, topIT = null }) => ({ o, strategy, step, fallback, cheapest, label: cheapest ? CHEAPEST_LABEL : null, route: o.deliv && o.deliv.buildability ? routeText(o) : null, stepIT, topIT, ...prosCons(o, options, sortedCache), majorFlags: o.flags.filter((f) => f.severity === 'major') }));
   return { cards: out, comparison: `against the ${options.length.toLocaleString('en-GB')} options in this run`, identical: identicalResults(options) };
 }
 

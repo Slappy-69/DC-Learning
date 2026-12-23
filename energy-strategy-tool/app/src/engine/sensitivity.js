@@ -18,7 +18,7 @@ import { buildContext, resolveCountry } from './context.js';
 import { normalizeInputs, getRegistry, registryValue, COUNTRIES, LABEL } from './defaults.js';
 import { buildSiteModel, siteKey } from './site.js';
 import { evaluateOption } from './option.js';
-import { axisMetrics, axisScore, SCORE_KEYS } from './scoring.js';
+import { axisScore, scoreLikeRun, SCORE_KEYS } from './scoring.js';
 import { addMonths } from './dates.js';
 
 const rec = (path) => getRegistry()[path] || (registryValue(path), getRegistry()[path]);
@@ -163,9 +163,6 @@ export function* tornadoSteps(run, optionId, { site = null, drivers = TORNADO_DR
   const opt = run.options.find((o) => o.id === optionId);
   if (!opt) throw new Error(`Option ${optionId} is not in this run`);
   const inputs = normalizeInputs(run.inputs);
-  const weights = run.scoring.weights;
-  const ranges = run.scoring.ranges;
-  const settings = inputs.settings;
   const baseSite = site && site.key === siteKey(inputs) ? site : buildSiteModel(inputs);
   const total = 1 + 2 * drivers.length;
   let done = 0;
@@ -174,8 +171,8 @@ export function* tornadoSteps(run, optionId, { site = null, drivers = TORNADO_DR
   const evalWith = (inp) => {
     const ctx = buildContext(inp, { site: siteKey(inp) === baseSite.key ? baseSite : null });
     const e = evaluateOption(ctx, opt.v, { skipLayout });
-    const metrics = axisMetrics({ eco: e.eco, carbon: e.carb, ttp: e.ttp, deliv: e.deliv }, settings);
-    return { ctx, s: summary(e, metrics, scoreAgainstRun(metrics, ranges, weights)) };
+    const sc = scoreLikeRun(e, run.scoring, inputs); // the run's own measures, scales and weights
+    return { ctx, s: summary(e, sc.metrics, sc) };
   };
   const b = evalWith(inputs);
   const ctx0 = b.ctx;

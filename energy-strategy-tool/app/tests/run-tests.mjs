@@ -105,6 +105,7 @@ import { versionTests } from './version-tests.mjs';
 import { searchTests } from './search-tests.mjs';
 import { lookTests } from './look-tests.mjs';
 import { faultTests } from './fault-tests.mjs';
+import { package50bTests } from './package50-b-tests.mjs';
 import { getViewBundle } from './view-bundle.mjs';
 
 const START = '2027-01';
@@ -123,6 +124,8 @@ async function test(name, fn) {
     failures++;
     results.push({ name, ok: false, ms: performance.now() - t0, info: e.message });
     console.log(`FAIL  ${name}\n      ${e.stack}`);
+    // On GitHub a failure is also an annotation, which can be read without a login (the log cannot).
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=${name.slice(0, 60).replace(/[\r\n,:]+/g, ' ')}::${String(e.message).slice(0, 600).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
   }
 }
 
@@ -293,6 +296,8 @@ await lookTests(test, siteRuns);
 await review48Tests(test, siteRuns);
 // 150. Faults in the words of the screens (tests/fault-tests.mjs).
 await faultTests(test, siteRuns);
+// 50b. Work package 50: the ranking, the money and the prices (tests/package50-b-tests.mjs).
+await package50bTests(test, siteRuns);
 const { streetTests } = await import('./streets-tests.mjs');
 await streetTests(test);
 

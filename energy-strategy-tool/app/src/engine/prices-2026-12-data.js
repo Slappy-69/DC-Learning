@@ -213,6 +213,16 @@ export const PRICE_ITEMS = {
  }
 };
 export const PRICE_ADDERS = {
+ "PT": {
+  "value": 24.7,
+  "low": 19.5,
+  "high": 31.8,
+  "source": "ERSE access tariff 2026 and electricity tax (November research, EUR 11.5) plus system services: ERSE, public consultation 142, supporting document, p. 4, EUR 13.18 per MWh in 2025",
+  "year": "2025-2026",
+  "url": "https://www.erse.pt/media/vmspkbki/cp142-2026_doc_justificativo_diretiva_custos_ss.pdf",
+  "accessed": "2026-12-23",
+  "note": "Work package 50: one definition for every country (network, levies and taxes, system services). Was 11.5, without system services. System services were EUR 7.99 in 2024 and 20.26 from January to May 2026."
+ },
  "BE": {
   "value": 10.6,
   "low": null,
@@ -314,14 +324,14 @@ export const PRICE_ADDERS = {
   "note": "Eurostat component data: network cost plus taxes, fees and levies, without VAT. Inside the November range of 25 to 35. The band includes energy-intensive users with discounts a data centre may not get."
  },
  "ES": {
-  "value": 22.4,
+  "value": 26.9,
   "low": 7.4,
-  "high": 25,
-  "source": "Red Electrica, Boletin mensual, July 2026; p. 24: adjustment services EUR 17.77/MWh, July 2026",
+  "high": 27,
+  "source": "Red Electrica, Boletin mensual, July 2026, p. 24: adjustment services EUR 17.77/MWh; regulated charges EUR 4.65; electricity tax 5.11 % of the bill (Agencia Tributaria)",
   "year": "2026",
   "url": "https://www.ree.es/sites/default/files/publication/2026/08/downloadable/boletin-mensual-julio-2026.pdf",
   "accessed": "2026-12-22",
-  "note": "Regulated charges 4.65 (December check in the repo) + 17.77. December 2025 was 13.88. If the owner counts adjustment services as part of the energy price, use 7.4 (Eurostat, 2025)."
+  "note": "Regulated charges 4.65 + adjustment services 17.77 + electricity tax 4.5. Was 22.4, without the tax (work package 50: one definition for every country). Adjustment services are for one month: PwC (from ESIOS) gives 11.30 for December 2024 and 14.20 for December 2025; no yearly average was found. Eurostat 2025 gives 7.4 for network and taxes only."
  }
 };
 export const PRICE_WHOLESALE = {
@@ -437,6 +447,24 @@ export const PRICE_PER_MW = {
   "accessed": "2026-12-22",
   "note": "No value in the tool. Group II fixed rate 9,593.67 PLN/MW a month x 12 at 4.4338 PLN/EUR."
  }
+};
+// PPA prices by country and type (work package 50, decision 9; finding A-07): [price, low] in EUR per MWh, before the
+// shaping cost. KYOS gives, for each market, what a solar or onshore wind farm earns on the wholesale market on average
+// from 2027 to 2036 when it sells as it produces, and a low figure 20 % under it that sellers may accept. Hybrid: the mean of
+// solar and wind (half of the energy from each, as the tool's hybrid shape). Baseload: the average power price of the same
+// years. Matched hour by hour: no country figure found, so the European one stays. Other countries: the European index.
+export const PPA_BY_COUNTRY = {
+  DE: { solar: [47.2, 37.8], wind: [65.2, 52.1], hybrid: [56.2, 45.0], baseload: [78.5, null] },
+  FR: { solar: [41.0, 32.8], wind: [61.9, 49.5], hybrid: [51.5, 41.1], baseload: [67.8, null] },
+  ES: { solar: [37.0, 29.6], wind: [52.7, 42.2], hybrid: [44.9, 35.9], baseload: [65.1, null] },
+  PT: { solar: [39.1, 31.3], wind: [50.1, 40.1], hybrid: [44.6, 35.7], baseload: [63.1, null] },
+  GB: { solar: [64.6, 51.7], wind: [52.6, 42.1], hybrid: [58.6, 46.9], baseload: [73.5, null] },
+  NL: { solar: [42.2, 33.8], wind: [64.3, 51.4], hybrid: [53.2, 42.6], baseload: [78.2, null] },
+};
+export const PPA_BY_COUNTRY_SOURCE = {
+  source: 'KYOS, PPA Insights No. 19 (June 2026), assessments for 2027 to 2036, pp. 2 and 3', year: '2026',
+  url: 'https://www.kyos.com/app/uploads/2026/06/KYOS-PPA-Report-June-2026-No19.pdf', accessed: '2026-12-23',
+  note: 'Pay-as-produced market value, not a price from a signed contract. pv magazine (29 October 2026, headline only) gives EUR 30.93 for Spanish solar, between the two figures used here. The tool\'s grid price is the average of 2025, which is above the 2027 to 2036 average behind these figures, so a PPA looks a little better here than it should.',
 };
 // The Node test suite pins figures set with the earlier prices (tests/test-env.mjs).
 export const LEGACY_PRICES = (() => { try { return typeof process !== 'undefined' && process.env && process.env.ESTOOL_LEGACY_PRICES === '1'; } catch { return false; } })();

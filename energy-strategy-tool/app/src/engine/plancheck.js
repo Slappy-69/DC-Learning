@@ -50,8 +50,9 @@ export function planCheck(options, inputs) {
     const ready = g.sizing.standbyReadyM || 0;
     const t = TECH[g.sizing.backup.tech];
     const regimes = g.sizing.backup.permitRegimes || [];
-    const how = `${regimes.length ? `${req.permitAllowanceM} months of permitting allowance (${regimes.join(', ')}), then ` : ''}${t.p.procM} months of procurement and ${t.p.buildM} of installation`;
-    if (ready > en0.planned[0]) items.push({ id: 'standby', severity: 'major', text: `Standby gensets can be ready in ${ym(ready)} at the earliest (month ${ready}: ${how}). Building 1 is planned for ${ym(en0.planned[0])}, so every option with standby gensets starts it ${plural(ready - en0.planned[0], 'month')} late. To hold the date, order the gensets before their permit (at risk), or plan a later start.` });
+    const orderM = g.sizing.backup.orderM || 0, atRisk = !!g.sizing.backup.orderAtRisk;
+    const how = `${regimes.length ? atRisk ? 'ordered before the permit, at risk: ' : `${req.permitAllowanceM} months of permitting allowance (${regimes.join(', ')}), then ` : ''}${t.p.procM + orderM} months of procurement and ${t.p.buildM} of installation`;
+    if (ready > en0.planned[0]) items.push({ id: 'standby', severity: 'major', text: `Standby gensets can be ready in ${ym(ready)} at the earliest (month ${ready}: ${how}). Building 1 is planned for ${ym(en0.planned[0])}, so every option with standby gensets starts it ${plural(ready - en0.planned[0], 'month')} late. ${atRisk ? 'To hold the date, plan a later start.' : 'To hold the date, order the gensets before their permit (at risk), or plan a later start.'}` });
     else items.push({ id: 'standby', severity: 'info', text: `Standby gensets can be ready in ${ym(ready)} (month ${ready}: ${how}), ${plural(en0.planned[0] - ready, 'month')} before building 1.` });
   }
   for (const b of buildings) {

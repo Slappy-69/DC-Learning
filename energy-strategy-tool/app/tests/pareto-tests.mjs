@@ -324,7 +324,11 @@ export async function paretoTests(test, { runT1, runT3, runFail, runT1Ms, START 
     assert.equal(reg['view.pareto.encoding'].value, 'resilience');
     assert.match(readFileSync(new URL('../src/components/ParetoView.jsx', import.meta.url), 'utf8'), /useState\(\(\) => viewSetting\('pareto\.encoding'\)/, 'ParetoView.jsx does not start the encoding select from view.pareto.encoding');
     out.push('pareto encoding "resilience" (ParetoView starts from the record)');
-    const probed = ['view.pareto.canvasAbove', 'view.pareto.display', 'view.pareto.encoding', 'view.pareto.ttpClasses', 'view.pareto.xAxis', 'view.pareto.yAxis', 'view.siteTabBeta', 'view.table.pageSize'];
+    // (h4) view.showPartial (work package 50): the options that do not power the whole campus are left out until ticked
+    // (tests/package50-b-tests.mjs checks the list, the chart and the cards).
+    assert.equal(reg['view.showPartial'].value, false); assert.equal(DEFAULT_VIEW.showPartial, false);
+    await withRecord(reg, 'view.showPartial', true, () => assert.equal(defaultView().showPartial, true));
+    const probed = ['view.pareto.canvasAbove', 'view.pareto.display', 'view.pareto.encoding', 'view.pareto.ttpClasses', 'view.pareto.xAxis', 'view.pareto.yAxis', 'view.showPartial', 'view.siteTabBeta', 'view.table.pageSize'];
     assert.deepEqual(Object.keys(reg).filter((k) => k.startsWith('view.')).sort(), probed, 'a registered view setting has no usage check in test 8f');
     assert.deepEqual(Object.keys(breg).filter((k) => k.startsWith('view.')).sort(), probed);
     return out.join('; ') + '.';

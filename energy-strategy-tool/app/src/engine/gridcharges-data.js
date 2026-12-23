@@ -34,3 +34,41 @@ export const GRID_CHARGE_DATA = {
   SI: {"perMW": 4521, "perMWHow": "Power items for time blocks 1–5, 0.3768 €/kW/month in total × 12 (user group to check)", "perMWSource": "ELES; tariff items set by the Energy Agency (Agencija za energijo), Transmission network charge - power items for user group 0 (2026 (1 Mar - 31 Dec 2026))", "perMWUrl": "https://tax-fin-lex.si/dokument/podrobnosti/b12a35d0-81c2-4df5-946b-f6bb5c074f52", "perMWPublished": "2026-03-01", "perMWConfidence": "published, but unclear which tariff applies", "accessed": "2026-11-07"},
   SK: {"perMW": 22217, "perMWHow": "Reserved capacity tariff, transmission, 22,217.50 €/MW/yr", "perMWSource": "SEPS; tariffs set by ÚRSO (decision 0010/2025/E), Reserved capacity tariff - users connected to the transmission system (2025-2027)", "perMWUrl": "https://data.urso.gov.sk/CISRES/Agenda.nsf/0/4A472CEB7C135CFCC1258BBF002DB1D4/$FILE/0010_2025_E.pdf", "perMWPublished": "2024-10-25", "perMWConfidence": "published and clear", "accessed": "2026-11-07"},
 };
+
+// The parts of the grid charge (work package 50, decision 8; findings A-06). One definition for every country: the charge on
+// a MWh taken from the grid = network + levies and taxes + system services (balancing, reserves and grid constraints).
+// € per MWh, for the flat load the adders were worked out for. Before, Spain's figure held system services and Portugal's
+// did not, which made Spain look about EUR 10 per MWh dearer. services 0 with `inNetwork`: the network tariff already pays
+// for them, so they are not counted a second time. A country not listed here: its adder stays one figure, and the tool says
+// that system services are not shown apart.
+const NC = { source: 'docs/research/levies-and-taxes-2026-11.md and grid-capacity-charges-2026-11.md', year: '2026', accessed: '2026-11-07' };
+export const GRID_CHARGE_PARTS = {
+  PT: {
+    network: { value: 10.5, how: 'ERSE access tariff, very high voltage, at the flat load (policy costs included)', ...NC, url: 'https://www.erse.pt/media/lamnmp31/diretiva-erse-10-2025-tep-se-2026.pdf' },
+    levies: { value: 1.0, how: 'electricity consumption tax (IEC)', ...NC, url: 'https://goldenergy.pt/glossario/imposto-especial-sobre-consumo-eletricidade-iec/' },
+    services: { value: 13.2, low: 8.0, high: 20.3, how: 'average cost of system services in 2025, EUR 13.18 per MWh', source: 'ERSE, public consultation 142, supporting document on the cost of system services, p. 4', year: '2025', url: 'https://www.erse.pt/media/vmspkbki/cp142-2026_doc_justificativo_diretiva_custos_ss.pdf', accessed: '2026-12-23', note: 'EUR 7.99 in 2024; EUR 20.26 from January to May 2026. The 2025 average goes with the 2025 average power price the tool uses.' },
+  },
+  ES: {
+    network: { value: 4.6, how: 'regulated charges (network and system charges)', source: 'BOE, tolls and charges for 2026 (6.4TD), EUR 4.65 per MWh at the flat load, checked in December 2026', year: '2026', url: 'https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-26348', accessed: '2026-12-22' },
+    levies: { value: 4.5, how: 'electricity tax, 5.11 % of a bill of EUR 87.9 per MWh (power 65.5, network 4.6, system services 17.8)', source: 'Agencia Tributaria, special tax on electricity (rate); worked out here', year: '2026', url: 'https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/II_especiales/electricidad/Medidas_extra_RDL_7_2026.pdf', accessed: '2026-11-07', note: 'The reduction of 85 % is for listed industrial processes, not for data centres. Left out of the figure of 22 December 2026.' },
+    services: { value: 17.8, low: 11.3, high: 17.8, how: 'adjustment services, July 2026, EUR 17.77 per MWh', source: 'Red Electrica, Boletin mensual, July 2026, p. 24', year: '2026', url: 'https://www.ree.es/sites/default/files/publication/2026/08/downloadable/boletin-mensual-julio-2026.pdf', accessed: '2026-12-22', note: 'One month, not a year: no yearly average was found, so the figure of 22 December 2026 stays. PwC (from ESIOS) gives EUR 11.30 for December 2024 and 14.20 for December 2025, so the yearly figure for 2025 is probably lower.' },
+  },
+  FR: {
+    network: { value: 4.1, how: 'TURPE 7, 400 kV, at the flat load', ...NC, url: 'https://www.services-rte.com/files/live/sites/services-rte/files/plaquette_consoprod_TURPE7-VF.pdf' },
+    levies: { value: 28.9, how: 'electricity excise at the normal rate and the network-linked contribution', ...NC, url: 'https://opera-energie.com/media/data-centers-eligibilite-taux-reduit-accise-electricite/' },
+    leviesReduced: { value: 12.5, how: 'electricity excise at the data centre rate and the network-linked contribution', ...NC, url: 'https://opera-energie.com/media/data-centers-eligibilite-taux-reduit-accise-electricite/' },
+    services: { value: 0, inNetwork: true, how: 'paid through the transmission tariff (reserves, losses and congestion)', source: 'judgement', year: '2026', url: '', accessed: '2026-12-23', note: 'Judgement: RTE recovers these costs through TURPE. No page that says so was read. The capacity mechanism is not in the figure.' },
+  },
+  DE: {
+    network: { value: 14.0, how: 'transmission charge at 380 kV, at the flat load', ...NC, url: 'https://www.50hertz.com/xspProxy/api/staticfiles/50hertz-client/dokumente/vertragspartner/netzkunden/netzzugang/251205_finales%20preisblatt%2050hertz%202026.pdf' },
+    levies: { value: 36.0, how: 'levies, electricity tax and concession fee', ...NC, url: 'https://www.vattenfall.de/geschaeftskunden/ves/magazin/energie/preisentwicklung-strom-und-gas-2026' },
+    services: { value: 0, inNetwork: true, how: 'paid through the transmission charge (redispatch, reserves, balancing capacity and losses)', source: 'TransnetBW, background to the prices for 2026, section 2.4, p. 4', year: '2026', url: 'https://www.transnetbw.de/_Resources/Persistent/9/b/f/e/9bfea862c309a2028de29399214ddb1bfcc11bd9/2025-12-05_TransnetBW_Hintergrundinformationen%20Preise%202026.pdf', accessed: '2026-12-23', note: 'TransnetBW counts about EUR 836 m of system services for 2026 in the costs its charges recover.' },
+  },
+  GB: {
+    network: { value: 12.9, how: 'TNUoS, GBP 10.8 per MWh at the flat load', ...NC, url: 'https://www.neso.energy/document/376336/download' },
+    levies: { value: 87.0, how: 'Renewables Obligation, Feed-in Tariff, Contracts for Difference, Capacity Market, Sizewell C, AAHEDC and the full Climate Change Levy, GBP 72.9', ...NC, url: 'https://energyadvicehub.org/a-guide-to-non-commodity-cost-rises-on-your-electricity-bill-2026-and-2027/' },
+    leviesReduced: { value: 77.6, how: 'the same with a Climate Change Agreement (92 % off the levy)', ...NC, url: 'https://energyadvicehub.org/a-guide-to-non-commodity-cost-rises-on-your-electricity-bill-2026-and-2027/' },
+    services: { value: 15.7, low: 14.9, high: 16.4, how: 'balancing charge (BSUoS), GBP 13.12: the mean of 13.74 (April to September 2026) and 12.49 (October 2026 to March 2027)', ...NC, url: 'https://energyadvicehub.org/a-guide-to-non-commodity-cost-rises-on-your-electricity-bill-2026-and-2027/' },
+  },
+};
+

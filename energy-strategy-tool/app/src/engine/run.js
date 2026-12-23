@@ -9,6 +9,7 @@ import { dispatchConfig, dispatchKey, dispatchAll, dispatchYearsNeeded, MERIT_OR
 import { verifySteps, FULL_MODEL } from './verify.js';
 import { timeToPower, economics, carbon, resilience, allOptionFlags, unmetSummary, deliverability, flag } from './evaluate.js';
 import { scoreOptions } from './scoring.js';
+import { strategyOf } from './cards.js';
 import { hashString } from './prng.js';
 import { PROFILE_LABEL } from './profiles.js';
 import { PLANT_SOURCE } from './plants.js';
@@ -139,7 +140,7 @@ export function* runModelSteps(rawInputs, opts = {}) {
       id: r.id, key: g.key, v: g.v, archetype: g.archetype, archetypeName: g.archetypeName, custom: false, pinned: false,
       name: optionName(g.v, sz), sizing: sz, dispatchKey: r.cfgKey, dispatch: disp, ttp, eco, carbon: carb, resilience: res, flags, deliv, unmet, adequacy,
       siteFit: r.siteFit, layoutKey: r.layoutKey,
-      model: modelLabel,
+      model: modelLabel, ...strategyOf(inputs, { v: g.v, sizing: sz, dispatch: disp, deliv }),
     });
   });
   const t3 = nowMs();
@@ -185,6 +186,7 @@ export function* runModelSteps(rawInputs, opts = {}) {
     verification,
     runFlags: runFlagsOf({ ctx, inputs, generation: s, options, search, layoutSummary, truncated: simulated.truncated, plan, rulesOfCountry, rep }),
     planCheck: plan,
+    gridCharge: ctx.gridCharge, // the charge on a MWh from the grid, as its parts (work package 50)
     countryRules: rulesOfCountry,
     shortfall: shortfallAnalysis(ctx, [COOLING_ID]),
     flexAnalysis: triggerAnalysis(ctx),

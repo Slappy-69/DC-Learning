@@ -49,8 +49,15 @@ const list = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', 
 const pts = (x) => { const a = Math.abs(x); return a < 0.005 ? 'less than 0.01' : a < 10 ? a.toFixed(2) : a.toFixed(1); };
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
-// The figure behind each axis, as the run measures it (settings.costMetric, settings.carbonMetric).
-function axisFigure(k, settings) {
+// The scores that set the order: each axis before it is held at 0 to 100 (scoring.js). They equal the scores shown unless
+// an option lies past the end of a scale.
+const orderScoreOf = (o) => o.orderScore ?? o.score;
+const orderAxisOf = (o, k) => (o.rawScores || o.axisScores)[k];
+
+// The figure behind each axis, as the run measures it (settings.costMetric, settings.carbonMetric). `delay`: a value of
+// delay is entered (run.scoring.delay), so the cost that is scored holds the money of the delay too.
+function axisFigure(k, settings, delay = null) {
+  if (k === 'cost' && delay) return { name: 'cost with the value of delay', tag: 'cost with the value of delay', get: (o) => o.metrics.cost, fmt: settings.costMetric === 'npv' ? (x, n) => money(x, n) : (x, n) => perMWh(x, n) };
   if (k === 'cost') return settings.costMetric === 'npv'
     ? { name: 'NPV of net cost', tag: 'NPV', get: (o) => o.eco.npvCost, fmt: (x, n) => money(x, n) }
     : { name: 'LCOE', tag: 'LCOE', get: (o) => o.eco.lcoe, fmt: (x, n) => perMWh(x, n) };
@@ -105,17 +112,19 @@ export function weightChanges(run) {
   const group = rankGroup(opts, leader, !!(run.inputs.settings && run.inputs.settings.rankCompliantFirst));
   if (group.length < 2) return [];
   const out = [];
+  const S = orderScoreOf, A = orderAxisOf; // the crossing is the ranking's own
   for (const k of SCORE_KEYS) {
+    if (k === 'ttp' && run.scoring.delay) continue; // the delay is money on the cost axis: it has no weight of its own
     for (const dir of ['up', 'down']) {
       // Nothing to raise at 100 % or to lower at 0 %; lowering the only weighted axis leaves no weights to scale up.
       if (w[k] >= 1 - 1e-12 || (dir === 'down' && w[k] <= 1e-12)) continue;
       // D: each option's score under the target weights (all of k, or none of k with the rest in proportion).
-      const D = (o) => (dir === 'up' ? o.axisScores[k] : (o.score - w[k] * o.axisScores[k]) / (1 - w[k]));
+      const D = (o) => (dir === 'up' ? A(o, k) : (S(o) - w[k] * A(o, k)) / (1 - w[k]));
       const dL = D(leader);
       let tMin = Infinity;
       for (const o of group) {
         if (o === leader) continue;
-        const gap = leader.score - o.score, gain = D(o) - dL;
+        const gap = S(leader) - S(o), gain = D(o) - dL;
         if (gain <= 1e-12) continue;
         const t = Math.max(0, gap) / (Math.max(0, gap) + gain);
         if (t < tMin) tMin = t;
@@ -126,7 +135,7 @@ export function weightChanges(run) {
       if (toPct > 100 || toPct < 0) continue;
       const t = dir === 'up' ? (toPct / 100 - w[k]) / (1 - w[k]) : 1 - toPct / 100 / w[k];
       if (!(t > 0 && t <= 1 + 1e-12)) continue;
-      const at = (o) => (1 - t) * o.score + t * D(o);
+      const at = (o) => (1 - t) * S(o) + t * D(o);
       let best = leader;
       for (const o of group) { const s = at(o), sb = at(best); if (s > sb + 1e-12 || (Math.abs(s - sb) <= 1e-12 && o.id < best.id)) best = o; }
       if (best === leader) continue;
@@ -202,7 +211,7 @@ export function plainSummary(run, { sensitivity = null, breakevens = null, monte
   const groupName = realGroup ? 'options in its rank group' : `${kind}options`;
   const groupDef = realGroup ? (() => {
     const k = L.rankKeys;
-    const bits = [k.adequate ? 'serve the load in every hour' : 'do not serve the load in every hour', k.likely ? 'are likely to be built (tier A or B)' : 'are unlikely to be built (tier C)', k.resilient ? 'meet the resilience requirement' : 'do not meet the resilience requirement', `power ${sig(k.poweredIT, 3)} MW of IT`, k.onTime ? 'start every building within the latest acceptable start' : 'start a building after the latest acceptable start'];
+    const bits = [k.adequate ? 'serve the load in every hour' : 'do not serve the load in every hour', ...(k.buildings ? [k.fullCampus ? 'power every planned building' : 'do not power every planned building'] : []), k.likely ? 'are likely to be built (tier A or B)' : 'are unlikely to be built (tier C)', k.resilient ? 'meet the resilience requirement' : 'do not meet the resilience requirement', `power ${sig(k.poweredIT, 3)} MW of IT`, k.onTime ? 'start every building within the latest acceptable start' : 'start a building after the latest acceptable start'];
     return `Its rank group: the ${group.length.toLocaleString('en-GB')} option${group.length === 1 ? '' : 's'} that ${list(bits)}. Options outside it rank below it whatever their score.`;
   })() : null;
   const tor = sensitivity && sensitivity.optionId === L.id && Array.isArray(sensitivity.allRows) ? sensitivity : null;
@@ -260,8 +269,20 @@ function planFacts(run, L, li) {
     : `It is tier C: unlikely to be built as it stands (${d.unlikely[0].text.split(':')[0]}).`;
   const more = [...li.late.map((x) => `${lateLine(x)}.`), ...d.unlikely.map((x) => `Unlikely: ${x.text}.`), ...d.conditions.map((x) => `Condition: ${x.text}.`)];
   const other = otherStart(run, L);
+  // Work package 50: an option that powers the whole campus leads even when it is unlikely to be built; the summary then
+  // names the best one a developer could build, with the buildings it leaves out. And when no option powers it all.
+  const part0 = run.scoring && run.scoring.delivery && run.scoring.delivery.noneFull ? keep(run.scoring.delivery.text) : en.powered === en.buildings && d.tier === 'C' ? buildablePartial(run) : null;
   if (other) more.push(`The other way to start, with the same permanent supply: #${other.alt.rank} ${other.alt.name}.`);
-  return { sentences: [keep(lateS.replace(/^The leading option powers/, 'It powers')), keep(tierS.replace(/^It is tier/, 'Tier')), other ? other.sentence : null, li.onPlan ? null : onPlanSentence(run, L)], more };
+  return { sentences: [keep(lateS.replace(/^The leading option powers/, 'It powers')), keep(tierS.replace(/^It is tier/, 'Tier')), part0, other ? other.sentence : null, li.onPlan ? null : onPlanSentence(run, L)], more };
+}
+
+// The best-ranked option that a developer could build (tier A or B, resilience met) among those that do not power the whole
+// campus: named when the leader powers it all but is unlikely to be built.
+function buildablePartial(run) {
+  let p = null;
+  for (const o of run.options) { const k = o.rankKeys; if (k && k.adequate && !k.fullCampus && k.likely && k.resilient && k.powered > 0 && (!p || o.rank < p.rank)) p = o; }
+  if (!p) return keep('No option that a developer could build as it stands was found, for the whole campus or for part of it.');
+  return keep(`The best option that can be built powers part of the campus: #${p.rank}, ${p.name}, ${p.rankKeys.powered} of ${p.rankKeys.buildings} buildings (${sig(p.rankKeys.poweredIT, 3)} of ${sig(p.rankKeys.plannedIT, 3)} MW IT) at ${perMWh(p.eco.lcoe)}.`);
 }
 
 // The best-ranked option that keeps every planned date, when the leader does not.
@@ -298,7 +319,7 @@ function otherStart(run, L) {
 function leaderPart({ run, settings, w, L, tor, mc, mcL }) {
   const li = isRealismOption(L) ? lateInfo(L, run.inputs.project.analysisStart) : null;
   const plan = li ? planFacts(run, L, li) : { sentences: [], more: [] };
-  const wText = SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${pct0(w[k])}`).join(', ');
+  const wText = SCORE_KEYS.filter((k) => !(k === 'ttp' && run.scoring.delay)).map((k) => `${AXIS_NAME[k]} ${pct0(w[k])}`).join(', ');
   const ttp = li ? (li.onPlan ? 'no delay against the plan' : `average delay ${sig(L.ttp.metric, 3)} months`) : L.ttp.metric < 0.05 ? 'power on time' : `time-to-power ${sig(L.ttp.metric, 3)} months late`;
   const more = [`Score ${L.score.toFixed(2)}; axis scores: ${SCORE_KEYS.map((k) => `${AXIS_NAME[k]} ${L.axisScores[k].toFixed(1)}`).join(', ')}.`,
     `NPV of net cost ${money(L.eco.npvCost)}; hourly carbon-free energy ${Math.round(L.carbon.cfePct * 100)} %; ${AXIS_NAME.deliverability} ${sig(L.deliv.score)} points.`];
@@ -313,6 +334,10 @@ function leaderPart({ run, settings, w, L, tor, mc, mcL }) {
     range = opt(`With the ${plural(tor.allRows.length, 'tested input')} moved one at a time across their ranges, its LCOE is ${tornadoRange(tor)}.`, 1.5);
     more.push('That range is one input at a time (the tornado on the Sensitivity tab), not a joint range.');
   } else range = opt('These are single values: the Monte Carlo has not been run for this result (Sensitivity tab).', 4);
+  // The value of delay: entered, or what the weights imply (scoring.js).
+  const sc = run.scoring;
+  if (sc.delay) more.push(`A month of delay is valued at ${money(sc.delay.value, 3)} per MW of IT (entered): it is added to the cost that is scored, not to the LCOE shown.`);
+  else if (sc.impliedDelay) more.push(`These weights value a month of average delay at ${perMWh(sc.impliedDelay.perMWhPerMonth)}, about ${money(sc.impliedDelay.perMWMonth, 2)} per MW of IT and month.`);
   if (settings.rankCompliantFirst) more.push('Requirement-compliant options are ranked first (run setting).');
   return part('leader', 'Leading option', [
     req(`The option that leads under the current weights (${wText}${run.scoring.equalWeightsUsed ? ', equal because every weight was 0' : ''}) is #1, ${L.name}, with a score of ${L.score.toFixed(1)}.`),
@@ -324,20 +349,20 @@ function leaderPart({ run, settings, w, L, tor, mc, mcL }) {
 }
 
 // 2. Why it leads.
-function whyPart({ settings, w, L, R, cmp, group }) {
+function whyPart({ run, settings, w, L, R, cmp, group }) {
   if (!R) return part('why', 'Why it leads', [req('It is the only option in the run.')]);
   const s = [], more = [];
   if (sameFigures(L, R)) s.push(req('#2 has the same figures, so their order is by option code only.'));
   if (cmp && group.includes(cmp)) {
     const diffs = differingChoices(L, cmp);
-    const contrib = SCORE_KEYS.map((k) => ({ k, c: w[k] * (L.axisScores[k] - cmp.axisScores[k]), f: axisFigure(k, settings) }));
+    const contrib = SCORE_KEYS.map((k) => ({ k, c: w[k] * (orderAxisOf(L, k) - orderAxisOf(cmp, k)), f: axisFigure(k, settings, run.scoring.delay) }));
     const pos = contrib.filter((x) => x.c > 0.005).sort((a, b) => b.c - a.c);
     const neg = contrib.filter((x) => x.c < -0.005).sort((a, b) => a.c - b.c);
     const level = contrib.filter((x) => Math.abs(x.c) <= 0.005).map((x) => AXIS_NAME[x.k]);
     // Every part that favours #1 is named with its figures, and every part that favours #2 by its points (its figures
     // are in part 3), so the named parts add up to the gap (to rounding; parts below 0.005 points are left out).
     const negText = neg.length ? `, less ${list(neg.map((x) => `${pts(x.c)} points on ${figureName(x.k, x.f)}`))}, where #${cmp.rank} does better` : '';
-    s.push(req(`It is ${pts(L.score - cmp.score)} points ahead of #${cmp.rank}${pos.length ? `: ${list(pos.map((x) => `${pts(x.c)} points from ${figureName(x.k, x.f)} (${vs(x.k, x.f, L, cmp)})`))}${negText}` : ', a difference that rounds away on every axis'}.`));
+    s.push(req(`It is ${pts(orderScoreOf(L) - orderScoreOf(cmp))} points ahead of #${cmp.rank}${pos.length ? `: ${list(pos.map((x) => `${pts(x.c)} points from ${figureName(x.k, x.f)} (${vs(x.k, x.f, L, cmp)})`))}${negText}` : ', a difference that rounds away on every axis'}.`));
     if (diffs.length) s.push(opt(`#${cmp.rank} differs in ${plural(diffs.length, 'choice')}, among them ${diffs[0].name.toLowerCase()}: ${diffs[0].value}.`, 3));
     if (level.length && pos.length) s.push(opt(`They are level on ${list(level)}.`, 4));
     more.push(`#${cmp.rank}: ${cmp.name} (score ${cmp.score.toFixed(2)}).`);
@@ -351,8 +376,8 @@ function whyPart({ settings, w, L, R, cmp, group }) {
 function givesUpPart({ run, settings, w, L, cmp, group, inGroup, groupName, groupDef }) {
   const s = [], more = [];
   if (cmp && group.includes(cmp)) {
-    const worse = SCORE_KEYS.map((k) => ({ k, c: w[k] * (L.axisScores[k] - cmp.axisScores[k]) })).filter((x) => x.c < -0.005);
-    if (worse.length) s.push(req(`Against #${cmp.rank} it gives up ${list(worse.map((x) => { const f = axisFigure(x.k, settings); return `${figureName(x.k, f)} (${vs(x.k, f, L, cmp)}, ${pts(x.c)} points)`; }))}.`));
+    const worse = SCORE_KEYS.map((k) => ({ k, c: w[k] * (orderAxisOf(L, k) - orderAxisOf(cmp, k)) })).filter((x) => x.c < -0.005);
+    if (worse.length) s.push(req(`Against #${cmp.rank} it gives up ${list(worse.map((x) => { const f = axisFigure(x.k, settings, run.scoring.delay); return `${figureName(x.k, f)} (${vs(x.k, f, L, cmp)}, ${pts(x.c)} points)`; }))}.`));
   }
   // The best option of the group on each axis (axis score; ties keep the leader).
   const bestOn = SCORE_KEYS.map((k) => {
@@ -362,12 +387,12 @@ function givesUpPart({ run, settings, w, L, cmp, group, inGroup, groupName, grou
   const GAP = 0.5; // axis points (of 100) below which a gap is not reported in the summary (it is in the detail)
   const gaps = bestOn.filter((x) => x.gap > GAP).sort((a, b) => b.gap - a.gap);
   gaps.slice(0, 2).forEach((x, i) => {
-    const f = axisFigure(x.k, settings);
+    const f = axisFigure(x.k, settings, run.scoring.delay);
     const [a, b] = pair(f, L, x.best);
     const t = `On ${figureName(x.k, f)} it has ${a}; the best of the ${groupName}, #${x.best.rank}, has ${b}.`;
     s.push((s.length && i === 0) || i > 0 ? opt(t, 2) : req(t));
   });
-  for (const x of bestOn.filter((y) => y.gap > 1e-9)) { const f = axisFigure(x.k, settings); const [a, b] = pair(f, L, x.best); more.push(`${cap(figureName(x.k, f))}: ${a}; best of the ${groupName}: #${x.best.rank} ${x.best.name}, ${b} (axis score ${x.best.axisScores[x.k].toFixed(1)} against ${L.axisScores[x.k].toFixed(1)}).`); }
+  for (const x of bestOn.filter((y) => y.gap > 1e-9)) { const f = axisFigure(x.k, settings, run.scoring.delay); const [a, b] = pair(f, L, x.best); more.push(`${cap(figureName(x.k, f))}: ${a}; best of the ${groupName}: #${x.best.rank} ${x.best.name}, ${b} (axis score ${x.best.axisScores[x.k].toFixed(1)} against ${L.axisScores[x.k].toFixed(1)}).`); }
   // Options outside the leader's group (they rank below it whatever their score) that do better on an axis (H5, M2).
   const outside = SCORE_KEYS.map((k) => {
     let best = null;
@@ -376,10 +401,10 @@ function givesUpPart({ run, settings, w, L, cmp, group, inGroup, groupName, grou
   }).filter(Boolean).sort((a, b) => b.gap - a.gap);
   let none;
   if (group.length === 1) {
-    none = `It is the only one of the ${groupName}, so nothing in its group does better${outside.length ? `; options that rank below it ${adequate(L) ? 'because they do not serve the load in every hour ' : ''}do better on ${list(outside.slice(0, 2).map((x) => { const f = axisFigure(x.k, settings); return `${figureName(x.k, f)} (#${x.best.rank}, ${f.fmt(f.get(x.best), 3)})`; }))}` : ''}.`;
+    none = `It is the only one of the ${groupName}, so nothing in its group does better${outside.length ? `; options that rank below it ${adequate(L) ? 'because they do not serve the load in every hour ' : ''}do better on ${list(outside.slice(0, 2).map((x) => { const f = axisFigure(x.k, settings, run.scoring.delay); return `${figureName(x.k, f)} (#${x.best.rank}, ${f.fmt(f.get(x.best), 3)})`; }))}` : ''}.`;
   } else if (bestOn.every((x) => x.gap <= 1e-9)) none = `It is the best of the ${groupName} on every axis, so it gives up nothing to them.`;
   else none = `On every axis it is within ${GAP} points (of 100) of the best of the ${groupName}.`;
-  for (const x of outside) { const f = axisFigure(x.k, settings); more.push(`Outside its group: #${x.best.rank} ${x.best.name} does better on ${figureName(x.k, f)} (${f.fmt(f.get(x.best), 3)} against ${f.fmt(f.get(L), 3)}).`); }
+  for (const x of outside) { const f = axisFigure(x.k, settings, run.scoring.delay); more.push(`Outside its group: #${x.best.rank} ${x.best.name} does better on ${figureName(x.k, f)} (${f.fmt(f.get(x.best), 3)} against ${f.fmt(f.get(L), 3)}).`); }
   if (groupDef) more.unshift(groupDef);
   return part('gives-up', 'What it gives up', s.length ? s : [req(none)], more);
 }
@@ -387,7 +412,7 @@ function givesUpPart({ run, settings, w, L, cmp, group, inGroup, groupName, grou
 // 4. Confidence.
 function confidencePart({ L, group, realGroup, kind, groupName, mc, mcL }) {
   const more = [];
-  const close = group.filter((o) => o !== L && L.score - o.score <= 1 + 1e-12).length;
+  const close = group.filter((o) => o !== L && orderScoreOf(L) - orderScoreOf(o) <= 1 + 1e-12).length;
   const assumed = L.flags.filter((f) => f.assumed && f.path);
   const reg = Object.values(getRegistry());
   const unv = reg.filter((r) => r.label === LABEL).length;
@@ -395,7 +420,7 @@ function confidencePart({ L, group, realGroup, kind, groupName, mc, mcL }) {
   if (mc && mc.screening) more.push('The Monte Carlo ran on representative days: adequacy and the order of the options are approximate, and now and then a full-year run would put a different option first in a sample.');
   if (mc && mc.drivers.some((d) => d.widened)) more.push(`Inputs entered outside their record's range were sampled over a widened range: ${mc.drivers.filter((d) => d.widened).map((d) => d.label).join('; ')}.`);
   if (assumed.length) more.push(`Key inputs at their defaults: ${assumed.map((f) => f.message.replace(/^Assumed /, '').split(':')[0]).join('; ')}.`);
-  const within = [0.1, 1, 5].map((d) => [d, group.filter((o) => o !== L && L.score - o.score <= d + 1e-12).length]);
+  const within = [0.1, 1, 5].map((d) => [d, group.filter((o) => o !== L && orderScoreOf(L) - orderScoreOf(o) <= d + 1e-12).length]);
   more.push(`Other ${groupName} close to the leader: ${within.map(([d, n]) => `${n.toLocaleString('en-GB')} within ${d} point${d === 1 ? '' : 's'}`).join(', ')}.`);
   return part('confidence', 'Confidence', [
     req(close ? `${plural(close, `other ${kind}option`)}${realGroup ? ' in its rank group' : ''} score${close === 1 ? 's' : ''} within 1 point of it.` : `No other ${kind}option${realGroup ? ' in its rank group' : ''} scores within 1 point of it.`),

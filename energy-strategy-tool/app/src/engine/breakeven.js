@@ -19,8 +19,8 @@ import { buildContext } from './context.js';
 import { normalizeInputs, registryValue } from './defaults.js';
 import { buildSiteModel, siteKey } from './site.js';
 import { evaluateOption } from './option.js';
-import { axisMetrics, axisScore, SCORE_KEYS, groupRank } from './scoring.js';
-import { TORNADO_DRIVERS, scoreAgainstRun } from './sensitivity.js';
+import { scoreLikeRun } from './scoring.js';
+import { TORNADO_DRIVERS } from './sensitivity.js';
 import { topCards, sameFigures } from './cards.js';
 import { addMonths } from './dates.js';
 
@@ -77,7 +77,6 @@ function lead(sL, sC, idL, idC) {
 // breakevens() drains it. opts.site: the run's site model (reused while its key matches).
 export function* breakevenSteps(run, { site = null } = {}) {
   const inputs = normalizeInputs(run.inputs);
-  const weights = run.scoring.weights, ranges = run.scoring.ranges, settings = inputs.settings;
   const byRank = run.options.slice().sort((a, b) => a.rank - b.rank);
   const L = byRank[0];
   const comps = breakevenCompetitors(run);
@@ -92,16 +91,15 @@ export function* breakevenSteps(run, { site = null } = {}) {
   };
   // Lay out only when site fit can change the score, as the Monte Carlo does (Opus review N-8).
   const skipLayout = !inputs.deliverability.siteFitPenalty || !!(run.layoutSummary && run.layoutSummary.onDemand);
-  const scoreOf = (ctx, o) => {
-    const e = evaluateOption(ctx, o.v, { skipLayout });
-    const metrics = axisMetrics({ eco: e.eco, carbon: e.carb, ttp: e.ttp, deliv: e.deliv }, settings);
-    return { score: scoreAgainstRun(metrics, ranges, weights).score, line: lineScore(metrics), adequate: e.adequacy ? e.adequacy.adequate !== false : true, compliant: !(e.res && e.res.status === 'Does not meet'), group: groupRank(e, inputs), lcoe: e.eco.lcoe };
+  // Each option is scored as the run scores it (scoring.js scoreLikeRun): the same measures, scales, weights and rank group.
+  // "line" is the score without holding the axes at 0 to 100, as in the ranking: two options whose figures both move past
+  // the end of a scale (for example at a low grid price) still compare by how far apart they are.
+  const factsOf = (e) => {
+    const r = scoreLikeRun(e, run.scoring, inputs), res = e.res || e.resilience;
+    return { score: r.score, line: r.line, adequate: !(e.adequacy && e.adequacy.adequate === false), compliant: !(res && res.status === 'Does not meet'), group: r.group, lcoe: e.eco.lcoe };
   };
-  // The weighted score on the run's axis scales without the clipping to 0–100 the tornado uses: two options whose
-  // figures both move past the end of the run's range (for example every LCOE below the run's lowest at a low grid
-  // price) still compare by how far apart they are.
-  const lineScore = (m) => SCORE_KEYS.reduce((a, k) => a + weights[k] * (ranges[k] ? axisScore(k, m[k], ranges[k].lo, ranges[k].hi) : 0), 0);
-  const baseScore = (o) => ({ score: o.score, line: lineScore(o.metrics), adequate: !(o.adequacy && o.adequacy.adequate === false), compliant: !(o.resilience && o.resilience.status === 'Does not meet'), group: groupRank(o, inputs), lcoe: o.eco.lcoe });
+  const scoreOf = (ctx, o) => factsOf(evaluateOption(ctx, o.v, { skipLayout }));
+  const baseScore = (o) => ({ ...factsOf(o), score: o.score });
   let done = 0;
   // With the representative-day screening tier on, only the best `verifyTop` options carry full-year figures in the run;
   // the others carry screening figures. Every point of the table is a full-year re-run, so the base (today's value) is
