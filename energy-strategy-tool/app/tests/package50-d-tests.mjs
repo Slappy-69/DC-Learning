@@ -79,7 +79,7 @@ export async function package50dTests(test, { START }) {
   });
 
   await test('50d.6. Finding A-09: the points for a bridge count by the share of the campus that would start before the grid; conditions on the whole campus count in full', () => {
-    const r = getLate(); let seen = 0;
+    const r = runModel(t1real(START, (i) => { i.grid.nowMW = 0; i.grid.fullDate = '2030-01'; })); let seen = 0;
     for (const o of r.options) {
       if (o.v.C1 !== 'bridge' || o.v.C3 !== 'remove' || o.sizing.prime) continue;
       const e = o.sizing.energise, share = e.planned.reduce((a, m, k) => a + (m < o.sizing.T ? e.it[k] : 0), 0) / e.plannedIT;
