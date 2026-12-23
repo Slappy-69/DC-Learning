@@ -199,10 +199,36 @@ export function scoreOptions(options, inputs, opts = {}) {
   const same = identicalResults(options);
   for (const o of options) o.sameAs = same.has(o.id) ? same.get(o.id).id : null;
   const leader = options.reduce((a, b) => (a.rank < b.rank ? a : b));
+  noteJustLate(options, leader, inputs);
   return {
     weights: w, enteredWeights: w0, equalWeightsUsed: equal, ranges: range, scope: options.length, realism: true, scaleScope: scaleSet.length,
     delay, ...impliedRates(w0, range, leader, inputs), delivery: deliveryOf(options),
   };
+}
+
+// The latest acceptable start is a line the owner set, so it stays a line. But when an option that scores better than the
+// leader ranks below it only because a building starts up to JUST_LATE months past that line, the leader says so (second
+// review of work package 50, S-02: one month moved the leader's cost by 13 % and nothing named the option it displaced).
+const JUST_LATE = 3;
+function noteJustLate(options, leader, inputs) {
+  for (const o of options) {
+    const near = o.deliv && o.deliv.nearLimits;
+    if (near && near.some((x) => x.id === 'late-other')) o.deliv.nearLimits = near.filter((x) => x.id !== 'late-other');
+  }
+  const allow = allowanceOf(inputs), k = leader.rankKeys;
+  if (!k || !k.onTime || !(allow > 0) || !leader.deliv) return;
+  let best = null;
+  for (const o of options) {
+    if (o.groupRank !== leader.groupRank - 1 || o.rankKeys.onTime || !(o.orderScore > leader.orderScore)) continue;
+    if (o.sizing.energise.maxLate > allow + JUST_LATE) continue;
+    if (!best || o.rank < best.rank) best = o;
+  }
+  if (!best) return;
+  const late = best.sizing.energise.maxLate, past = late - allow;
+  leader.deliv.nearLimits = [...(leader.deliv.nearLimits || []), {
+    id: 'late-other', value: late, limit: allow, unit: 'months', above: true, option: best.id,
+    text: `#${best.rank} (${best.name}) scores better, but its latest building starts ${late} months late, ${past} month${past === 1 ? '' : 's'} past the latest acceptable start of ${allow} months, so it ranks below every option that starts in time`,
+  }];
 }
 
 // ---------------------------------------------------------------------------

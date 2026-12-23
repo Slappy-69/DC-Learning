@@ -211,7 +211,7 @@ Resilience is a **requirement check, not a score**. Each option gets one of thre
 - **Does not meet**: at least one item fails, and the failing item is named.
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). **No plant can be its own standby.** In every month from the first building, losing any one supply (the grid, the gas network or a hydrogen supply) must leave the critical load covered by plant that does not depend on it. Gas engines that feed the campus before the grid arrives need standby sets that burn another fuel. An option that fails is "Does not meet", with the MW and the months, and ranks lower for it (chapters 41 and 44).
+**Built 23 December 2026** (work package 50; not merged). **No plant can be its own standby.** In every month from the first building, losing any one supply (the grid, the gas network or a hydrogen supply) must leave the critical load covered by plant that does not depend on it. Gas engines that feed the campus before the grid arrives need standby sets that burn another fuel. An option that fails is "Does not meet", with the MW and the months, and ranks lower for it (chapters 41 and 44). The campus battery that cuts the peak does not count as standby: it is cycled every day and may be empty.
 :::
 
 An option that does not meet the requirement is still scored and ranked (flag, don't enforce). You can choose to rank requirement-compliant options first (chapter 19).
@@ -369,6 +369,8 @@ Diesel, HVO or gas gensets of 2.5 MW (2 MW for gas; 2.75 MW before 9 December 20
 
 ::: {.callout .built}
 **Built 23 December 2026** (work package 50; not merged). **Hire first, then your own engines.** A bridge can now start with hired gas sets and hand over to the campus's own engines when they are ready. The hire is held at the size limit (300 MW unless you change it), so a later building may wait for the engines. A third form hires up to the limit and then waits for the grid. Hired sets now arrive, and are paid for, in step with the buildings.
+
+**Buying to bridge** earns less back. Only the machine can be sold when the grid arrives: 60 % of the installed price (a judgement), at half of its remaining value. The site works, the NOx clean-up and the contingency stay behind. Plant used for less than 36 months also loses more buildability points, the shorter the use.
 :::
 
 # 9. The grid connection {#ch9}
@@ -411,10 +413,10 @@ The band sets the connection and substation cost per MW and the substation footp
 
 ## Prices
 
-The hourly grid price is the wholesale price for that hour (from the country profile, times an optional multiplier) **plus a non-commodity adder**: the network charges, levies and other costs paid on every MWh taken from the grid. The adder is a single number per country (for example €55/MWh for the United Kingdom and Germany), which you can replace with your own figure (field "Network charges and levies on grid energy", built 24 October 2026). PPA energy, which also travels over the grid, pays the adder too.
+The hourly grid price is the wholesale price for that hour (from the country profile, times an optional multiplier) **plus a non-commodity adder**: the network charges, levies and other costs paid on every MWh taken from the grid. The adder is a single number per country (for example €55/MWh for the United Kingdom and Germany), which you can replace with your own figure (field "Charge on each MWh from the grid", built 24 October 2026; called "Network charges and levies on grid energy" until 23 December 2026). PPA energy, which also travels over the grid, pays the adder too.
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). **What the charge holds.** For Portugal, Spain, France, Germany and Great Britain it is now the sum of three parts: the network, levies and taxes, and system services (keeping the grid in balance). Each option has a note with the parts. For other countries it is one figure, and the note says that system services are not shown apart. Portugal went from €11.5 to €24.7 per MWh and Spain from €22.4 to €26.9.
+**Built 23 December 2026** (work package 50; not merged). **What the charge holds.** For Portugal, Spain, France, Germany and Great Britain it is now the sum of three parts: the network, levies and taxes, and system services (keeping the grid in balance). Each option has a note with the parts. For other countries it is one figure, and the note says that system services are not shown apart. Portugal went from €11.5 to €24.7 per MWh and Spain from €22.4 to €24.8; for both, system services are the average of 2025. The Grid page and the PDF show the parts with their sources.
 
 **A link to gas and carbon prices** (off by default, chapter 19) moves the grid energy price year by year with what a gas-fired power station costs to run.
 :::

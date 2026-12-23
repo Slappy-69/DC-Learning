@@ -48,6 +48,14 @@ For each item with a life:
 
 ::: {.callout .built}
 **Built 23 December 2026** (work package 50; not merged). The credit for a reactor's unused life stays in the LCOE and NPV shown, and is left out of the cost that is **scored**.
+
+Plant bought to bridge and removed when the grid arrives is credited for the machine only:
+
+::: formula
+| salvage credit = installed cost × 60 % × remaining share × 50 %      no contingency; NOx clean-up 0
+:::
+
+The 60 % is a judgement (`economics.resaleShare`). Before, the whole installed cost with its contingency was credited, so a year of use cost less than hiring.
 :::
 
 ## Fixed operating costs
@@ -190,7 +198,7 @@ Redundant units are removed: the check asks whether the site can still carry the
 | Loss of each supply (built 23 December 2026) | in every month from the first building, plant that does not depend on the lost supply covers the critical load |
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). **Loss of each supply.** The check is made for the grid, the gas network and a hydrogen supply, for each one the option relies on in that month. Spare units are left out. A leased or contracted neighbour's plant does not count as standby. A battery counts for what it can hold over the whole autonomy asked for. With no backed load asked for, there is no test. Example from the studies: 1,080 MW of gas engines as the only supply and the only standby for 36 months met the requirement before; now that is "Does not meet".
+**Built 23 December 2026** (work package 50; not merged). **Loss of each supply.** The check is made for the grid, the gas network and a hydrogen supply, for each one the option relies on in that month. Spare units are left out. A leased or contracted neighbour's plant does not count as standby. The campus battery (C12) does not count, as it is cycled every day; a battery bought as standby does. With no backed load asked for, there is no test. Example from the studies: 1,080 MW of gas engines as the only supply and the only standby for 36 months met the requirement before; now that is "Does not meet".
 :::
 
 **Autonomy** is: the fuel hours (C7) when liquid-fuel firm capacity alone covers the critical load; unlimited (while the gas network stays up) when gas plant covers it; otherwise the stored battery energy ÷ the critical load.
@@ -246,6 +254,7 @@ Flags are how the tool reports problems without enforcing them. Each has an iden
 | nuclear-licence | major or minor | a new reactor: major where the tool lists a legal bar, minor elsewhere (built 23 December 2026) |
 | nox-scr | minor | plant that runs needs NOx clean-up; its cost is in the figures (since 23 December 2026) |
 | nox-tune | info | the maker's low-NOx setting meets the limit; nothing is costed (built 23 December 2026) |
+| bridge-not-bought | info | the bridging plant chosen is too late or not needed, so none is bought; the option is the plain grid (built 23 December 2026) |
 | standby-at-risk | minor | standby sets ordered before their permit (built 23 December 2026) |
 
 ::: {.callout .built}
@@ -330,6 +339,12 @@ Deliverability is a score out of 100 for how hard an option will be to deliver: 
 
 ::: {.callout .built}
 **Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, this axis is **buildability**. New tests: a new reactor (unlikely where the law bars it, a condition elsewhere) and the size of a hire (a condition above 100 MW, unlikely above 300 MW). The points lost for a long hire rise in a straight line from 0 at 24 months to 30 at 60 months, and go on; the length alone makes it unlikely only above 120 months. Being close to a limit is said, and costs no points.
+
+- **Many engines.** From 60 engines or turbines the points rise from 6 to 30 at 800 units, and no further.
+- **A short use.** Plant bought to bridge and sold again loses 6 points at 36 months of use, rising to 30 at none. Plant that is kept as standby loses none of these points, even when it never runs.
+- **Only the buildings at risk.** When the bridging plant leaves and there is no other running plant, its conditions count by the share of the planned IT that would start before the grid. Conditions on the whole campus count in full.
+
+The 800 units and the 36 months are judgements and have no field on screen yet.
 :::
 
 **Worked example: the T1 leader.** No emerging or nascent technology; one major permitting flag (IED: 43 × 2.75 MW ÷ 0.38 = 311 MWth of gensets) and one minor (MCP: each 2.75 MW genset is 7.2 MWth): 100 − 8 − 3 = **89**. In T1 the scores range from 65.7 (the hydrogen archetype) to 97.1.
@@ -368,7 +383,7 @@ Over **all screened options** (view filters never change this set), the engine f
 
 Each is shown between 0 and 100. The order uses the value before it is held there.
 
-**A value of delay.** Entered as € per MW of IT and month, it is multiplied by the average months late and the planned IT, discounted once at the average planned start, divided by the discounted energy and added to the cost that is scored. The delay weight then counts on cost.
+**A value of delay.** Entered as € per MW of IT and month, it is multiplied by the average months late and the planned IT, discounted once at the average planned start, divided by the discounted energy and added to the cost that is scored. The delay weight is then shared between cost, carbon and buildability in proportion, and the width of the cost scale stays 0.5 × the best cost without the delay money.
 :::
 
 A non-finite value (for example the LCOE of an option that delivers nothing) scores 0. If every option has the same value, all score 100.

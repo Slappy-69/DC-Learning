@@ -124,7 +124,7 @@ The grid charge by part, €/MWh:
 | Country | Network | Levies and taxes | System services | Total |
 |---|---|---|---|---|
 | Portugal | 10.5 | 1.0 | 13.2 (average of 2025) | 24.7 |
-| Spain | 4.6 | 4.5 | 17.8 (July 2026 only) | 26.9 |
+| Spain | 4.6 | 4.4 | 15.8 (average of 2025) | 24.8 |
 | France | 4.1 | 28.9 | in the network charge (judgement) | 33.0 |
 | Germany | 14.0 | 36.0 | in the network charge | 50.0 |
 | Great Britain | 12.9 | 87.0 | 15.7 | 115.6 |

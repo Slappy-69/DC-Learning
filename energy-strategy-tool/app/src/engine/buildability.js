@@ -133,11 +133,20 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
     else if (hired.mw > req.rentalConditionMW + 1e-9) C('rental-size', `Rented generation of ${fleet} on one site: a firm offer for a fleet of this size and its delivery date (above ${r0(req.rentalConditionMW)} MW)`, { tech: t.id });
   }
 
-  // 3b. Owned bridging plant that leaves when the grid arrives: the ledger credits its remaining book value (the
-  // salvage fraction), which assumes a buyer.
-  if (bridge && v.C1 === 'bridge' && v.C3 === 'remove' && bridge.units > 0 && onSite(bridge) && !TECH[bridge.tech].lease) {
+  // 3b. Bought bridging plant that has no work after the grid: sold (the ledger credits part of its price, which assumes a
+  // buyer) or kept as standby beside generators that already carry the whole critical load. Both lose the same points
+  // (second review of work package 50, S-01: the same plant lost points when sold and none when it stood idle, so the
+  // word "retain" decided a leader), in proportion to the part of the campus's need the plant is.
+  const idle = keptIdle(v, sz);
+  if (bridge && v.C1 === 'bridge' && (v.C3 === 'remove' || idle) && bridge.units > 0 && onSite(bridge) && !TECH[bridge.tech].lease && !TECH[bridge.tech].rental) {
     const months = Math.max(0, sz.T - bridge.availMonth);
-    C('resale', `${TECH[bridge.tech].name} (${bridge.units} units, ${r0(bridge.mw)} MW) is bought to bridge for ${months} months and sold when the grid arrives: the figures credit ${Math.round((inputs.economics.salvageFraction ?? 0) * 100)} % of its remaining book value, which assumes a buyer${months < req.ownedShortUseM ? `. Plant used for less than ${req.ownedShortUseM} months is rarely bought new: the points lost rise as the use gets shorter` : ''}`, { tech: bridge.tech, points: rampPoints(req.ownedShortUseM - months, 0, req.ownedShortUseM, inputs.deliverability) });
+    const size = sz.designMW > 0 ? Math.min(1, bridge.mw / sz.designMW) : 1;
+    const plant = `${TECH[bridge.tech].name} (${bridge.units} units, ${r0(bridge.mw)} MW)`;
+    const short = months < req.ownedShortUseM ? `. Plant used for less than ${req.ownedShortUseM} months is rarely bought new: the points lost rise as the use gets shorter` : '';
+    C('resale', idle
+      ? `${plant} is bought to bridge for ${months} months and then stands idle: the standby generators carry the whole critical load without it${short}`
+      : `${plant} is bought to bridge for ${months} months and sold when the grid arrives: the figures credit ${Math.round((inputs.economics.salvageFraction ?? 0) * 100)} % of its remaining book value, which assumes a buyer${short}`,
+    { tech: bridge.tech, points: size * rampPoints(req.ownedShortUseM - months, 0, req.ownedShortUseM, inputs.deliverability) });
   }
 
   // 4. Number of running units.
@@ -233,6 +242,14 @@ export function rampPoints(x, from, to, P) {
   return P.conditionPenalty + share * (P.unlikelyPenalty - P.conditionPenalty);
 }
 
+// Bridging plant kept as standby that nothing needs: the generators bought for standby are sized for the whole
+// critical load. (Where the kept plant takes the place of some of them, it has work and loses nothing here.)
+function keptIdle(v, sz) {
+  const b = sz.backup;
+  if (v.C3 !== 'backup' || v.C5 === 'none' || v.C5 === 'retained' || !b || !(b.units > 0)) return false;
+  return (b.genCriticalMW || 0) + 1e-6 >= sz.criticalMW;
+}
+
 // Conditions that belong to plant that only bridges the wait for the grid and then leaves. They put at risk the buildings
 // that would start before the grid, not the whole campus, so their points count by that share of the planned IT (review
 // of work package 50, finding A-09: delay is averaged over the whole campus, these points were not, so a campus of 800 MW
@@ -240,7 +257,7 @@ export function rampPoints(x, from, to, P) {
 const BRIDGE_CONDITIONS = new Set(['eia', 'permit-running', 'dco', 'rental-long', 'rental-size', 'resale', 'unit-count', 'gas-supply']);
 function bridgeShare(v, sz) {
   const en = sz.energise; // the planned dates, not the dates this option reaches
-  if (v.C1 !== 'bridge' || v.C3 !== 'remove' || onSite(sz.prime) || !(sz.T > 0) || !en || !(en.plannedIT > 0)) return 1;
+  if (v.C1 !== 'bridge' || !(v.C3 === 'remove' || keptIdle(v, sz)) || onSite(sz.prime) || !(sz.T > 0) || !en || !(en.plannedIT > 0)) return 1;
   return en.planned.reduce((a, m, k) => a + (m < sz.T ? en.it[k] : 0), 0) / en.plannedIT;
 }
 
