@@ -7,6 +7,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { referenceT1, normalizeInputs, buildDefaultInputs, TECH, getRegistry } from '../src/engine/defaults.js';
+import { addMonths } from '../src/engine/dates.js';
+import { buildContext } from '../src/engine/context.js';
+import { runModel } from '../src/engine/run.js';
+import { evaluateOption } from '../src/engine/option.js';
+import { supplyLoss, lossMonths } from '../src/engine/supplyloss.js';
 import { generateOptions, countCombinations, openArchetypes, ARCHETYPES } from '../src/engine/generator.js';
 
 const START = '2027-01';
@@ -21,7 +26,6 @@ function inApp(code) {
   const head = `const D = await import('${url('defaults.js')}'), R = await import('${url('run.js')}'), G = await import('${url('generator.js')}'), X = await import('${url('dates.js')}'); const START = '${START}';\n`;
   return JSON.parse(execFileSync(process.execPath, ['--max-old-space-size=2000', '--input-type=module', '-e', head + code], { env, maxBuffer: 1 << 26 }).toString());
 }
-void near; void TECH;
 
 export async function package50ATests(test) {
   await test('A1. Decision 13: a built-in option is generated only when every technology it uses is ticked; the list says what was left out and why; with the rebuild off all of them stay', () => {
@@ -78,6 +82,90 @@ export async function package50ATests(test) {
     const old = everyOption(on((x) => { x.utilities.gasAvailable = 'No'; x.settings.realism = false; }));
     assert.equal(old.summary.removedByRule.R5, 0);
     return `T1 without gas: ${g.summary.removedByRule.R5.toLocaleString('en-GB')} combinations removed, ${g.options.length.toLocaleString('en-GB')} left`;
+  });
+
+  await test('A4. Decision 13: a new reactor is unlikely where the law bars it (Germany, Ireland, Switzerland, Austria), with the source, and a licence condition elsewhere; it carries a flag either way', () => {
+    const at = (lat, lon, country) => {
+      const i = on((x) => { x.project.lat = lat; x.project.lon = lon; x.project.country = country; x.techs = { smr: true }; x.choices.C1 = { state: 'locked', values: ['wait'] }; x.choices.C4 = { state: 'locked', values: ['smr'] }; x.choices.C5 = { state: 'locked', values: ['hvo'] }; x.choices.C12 = { state: 'locked', values: ['none'] }; x.choices.C10 = { state: 'locked', values: ['none'] }; x.choices.C13 = { state: 'locked', values: ['none'] }; x.settings.generationCap = 20; });
+      const r = runModel(i); const o = r.options.find((y) => y.v.C4 === 'smr'); assert.ok(o); return o;
+    };
+    const de = at(52.56, 12.95, 'DE'), fr = at(48.58, 2.78, 'FR');
+    assert.equal(de.deliv.tier, 'C');
+    const u = de.deliv.unlikely.find((x) => x.id === 'nuclear-barred');
+    assert.ok(u && /section 7\(1\)/.test(u.text) && /gesetze-im-internet/.test(u.source));
+    assert.equal(de.flags.find((f) => f.id === 'nuclear-licence').severity, 'major');
+    assert.equal(fr.deliv.tier, 'B');
+    assert.ok(fr.deliv.conditions.some((x) => x.id === 'nuclear-licence') && fr.flags.find((f) => f.id === 'nuclear-licence').severity === 'minor');
+    // Decision 14: its value left at the end of the period is in the LCOE shown and not in the cost that is scored.
+    const e = fr.eco, L = e.lcoe;
+    assert.ok(e.pvResidualUnscored > 0 && e.pvResidualUnscored <= e.pvResidual * (1 + 1e-9));
+    assert.ok(near(fr.metrics.cost, L + e.pvResidualUnscored / e.reconciliation.pvEnergy) && fr.metrics.cost > L * 1.05, `${fr.metrics.cost} against ${L}`);
+    // Straight line: 60-year plant bought in year y keeps (60 - years used) / 60 of its price, contingency included.
+    const line = e.capexLines.find((c) => /reactor/i.test(c.item)), E = fr.eco.ledger.length - 1;
+    const left = line.amount * 1.1 * (1 - (E - line.year) / TECH.smr.p.life);
+    assert.ok(near(e.pvResidualUnscored, left * Math.pow(1.07, -E), 1e-6), `${e.pvResidualUnscored} against ${left * Math.pow(1.07, -E)}`);
+    return `France: LCOE €${L.toFixed(1)}/MWh shown, €${fr.metrics.cost.toFixed(1)}/MWh scored; Germany: tier ${de.deliv.tier}`;
+  });
+
+  await test('A5. Decision 16, the rule on its own: losing any one supply in any month from the first building must leave the critical load covered by plant that does not depend on it', () => {
+    // Germany, 800 MW: no grid before month 84, 1,080 MW of engines from month 48, buildings from month 48.
+    const N = 120, ones = (f) => Array.from({ length: N }, (_, m) => f(m));
+    const critical = ones((m) => (m < 48 ? 0 : 1080)), grid = { name: 'grid', needs: 'grid', mw: ones((m) => (m < 84 ? 0 : 1080)) };
+    const engines = { name: 'engines', needs: 'gas', mw: ones((m) => (m < 48 ? 0 : 1080)) };
+    const hvo = { name: 'HVO sets', needs: null, mw: 1080 };
+    const a = supplyLoss({ critical, sources: [grid, engines] });
+    const gas = a.losses.find((x) => x.supply === 'gas');
+    assert.ok(!a.ok && !gas.ok && gas.shortMW === 1080 && gas.months === 36 && gas.periods[0].from === 48 && gas.periods[0].to === 83, JSON.stringify(gas));
+    assert.equal(lossMonths(gas, N), 'months 48 to 83 (36 months)');
+    assert.ok(a.losses.find((x) => x.supply === 'grid').ok, 'after the grid arrives the engines cover its loss');
+    // The same with full HVO standby.
+    assert.ok(supplyLoss({ critical, sources: [grid, engines, hvo] }).ok);
+    // The grid and gas standby, looked at only once the grid is there.
+    const later = ones((m) => (m < 84 ? 0 : 1080));
+    assert.ok(supplyLoss({ critical: later, sources: [grid, engines] }).ok);
+    // An islanded gas campus without liquid fuel: every month.
+    const isl = supplyLoss({ critical, sources: [engines] });
+    assert.ok(!isl.ok && isl.losses[0].months === N - 48 && /^every month from month 48$/.test(lossMonths(isl.losses[0], N)));
+    assert.ok(supplyLoss({ critical, sources: [engines, hvo] }).ok);
+    // The grid alone fails; a leased neighbour supplies but does not cover; no load, no test; a small gap is found.
+    assert.ok(!supplyLoss({ critical: later, sources: [grid] }).ok);
+    assert.ok(!supplyLoss({ critical: later, sources: [grid, { name: 'leased', needs: 'gas', covers: false, mw: 2000 }] }).losses.find((x) => x.supply === 'grid').ok);
+    assert.deepEqual(supplyLoss({ critical: ones(() => 0), sources: [grid, engines] }), { ok: true, losses: [] });
+    const thin = supplyLoss({ critical: later, sources: [grid, { ...engines, mw: ones((m) => (m === 100 ? 1000 : 1080)) }] }).losses.find((x) => x.supply === 'grid');
+    assert.ok(thin.shortMW === 80 && thin.month === 100 && thin.months === 1);
+    // Liquid fuel that covers half: the other half is named.
+    assert.equal(supplyLoss({ critical, sources: [grid, engines, { ...hvo, mw: 540 }] }).losses.find((x) => x.supply === 'gas').shortMW, 540);
+    return 'engines only before the grid: 1,080 of 1,080 MW lost for 36 months; with full HVO standby: passes';
+  });
+
+  await test('A6. Decision 16 in the run: gas engines that are both supply and standby before the grid do not meet; the same engines with full HVO standby meet; an islanded gas campus meets only with liquid fuel; no backed load, no test; rebuild off, no test', () => {
+    const r = runModel(on((i) => { i.settings.generationCap = 700; i.settings.siteLayoutWorkLimit = 1; i.project.lat = 52.56; i.project.lon = 12.95; i.project.country = 'DE'; i.grid.nowMW = 0; i.grid.fullMW = 150; i.grid.fullDate = addMonths(START, 84); }));
+    const gasTech = (t) => TECH[t].fuel === 'gas';
+    let kept = 0, full = 0, isl = 0, islOk = 0;
+    for (const o of r.options) {
+      const res = o.resilience, by = res.bySupply;
+      const liquid = (t) => ['diesel', 'hvo'].includes(TECH[t].fuel);
+      assert.ok(by && (by.losses.length || (o.v.C1 === 'islanded' && liquid(o.sizing.bridge.tech))), `${o.id}: the test ran`);
+      assert.equal(by.ok, !res.items.some((x) => /^Loss of/.test(x.item) && !x.ok));
+      if (!by.ok) { assert.equal(res.status, 'Does not meet'); assert.ok(res.flags.some((f) => f.id === 'res-supply' && f.severity === 'major' && /MW/.test(f.message) && /month/.test(f.message)), `${o.id}: the words`); }
+      const br = o.sizing.bridge, gas = by.losses.find((x) => x.supply === 'gas');
+      if (o.v.C1 === 'islanded' && br && gasTech(br.tech) && o.v.C5 === 'retained') { isl++; assert.ok(!gas.ok, `${o.id} ${o.name}`); }
+      if (o.v.C1 === 'islanded' && br && gasTech(br.tech) && o.v.C5 === 'hvo') { islOk++; assert.ok(gas.ok, `${o.id} ${o.name}`); }
+      if (o.v.C1 === 'bridge' && br && br.units && !o.sizing.bridgeDropped && !o.sizing.bridgeNoDuty && gasTech(br.tech) && br.shortfallMW > 0) {
+        if (o.v.C5 === 'retained') { kept++; assert.ok(!gas.ok && gas.periods[0].from < o.sizing.T, `${o.id} ${o.name}: gas is the supply and the standby before month ${o.sizing.T}`); }
+        if (o.v.C5 === 'hvo' && o.v.C3 === 'remove') { full++; assert.ok(by.ok, `${o.id} ${o.name}: ${JSON.stringify(by)}`); }
+      }
+      // The grid with the option's own gas plant kept as standby, after the grid: losing the grid is covered.
+      const g = by.losses.find((x) => x.supply === 'grid');
+      if (o.v.C5 === 'retained' && o.v.C1 === 'bridge' && br && br.units && g) assert.ok(g.ok, `${o.id} ${o.name}: ${JSON.stringify(g)}`);
+    }
+    assert.ok(kept > 0 && full > 0 && isl > 0 && islOk > 0, `${kept}/${full}/${isl}/${islOk}`);
+    const o = r.options.find((x) => x.v.C5 === 'hvo');
+    const none = JSON.parse(JSON.stringify(r.inputs)); none.requirements.backedPct = 0;
+    assert.ok(!evaluateOption(buildContext(none), o.v).res.bySupply, 'no backed load: no test');
+    const off = JSON.parse(JSON.stringify(r.inputs)); off.settings.realism = false;
+    assert.ok(!evaluateOption(buildContext(off), o.v).res.bySupply, 'rebuild off: no test');
+    return `${kept} options with gas as supply and only standby before the grid fail, ${full} with full HVO standby pass; islanded gas: ${isl} without liquid fuel fail, ${islOk} with it pass`;
   });
 }
 

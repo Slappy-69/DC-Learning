@@ -17,7 +17,10 @@ export function effectiveWeights(raw) {
 
 // Axis metrics, lower is better except deliverability (higher is better).
 export function axisMetrics(o, settings) {
-  const cost = settings.costMetric === 'npv' ? o.eco.npvCost : o.eco.lcoe;
+  // Nuclear plant's value left at the end of the period is not scored (work package 50, decision 14); the LCOE and NPV
+  // shown keep it.
+  const unscored = o.eco.pvResidualUnscored || 0;
+  const cost = settings.costMetric === 'npv' ? o.eco.npvCost + unscored : unscored > 0 && o.eco.pvEnergy > 0 ? o.eco.lcoe + unscored / o.eco.pvEnergy : o.eco.lcoe;
   const carbon = settings.carbonMetric === 'market' ? o.carbon.marketG : settings.carbonMetric === 'cfe' ? 1 - o.carbon.cfePct : o.carbon.locationG;
   // The same cost measure without the end-of-period residual credit (known issue 53, OPEN-QUESTIONS 288): read by the
   // step-down cards only; it is not an axis and changes no score (non-finite only when the cost is).

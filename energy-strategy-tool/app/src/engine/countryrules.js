@@ -17,6 +17,7 @@
 import { LEGACY_PRICES } from './prices-2026-12-data.js';
 import { GRID_CHARGE_DATA } from './gridcharges-data.js';
 
+const DC_LABEL_SOURCED = 'sourced — not independently checked';
 export const FLAT_LOAD_MWH_PER_MW = 7450; // 745 GWh a year ÷ 100 MW: the flat load the adders were worked out for
 const GB_GBP_PER_EUR = 0.8377; // ECB reference rate of 22 Oct 2026 (project.fx)
 
@@ -150,6 +151,19 @@ export const takeoverRule = (cc) => TAKEOVER_RULE[cc] || 'Not confirmed: an assu
 // grid operator. The engineer can tick a plant as confirmed (plants.importConfirmed).
 const TAKEOVER_UNLIKELY = new Set(['ES', 'PT', 'GB', 'IE', 'NO']);
 export const takeoverOutlook = (cc) => (TAKEOVER_UNLIKELY.has(cc) ? 'unlikely' : 'condition');
+
+// New nuclear plant by country (work package 50, decision 13; study findings A-02 and B-02: a small reactor nobody had
+// ticked ranked first in Germany, where the law grants no licence). 'barred': the law in force grants no licence, so the
+// option is tier C. Every other country: a licence condition. Germany and Ireland were read on 2026-12-23; Switzerland is
+// from a summary; Austria is from general knowledge and says so. Screening only: not legal advice.
+const NUCLEAR_BARRED = {
+  DE: { text: 'the Atomic Energy Act, section 7(1), grants no licence for a new nuclear power plant', source: 'Atomgesetz section 7(1), gesetze-im-internet.de', url: 'https://www.gesetze-im-internet.de/atg/__7.html', accessed: '2026-12-22', label: DC_LABEL_SOURCED },
+  IE: { text: 'planning law allows no development for nuclear fission, and the Electricity Regulation Act 1999, section 18(6), bars its authorisation (a bill of 2026 would remove this; it is not law)', source: 'Arthur Cox, 12 June 2026: Planning and Development Act 2000 section 37K; Electricity Regulation Act 1999 section 18(6)', url: 'https://www.arthurcox.com/knowledge/nuclear-energy-an-overview-of-the-position-in-ireland/', accessed: '2026-12-23', label: DC_LABEL_SOURCED },
+  CH: { text: 'the Nuclear Energy Act grants no general licence for a new plant (parliament voted to lift this on 18 June 2026; a referendum was called in September 2026, so the bar still stands)', source: 'Wikipedia, "Nuclear phase-out" (a summary; the act was not read)', url: 'https://en.wikipedia.org/wiki/Nuclear_phaseout', accessed: '2026-12-23', label: DC_LABEL_SOURCED },
+  AT: { text: 'the constitution bars nuclear power plants', source: 'Judgement: general knowledge of the constitutional act of 1999 for a nuclear-free Austria; the text was not read', url: '', accessed: '', label: 'judgement' },
+};
+export const nuclearBar = (cc) => NUCLEAR_BARRED[cc] || null;
+export const NUCLEAR_CONDITION = 'a new nuclear plant needs a nuclear site licence, an approved reactor design and the agreement of the State; none of these is in the developer\'s hands';
 
 // Ireland's large energy user policy (owner 2026-11-07, OPEN-QUESTIONS 198, 210–213): a minor flag on every Irish run.
 // De-rating factors from the latest T-4 capacity auction information pack (SEMO, IAIP3031T-4 v1.0, 2030/31, 4 August

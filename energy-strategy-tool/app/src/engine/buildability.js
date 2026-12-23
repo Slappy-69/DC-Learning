@@ -18,8 +18,8 @@
 // and say why. Screening only: not a planning, permitting or legal determination.
 // Pure: no UI, no browser APIs.
 
-import { TECH } from './defaults.js';
-import { takeoverRule, takeoverOutlook, TAKEOVER_GENERAL } from './countryrules.js';
+import { TECH, COUNTRIES } from './defaults.js';
+import { takeoverRule, takeoverOutlook, TAKEOVER_GENERAL, nuclearBar, NUCLEAR_CONDITION } from './countryrules.js';
 import { dcRule, ruleSource, isEUMember } from './dcrules.js';
 import { priceBias, hoursNote } from './pricebias.js';
 
@@ -102,6 +102,15 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
     }
     else if (t.combustion && ((p.permitRegimes && p.permitRegimes.length) || h > req.limitedRunHours)) C('permit-running', `${t.name}: environmental permit for plant that runs (up to ${r0(h)} h a year here${hoursNote(priceBias(ctx, p.tech))}; above ${req.limitedRunHours} h the emission limits apply, and the cost of abatement is not in the figures)${cc === 'GB' ? ', with a decarbonisation readiness report' : ''}`, { tech: p.tech });
     if (dco && !(prime && bridge && p === bridge && onSite(prime) && prime.consent && prime.consent.steps.some((s) => s.id === 'DCO'))) C('dco', `England: ${dco.text}`, { source: ruleSource(dcRule('gb-dco')) });
+  }
+
+  // 2b. New nuclear plant (work package 50, decision 13): no licence where the law bars it, a licence condition elsewhere.
+  for (const p of [prime, bridge]) {
+    if (!onSite(p) || TECH[p.tech].fuel !== 'nuclear') continue;
+    const bar = nuclearBar(cc);
+    const name = COUNTRIES[cc] ? COUNTRIES[cc].name : cc;
+    if (bar) U('nuclear-barred', `${TECH[p.tech].name}: ${bar.text} (${name})`, { tech: p.tech, source: [bar.source, bar.url, bar.accessed ? `accessed ${bar.accessed}` : '', bar.label].filter(Boolean).join(', ') });
+    else C('nuclear-licence', `${TECH[p.tech].name}: ${NUCLEAR_CONDITION}`, { tech: p.tech });
   }
 
   // 3. Rented generation is temporary plant.

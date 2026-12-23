@@ -9,9 +9,10 @@
 // the option's own record after the run; no figure of the option changes and nothing re-runs.
 // Pure: no UI, no browser APIs.
 
-import { TECH, NOX, EQUIPMENT_BASE, equipmentEdits, applyEquipment, getRegistry } from './defaults.js';
+import { TECH, NOX, realismOn, EQUIPMENT_BASE, equipmentEdits, applyEquipment, getRegistry } from './defaults.js';
 import { MODELS, RENTAL, CATALOGUE_AS_OF, RENTAL_AS_OF } from '../data/equipment-catalogue.js';
 import { priceBias, hoursNote } from './pricebias.js';
+import { nuclearBar, NUCLEAR_CONDITION } from './countryrules.js';
 
 // Plain names of the equipment figures (the Equipment section of the inputs and the flags).
 const FIGURE_NAMES = {
@@ -82,6 +83,14 @@ export function equipmentFlags(ctx, v, sz, disp, flag) {
   // 3. Fuel cells untested in Europe (OPEN-QUESTIONS 268, 284).
   const fc = [sz.prime, sz.bridge].find((p) => p && p.tech === 'fuelCell' && p.mw > 0);
   if (fc) out.push(flag('fuelcell-europe', 'minor', 'Technology', `Fuel cells (SOFC): no European data centre deployment was named by the maker in October 2026; the ${TECH.fuelCell.p.procM} + ${TECH.fuelCell.p.buildM} months to power is a United States claim, once gas and permits are in place. Plan on European gas-connection and permitting timelines (research of November 2026; OPEN-QUESTIONS 268, 284).`, { tech: 'fuelCell' }));
+  // 3b. New nuclear plant (work package 50, decision 13): the licence, on every option that has one.
+  const nuke = realismOn(ctx.inputs) && [sz.prime, sz.bridge].find((p) => p && p.mw > 0 && TECH[p.tech].fuel === 'nuclear');
+  if (nuke) {
+    const bar = nuclearBar(country);
+    out.push(flag('nuclear-licence', bar ? 'major' : 'minor', 'Permitting', bar
+      ? `${TECH[nuke.tech].name}: the law grants no licence: ${bar.text}. Source: ${bar.source}${bar.url ? `, ${bar.url}, accessed ${bar.accessed}` : ''} (${bar.label}). Screening flag, not a legal determination.`
+      : `${TECH[nuke.tech].name}: ${NUCLEAR_CONDITION}. Its value left at the end of the period is not counted in the score. Screening flag, not a legal determination.`, { tech: nuke.tech }));
+  }
   // 4. Rented HVO sets as bridging plant are diesel plant that runs (as HVO-diesel prime, §8 C2).
   if (v.C2 === 'rentedHvo') out.push(flag('fuel-diesel-prime', 'minor', 'Fuel and utilities', 'Rented HVO-diesel bridging (flagged in §8 C2, as HVO-diesel prime)'));
   // 5. The engineer's equipment figures (OPEN-QUESTIONS 267), on every option that uses the class.

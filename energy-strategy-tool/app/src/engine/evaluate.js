@@ -17,6 +17,7 @@ import { PLANT_SOURCE } from './plants.js';
 import { utilitiesText } from './utilities.js';
 import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
 import { equipmentFlags } from './equipment.js';
+import { supplyLoss, supplySources, lossMonths, SUPPLY_NAMES } from './supplyloss.js';
 import { priceBias } from './pricebias.js';
 
 const PERMIT_NOTE = 'Screening flag, not a permitting determination.';
@@ -119,7 +120,7 @@ function economicsFor(ctx, v, sz, disp) {
   // Cooling capex delta between cooling types: dropped in work package 20 (OPEN-QUESTIONS 134): the cooling plant is the
   // same in every option, so it does not change the comparison.
   // Heat reuse not costed in this slice (C15 locked None by default)
-  const residualEnd = bookReplacementsAndResiduals(books);
+  const { residualEnd, unscored } = bookReplacementsAndResiduals(books);
   bookFixedCosts(books, bridge);
   const ppaHedge = bookEnergy(books);
   bookYearlyGridCharges(books);
@@ -160,6 +161,8 @@ function economicsFor(ctx, v, sz, disp) {
     capexShare: pvCost !== 0 ? pvCapex / pvCost : 0,
     // The present value of the end-of-period residual credit (a positive figure; already in npvCost and LCOE as a credit).
     pvResidual: residualEnd * Math.pow(1 + r, -N),
+    // The part of that credit the score leaves out (work package 50, decision 14): nuclear plant's.
+    ...(unscored > 0 ? { pvResidualUnscored: unscored * Math.pow(1 + r, -N) } : {}),
     // The discounted energy delivered (the LCOE's denominator), kept beside the reconciliation because a light record
     // drops the reconciliation (detail.js) and the cost without the residual credit needs it (scoring.js).
     pvEnergy,
@@ -190,13 +193,13 @@ function openBooks(ctx, v, sz, disp) {
 
   // Sensitivity multipliers (work package 9; 1 = as entered).
   const capF = E.capexFactor ?? 1, bessF = E.bessCapexFactor ?? 1, gridF = E.gridCapexFactor ?? 1;
-  const addCapex = (item, year, amount, life, removeYear = null) => {
+  const addCapex = (item, year, amount, life, removeYear = null, tech = null) => {
     amount *= capF * (/^BESS|battery/i.test(item) ? bessF : 1) * (/^Grid (connection charge|cable route)/.test(item) ? gridF : 1);
     if (!(amount > 0) || year > N - 1) return;
     capexLines.push({ item, year, amount });
     ledger[year].capex += amount;
     ledger[year].contingency += amount * cont;
-    if (life) assets.push({ year, amount, life, removeYear });
+    if (life) assets.push({ year, amount, life, removeYear, tech });
   };
   // Stacks (fuel cells) replaced within the plant's life: a replacement cost only, no capex line.
   const addStackReplacement = (t, year, mw) => {
@@ -294,10 +297,10 @@ function bookPrime({ sz, addCapex, addStackReplacement }) {
     const byYear = new Map();
     for (const st of prime.steps) byYear.set(yearOfMonth(st.month), (byYear.get(yearOfMonth(st.month)) || 0) + st.units * prime.unitMW);
     for (const [yr, mw] of byYear) {
-      addCapex(`${t.name} (prime)`, yr, mw * 1000 * t.p.capexPerKW, t.p.life, primeEnd);
+      addCapex(`${t.name} (prime)`, yr, mw * 1000 * t.p.capexPerKW, t.p.life, primeEnd, prime.tech);
       addStackReplacement(t, yr, mw);
     }
-  } else addCapex(`${t.name} (prime)`, primeYear, prime.mw * 1000 * t.p.capexPerKW, t.p.life, primeEnd);
+  } else addCapex(`${t.name} (prime)`, primeYear, prime.mw * 1000 * t.p.capexPerKW, t.p.life, primeEnd, prime.tech);
   // Existing plant (work package 12): the one-off connection to the campus, when the lease starts.
   if (t.p.linkCapex) addCapex(`${t.name}: connection to the campus`, primeYear, t.p.linkCapex, t.p.life, primeEnd); // ends with the plant (finding 11)
   if (!prime.steps) addStackReplacement(t, primeYear, prime.mw);
@@ -370,8 +373,10 @@ function bookBackup({ v, sz, addCapex, bookPhased, phaseShares, bessCapex }) {
 // Replacements and residual value. Returns the credit at the end of the evaluation period for plant life not yet used
 // (known issue 53, OPEN-QUESTIONS 288: a step-down card must be cheaper with and without it); a plant removed earlier is
 // sold, which is a cash flow, not this credit.
-function bookReplacementsAndResiduals({ E, N, cont, ledger, assets }) {
-  let residualEnd = 0;
+// `unscored`: the nuclear part of it, which the score leaves out (work package 50, decision 14): a reactor with 40 of its
+// 60 years left is worth that only to someone who can run a licensed nuclear site.
+function bookReplacementsAndResiduals({ inputs, E, N, cont, ledger, assets }) {
+  let residualEnd = 0, unscored = 0;
   for (const a of assets) {
     // An existing plant can stop after the evaluation period (work package 19): the period ends first.
     const endYear = a.removeYear !== null ? Math.min(a.removeYear, N) : N;
@@ -390,9 +395,10 @@ function bookReplacementsAndResiduals({ E, N, cont, ledger, assets }) {
     } else {
       ledger[N].residual -= a.amount * (1 + cont) * remainingFrac;
       residualEnd += a.amount * (1 + cont) * remainingFrac;
+      if (a.tech && TECH[a.tech].fuel === 'nuclear' && realismOn(inputs)) unscored += a.amount * (1 + cont) * remainingFrac;
     }
   }
-  return residualEnd;
+  return { residualEnd, unscored };
 }
 
 // Fixed O&M, and the rent of leased or rented plant. `bridge`: bridgePlan's result.
@@ -770,6 +776,21 @@ export function resilience(ctx, v, sz) {
   items.push({ item: 'Autonomy', ok: autOK, text: autonomyH === Infinity ? `gas network (unlimited if the network stays available) vs ${req.autonomyH} h required` : `${autonomyH.toFixed(0)} h vs ${req.autonomyH} h required` });
   if (!autOK) flags.push(flag('res-autonomy', 'major', 'Resilience', `Requirement not met: autonomy ${autonomyH.toFixed(0)} h < ${req.autonomyH} h required`));
 
+  // Work package 50 (decision 16): losing any one supply, in every month from the first building (supplyloss.js). No
+  // test where the engineer asks for no backed load.
+  let bySupply = null;
+  if (realismOn(ctx.inputs) && req.backedPct > 0 && crit > 0) {
+    bySupply = supplyLoss(supplySources(ctx, v, sz));
+    for (const L of bySupply.losses) {
+      const name = SUPPLY_NAMES[L.supply];
+      const when = L.ok ? '' : lossMonths(L, ctx.nMonthsTimeline);
+      items.push({ item: `Loss of ${name}`, ok: L.ok, text: L.ok
+        ? `other plant covers the critical load in every month (tightest month ${L.month}: ${L.coveredMW.toFixed(1)} MW for ${L.criticalMW.toFixed(1)} MW)`
+        : `${L.shortMW.toFixed(1)} of ${L.criticalMW.toFixed(1)} MW critical load not covered, ${when}` });
+      if (!L.ok) flags.push(flag('res-supply', 'major', 'Resilience', `Requirement not met: losing ${name} leaves ${Math.round(L.shortMW).toLocaleString('en-GB')} of ${Math.round(L.criticalMW).toLocaleString('en-GB')} MW of critical load with no power, ${when}. Plant that runs on ${L.supply === 'grid' ? 'the grid' : L.supply} cannot be its own standby`, { supply: L.supply, value: L.shortMW, threshold: L.criticalMW }));
+    }
+  }
+
   // Islanding
   if (req.islanding === 'Yes') {
     let onsite = 0;
@@ -795,7 +816,7 @@ export function resilience(ctx, v, sz) {
   const fail = items.some((i) => !i.ok);
   const status = fail ? 'Does not meet' : (gasFlag || v.C5 === 'bessUps') ? 'Meets with flags' : 'Meets';
   const failing = items.filter((i) => !i.ok).map((i) => i.item);
-  return { status, items, flags, firmMW, nonGasFirmMW: nonGasFirm, gasDependent, autonomyH, failing };
+  return { status, items, flags, firmMW, nonGasFirmMW: nonGasFirm, gasDependent, autonomyH, failing, ...(bySupply ? { bySupply } : {}) };
 }
 
 // ---------------------------------------------------------------------------
