@@ -22,7 +22,7 @@
 - **Cheapest workable strategy.** When the first two cards do not show it, the third card goes to the cheapest option that powers the whole campus, is tier A or B and meets resilience, with a green label. It may rank far down; "Why here" says why.
 - **Hire** stands beside the capex: what the option pays to hire plant in all.
 - **Two costs per MWh** show where a PPA loses money: with the loss, and without it.
-- **Close to a limit** says when a figure of the option is within 10 % of a line that would change its programme or its tier, for example 300 MW of heat or 100 MW of hire.
+- **Close to a limit** says when a figure of the option is within 10 % of a line that would change its programme or its tier, for example 300 MW of heat or 100 MW of hire. It also says when a hire is held at its size limit and which buildings wait, and when the latest building starts within three months of the latest acceptable start.
 :::
 
 **The supply diagram.** Under the cards, for the card picked (the first at the start), a simple single-line drawing of how the campus is supplied, **stage by stage** from first power to the end of the timeline. A new stage starts wherever the set of supplies changes: the grid arriving or stepping up, bridging plant arriving, being returned, retired or kept as standby, solar, wind or a battery coming in. Each stage has boxes for the grid, each kind of plant (with the number of units and their size, for example "24 × 2.5 MW = 60 MW"), the batteries, solar and wind, joined to the **campus** box (the buildings in use and their MW IT), and the standby plant under the campus, with a caption that says what changed (that the grid goes up to its new MW, that bridging plant is returned, retired or kept as standby, or that a supply is added). A battery outlined in dashes is not counted as firm supply. Every figure is the option's own, read by the rules the cards use; the drawing ranks, hides and resizes nothing. It is not in the PDF, and it is not tied to the Site plan view.
@@ -101,7 +101,7 @@ The five options, their figures and their pros and cons (judged against every op
 :::
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). Firm plant that never runs once the grid is in does not make a new strategy, so the cards no longer repeat the leader with idle engines. How the gap is bridged does: hired plant, own plant, hired then own, a battery, or waiting. One card is always the **cheapest workable strategy**, with its label. Options that do not power the whole campus take a card only with the tick box on. The cards also show the hire bill, both costs per MWh where a PPA loses money, and any limit close by.
+**Built 23 December 2026** (work package 50; not merged). Firm plant that never runs once the grid is in does not make a new strategy, so the cards no longer repeat the leader with idle engines. How the gap is bridged does: hired plant, hired plant up to the hire limit, own plant, hired then own, a battery, or waiting. One card is always the **cheapest workable strategy**, with its label. It may start buildings later than the latest acceptable start: read its dates. Options that do not power the whole campus take a card only with the tick box on. The cards also show the hire bill, both costs per MWh where a PPA loses money, and any limit close by.
 :::
 
 ![The top five strategies of the T1 run (7 December 2026; the page's own run, realism rebuild on, every combination).](img/s27-top5-cards.png)
@@ -135,7 +135,7 @@ When a fact is true of **every option on the page** (the same late building and 
 :::
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). **One per strategy** now shows how many more options each strategy holds; select it to open them under the row. Options with exactly the same results share one row ("+7 with the same results"); a link gives each its own row. The line above the table says how many options are left out because they do not power the whole campus.
+**Built 23 December 2026** (work package 50; not merged). **One per strategy** now shows how many more options each strategy holds; select it to open them under the row. Options with exactly the same results share one row ("+7 with the same results"); a link gives each its own row. An option whose bridging plant is not bought is named plain "Grid", with a small tag: "bridge too late, not bought" or "no bridge needed". Its flag gives the reason. The line above the table says how many options are left out because they do not power the whole campus.
 :::
 
 **Full rows** (the table before 8 December 2026, and the Full view now).
@@ -517,7 +517,8 @@ The sections (OPEN-QUESTIONS 141 and 147, the owner's answers of 2 November 2026
 ::: {.callout .built}
 **Built 23 December 2026** (work package 50; not merged).
 
-- Page 1 gives the hire bill beside the capex, the cost per MWh without the PPA loss where there is one, and any limit close by.
+- Page 1 gives the hire bill beside the capex, the cost per MWh without the PPA loss where there is one, and any limit close by. When the leader hires plant first, it says how much, for how long and which buildings wait.
+- Section 1 gives the grid charge in its parts.
 - The comparison is with the best option that really waits for the grid: no plant of its own on site before the full connection. If none waits, the words say "with no bridging plant" and name its plant.
 - Options that do not power the whole campus are left out of the alternatives and the top 20 unless the tick box is on. The report says how many.
 - The average IT utilisation is the one the load shape uses (90 % for AI training).
