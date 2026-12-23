@@ -47,9 +47,9 @@ function shownAt(o, run, m, sm) {
   for (const it of x.supply) {
     if (it.key === 'solar' && m < sm.solar) continue;
     if (it.key === 'wind' && m < sm.wind) continue;
-    const plant = it.key === 'prime' ? s.prime : it.key === 'bridge' ? s.bridge : null;
+    const plant = it.key === 'prime' ? s.prime : it.key === 'bridge' ? s.bridge : it.key === 'hire' ? s.hire : null;
     const unitMW = plant && plant.unitMW > 0 ? plant.unitMW : null;
-    supply.push({ ...it, units: unitMW ? Math.round(it.mw / unitMW) : null, unitMW, role: it.key === 'bridge' ? 'bridging' : it.key === 'prime' ? 'firm' : null, tech: plant ? plant.tech : null });
+    supply.push({ ...it, units: unitMW ? Math.round(it.mw / unitMW) : null, unitMW, role: it.key === 'bridge' || it.key === 'hire' ? 'bridging' : it.key === 'prime' ? 'firm' : null, tech: plant ? plant.tech : null });
   }
   if (s.storage && s.storage.mw > 0 && m >= sm.bess && !supply.some((i) => i.key === 'bess' || i.key === 'bridgeBess')) {
     supply.push({ key: 'battery', src: 'bess', label: 'Battery', mw: s.storage.mw, mwh: s.storage.mwh, unit: 'MW', firm: false });

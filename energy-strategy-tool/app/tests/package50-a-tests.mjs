@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { referenceT1, normalizeInputs, buildDefaultInputs, TECH, NOX, getRegistry, liquidFuelUse } from '../src/engine/defaults.js';
+import { supplyByMonth, hireMWAt } from '../src/engine/supply.js';
 import { noxLimit, noxCleanUp } from '../src/engine/equipment.js';
 import { hirePoints, nearLimits } from '../src/engine/buildability.js';
 import { hireExtraMonths } from '../src/engine/programme.js';
@@ -276,6 +277,50 @@ export async function package50ATests(test) {
     const o = evaluateOption(buildContext(off), e.v);
     assert.ok(!o.eco.capexLines.some((x) => /NOx/.test(x.item)) && o.flags.some((x) => x.id === 'nox-scr' && /its cost is not in the figures/.test(x.message)));
     return `Germany, ${e.sz.bridge.mw} MW of engines: €${(line[0].amount / 1e6).toFixed(1)} m and €1.5/MWh; France, hired 2 MW sets: low-NOx setting, nothing costed`;
+  });
+
+  await test('A11. Decision 23 (known issue 43): a staged bridge hires first, up to the hire limit, until the campus\'s own engines are ready; every hour is served and balances, the hire is paid set by set for the months on site, a building the hire cannot carry waits for the engines, and losing gas is covered by the standby sets', () => {
+    const start = (mod) => de(84, (i) => { i.choices.C2 = { state: 'open', values: ['gasRecip', 'rented', 'stagedMs'] }; if (mod) mod(i); });
+    const pick = (i, c2) => everyOption(i).options.find((o) => o.v.C1 === 'bridge' && o.v.C2 === c2 && o.v.C3 === 'remove' && o.v.C4 === 'none' && o.v.C5 === 'hvo' && o.v.C5a === 'perBuilding' && o.v.C10 === 'none' && o.v.C12 === 'none' && o.v.C13 === 'none').v;
+    // The engines' 9 + 12 months are the suite's earlier figures; a year more of delivery leaves a gap to hire for.
+    const slow = (i) => { i.equipment = { ...(i.equipment || {}), gasRecip: { ...((i.equipment || {}).gasRecip || {}), procM: 30 } }; };
+    const run = (c2, mod) => { const i = start((x) => { slow(x); if (mod) mod(x); }); const c = buildContext(i); const v = pick(normalizeInputs(i), c2); const e = evaluateOption(c, v); return { e, c: ctxFor(c, v, e.sz), v }; };
+    const { e, c, v } = run('stagedMs'), own = run('gasRecip').e, hireOnly = run('rented').e;
+    const h = e.sz.hire, br = e.sz.bridge;
+    assert.ok(h && h.tech === 'rented' && br.tech === 'gasRecip', JSON.stringify(h));
+    assert.ok(h.endMonth === Math.max(br.availMonth, br.fuelMonth) && h.endMonth < e.sz.T && h.availMonth < h.endMonth);
+    assert.ok(h.mw <= 300 && h.nUnits === Math.floor((h.units * 10) / 11 + 1e-9));
+    // Power: the supply, spare hired sets left out, covers the design load in every month; every hour is served.
+    const s = supplyByMonth(c, v, e.sz);
+    for (let m = 0; m < c.nMonthsTimeline; m++) assert.ok(s[m] + 1e-6 >= e.sz.designByMonth[m], `month ${m}: ${s[m]} for ${e.sz.designByMonth[m]}`);
+    assert.ok(e.adequacy.adequate && e.unmet.mwh === 0 && Math.max(...e.disp.years.map((y) => y.maxBalanceError)) < 1e-6);
+    // Energy: the hired sets run only before the engines are ready, the engines only after.
+    e.disp.years.forEach((y, k) => { for (const q of y.plants) if (q.mwh > 0) { if (q.tech === 'rented') assert.ok(k * 12 < h.endMonth, `rented in year ${k}`); if (q.tech === 'gasRecip') assert.ok((k + 1) * 12 > h.endMonth, `engines in year ${k}`); } });
+    // The ledger: the rent by hand, in the one ledger the LCOE and the NPV come from.
+    let rent = 0;
+    for (let m = h.availMonth; m < h.payTo; m++) { let u = 0; for (const x of h.steps) if (x.month <= m) u = x.units; rent += u * h.unitMW * 1000 * TECH.rented.p.rentalPerKWMonth; }
+    const L = e.eco.ledger;
+    assert.ok(rent > 0 && near(L.reduce((a, y) => a + y.rental, 0), rent), 'rent');
+    assert.ok(near(e.eco.lcoe * e.eco.reconciliation.pvEnergy, e.eco.npvCost));
+    assert.ok(e.eco.capexLines.some((x) => /medium-speed.*bridging/.test(x.item)) && !e.eco.capexLines.some((x) => /Rented/.test(x.item)));
+    // It starts as early as the hire, costs less in rent than hire alone, and keeps the gas supply covered.
+    assert.ok(e.sz.energise.starts[0] <= own.sz.energise.starts[0] && e.ttp.avgLate <= own.ttp.avgLate, `${e.sz.energise.starts} against ${own.sz.energise.starts}`);
+    assert.ok(rent < hireOnly.eco.ledger.reduce((a, y) => a + y.rental, 0));
+    assert.ok(e.res.status === 'Meets' && e.res.bySupply.ok, JSON.stringify(e.res.items));
+    assert.ok(e.deliv.conditions.every((x) => x.id !== 'rental-size') === (h.mw <= 100));
+    // The hire limit: a smaller limit leaves a later building waiting for the engines, never without power.
+    const small = run('stagedMs', (i) => { i.requirements.rentalUnlikelyMW = 80; });
+    const sh = small.e.sz.hire;
+    assert.ok(sh.mw <= 80 && small.e.adequacy.adequate && small.e.ttp.avgLate > e.ttp.avgLate && small.e.deliv.tier === 'B', `${sh.mw} MW, ${small.e.sz.energise.starts}`);
+    const s2 = supplyByMonth(small.c, small.v, small.e.sz);
+    for (let m = 0; m < small.c.nMonthsTimeline; m++) assert.ok(s2[m] + 1e-6 >= small.e.sz.designByMonth[m]);
+    assert.equal(hireMWAt(sh, sh.endMonth), 0);
+    // Generation: only as a bridge with standby of its own, and only with both technologies ticked.
+    const g = everyOption(start());
+    assert.ok(g.options.filter((o) => o.v.C2 === 'stagedMs').every((o) => o.v.C1 === 'bridge' && o.v.C5 !== 'retained'));
+    const t = normalizeInputs(on((i) => { i.techs = { rented: false, gasEngines: true }; delete i.choices.C2; }));
+    assert.ok(!t.choices.C2.values.includes('stagedMs'));
+    return `hired ${h.units} × ${h.unitMW} MW from month ${h.availMonth} to ${h.endMonth}, then ${br.units} × ${br.unitMW} MW of engines; buildings start ${e.sz.energise.starts.join(', ')} (engines alone ${own.sz.energise.starts.join(', ')}); LCOE €${e.eco.lcoe.toFixed(1)} (engines alone ${own.eco.lcoe.toFixed(1)}, hire alone ${hireOnly.eco.lcoe.toFixed(1)}); held at 80 MW: ${small.e.sz.energise.starts.join(', ')}`;
   });
 }
 

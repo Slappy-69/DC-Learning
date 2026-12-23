@@ -25,6 +25,7 @@ export const mwh = (x) => (Number.isFinite(x) ? `${sig(x / 1000, 3)}` : '—');
 export function plantText(o) {
   const s = o.sizing || {};
   const out = [];
+  if (s.hire) out.push(`hired first ${sig(s.hire.mw, 3)} MW ${lower(techName(s.hire.tech))}`);
   if (s.bridge && s.bridge.mw > 0) out.push(`${s.bridgeNoDuty ? noDutyRole(o.v) : 'bridge'} ${sig(s.bridge.mw, 3)} MW ${lower(techName(s.bridge.tech))}`);
   if (s.prime && s.prime.mw > 0) out.push(`prime ${sig(s.prime.mw, 3)} MW ${lower(techName(s.prime.tech))}`);
   if (s.backup && s.backup.mw > 0) out.push(`backup ${sig(s.backup.mw, 3)} MW ${lower(techName(s.backup.tech))}${s.backup.topology ? ` ${s.backup.topology}` : ''}`);

@@ -133,7 +133,7 @@ export async function equipmentTests(test, ctxRuns) {
     return `capex of the engines ${Math.round(c0 / 1e6)} → ${Math.round(capexOf(ed, re) / 1e6)} M; LCOE ${base.eco.lcoe.toFixed(2)} → ${ed.eco.lcoe.toFixed(2)}; flagged on the engine option, not on grid alone; back to ${again.eco.lcoe.toFixed(2)} without the edit; procurement +24 months moves the plant from month ${base.sz.prime.availMonth} to ${late.sz.prime.availMonth}`;
   });
 
-  await test('99. Flags of package 36 (OPEN-QUESTIONS 264, 265, 268): "needs SCR" above the exempt hours (500, Germany 300) where the class NOx exceeds the limit for its size; step loads need a battery of 30 % of plant MW; fuel cells untested in Europe; none counts as a permitting flag, and none changes a figure', () => {
+  await test('99. Flags of package 36 (OPEN-QUESTIONS 264, 265, 268): "needs SCR" above the exempt hours (500, Germany 300) where the class NOx exceeds the limit for its size; step loads need a battery of 30 % of plant MW; fuel cells untested in Europe; none counts as a permitting flag; the NOx clean-up is costed with the rebuild on (work package 50), the others change no figure', () => {
     // Unit cases on a hand-made plant.
     const ctxOf = (country) => ({ country, inputs: {} });
     const disp = (tech, role, hours) => ({ years: [{ plants: [{ tech, role, hours }] }] });
@@ -158,19 +158,22 @@ export async function equipmentTests(test, ctxRuns) {
     const fc = fl('FR', prime('fuelCell', 20), disp('fuelCell', 'prime', 8000));
     assert.ok(fc.includes('fuelcell-europe') && fc.includes('step-load') && !fc.includes('nox-scr'), fc.join(', '));
     // On a T1 option: an engine plant at baseload carries "needs SCR" and the step-load flag; a NOx figure below the limit
-    // removes the SCR flag and changes nothing else.
+    // removes the SCR flag. Since work package 50 (2026-12-23) the clean-up is costed with the rebuild on, so the cleaner
+    // engine also saves its cost, and nothing else changes.
     const i = t1(START);
     const gen = all(i);
     const vG = find(gen, (x) => plain(x) && x.C1 === 'wait' && x.C4 === 'gasRecip' && x.C4s === 'average', 'grid + medium-speed gas engines at baseload');
     const e = evaluateOption(buildContext(i), vG, { skipLayout: true });
     const scr = e.flags.find((f) => f.id === 'nox-scr');
-    assert.ok(scr && /Needs SCR/.test(scr.message) && scr.category === 'Permitting' && !scr.permitting, scr && scr.message);
+    assert.ok(scr && /Needs NOx clean-up \(SCR\)/.test(scr.message) && scr.category === 'Permitting' && !scr.permitting, scr && scr.message);
     assert.ok(ids(e).includes('step-load'));
     const e2 = evaluateOption(buildContext(t1(START, (x) => { x.equipment = { gasRecip: { noxMg: 40 } }; })), vG, { skipLayout: true });
     assert.ok(!ids(e2).includes('nox-scr'), 'a cleaner engine needs no SCR');
-    assert.equal(e2.eco.lcoe, e.eco.lcoe); assert.equal(e2.deliv.score, e.deliv.score); assert.equal(e2.sz.prime.mw, e.sz.prime.mw);
+    const scrLine = e.eco.capexLines.filter((x) => /NOx clean-up/.test(x.item)).reduce((a, x) => a + x.amount, 0);
+    assert.ok(e2.eco.lcoe < e.eco.lcoe && scrLine > 0 && Math.abs(e.eco.capexExContingency - e2.eco.capexExContingency - scrLine) < 1, 'the clean-up is the only difference in capex');
+    assert.equal(e2.deliv.score, e.deliv.score); assert.equal(e2.sz.prime.mw, e.sz.prime.mw);
     assert.ok(e.flags.filter((f) => ['nox-scr', 'step-load', 'fuelcell-europe', 'equipment-edit'].includes(f.id)).every((f) => !f.permitting));
-    return `SCR: France exempt at 400 h, Germany not; turbines 31 mg against 50 / 30; step load at 29.5 % flagged, at 30 % not; T1 engine option: "${scr.message.slice(0, 90)}…"; with 40 mg no SCR flag and the same LCOE ${e.eco.lcoe.toFixed(2)} and buildability ${e.deliv.score}`;
+    return `SCR: France exempt at 400 h, Germany not; turbines 31 mg against 50 / 30; step load at 29.5 % flagged, at 30 % not; T1 engine option: "${scr.message.slice(0, 90)}…"; with 40 mg no SCR flag, LCOE ${e2.eco.lcoe.toFixed(2)} against ${e.eco.lcoe.toFixed(2)} with the clean-up, the same buildability ${e.deliv.score}`;
   });
 
   await test('100. Equipment suggestions (OPEN-QUESTIONS 262, 269): models without 50 Hz, standby sets that cannot start in 10 s or take the load in one step, and running plant on a standby rating are ruled out; the rest ranked on the fewest spare MW, efficiency for plant that runs most of the year, start time and NOx; rental providers in the country first; no figure of the option changes', () => {

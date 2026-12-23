@@ -13,7 +13,7 @@
 import { TECH } from './defaults.js';
 import { contractedCap } from './context.js';
 import { techAvailMonth } from './sizing.js';
-import { bridgeActive, primeMWAt } from './supply.js';
+import { bridgeActive, primeMWAt, hireMWAt } from './supply.js';
 
 const EPS = 1e-6;
 export const SUPPLY_NAMES = { grid: 'the grid', gas: 'the gas network', hydrogen: 'the hydrogen supply' };
@@ -84,6 +84,8 @@ export function supplySources(ctx, v, sz) {
     };
     sources.push({ name: t.name, needs: needsOf(t), covers: mayCover(t), mw: byMonth((m) => firm(units(m)) * bridge.unitMW) });
   }
+  // The hired sets of a staged bridge.
+  if (sz.hire) sources.push({ name: TECH[sz.hire.tech].name, needs: needsOf(TECH[sz.hire.tech]), mw: byMonth((m) => hireMWAt(sz.hire, m)) });
   if (backup.tech && backup.nUnits > 0) {
     const t = TECH[backup.tech];
     const totIT = ctx.phases.reduce((a, p) => a + p.it, 0) || itMW;

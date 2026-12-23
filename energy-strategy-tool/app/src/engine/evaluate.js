@@ -123,6 +123,7 @@ function economicsFor(ctx, v, sz, disp) {
   // Heat reuse not costed in this slice (C15 locked None by default)
   const { residualEnd, unscored } = bookReplacementsAndResiduals(books);
   bookFixedCosts(books, bridge);
+  bookStagedHire(books);
   const ppaHedge = bookEnergy(books);
   bookYearlyGridCharges(books);
   const renewInfo = bookNearbyRenewablePlant(books);
@@ -448,6 +449,18 @@ function bookFixedCosts({ v, sz, N, ledger, availYear, itShareYear, bessCapex },
     }
     // Leased existing plant as firm plant (work package 12): the lease for each month from its start.
     if (prime && TECH[prime.tech].lease) L.rental += monthsInYear(y, prime.availMonth, prime.endMonth ?? Infinity) * prime.mw * 1000 * TECH[prime.tech].p.rentalPerKWMonth;
+  }
+}
+
+// The hired sets of a staged bridge (work package 50, decision 23): each set for the months it is on site, to the end of the
+// overlap with the engines.
+function bookStagedHire({ sz, N, ledger }) {
+  const h = sz.hire;
+  if (!h) return;
+  for (let m = h.availMonth; m < Math.min(h.payTo, N * 12); m++) {
+    let sets = 0;
+    for (const s of h.steps) if (s.month <= m) sets = s.units;
+    ledger[yearOfMonth(m)].rental += sets * h.unitMW * 1000 * TECH[h.tech].p.rentalPerKWMonth;
   }
 }
 
@@ -1015,10 +1028,10 @@ function fuelFlags(ctx, v, sz, disp, carb) {
 // its plant's run hours, fuel and carbon would move with each year's prices (pricebias.js). A note: it changes no figure.
 function basePriceFlags(ctx, sz, disp) {
   const out = [];
-  for (const p of [sz.bridge, sz.prime]) {
+  for (const p of [sz.bridge, sz.hire, sz.prime]) {
     if (!p || !(p.mw > 0)) continue;
     let hours = 0;
-    const roles = p === sz.bridge ? ['bridge', 'bridgeKept'] : ['prime'];
+    const roles = p !== sz.prime ? ['bridge', 'bridgeKept'] : ['prime'];
     for (const y of disp.years) for (const q of y.plants) if (q.tech === p.tech && roles.includes(q.role) && q.mwh > 0) hours = Math.max(hours, q.hours || 0);
     const b = hours > 0 ? priceBias(ctx, p.tech) : null;
     if (!b) continue;
@@ -1034,7 +1047,7 @@ function basePriceFlags(ctx, sz, disp) {
     const moveText = b.dir === 'mixed'
       ? `Against the grid it costs ${b.upFrom != null && b.downFrom != null ? `more than it was dispatched at in some years (from ${b.upFrom}) and less in others (from ${b.downFrom})` : b.upFrom != null ? `more than it was dispatched at in some years (from ${b.upFrom})` : `less than it was dispatched at in some years (from ${b.downFrom})`}, so its run hours (up to ${Math.round(hours).toLocaleString('en-GB')} h a year), its fuel and its carbon are estimates that could move either way`
       : `From ${b.fromYear} it costs ${b.dir === 'upper' ? 'more' : 'less'} against the grid than it was dispatched at${(b.dir === 'upper' ? b.downFrom : b.upFrom) != null ? ` (in some years ${b.dir === 'upper' ? 'less' : 'more'})` : ''}, so over the period it would run ${hoursDir} hours: its run hours (up to ${Math.round(hours).toLocaleString('en-GB')} h a year) and its fuel are ${est(b.dir)}, and its carbon is ${est(carbonDir)}${carbonDir ? ` (the grid it would ${b.dir === 'upper' ? 'use instead' : 'displace'} emits ${gridG < plantG ? 'less' : 'more'} than the plant, about ${Math.round(gridG)} against ${Math.round(plantG)} g/kWh in ${b.fromYear})` : ''}`;
-    out.push(flag('dispatch-base-prices', 'info', 'Model', `${t.name} (${p.role === 'bridge' ? 'bridging' : 'firm'}) is dispatched at the base year's gas and carbon prices in every year (running cost ${eur(b.mcDispatch)}), while the cost ledger bills each year's own prices (${eur(b.mcFirst)} in ${b.firstYear} to ${eur(b.mcLast)} in ${b.lastYear}). ${moveText}. Costs are billed at each year's prices (known issue 52)`, { tech: p.tech, dir: b.dir, carbonDir, hours }));
+    out.push(flag('dispatch-base-prices', 'info', 'Model', `${t.name} (${p === sz.prime ? 'firm' : 'bridging'}) is dispatched at the base year's gas and carbon prices in every year (running cost ${eur(b.mcDispatch)}), while the cost ledger bills each year's own prices (${eur(b.mcFirst)} in ${b.firstYear} to ${eur(b.mcLast)} in ${b.lastYear}). ${moveText}. Costs are billed at each year's prices (known issue 52)`, { tech: p.tech, dir: b.dir, carbonDir, hours }));
   }
   return out;
 }

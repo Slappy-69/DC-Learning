@@ -148,6 +148,9 @@ export const HELP_TEXT = {
   'requirements.lateAllowanceM': ['How many months after its planned date a building may start.', 'An option that starts any building later than this ranks below every option that does not. 0 = no late start accepted.'],
   'requirements.eiaAllowanceM': ['The months for an environmental assessment before large plant can be ordered.', 'Running plant above the size limit waits this long before it is ordered, which can delay it.'],
   'requirements.dcoAllowanceM': ['The months for a development consent order before large plant can be ordered (England).', 'Generating plant above the size limit in Great Britain waits this long before it is ordered.'],
+  'requirements.rentalConditionMW': ['The size of a hired fleet of generating sets, in MW, above which it is a named condition.', 'A larger hire loses points for buildability, and each further 100 MW adds to its delivery time.'],
+  'requirements.rentalUnlikelyMW': ['The size of a hired fleet, in MW, above which a hire is treated as unlikely to be on offer.', 'An option that hires more is rated unlikely and ranks below the others. A bridge that hires first and then uses its own engines keeps its hire at or below this size.'],
+  'requirements.rentalExtraMonths': ['The extra months a large hired fleet takes to arrive.', 'Added to the delivery time of rented sets for each further 100 MW above the condition size, so a very large fleet may come too late to bridge.'],
 
   // Run and dispatch settings
   'settings.gridHandling': ['What happens when the demand is above the grid capacity.', 'Show unmet load: the excess is unmet and the option is not adequate. Show exceedance: the grid supplies it anyway and the excess is reported.'],

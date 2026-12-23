@@ -123,6 +123,9 @@ export async function lookTests(test, ctxRuns) {
     // connection and is gone (returned) after it.
     const b1 = launchStudy({ analysisStart: START });
     b1.settings.realism = true; b1.settings.screenAllBelow = 0; b1.settings.generationCap = 400; b1.settings.searchCount = 0;
+    // Work package 50 (2026-12-23): a hired fleet of several hundred MW now takes longer to deliver, and in this study it
+    // would come after the grid. This test is about the drawing, so the longer delivery is left out of its inputs.
+    b1.requirements.rentalExtraMonths = 0;
     const rb = runModel(b1);
     if (!rb.inputs) rb.inputs = rb.ctx.inputs;
     const ob = rb.options.find((o) => o.v.C2 === 'rented' && o.v.C3 === 'remove' && supplyStages(o, rb).some((s) => s.supply.some((i) => i.key === 'bridge')));

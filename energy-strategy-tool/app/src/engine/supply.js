@@ -29,6 +29,16 @@ export function primeMWAt(prime, m) {
   return u * prime.unitMW;
 }
 
+// The hired sets of a staged bridge (work package 50, decision 23): MW they can supply in month m, spare sets left out.
+// `steps`: the sets in place from each month on ({ month, units, n }), hired in step with the buildings.
+export function hireStepAt(hire, m) {
+  if (!hire || m >= hire.endMonth) return null;
+  let x = null;
+  for (const s of hire.steps) if (s.month <= m) x = s;
+  return x;
+}
+export function hireMWAt(hire, m) { const s = hireStepAt(hire, m); return s ? s.n * hire.unitMW : 0; }
+
 // Supply against the design load in each month of the timeline: the contracted grid (none when islanded), the firm
 // plant on site, and batteries that count as firm (a bridging battery while it bridges; a battery sized to the
 // permanent shortfall that can recharge on the design day, OPEN-QUESTIONS 60).

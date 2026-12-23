@@ -3,7 +3,7 @@
 // worked out anew, re-ranked or hidden.
 import { TECH } from '../engine/defaults.js';
 import { SOURCE_OF_TECH } from '../engine/blocks.js';
-import { bridgeActive, bridgeMWAt, primeMWAt } from '../engine/supply.js';
+import { bridgeActive, bridgeMWAt, primeMWAt, hireMWAt } from '../engine/supply.js';
 import { contractLimit } from '../engine/context.js';
 import { parsePlantValue } from '../engine/plants.js';
 
@@ -96,6 +96,7 @@ export function supplyAt(o, run, m) {
     later.push({ key: role, label, mw: stopped ? p.mw : mwAt(Math.max(m, noFuel ? (p.availMonth ?? 0) : ready)), month: stopped ? p.endMonth : noFuel ? null : ready, stopped, noFuel, fuel: noFuel ? fuelOf(p.tech) : null });
   };
   firm(s.prime, 'prime', (x) => primeMWAt(s.prime, x));
+  if (s.hire && inPlace(s.hire, m)) firm(s.hire, 'hire', (x) => hireMWAt(s.hire, x)); // the hired sets of a staged bridge, while they are on site
   firm(s.bridge, 'bridge', (x) => bridgeMWAt(v, x, s.T, s.bridge));
   if (v.C2 === 'bessSolar' && s.bridgeBess && s.bridgeBess.mw > 0 && bridgeActive(v, m, s.T) && m >= (s.bridgeBess.availMonth ?? 0)) supply.push({ key: 'bridgeBess', firm: true, src: 'bess', label: 'Bridging battery', mw: s.bridgeBess.mw, unit: 'MW' });
   if (s.shortfallBess && s.shortfallBess.rechargeOK && s.shortfallBess.mw > 0 && m >= s.T && m >= (s.shortfallBess.availMonth ?? 0)) supply.push({ key: 'bess', firm: true, src: 'bess', label: 'Battery', mw: s.shortfallBess.mw, unit: 'MW' });

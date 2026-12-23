@@ -115,9 +115,10 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
 
   // 3. Rented generation is temporary plant.
   let hireMonths = null;
-  if (bridge && TECH[bridge.tech] && TECH[bridge.tech].rental) {
-    const end = v.C1 === 'islanded' || v.C3 !== 'remove' ? inputs.economics.periodYears * 12 : sz.T;
-    const months = Math.max(0, end - bridge.availMonth);
+  const hired = hiredPlant(sz);
+  if (hired) {
+    const end = sz.hire ? sz.hire.payTo : v.C1 === 'islanded' || v.C3 !== 'remove' ? inputs.economics.periodYears * 12 : sz.T;
+    const months = Math.max(0, end - hired.availMonth);
     hireMonths = months;
     // Work package 50 (decision 18): the points lost rise from 0 at the condition length, with no jump, to those of an
     // "unlikely" finding at rentalUnlikelyM and on. Tier C only at a length whose rent alone is several times the price of
@@ -126,9 +127,9 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
     if (months > req.rentalAbsurdM) U('rental-long', `Rented generation stays on site for ${months} months (${(months / 12).toFixed(1)} years): over that time the rent is several times the price of the plant, so nobody would sign it (longer than ${req.rentalAbsurdM} months)`, { points });
     else if (months > req.rentalConditionM) C('rental-long', `Rented generation stays on site for ${months} months: a permit and a contract for long-running temporary plant (longer than ${req.rentalConditionM} months; the points lost rise with each month)`, { points });
     // Work package 50 (decision 17): the size of the fleet.
-    const t = TECH[bridge.tech], fleet = `${bridge.units} sets, ${r0(bridge.mw)} MW`;
-    if (bridge.mw > req.rentalUnlikelyMW + 1e-9) U('rental-size', `Rented generation of ${r0(bridge.mw)} MW (${bridge.units} sets) on one site: the largest temporary plant found in Europe is about 260 MW, so a hire above ${r0(req.rentalUnlikelyMW)} MW is unlikely to be on offer`, { tech: t.id });
-    else if (bridge.mw > req.rentalConditionMW + 1e-9) C('rental-size', `Rented generation of ${fleet} on one site: a firm offer for a fleet of this size and its delivery date (above ${r0(req.rentalConditionMW)} MW)`, { tech: t.id });
+    const t = TECH[hired.tech], fleet = `${hired.units} sets, ${r0(hired.mw)} MW`;
+    if (hired.mw > req.rentalUnlikelyMW + 1e-9) U('rental-size', `Rented generation of ${r0(hired.mw)} MW (${hired.units} sets) on one site: the largest temporary plant found in Europe is about 260 MW, so a hire above ${r0(req.rentalUnlikelyMW)} MW is unlikely to be on offer`, { tech: t.id });
+    else if (hired.mw > req.rentalConditionMW + 1e-9) C('rental-size', `Rented generation of ${fleet} on one site: a firm offer for a fleet of this size and its delivery date (above ${r0(req.rentalConditionMW)} MW)`, { tech: t.id });
   }
 
   // 3b. Owned bridging plant that leaves when the grid arrives: the ledger credits its remaining book value (the
@@ -148,6 +149,8 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   let gasMWth = 0;
   for (const p of [prime, bridge]) if (onSite(p) && TECH[p.tech].fuel === 'gas' && p.fuelMonth !== Infinity) gasMWth += p.mw / (TECH[p.tech].p.eff || 1);
   if (sz.backup.tech && TECH[sz.backup.tech].fuel === 'gas') gasMWth += sz.backup.mw / (TECH[sz.backup.tech].p.eff || 1);
+  // A staged bridge: the hired sets run before the engines, never beside them, so the larger of the two counts.
+  if (sz.hire && bridge && bridge.fuelMonth !== Infinity) gasMWth += Math.max(0, sz.hire.mw / TECH[sz.hire.tech].p.eff - bridge.mw / (TECH[bridge.tech].p.eff || 1));
   if (gasMWth > 0) {
     const capGas = inputs.utilities.gasCapacityMWth;
     const avail = inputs.utilities.gasAvailable;
@@ -208,6 +211,9 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
   return { tier, unlikely, conditions, standard, nearLimits: nearLimits(ctx, sz, { units, hireMonths }) };
 }
 
+// The hired plant of an option: the sets of a staged bridge, or rented bridging plant.
+const hiredPlant = (sz) => sz.hire || (sz.bridge && sz.bridge.units > 0 && TECH[sz.bridge.tech] && TECH[sz.bridge.tech].rental ? sz.bridge : null);
+
 // Points lost for the length of a hire: 0 at the condition length, the points of an "unlikely" finding at rentalUnlikelyM,
 // a straight line through both.
 export function hirePoints(months, req, unlikelyPenalty) {
@@ -223,8 +229,7 @@ const NEAR = 0.1;
 export function nearLimits(ctx, sz, { units = 0, hireMonths = null } = {}) {
   const req = ctx.inputs.requirements, out = [];
   const facts = sz.consentFacts || {};
-  const { bridge } = sz;
-  const hired = bridge && bridge.units > 0 && TECH[bridge.tech].rental ? bridge.mw : 0;
+  const fleet = hiredPlant(sz), hired = fleet ? fleet.mw : 0;
   const add = (id, value, limit, unit, crossed, effect) => {
     if (!(value > 0) || !(limit > 0) || !Number.isFinite(limit) || Math.abs(value - limit) > NEAR * limit + 1e-9) return;
     out.push({ id, value, limit, unit, above: crossed, text: `${effect.what}: ${Number(value.toFixed(value < 10 ? 1 : 0)).toLocaleString('en-GB')} ${unit}, close to the line of ${limit.toLocaleString('en-GB')} ${unit}. ${crossed ? effect.over : effect.under}` });

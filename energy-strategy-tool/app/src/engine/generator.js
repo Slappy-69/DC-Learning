@@ -172,12 +172,16 @@ export const RULES = [
       return (a === tw.manual.id && b === tw.list.id) || (a === tw.list.id && b === tw.manual.id);
     } },
   // Work package 50 (decision 20; study finding A-11): with no gas, 956 of 1,290 options bought gas plant that never ran.
+  { id: 'R6', name: '(R6) A staged bridge ends at the grid and has its own standby',
+    detail: 'C2 = Rented gas sets, then own engines is generated only as a bridge (C1 = Bridge), with the engines removed, kept as backup or kept for the shortfall when the grid arrives, and with standby sets of its own: before the grid it runs on gas alone, so engines as the only backup could never pass the resilience check.',
+    fails: (v, inputs) => isStaged(v.C2) && (!realismOn(inputs) || v.C1 !== 'bridge' || !['remove', 'backup', 'split'].includes(v.C3) || v.C5 === 'retained') },
   { id: 'R5', name: '(R5) Gas plant requires a gas supply',
     detail: 'Gas engines, gas turbines, gas CHP, fuel cells, rented gas sets and gas standby sets are not generated when Gas available = No: they would be bought and never run. An existing plant near the site has its own supply and stays.',
     fails: (v, inputs) => realismOn(inputs) && buysGasPlant(v, inputs) },
 ];
 // Choice values that buy or hire gas plant for the campus (an existing plant near the site has its own gas supply).
-const gasValue = (val) => { const t = TECH[val === 'gas' ? 'backupGas' : val]; return !!t && t.fuel === 'gas' && !t.offsite; };
+export const isStaged = (c2) => c2 === 'stagedHs' || c2 === 'stagedMs';
+const gasValue = (val) => { const t = TECH[val === 'gas' ? 'backupGas' : isStaged(val) ? 'rented' : val]; return !!t && t.fuel === 'gas' && !t.offsite; };
 const buysGasPlant = (v, inputs) => inputs.utilities.gasAvailable === 'No' && ['C2', 'C4', 'C5'].some((id) => gasValue(v[id]));
 // plantTwin once per inputs object: the rules run for every combination.
 const TWIN = new WeakMap();

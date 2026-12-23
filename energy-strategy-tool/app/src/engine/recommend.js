@@ -117,6 +117,10 @@ export function recommendations(run, opts = {}) {
     add('bridge', `**Secure the bridging plant now.** ${sig(br.mw, 3)} MW of ${techName(br.tech).toLowerCase()}${br.units ? ` (${br.units} × ${sig(br.unitMW, 3)} MW)` : ''}, needed from ${monthText(start, g.temporary.firstMonth)} for ${plural(g.temporary.months, 'month')} until the grid carries the design load${g.fullGridMonth != null ? ` (${monthText(start, g.fullGridMonth)})` : ''}${after ? `, then ${after}` : ''}.${budget}${permit}`);
   }
 
+  // 3b. A staged bridge (work package 50, decision 23): the hire comes first, the engines take over.
+  const hireFirst = L.sizing && L.sizing.hire;
+  if (hireFirst && br) add('hire-first', `**Hire first, and order the engines at the same time.** ${sig(hireFirst.mw, 3)} MW of rented gas sets (${hireFirst.units} × ${sig(hireFirst.unitMW, 3)} MW) from ${monthText(start, hireFirst.availMonth)} until the campus's own ${lower(techName(br.tech))} are ready in ${monthText(start, hireFirst.endMonth)}. Budget about ${money(hirePerYear(L), 2)} in the dearest year of hire.${hireFirst.capped ? ' The hire is held at its size limit, so a later building waits for the engines.' : ''}`);
+
   // 4. The grid margin at full build.
   if (g && g.fullGridMW > 0) {
     const share = g.designMW / g.fullGridMW;

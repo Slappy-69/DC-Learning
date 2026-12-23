@@ -9,7 +9,7 @@
 import { ctxFor, buildContext, contractedCap } from './context.js';
 import { normalizeInputs } from './defaults.js';
 import { siteKey } from './site.js';
-import { bridgeActive, bridgeMWAt, primeMWAt } from './supply.js';
+import { bridgeActive, bridgeMWAt, primeMWAt, hireMWAt } from './supply.js';
 import { SOURCE_OF_TECH } from './blocks.js';
 import { evaluateOption } from './option.js';
 import { H } from './profiles.js';
@@ -120,7 +120,7 @@ export function inspectOption(rawInputs, v, { site = null } = {}) {
   // Monthly phasing timeline: the supply time-to-power counts, split by source (§12.6).
   const n = ctx.nMonthsTimeline;
   const islanded = v.C1 === 'islanded';
-  const plantsTl = [sz.prime, sz.bridge].filter(Boolean).map((p) => ({
+  const plantsTl = [sz.prime, sz.hire, sz.bridge].filter(Boolean).map((p) => ({
     role: p.role, tech: p.tech, source: plantSource(p.tech), mw: p.mw, availMonth: p.availMonth, fuelMonth: p.fuelMonth, plant: p, values: new Float64Array(n),
   }));
   const tl = { months: n, design: new Float64Array(n), grid: new Float64Array(n), firm: new Float64Array(n), bess: new Float64Array(n), supply: new Float64Array(n), gap: new Float64Array(n), plants: plantsTl };
@@ -128,7 +128,7 @@ export function inspectOption(rawInputs, v, { site = null } = {}) {
     const grid = islanded ? 0 : contractedCap(octx, v.C1)[m];
     for (const p of plantsTl) {
       const on = m >= p.availMonth && m >= p.fuelMonth && m < (p.plant.endMonth ?? Infinity);
-      p.values[m] = !on ? 0 : p.role === 'prime' ? primeMWAt(p.plant, m) : bridgeMWAt(v, m, sz.T, p.plant);
+      p.values[m] = !on ? 0 : p.role === 'prime' ? primeMWAt(p.plant, m) : p.role === 'hire' ? hireMWAt(p.plant, m) : bridgeMWAt(v, m, sz.T, p.plant);
     }
     const firm = sz.firmByMonth[m];
     const bess = (v.C2 === 'bessSolar' && bridgeActive(v, m, sz.T) && m >= sz.bridgeBess.availMonth ? sz.bridgeBess.mw : 0)

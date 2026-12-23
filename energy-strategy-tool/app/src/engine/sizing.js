@@ -8,7 +8,7 @@ import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, e
 import { NA, noDutyRole } from './generator.js';
 import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitting.js';
 import { triggerSet } from './triggers.js';
-import { bridgeActive, bridgeMWAt, primeMWAt, burnsGasOnSite } from './supply.js';
+import { bridgeActive, bridgeMWAt, primeMWAt, hireMWAt, burnsGasOnSite } from './supply.js';
 import { energise } from './energise.js';
 import { consentFacts, consentFor, hireExtraMonths } from './programme.js';
 import { sharesOf } from './sizeparts.js';
@@ -49,7 +49,7 @@ function fuelAvailMonth(ctx, fuel) {
   return 0;
 }
 
-const BRIDGE_TECH = { gasRecip: 'gasRecip', gasRecipHs: 'gasRecipHs', gasTurbine: 'gasTurbine', fuelCell: 'fuelCell', dieselPrime: 'dieselPrime', rented: 'rented', rentedHvo: 'rentedHvo', existing: 'existing' };
+const BRIDGE_TECH = { gasRecip: 'gasRecip', gasRecipHs: 'gasRecipHs', gasTurbine: 'gasTurbine', fuelCell: 'fuelCell', dieselPrime: 'dieselPrime', rented: 'rented', rentedHvo: 'rentedHvo', existing: 'existing', stagedHs: 'gasRecipHs', stagedMs: 'gasRecip' };
 const PRIME_TECH = { chp: 'chp', gasRecip: 'gasRecip', gasRecipHs: 'gasRecipHs', gasTurbine: 'gasTurbine', gasTurbineCc: 'gasTurbineCc', fuelCell: 'fuelCell', smr: 'smr', hydrogen: 'hydrogen', existing: 'existing' };
 // Existing plant (work package 12): exactly the units entered, no redundancy added. A plant from the bundled list
 // (work package 19, capUnits): the units the need takes, up to the plant's units, no redundancy added.
@@ -236,10 +236,11 @@ function sizeOn(ctx, v, hint = null) {
   // --- Programme: ordered from day one; permitting allowance only under the IED or Seveso (OPEN-QUESTIONS 44, 45, 56) ---
   if (R) for (const p of [prime, bridge]) if (p) { const f = liquidFuelUse(inputs, p.tech); if (f) p.liquid = f; }
   const permits = permittingTriggers({ prime, bridge, backup }, v, req);
-  const cFacts = R ? consentFacts({ prime, bridge }) : null;
+  const cFacts = R ? stagedFacts(job, bridge, consentFacts({ prime, bridge })) : null;
   for (const p of [prime, bridge]) if (p) setProgramme(job, p, permits, cFacts);
   for (const p of [prime, bridge]) if (p) setPlantEnd(job, p);
   const replacementBackup = sizeReplacementBackup(job, bridge);
+  const hire = R ? sizeStagedHire(job, prime, bridge, cFacts) : null;
 
   // --- Permitting outlook (OPEN-QUESTIONS 46): held plant, its outlook, and its float against the month it is first
   // needed: bridging plant at the first month of shortfall (islanded: of load); a baseload prime at the first month of
@@ -281,7 +282,7 @@ function sizeOn(ctx, v, hint = null) {
   const { windMW, windTurbines } = sizeWind(job, netM2, share.wt);
   const { solarRoofMWp, solarGroundMWp, roofPvOverFreeM2 } = sizeSolar(job, footprint, rejectedMW, share.pv);
   const solarMWp = solarRoofMWp + solarGroundMWp;
-  const { parts, temporaryM2 } = landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge, rejectedMW, windTurbines, solarGroundMWp });
+  const { parts, temporaryM2 } = landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge, rejectedMW, windTurbines, solarGroundMWp, hire });
   const landTakeM2 = parts.building + parts.substation + parts.backup + parts.fuel + parts.bess + parts.prime + parts.bridge + parts.heatRejection + parts.wind + parts.groundSolar;
 
   // PPA (C13/C14)
@@ -295,11 +296,12 @@ function sizeOn(ctx, v, hint = null) {
     let f = 0;
     if (prime && m >= prime.availMonth && m >= prime.fuelMonth && m < (prime.endMonth ?? Infinity)) f += primeMWAt(prime, m);
     if (bridge && m >= bridge.availMonth && m >= bridge.fuelMonth && m < (bridge.endMonth ?? Infinity)) f += bridgeMWAt(v, m, T, bridge);
+    if (hire) f += hireMWAt(hire, m);
     firmByMonth[m] = f;
   }
   const shortfalls = gridShortfalls(job, firmByMonth, fullMW, band);
   const { cableKm, gasConnection } = connectionRoutes(job, fullMW, burnsGasOnSite({ prime, bridge, backup }));
-  const plants = dispatchPlants(job, prime, bridge, backup);
+  const plants = dispatchPlants(job, prime, bridge, backup, hire);
 
   return {
     coolingId, peakPUE, designMW, avgMW, criticalMW, itMW, check50,
@@ -314,7 +316,7 @@ function sizeOn(ctx, v, hint = null) {
     sentences,
     T,
     rejectedMW,
-    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
+    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(hire ? { hire } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
   };
 }
 
@@ -653,6 +655,73 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
   sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${more ? ` + ${more} more for a fleet of ${r1(p.mw)} MW` : ''} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
 }
 
+// The hired sets of a staged bridge (work package 50, decision 23; known issue 43; study finding B-08): hire first, up to
+// the hire limit (requirements.rentalUnlikelyMW, spare sets included), until the campus's own engines are ready; the
+// buildings the hire cannot carry wait for the engines. The engines are sized as any bridging plant. The hire follows the
+// buildings, a lead before each needs it. null when the engines cannot be ready before the grid, or nothing is short
+// before them: the option is then the engines alone, and says so in its name.
+function sizeStagedHire({ ctx, v, inputs, req, designByMonth, gridByMonth, T, sentences }, prime, bridge, facts) {
+  if (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0)) return null;
+  const t = TECH.rented, unit = t.p.unitMW, bs = req.blockSize;
+  const ready = Math.max(bridge.availMonth, bridge.fuelMonth);
+  if (!(ready < T)) return null;
+  const setsFor = (mw) => hiredSets(req, mw);
+  const gap = (m) => Math.max(0, designByMonth[m] - gridByMonth[m] - (prime && prime.fuelMonth !== Infinity && m >= prime.availMonth && m >= prime.fuelMonth ? primeMWAt(prime, m) : 0));
+  const regimes = bridge.permitRegimes.filter((x) => x !== 'EIA' && x !== 'DCO');
+  const fuelM = fuelAvailMonth(ctx, t.fuel);
+  const lead = inputs.settings.rentalLeadMonths ?? 1;
+  let out = null, from = 0;
+  // The fleet, then its delivery month (a larger fleet takes longer), then the fleet for the months it can serve.
+  for (let pass = 0; pass < 3; pass++) {
+    let S = 0;
+    for (let m = from; m < ready; m++) S = Math.max(S, gap(m));
+    if (!(S > 1e-6)) return null;
+    const x = setsFor(S), mw = x.units * unit;
+    const cs = consentFor(ctx, { tech: t.id }, regimes, facts);
+    const more = hireExtraMonths(req, t.id, mw), consentM = cs ? cs.months : 0;
+    const first = Math.max(techAvailMonth(ctx, t, consentM + more), fuelM);
+    out = { role: 'hire', tech: t.id, unitMW: unit, units: x.units, nUnits: x.n, mw, firmMW: x.n * unit, shortfallMW: S, capped: !!x.capped, readyMonth: first, fuelMonth: fuelM, endMonth: ready, payTo: Math.min(T, ready + lead), consent: cs, ...(more ? { hireExtraM: more } : {}) };
+    if (first >= ready) return null;
+    if (first <= from) break;
+    from = first;
+  }
+  // In step with the buildings: each step covers the largest gap until the next building starts.
+  const steps = [];
+  const ph = ctx.phases;
+  for (let k = 0; k < ph.length; k++) {
+    const a = Math.max(ph[k].m, out.readyMonth), b = Math.min(ready, k + 1 < ph.length ? ph[k + 1].m : ready);
+    let S = 0;
+    for (let m = a; m < b; m++) S = Math.max(S, gap(m));
+    if (!(S > 1e-6)) continue;
+    const x = setsFor(S), last = steps[steps.length - 1];
+    if (last && x.units <= last.units) continue;
+    const month = Math.max(out.readyMonth, ph[k].m - lead);
+    if (last && last.month === month) Object.assign(last, { units: x.units, n: x.n }); else steps.push({ month, units: x.units, n: x.n });
+  }
+  if (!steps.length) return null;
+  const top = steps[steps.length - 1];
+  Object.assign(out, { steps, availMonth: steps[0].month, units: top.units, nUnits: top.n, mw: top.units * unit, firmMW: top.n * unit });
+  sentences.push(`${t.name}, before the engines are ready: ${out.units} × ${unit} MW = ${r1(out.mw)} MW with N+1 per block of ${bs}${out.capped ? `, held at the hire limit of ${r1(req.rentalUnlikelyMW)} MW: the buildings it cannot carry wait for the engines` : ''}; on site from month ${out.availMonth} (it could be from month ${out.readyMonth}), hired in step with the buildings (${steps.map((s) => `${s.units} sets from month ${s.month}`).join(', ')}), until the ${TECH[bridge.tech].name.toLowerCase()} are ready in month ${ready}, with ${out.payTo - ready} month${out.payTo - ready === 1 ? '' : 's'} of overlap paid.`);
+  return out;
+}
+const STAGED_C2 = new Set(['stagedHs', 'stagedMs']);
+// The hired sets for `mw`, with N+1 per block, held at the hire limit (then N is what is left without the spares).
+function hiredSets(req, mw) {
+  const unit = TECH.rented.p.unitMW, bs = req.blockSize, max = Math.floor(req.rentalUnlikelyMW / unit + 1e-9);
+  const n = Math.ceil(mw / unit - 1e-9), all = n + Math.ceil(n / bs);
+  return all <= max ? { units: all, n } : { units: max, n: Math.floor((max * bs) / (bs + 1) + 1e-9), capped: true };
+}
+// A staged bridge is one project: an authority would not let it be split, so its hired sets and its own engines wait for
+// the consent of the larger of the two (they do not run side by side). The hire is taken at the largest gap before the grid.
+function stagedFacts({ v, req, designByMonth, gridByMonth, T }, bridge, facts) {
+  if (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0)) return facts;
+  let S = 0;
+  for (let m = 0; m < T && m < designByMonth.length; m++) S = Math.max(S, designByMonth[m] - gridByMonth[m]);
+  if (!(S > 1e-6)) return facts;
+  const mw = hiredSets(req, S).units * TECH.rented.p.unitMW;
+  return { ...facts, runningMWth: Math.max(facts.runningMWth, mw / TECH.rented.p.eff), generatingMWe: Math.max(facts.generatingMWe, mw) };
+}
+
 // Existing plant stops at its closure (work package 19, OPEN-QUESTIONS 121); every reader of the plant's months
 // (firm supply, dispatch, time-to-power, the ledger) reads endMonth.
 function setPlantEnd({ ctx, sentences }, p) {
@@ -774,7 +843,7 @@ function siteAreas(ctx) {
 }
 
 // The land each part of the option takes, and the land the bridging plant holds only until the grid arrives.
-function landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge, rejectedMW, windTurbines, solarGroundMWp }) {
+function landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge, rejectedMW, windTurbines, solarGroundMWp, hire }) {
   const sp = TECH.substation.p;
   let subM2;
   if (fullMW <= 0) subM2 = 0;
@@ -790,7 +859,7 @@ function landParts(v, { footprint, band, fullMW, backup, storage, prime, bridge,
   const bridgeAllM2 = bridge ? bridge.mw * TECH[bridge.tech].p.m2PerMW : 0;
   const hrGroundShare = v.C9 === 'ground' ? 1 : v.C9 === 'split' ? 0.5 : 0;
   return {
-    temporaryM2: bridgeAllM2 - bridgeM2,
+    temporaryM2: bridgeAllM2 - bridgeM2 + (hire ? hire.mw * TECH[hire.tech].p.m2PerMW : 0),
     parts: {
       building: footprint,
       substation: subM2,
@@ -932,10 +1001,17 @@ function connectionRoutes({ ctx, sentences }, fullMW, burnsGas) {
 }
 
 // The plant records dispatch runs.
-function dispatchPlants({ ctx, v, req, designByMonth, T, sentences }, prime, bridge, backup) {
+function dispatchPlants({ ctx, v, req, designByMonth, T, sentences }, prime, bridge, backup, hire) {
   const plants = [];
   if (prime) plants.push(makePlant(ctx, prime, v, 'prime', T));
   if (bridge) plants.push(makePlant(ctx, bridge, v, 'bridge', T));
+  // The hired sets of a staged bridge, before the engines are ready: a bridging plant of their own, in the MW hired.
+  if (hire) {
+    const h = makePlant(ctx, { ...hire, mw: hire.firmMW }, v, 'bridge', T);
+    h.mwByMonth = new Float64Array(ctx.nMonths); for (let m = 0; m < ctx.nMonths; m++) h.mwByMonth[m] = hireMWAt(hire, m);
+    h.stepKey = hire.steps.map((x) => `${x.month}:${x.units}`).join(','); h.lastStepM = hire.endMonth;
+    plants.push(h);
+  }
   // Split bridging plant: its kept share runs as a second plant record from the full grid date (the whole plant runs
   // before it), so dispatch, run hours and the per-plant figures show the two periods separately.
   if (bridge && bridge.primeMW > 0) plants.push(makePlant(ctx, { ...bridge, mw: bridge.primeMW }, v, 'bridgeKept', T));

@@ -58,6 +58,7 @@ function runningPlants(sz, disp, v) {
   const add = (p, roles) => { const t = p && TECH[p.tech]; if (!t || !(p.mw > 0) || t.offsite || t.existingPlant) return; out.push({ p, t, roles, hours: maxHours(disp, p.tech, roles) }); };
   add(sz.prime, ['prime']);
   add(sz.bridge, ['bridge', 'bridgeKept']);
+  add(sz.hire, ['bridge']); // the hired sets of a staged bridge (work package 50)
   if (sz.backup && sz.backup.tech && sz.backup.mw > 0) add({ tech: sz.backup.tech, mw: sz.backup.mw, role: 'backup' }, ['backupPrime']);
   void v;
   return out;
@@ -118,7 +119,7 @@ export function equipmentFlags(ctx, v, sz, disp, flag) {
   // 2. Step loads (OPEN-QUESTIONS 265): an island, bridging or prime option on gas engines, turbines or fuel cells whose
   // batteries are below 30 % of that plant's MW.
   const battMW = ((sz.storage && sz.storage.mw) || 0) + ((sz.backup && sz.backup.bessMW) || 0);
-  for (const p of [sz.prime, sz.bridge]) {
+  for (const p of [sz.prime, sz.bridge, sz.hire]) {
     if (!p || !(p.mw > 0) || !STEP_TECH.has(p.tech)) continue;
     if (battMW >= 0.3 * p.mw - 1e-9) continue;
     const t = TECH[p.tech];
@@ -138,7 +139,7 @@ export function equipmentFlags(ctx, v, sz, disp, flag) {
   // 4. Rented HVO sets as bridging plant are diesel plant that runs (as HVO-diesel prime, §8 C2).
   if (v.C2 === 'rentedHvo') out.push(flag('fuel-diesel-prime', 'minor', 'Fuel and utilities', 'Rented HVO-diesel bridging (flagged in §8 C2, as HVO-diesel prime)'));
   // 5. The engineer's equipment figures (OPEN-QUESTIONS 267), on every option that uses the class.
-  const used = new Set([sz.prime && sz.prime.tech, sz.bridge && sz.bridge.units > 0 && sz.bridge.tech, sz.backup && sz.backup.tech].filter(Boolean));
+  const used = new Set([sz.prime && sz.prime.tech, sz.bridge && sz.bridge.units > 0 && sz.bridge.tech, sz.hire && sz.hire.tech, sz.backup && sz.backup.tech].filter(Boolean));
   if ((sz.storage && sz.storage.mw > 0) || (sz.backup && sz.backup.bessMW > 0)) used.add('bess');
   const reg = getRegistry();
   for (const e of equipmentEdits(ctx.inputs)) {
@@ -268,6 +269,7 @@ export function equipmentSuggestions(o, country, inputs = null) {
     if (TECH[sz.bridge.tech].rental) rental = rentalSuggestions(sz.bridge, country);
     else { const s = plantSuggestions(sz.bridge, 'bridging', maxHours(disp, sz.bridge.tech, ['bridge', 'bridgeKept']), country, realism); if (s) plants.push(s); }
   }
+  if (sz.hire) rental = rentalSuggestions(sz.hire, country);
   if (sz.prime && sz.prime.units > 0 && TECH[sz.prime.tech] && !TECH[sz.prime.tech].existingPlant && !TECH[sz.prime.tech].offsite) {
     const s = plantSuggestions(sz.prime, 'prime', maxHours(disp, sz.prime.tech, ['prime']), country, realism); if (s) plants.push(s);
   }

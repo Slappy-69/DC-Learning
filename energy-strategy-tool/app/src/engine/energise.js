@@ -13,7 +13,7 @@
 //
 // Pure: no UI, no browser APIs.
 
-import { supplyByMonth, bridgeMWAt, primeMWAt } from './supply.js';
+import { supplyByMonth, bridgeMWAt, primeMWAt } from './supply.js'; // a staged bridge's hired sets are in supplyByMonth
 import { contractedCap } from './context.js';
 import { TECH } from './defaults.js';
 
@@ -91,7 +91,7 @@ function powerReason(ctx, v, sz, s) {
     const cc = contractedCap(ctx, v.C1);
     if (cc[s] > cc[s - 1] + EPS) parts.push(`the grid connection reaches ${Math.round(cc[s])} MW in month ${s}`);
   }
-  for (const p of [sz.bridge, sz.prime]) {
+  for (const p of [sz.hire, sz.bridge, sz.prime]) {
     if (!p) continue;
     const t = TECH[p.tech];
     const ready = Math.max(p.availMonth, p.fuelMonth === Infinity ? Infinity : p.fuelMonth);
