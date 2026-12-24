@@ -11,9 +11,9 @@ import { campusOptions } from './delivery.js';
 
 const STRATEGY_KEYS = ['C1', 'C2', 'C4', 'C5'];
 // Realism rebuild (2026-11-11, OPEN-QUESTIONS 251): a strategy is the campus's permanent supply: islanded or on the grid,
-// the firm plant and how it is sized, the bridging plant that keeps running after the grid arrives, and a grid
-// connection taken over. The standby fuel, solar, batteries and PPAs are variants of one strategy: the card shows the
-// best-ranked one. Before, the key held the bridging plant, so five cards could show one permanent supply five times.
+// the machines that stay (firm plant, and bridging plant that keeps running after the grid arrives), and a grid
+// connection taken over. The size of that plant and when it is bought, the standby fuel, solar, batteries and PPAs are
+// variants of one strategy: the card shows the best-ranked one. Before, the key held the bridging plant, so five cards could show one permanent supply five times.
 // Work package 50 (decision 5): firm plant that runs no hour in the steady year is no strategy of its own (four of five
 // cards were the leader with engines that never ran), and how the gap is bridged is part of the strategy, by its kind:
 // hired (all of the gap, or up to the hire limit), the campus's own plant, staged (hired first, then its own), a battery, or waiting for the grid (bridgeRoute).
@@ -63,7 +63,11 @@ export function supplyKey(o) {
   const plantId = (x) => plantIdOf(x, sz);
   // A connection taken over is one strategy whether it replaces part of the new connection or adds to it.
   const take = v.C21 && v.C21 !== 'n/a' && v.C21 !== 'none' ? `take:${String(v.C21).replace(/^t[ak]:/, '')}` : '-';
-  return [v.C1 === 'islanded' ? 'islanded' : 'grid', plantId(firm), firm === 'none' ? '-' : v.C4s, plantId(kept), take].join('|');
+  // The machines that stay, whatever their job or size: a top-up, a top-up bought early and a full-size plant of the same
+  // machine are variants of one strategy (owner, 2026-12-24: "the best options are essentially the same"; three cards of
+  // three were the grid with fuel cells).
+  const plant = [...new Set([plantId(firm), plantId(kept)])].filter((x) => x && x !== 'none' && x !== '-').sort().join('+') || 'none';
+  return [v.C1 === 'islanded' ? 'islanded' : 'grid', plant, take].join('|');
 }
 // Does the option need someone else's plant or grid connection (a finding of the buildability tests)?
 const OTHERS = new Set(['third-party', 'takeover-import']);

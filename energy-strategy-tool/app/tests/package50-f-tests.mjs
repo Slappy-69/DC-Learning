@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { referenceT1, normalizeInputs, COUNTRIES, getRegistry, ppaStrike } from '../src/engine/defaults.js';
 import { runModel, toTransferable, ENGINE_VERSION } from '../src/engine/run.js';
 import { gridChargeOf, buildContext } from '../src/engine/context.js';
+import { supplyStages, supplyStory } from '../src/components/supplyStages.js';
 import { bridgeRoute, strategyKey, routeText, cardOptions, topCards, cheapestWorkable, CHEAPEST_LABEL } from '../src/engine/cards.js';
 import { hireOf } from '../src/engine/optionfacts.js';
 import { applyView, effectiveWeights } from '../src/engine/scoring.js';
@@ -143,6 +144,34 @@ export async function package50fTests(test) {
     const c = r.options.map((o) => ({ ...o, rankKeys: { ...o.rankKeys, likely: false } }));
     assert.ok(new Set(cardOptions(c, 5).map((q) => q.strategy)).size > 1);
     return `${cards.length} cards, none tier C`;
+  });
+
+  await test('250. Owner, 2026-12-24 ("the best options are essentially the same"): a top-up, a top-up bought early and a full-size plant of one machine are one strategy with one card; the card dates the firm plant from when it is in place, not from later wind', () => {
+    const r = runModel(t1((i) => {
+      i.grid.fullMW = 70; i.grid.nowMW = 20; i.grid.fullDate = '2029-06'; i.utilities.gasDateMonths = 0;
+      i.choices.C1 = { state: 'open', values: ['wait', 'bridge'] }; i.choices.C2 = { state: 'open', values: ['fuelCell'] }; i.choices.C3 = { state: 'open', values: ['split', 'remove'] };
+      i.choices.C4 = { state: 'open', values: ['none', 'fuelCell', 'gasTurbine'] }; i.choices.C11 = { state: 'open', values: ['fit'] }; i.site.areaHa = 80;
+    }, 600));
+    const fc = r.options.filter((o) => o.sizing.prime && o.sizing.prime.tech === 'fuelCell' && o.sizing.prime.mw > 0 && o.v.C1 === 'wait' && o.steadyHours > 0);
+    assert.ok(new Set(fc.map((o) => o.v.C4s)).size > 1, 'top-up and full size are both in the run');
+    assert.equal(new Set(fc.map((o) => strategyKey(o))).size, 1);
+    const cards = cardOptions(r.options, 5).filter((c) => !c.cheapest);
+    const plain = cards.filter((c) => /^grid\|fuelCell\|/.test(c.strategy)).map((c) => c.strategy);
+    assert.equal(new Set(plain).size, plain.length, plain.join(' / '));
+    // The date on the card.
+    let dated = 0;
+    for (const o of fc) {
+      const st = supplyStages(o, r), last = st[st.length - 1], k = st.findIndex((x) => x.supply.some((i) => i.key === 'prime'));
+      if (!(k > 0 && k < st.length - 1)) continue;
+      const mw = (x) => Math.round((x.supply.find((i) => i.key === 'grid') || {}).mw || 0);
+      const at = st.slice(k).find((x) => mw(x) === mw(last)); // both the plant and the last step of the grid are there
+      const said = /From month (\d+): [^.]*fuel cells/.exec(supplyStory(o, r, (a, m) => `month ${m}`, r.inputs.project.analysisStart).replace(/^From month \d+: [^F]*\. /, ''));
+      assert.ok(said, supplyStory(o, r, (a, m) => `month ${m}`, r.inputs.project.analysisStart));
+      assert.equal(+said[1], at.from, o.name);
+      if (at.from < last.from) dated++;
+    }
+    assert.ok(dated > 0, 'no option whose last stage starts after its firm plant');
+    return `${fc.length} options of the grid with fuel cells, one strategy; ${dated} with a supply that arrives after the firm plant`;
   });
 
   await test('247. Work package 50: with a value of delay entered, the Requirements page and its picture show the weights the score uses: the delay weight shared between the other three in proportion', async () => {

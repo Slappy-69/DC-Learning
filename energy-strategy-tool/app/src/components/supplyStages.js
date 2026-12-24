@@ -172,7 +172,15 @@ export function supplyStory(o, run, monthName, start) {
   // After a hire the campus's own engines carry it until the grid does: the story says so.
   const own = first.supply.some((i) => i.key === 'hire') ? stages.slice(1, -1).find((st) => st.supply.some((i) => i.key === 'bridge') && !st.supply.some((i) => i.key === 'hire')) : null;
   const mid = own ? ` From ${monthName(start, own.from)}: ${join(sameTogether(own.supply.filter((i) => i.key === 'bridge' || i.key === 'prime')).map(itemText))} in place of the hired sets.` : '';
-  const fin = last.supply.filter((i) => !['solar', 'wind', 'renew'].includes(i.key));
+  const minor = (i) => ['solar', 'wind', 'renew', 'battery'].includes(i.key);
+  const fin = last.supply.filter((i) => !minor(i));
+  // The date is the one from which this firm supply is in place, not the start of the last stage: wind that arrived a year
+  // later moved the date of the fuel cells on the card (owner's case, 2026-12-24: September 2031 for June 2030).
+  const firmOf = (st) => [...st.supply.filter((i) => !minor(i)).map((i) => (i.key === 'grid' ? `grid:${Math.round(i.mw)}` : i.key)), ...st.standby.map((i) => `sb:${i.key}`)].sort().join('|');
+  let at = stages.length - 1;
+  while (at > 0 && firmOf(stages[at - 1]) === firmOf(last)) at--;
+  const from = stages[at].from;
   const sb = last.standby.filter((i) => i.key !== 'backup');
-  return `${head}${mid} From ${monthName(start, last.from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.${then}`;
+  if (at === 0) return `${head} The same firm supply to the end of the timeline.${then}`;
+  return `${head}${mid} From ${monthName(start, from)}: ${join(fin.map(itemText)) || 'no firm supply'}${sb.length ? `, with ${join(sb.map((i) => `${lower(i.label)} ${i.note}`))}` : ''}.${then}`;
 }
