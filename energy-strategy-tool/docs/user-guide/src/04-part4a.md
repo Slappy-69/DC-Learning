@@ -399,6 +399,13 @@ Available from its programme month (or its earliest year, or the gas date, which
 | programme month = permitting allowance + procurement + construction
 | permitting allowance = 6 months if the plant is held by the IED or Seveso (chapter 8), otherwise 0
 | (wind, ground solar and SMR: planning and consent + procurement + construction)
+
+**Large orders (since 28 December 2026).** The procurement time covers the first units of an order, about 100 MW. Every unit after them adds the same time, with no upper limit:
+
+| months for the first n units = procurement + (n − units within the procurement time) ÷ units a month, rounded up
+
+Both figures are on the Equipment page for each class, and both are judgements. High-speed engines, turbines and gensets: about 100 MW more each month (medium-speed engines about 70), because most of their procurement time is the wait for a place in the factory's order book. Fuel cells: 100 MW more every 6 months, in direct proportion to their own procurement time. Each building waits for its own units, not for the whole order. Bridging and firm plant of the same machine count as one order.
+
 :::
 
 The same month applies to bridging plant, the battery and the solar and wind, and the capex of each item is booked in the year it becomes available.

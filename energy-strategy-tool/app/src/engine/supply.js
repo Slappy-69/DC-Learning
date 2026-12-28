@@ -15,9 +15,26 @@ export function bridgeActive(v, m, T) {
 // Bridging plant MW running in month m (before availability and fuel checks): the whole plant while bridgeActive; the
 // kept share after the full grid date for C3 = Keep shortfall share as prime (OPEN-QUESTIONS 59).
 export function bridgeMWAt(v, m, T, bridge) {
-  if (bridgeActive(v, m, T)) return bridge.mw;
-  if (v.C1 === 'bridge' && v.C3 === 'split' && m >= T) return bridge.primeMW || 0;
+  if (bridgeActive(v, m, T)) return Math.min(bridge.mw, arrivedMW(bridge, m));
+  if (v.C1 === 'bridge' && v.C3 === 'split' && m >= T) return Math.min(bridge.primeMW || 0, arrivedMW(bridge, m));
   return 0;
+}
+
+// Units delivered by month m, when a large order arrives over some months (owner, 2026-12-28, OPEN-QUESTIONS 410).
+// `arrive`: [{ month, units }], one step for each building's units; absent when they all come together.
+export function arrivedUnits(p, m) {
+  if (!p.arrive) return Infinity;
+  let u = 0;
+  for (const s of p.arrive) if (s.month <= m) u += s.units;
+  return u;
+}
+export const arrivedMW = (p, m) => (p.arrive ? arrivedUnits(p, m) * p.unitMW : Infinity);
+// The month in which the first `units` of the order are there.
+export function arriveMonth(p, units) {
+  if (!p.arrive) return p.availMonth;
+  let u = 0;
+  for (const s of p.arrive) { u += s.units; if (u >= units) return s.month; }
+  return p.arrive[p.arrive.length - 1].month;
 }
 
 // Firm plant bought in step with the need (realism rebuild, OPEN-QUESTIONS 248): the MW in place in month m.

@@ -19,7 +19,7 @@ import { againstNoBridge, waitReference, refName, refWhat, rankingRuleText, prog
 import { drawGap, drawAlternatives, drawTornado, drawPhasing, timelineRows, drawTimeline, drawBuildUp, drawMix, drawCarbon } from './figures.js';
 import { appendixInputs, appendixDefaults, appendixRankedList, appendixCompared, appendixEnergyBalance, appendixFlags, appendixMethod } from './appendices.js';
 import { usedUtilisation, SHAPE_NAMES } from '../engine/context.js';
-import { getRegistry, normalizeInputs, LABEL, LABEL_SOURCED, COUNTRIES } from '../engine/defaults.js';
+import { getRegistry, normalizeInputs, LABEL, LABEL_SOURCED, COUNTRIES, instantText } from '../engine/defaults.js';
 import { noDutyRole } from '../engine/generator.js';
 import { weatherSummary } from '../engine/weather.js';
 import { topCards, cardOptions } from '../engine/cards.js';
@@ -195,6 +195,8 @@ function titleBlock(R) {
 // What the reader must know before the answer: results out of date.
 function runNotices(R) {
   const { P, stale } = R;
+  const whatIf = instantText(R.run && R.run.inputs);
+  if (whatIf) P(`**What-if run.** ${whatIf}`, { size: 10, lead: 1.4, gap: 10, color: STATUS_RGB.warn });
   if (stale) {
     const at = stale.ranAt ? new Date(stale.ranAt) : null;
     const when = at && !Number.isNaN(at.getTime()) ? ` (the run of ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()} at ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC)` : '';

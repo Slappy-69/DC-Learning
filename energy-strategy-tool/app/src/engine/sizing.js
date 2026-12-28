@@ -2,13 +2,13 @@
 // and plain sizing sentences. Every option is sized by the same rules before any check.
 // The grid connection is the offered capacity per period and is never resized.
 
-import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin, liquidFuelUse, orderSize, orderSized } from './defaults.js';
+import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin, liquidFuelUse, deliveryExtraM } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
 import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
 import { NA, noDutyRole } from './generator.js';
 import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitting.js';
 import { triggerSet } from './triggers.js';
-import { bridgeActive, bridgeMWAt, primeMWAt, hireMWAt, burnsGasOnSite } from './supply.js';
+import { bridgeActive, bridgeMWAt, primeMWAt, hireMWAt, burnsGasOnSite, arrivedMW, arriveMonth } from './supply.js';
 import { energise } from './energise.js';
 import { consentFacts, consentFor, hireExtraMonths } from './programme.js';
 import { sharesOf } from './sizeparts.js';
@@ -242,6 +242,8 @@ function sizeOn(ctx, v, hint = null) {
   if (R) for (const p of [prime, bridge]) if (p) { const f = liquidFuelUse(inputs, p.tech); if (f) p.liquid = f; }
   const permits = permittingTriggers({ prime, bridge, backup }, v, req);
   const cFacts = R ? stagedFacts(job, bridge, consentFacts({ prime, bridge })) : null;
+  // Bridging and firm plant of the same machine are one order: the months go by the units of both.
+  if (R && prime && bridge && prime.tech === bridge.tech && prime.units > 0 && bridge.units > 0) for (const p of [prime, bridge]) p.orderScale = (prime.units + bridge.units) / p.units;
   for (const p of [prime, bridge]) if (p) setProgramme(job, p, permits, cFacts);
   for (const p of [prime, bridge]) if (p) setPlantEnd(job, p);
   const replacementBackup = sizeReplacementBackup(job, bridge);
@@ -276,16 +278,23 @@ function sizeOn(ctx, v, hint = null) {
     // Work package 50: ordered before the permit when the engineer accepts the risk (the permit then runs beside the
     // delivery), and a larger first delivery takes longer to fill.
     const atRisk = R && req.standbyOrderAtRisk === true;
-    const first = backup.unitsByPhase && backup.unitsByPhase.some((u) => u > 0) ? backup.unitsByPhase.find((u) => u > 0) * backup.unitMW : firstBuildingShare(ctx, backup.mw);
-    const orderM = R ? orderSize(inputs, first).months : 0;
+    const cum = unitsByBuilding(ctx, backup.units, backup.unitsByPhase);
+    const firstK = cum.findIndex((u) => u > 0);
+    const orderM = R && firstK >= 0 ? deliveryExtraM(inputs, bt.id, cum[firstK]) : 0;
     bp.availMonth = techAvailMonth(ctx, bt, (atRisk ? Math.max(0, permitM - bt.p.procM - orderM) : permitM) + orderM);
     if (R) { backup.permitM = permitM; backup.orderM = orderM; if (atRisk && permitM > 0) { backup.orderAtRisk = true; sentences.push(`Standby gensets ordered before their permit (at risk): ready in month ${bp.availMonth}, up to ${Math.min(permitM, bt.p.procM + orderM)} months sooner than an order placed after it.`); } }
     const it = permitOutlookItem(bp, ctx.country, loadM);
     if (it) permitOutlook.push(it);
-    if (R) { backup.availMonth = bp.availMonth; backup.permitRegimes = bp.permitRegimes; }
+    if (R) {
+      backup.availMonth = bp.availMonth; backup.permitRegimes = bp.permitRegimes;
+      // Each building waits for its own sets, not for the whole order.
+      const on = cum.map((u) => bp.availMonth + (u > 0 ? Math.max(0, deliveryExtraM(inputs, bt.id, u) - orderM) : 0));
+      if (on.some((m) => m > bp.availMonth)) { backup.readyByBuilding = on; sentences.push(`${bt.name}: ${backup.units} units, delivered over ${on[on.length - 1] - bp.availMonth} months after the first (${on.map((m, k) => `building ${k + 1} in month ${m}`).join(', ')}).`); }
+    }
   }
   if (R && bridge && TECH[bridge.tech].rental && v.C1 === 'bridge' && !bridge.retainedPhasing) hireInSteps(job, bridge);
   const standbyReadyM = R ? standbyReadyMonth(job, bridge, bridgeBess, backup) : 0;
+  const standbyByBuilding = R ? standbyByBuildingOf(job, bridge, backup, standbyReadyM) : null;
   if (R && prime && prime.sizing === 'shortfall' && !TECH[prime.tech].existingPlant && !TECH[prime.tech].lease && prime.units > 0) buyPrimeInSteps(job, prime);
 
   // --- Renewables and the area budget (site areas, land take). Ground solar is sized from the ground area for PV the
@@ -331,7 +340,7 @@ function sizeOn(ctx, v, hint = null) {
     sentences,
     T,
     rejectedMW,
-    ...(R ? { standbyReadyM, consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(hire ? { hire } : {}), ...(hireLate ? { hireLate } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
+    ...(R ? { standbyReadyM, ...(standbyByBuilding ? { standbyByBuilding } : {}), consentFacts: cFacts, ...(topUpDropped ? { topUpDropped } : {}), ...(hire ? { hire } : {}), ...(hireLate ? { hireLate } : {}), ...(twin ? { plantTwin: twin } : {}) } : {}),
   };
 }
 
@@ -646,10 +655,28 @@ function batteryForShortfall({ ctx, L, coolingId, gridByMonth, T, sentences }) {
   return { mw: MW, mwh, usableMWh: Emax, rechargeOK, worstMonth: worstM, failMonth: failM, availMonth: techAvailMonth(ctx, TECH.bess) };
 }
 
-// The part of a plant's MW that the first building needs, by its share of the IT.
-function firstBuildingShare(ctx, mw) {
+// The units of an order that must be there for buildings 1 to k: those counted per building, else by share of the IT.
+function unitsByBuilding(ctx, units, perPhase = null) {
+  let cum = 0;
+  if (perPhase && perPhase.length) return perPhase.map((u) => (cum += u));
   const tot = ctx.phases.reduce((a, p) => a + p.it, 0);
-  return tot > 0 ? (mw * ctx.phases[0].it) / tot : mw;
+  if (!(tot > 0)) return [units];
+  return ctx.phases.map((p) => { cum += p.it; return Math.min(units, Math.ceil((units * cum) / tot - 1e-9)); });
+}
+// The months beyond the class delivery time until the first `units` of a plant are there.
+const orderMonths = (ctx, p, units) => deliveryExtraM(ctx.inputs, p.tech, units * (p.orderScale || 1));
+// The delivery of an order, building by building: [{ month, units }], or null when it all comes together. base: the
+// month the units within the class delivery time are ready.
+function deliverySteps(ctx, p, base) {
+  const steps = [];
+  let have = 0;
+  for (const u of unitsByBuilding(ctx, p.units)) {
+    if (u <= have) continue;
+    const month = base + orderMonths(ctx, p, u), last = steps[steps.length - 1];
+    if (last && last.month === month) last.units += u - have; else steps.push({ month, units: u - have });
+    have = u;
+  }
+  return steps.length > 1 ? steps : null;
 }
 
 // The permits a firm or bridging plant needs and the month it can first supply.
@@ -666,10 +693,17 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
   // A large hired fleet takes longer to deliver (work package 50, decision 17).
   const more = R ? hireExtraMonths(req, p.tech, p.mw) : 0;
   if (more) p.hireExtraM = more;
-  // Engines the campus buys: a larger order takes longer to fill (work package 50, decision 11). The months go by the units the
-  // first building needs, as for standby sets: the first sets of a large order do not wait for its last ones.
-  p.orderM = R && orderSized(p.tech) ? orderSize(ctx.inputs, firstBuildingShare(ctx, p.mw)).months : 0;
+  // Plant the campus buys: the delivery grows with the number of units (OPEN-QUESTIONS 410). The plant can first supply
+  // when the first building's units are there; each later building waits for its own (deliverySteps).
+  const own = R && p.units > 0 && t.p.unitsPerMonth !== undefined && !t.existingPlant;
+  p.orderM = own ? orderMonths(ctx, p, unitsByBuilding(ctx, p.units)[0]) : 0;
   p.availMonth = techAvailMonth(ctx, t, p.permitM + more + p.orderM);
+  if (own) {
+    p.orderBaseM = p.availMonth - p.orderM;
+    const arrive = deliverySteps(ctx, p, p.orderBaseM);
+    if (arrive) p.arrive = arrive;
+    if (arrive && p.role === 'prime') p.steps = arrive.map((s) => ({ ...s })); // a top-up is set out again by buyPrimeInSteps
+  }
   const steps = t.existingPlant
     ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
     : t.ownConsent
@@ -677,7 +711,8 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
     : cs && cs.months ? `${cs.months} of consent (${cs.steps.map((x) => x.text).join('; ')}) + ${t.p.procM} procurement + ${t.p.buildM} construction`
     : `${p.permitM ? `${p.permitM} permitting allowance (${p.permitRegimes.join(', ')}) + ` : 'ordered from day one: '}${t.p.procM} procurement + ${t.p.buildM} construction`;
   const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM + more + (p.orderM || 0)) ? `, not before ${t.p.earliestYear}` : '';
-  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${more ? ` + ${more} more for a fleet of ${r1(p.mw)} MW` : ''}${p.orderM ? ` + ${p.orderM} for the size of the order` : ''} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${more ? ` + ${more} more for a fleet of ${r1(p.mw)} MW` : ''}${p.orderM ? ` + ${p.orderM} for the number of units` : ''} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+  if (p.arrive) sentences.push(`${t.name}: ${p.units} units; they arrive in step with the buildings, the last in month ${p.arrive[p.arrive.length - 1].month} (${p.arrive.map((s) => `${s.units} in month ${s.month}`).join(', ')}).`);
 }
 
 // The hired sets of a staged bridge (work package 50, decision 23; known issue 43; study finding B-08): hire first, up to
@@ -689,10 +724,12 @@ function sizeStagedHire({ ctx, v, inputs, req, designByMonth, gridByMonth, T, se
   const alone = v.C2 === 'rentedCap'; // hire until the grid, with no engines after it
   if (!alone && (!STAGED_C2.has(v.C2) || !bridge || !(bridge.units > 0))) return null;
   const t = TECH.rented, unit = t.p.unitMW, bs = req.blockSize;
-  const ready = alone ? Math.min(T, ctx.nMonthsTimeline) : Math.max(bridge.availMonth, bridge.fuelMonth);
-  if (!alone && !(ready < T)) return null;
+  // The hire stays until the last of the engines is there.
+  const ready = alone ? Math.min(T, ctx.nMonthsTimeline) : Math.max(Math.min(T, arriveMonth(bridge, bridge.units)), bridge.availMonth, bridge.fuelMonth);
+  if (!alone && !(Math.max(bridge.availMonth, bridge.fuelMonth) < T)) return null;
   const setsFor = (mw) => hiredSets(req, mw);
-  const gap = (m) => Math.max(0, designByMonth[m] - gridByMonth[m] - (prime && prime.fuelMonth !== Infinity && m >= prime.availMonth && m >= prime.fuelMonth ? primeMWAt(prime, m) : 0));
+  const gap = (m) => Math.max(0, designByMonth[m] - gridByMonth[m] - (prime && prime.fuelMonth !== Infinity && m >= prime.availMonth && m >= prime.fuelMonth ? primeMWAt(prime, m) : 0)
+    - (!alone && bridge.arrive && m >= bridge.availMonth && m >= bridge.fuelMonth ? bridgeMWAt(v, m, T, bridge) : 0));
   // Its environmental permit: the engines' own, or, alone, from the heat the hired sets burn.
   const regimes = alone ? (facts.runningMWth >= req.iedMWth ? ['IED'] : []) : bridge.permitRegimes.filter((x) => x !== 'EIA' && x !== 'DCO');
   const fuelM = fuelAvailMonth(ctx, t.fuel);
@@ -807,7 +844,7 @@ function firmNeedMonth({ ctx, v, designByMonth, gridByMonth, T }, prime, bridge,
   let need = null;
   for (let m = 0; m < ctx.nMonthsTimeline; m++) {
     const g = v.C1 === 'islanded' ? 0 : gridByMonth[m];
-    const b = bridge && m >= bridge.availMonth && (v.C1 === 'islanded' || m < T || v.C3 !== 'remove') ? bridge.mw : 0;
+    const b = bridge && m >= bridge.availMonth && (v.C1 === 'islanded' || m < T || v.C3 !== 'remove') ? Math.min(bridge.mw, arrivedMW(bridge, m)) : 0;
     if (designByMonth[m] > g + b + 1e-9) { need = m; break; }
   }
   if (prime.sizing === 'average' && loadM != null) need = need == null ? loadM : Math.min(need, loadM);
@@ -829,6 +866,17 @@ function standbyReadyMonth({ ctx, v }, bridge, bridgeBess, backup) {
   return bridge ? bridgeMonth() : 0;
 }
 
+// The same, building by building, when a large order arrives over some months; null when one date holds for all.
+function standbyByBuildingOf({ ctx, v }, bridge, backup, ready) {
+  let on = null;
+  if (backup.tech && backup.units > 0) on = backup.readyByBuilding || null;
+  else if (bridge && bridge.arrive && (backup.tech || v.C5 === 'retained')) {
+    const need = bridge.retainedPhasing ? bridge.retainedPhasing.cumUnitsByPhase : unitsByBuilding(ctx, bridge.units);
+    on = need.map((u) => arriveMonth(bridge, u));
+  }
+  return on && on.some((m) => m > ready) ? on.map((m) => Math.max(ready, m)) : null;
+}
+
 // Realism rebuild (OPEN-QUESTIONS 248): an owned top-up plant is bought in step with the need: the units the
 // shortfall needs, a ramp ahead of the load, never before the plant can be ready. Before, the whole plant was bought
 // at its earliest date, years before the load, while a leased plant started a month before it was needed.
@@ -840,6 +888,9 @@ function buyPrimeInSteps({ ctx, v, req, designByMonth, gridByMonth, T, sentences
   const last = ctx.nMonthsTimeline - 1;
   const needAt = (m) => Math.max(0, designByMonth[m] - (v.C1 === 'islanded' ? 0 : gridByMonth[m]));
   const steps = [];
+  // The month the first n units of the order can be there (OPEN-QUESTIONS 410).
+  const there = (n) => (prime.orderBaseM == null ? prime.availMonth : Math.max(prime.availMonth, prime.orderBaseM + orderMonths(ctx, prime, n)));
+  delete prime.steps; delete prime.arrive; // the delivery by share of the IT: set out by the need here
   const add = (month, units, building) => {
     const lastStep = steps[steps.length - 1];
     if (lastStep && lastStep.month === month) lastStep.units += units; else steps.push({ month, units, building });
@@ -853,11 +904,11 @@ function buyPrimeInSteps({ ctx, v, req, designByMonth, gridByMonth, T, sentences
     const n = run > 1e-9 ? Math.ceil(run / prime.unitMW - 1e-9) : 0;
     const want = Math.min(prime.units, n > 0 ? n + Math.ceil(n / req.blockSize) : 0);
     if (want > have) {
-      add(Math.max(ph[k].m, from, prime.availMonth), want - have, k + 1);
+      add(Math.max(ph[k].m, from, there(want)), want - have, k + 1);
       have = want;
     }
   }
-  if (have < prime.units) add(Math.max(ph.length ? ph[ph.length - 1].m : 0, from, prime.availMonth), prime.units - have, ph.length);
+  if (have < prime.units) add(Math.max(ph.length ? ph[ph.length - 1].m : 0, from, there(prime.units)), prime.units - have, ph.length);
   if (steps.length > 1 || (steps.length === 1 && steps[0].month > prime.availMonth)) {
     prime.steps = steps;
     sentences.push(`${TECH[prime.tech].name} bought in step with the need: ${steps.map((x) => `${x.units} unit${x.units === 1 ? '' : 's'} in month ${x.month}`).join(', ')}.`);
@@ -1109,6 +1160,10 @@ function makePlant(ctx, s, v, role, T) {
   if (role === 'prime' && s.steps) {
     out.mwByMonth = new Float64Array(ctx.nMonths); for (let m = 0; m < ctx.nMonths; m++) out.mwByMonth[m] = primeMWAt(s, m);
     out.stepKey = s.steps.map((x) => `${x.month}:${x.units}`).join(','); out.lastStepM = s.steps[s.steps.length - 1].month;
+  } else if ((role === 'bridge' || role === 'bridgeKept') && s.arrive) {
+    // Bridging plant whose units arrive over some months (OPEN-QUESTIONS 410).
+    out.mwByMonth = new Float64Array(ctx.nMonths); for (let m = 0; m < ctx.nMonths; m++) out.mwByMonth[m] = Math.min(s.mw, arrivedMW(s, m));
+    out.stepKey = s.arrive.map((x) => `${x.month}:${x.units}`).join(','); out.lastStepM = s.arrive[s.arrive.length - 1].month;
   }
   return out;
 }

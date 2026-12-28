@@ -42,6 +42,8 @@ export function energise(ctx, v, sz, floor = null) {
   }
   const head = Float64Array.from(supply);
   const standby = Math.max(0, sz.standbyReadyM || 0);
+  const byB = sz.standbyByBuilding; // a large order of sets: each building waits for its own (OPEN-QUESTIONS 410)
+  const standbyOf = (k) => (byB ? byB[Math.min(k, byB.length - 1)] : standby);
   const starts = [], late = [], reasons = [];
   let prev = 0, powered = 0, poweredIT = 0, lateMWm = 0, maxLate = 0, plannedIT = 0;
   // A building fits from month s when its ramping load is covered in every month to the end of the timeline, and its
@@ -57,7 +59,7 @@ export function energise(ctx, v, sz, floor = null) {
     const from = Math.max(p.m, prev, floor ? floor[k] : 0);
     // The month the power alone would allow, then the standby plant's date.
     const sPower = firstFit(p.it, from, head);
-    const s = sPower != null && sPower < standby ? firstFit(p.it, standby, head) : sPower;
+    const wait = standbyOf(k), s = sPower != null && sPower < wait ? firstFit(p.it, wait, head) : sPower;
     if (s == null) {
       stopped = true; starts.push(null); late.push(null); lateMWm += p.it * Math.max(0, n - p.m);
       reasons.push({ kind: 'never', text: `the supply never covers the design load of buildings 1 to ${k + 1} (${(plannedIT * g).toFixed(0)} MW) for the rest of the timeline` });
@@ -69,7 +71,7 @@ export function energise(ctx, v, sz, floor = null) {
     let why = null;
     if (d > 0) {
       // What holds it: the standby plant, the building in front, or the power (and which source arrives that month).
-      if (sPower < s) why = { kind: 'standby', text: `its standby plant is ready in month ${standby}` };
+      if (sPower < s) why = { kind: 'standby', text: `its standby plant is ready in month ${wait}` };
       else if (s === prev && prev > p.m) why = { kind: 'sequence', text: `it follows building ${k}, which starts in month ${prev}` };
       else why = { kind: 'power', text: powerReason(ctx, v, sz, s) };
     }
@@ -96,7 +98,7 @@ function powerReason(ctx, v, sz, s) {
     const t = TECH[p.tech];
     const ready = Math.max(p.availMonth, p.fuelMonth === Infinity ? Infinity : p.fuelMonth);
     if (ready === s) parts.push(`${t.name}: ready in month ${s}${p.consent && p.consent.months ? ` (${p.consent.months} months of consent, then procurement and construction)` : ''}${p.fuelMonth > p.availMonth ? ' (when its fuel arrives)' : ''}`);
-    else if (p.steps && p.steps.some((x) => x.month === s)) parts.push(`more ${t.name} units are in place in month ${s}`);
+    else if ((p.steps || p.arrive || []).some((x) => x.month === s)) parts.push(`more ${t.name} units are in place in month ${s}`);
   }
   if (sz.shortfallBess && sz.shortfallBess.rechargeOK && Math.max(sz.T, sz.shortfallBess.availMonth) === s) parts.push(`the battery for the shortfall is ready in month ${s}`);
   // The same machine as bridging and as firm plant arrives once.

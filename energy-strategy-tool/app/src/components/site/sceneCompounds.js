@@ -94,7 +94,7 @@ export function optionCompounds(option, nInputs) {
   // (Found 2026-12-16: the app drew the rented plant of a live option as staying, the page's saved option as leaving.)
   const own = sz.bridge && Number.isFinite(sz.bridge.endMonth) ? sz.bridge.endMonth : null;
   const end = keepBridge ? own : own != null && Number.isFinite(sz.T) ? Math.min(own, sz.T) : own ?? sz.T ?? null, bridgeTo = Number.isFinite(end) ? end : null;
-  const bridge = sz.bridge ? plantCompounds(sz.bridge, 'bridge', [{ month: sz.bridge.availMonth ?? first, units: sz.bridge.units }], bridgeTo) : [];
+  const bridge = sz.bridge ? plantCompounds(sz.bridge, 'bridge', sz.bridge.arrive || [{ month: sz.bridge.availMonth ?? first, units: sz.bridge.units }], bridgeTo) : [];
   if ([...plants, ...bridge].some((c) => c.gas)) {
     out.push({
       key: 'gas', group: 'gas', layer: 'fuel', kind: 'fuel',

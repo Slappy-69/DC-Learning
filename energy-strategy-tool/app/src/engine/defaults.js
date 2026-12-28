@@ -1281,6 +1281,58 @@ if (!LEGACY_PRICES) {
   for (const [cc, e] of Object.entries(PRICE_WHOLESALE)) COUNTRIES[cc].price = e.value;
 }
 
+// Delivery by the number of units (owner, 2026-12-28: "make delivery times directly proportional to the number of
+// equipment"; OPEN-QUESTIONS 410). The class delivery time covers the first units of an order; every unit after them adds
+// the same time, with no upper limit. Two figures for each class, both judgements and both editable on the Equipment page.
+// Gas engines, turbines and gensets: most of the delivery time is the wait for a place in the factory's order book, which
+// does not grow with the order, so further units come at about 100 MW a month (the pace the engines already had, work
+// package 50, decision 11), and the large medium-speed engines at about 70. Fuel cells: no such queue is claimed, so the whole delivery time is in proportion: 6 months for
+// the first 100 MW, 6 more for each further 100 MW.
+export const DELIVERY_PACE = {
+  gasRecip: [8, 6, 4, 9], gasRecipHs: [33, 33, 14, 55], chp: [22, 22], gasTurbine: [3, 3], gasTurbineCc: [1, 1], fuelCell: [308, 51, 25, 154],
+  dieselPrime: [40, 40], hydrogen: [100, 17], backupHvo: [40, 40], backupDiesel: [40, 40], backupGas: [50, 50],
+};
+for (const [id, [first, pace, lo, hi]] of Object.entries(DELIVERY_PACE)) {
+  const why = id === 'fuelCell' ? 'The class delivery time (6 months) rests on a maker\'s claim for 50 to 100 MW in the United States. Further units are in direct proportion to it: 100 MW every 6 months. The maker itself claims about three times this pace; no European project shows either.'
+    : id === 'hydrogen' ? 'At the pace of the fuel cells, by MW.'
+    : id === 'gasRecip' ? 'About 70 MW a month (range 45 to 105): two orders of one Wärtsilä engine in 2026, 429 and 790 MW, are planned about eight months apart (docs/research/energy-strategy-decision-logic-2026-12.md, section 7). Makers\' plans, not records of delivery.'
+    : id === 'gasRecipHs' ? 'About 100 MW a month, the pace the engines had before. One published order of 2,000 MW in the United States is planned over 12 months, about 167 MW a month: the high end (docs/research/energy-strategy-decision-logic-2026-12.md, section 7).'
+    : 'Most of the delivery time is the wait for a place in the order book, which does not grow with the order. Further units: about 100 MW a month, the pace the engines and standby sets had before.';
+  TECH[id].p.stdUnits = rec(`tech.${id}.stdUnits`, first, 'units', { low: Math.max(1, Math.round(first / 2)), high: first * 2, basis: 'judgement', ref: '§9.8', dist: 'triangular', note: `Judgement, 2026-12-28, no source: the units that arrive within the class delivery time, about 100 MW of them.` });
+  TECH[id].p.unitsPerMonth = rec(`tech.${id}.unitsPerMonth`, pace, 'units a month (0 = no extra time)', { low: lo ?? Math.max(1, Math.round(pace / 3)), high: hi ?? pace * 3, basis: 'judgement', ref: '§9.8', dist: 'triangular', note: `Judgement, 2026-12-28, no source. ${why}` });
+}
+// The months an order of `units` takes beyond the class delivery time: until its last unit is there.
+export function deliveryExtraM(inputs, tech, units) {
+  const p = TECH[tech] && TECH[tech].p;
+  if (!realismOn(inputs) || !p || !(p.unitsPerMonth > 0) || !(units > p.stdUnits)) return 0;
+  return Math.ceil((units - p.stdUnits) / p.unitsPerMonth - 1e-9);
+}
+
+// "Equipment available at once" (owner, 2026-12-28; OPEN-QUESTIONS 411): a what-if, off by default. For the kinds of
+// equipment ticked in Settings the delivery time is zero, whatever the size of the order; building and consents stay.
+export const INSTANT_KINDS = [
+  ['engines', 'Gas engines and CHP', ['gasRecip', 'gasRecipHs', 'chp']],
+  ['turbines', 'Gas turbines', ['gasTurbine', 'gasTurbineCc']],
+  ['fuelCells', 'Fuel cells', ['fuelCell']],
+  ['liquid', 'HVO-diesel engines (prime power)', ['dieselPrime']],
+  ['hydrogen', 'Hydrogen plant', ['hydrogen']],
+  ['hired', 'Hired sets', ['rented', 'rentedHvo']],
+  ['standby', 'Standby sets', ['backupHvo', 'backupDiesel', 'backupGas']],
+  ['batteries', 'Batteries', ['bess']],
+];
+export const instantKinds = (inputs) => {
+  const on = inputs && inputs.settings && inputs.settings.instantEquipment;
+  return Array.isArray(on) ? INSTANT_KINDS.filter(([id]) => on.includes(id)) : [];
+};
+export const instantTech = (inputs) => new Set(instantKinds(inputs).flatMap((x) => x[2]));
+// The words for a run made with it; '' without it.
+export function instantText(inputs) {
+  const on = instantKinds(inputs);
+  if (!on.length) return '';
+  const names = on.length === INSTANT_KINDS.length ? 'all equipment' : on.map((x) => x[1].replace(/^(?!CHP|HVO)./, (c) => c.toLowerCase())).join(', ');
+  return `This run takes ${names} as available at once: no delivery time, whatever the size of the order. Building time and consents still count. Its dates are not a programme.`;
+}
+
 // The equipment classes the engineer can edit (work package 36, OPEN-QUESTIONS 267): every figure of each class, in the
 // Equipment section of the inputs (inputs.equipment = { class: { figure: value } }), folded shut by default. The engine
 // starts each run from these defaults and puts the engineer's figures on top (applyEquipment, called by buildContext);
@@ -1303,6 +1355,8 @@ export function equipmentEdits(inputs) {
 export function applyEquipment(inputs) {
   for (const id of EQUIPMENT_CLASSES) Object.assign(TECH[id].p, EQUIPMENT_BASE[id]);
   for (const e of equipmentEdits(inputs)) TECH[e.id].p[e.k] = e.value;
+  // The what-if "available at once" goes over both.
+  for (const id of instantTech(inputs)) { TECH[id].p.procM = 0; if (TECH[id].p.unitsPerMonth !== undefined) TECH[id].p.unitsPerMonth = 0; }
 }
 // Gas engine minimum stable load (owner 2026-11-07, OPEN-QUESTIONS 230): kept at 30 % as judgement.
 Object.assign(REGISTRY['tech.gasRecip.msl'], { basis: 'judgement', note: 'Owner 2026-11-07 (OPEN-QUESTIONS 230): 30 % kept as judgement, the lower end of the Danish Energy Agency\'s 30–50 % range; its central value 50 % shown for comparison.' });
@@ -1416,18 +1470,18 @@ export const REQUIRED_EXAMPLE = {
 // The T1 values that were required before work package 2 (referenceT1 sets them).
 const T1_EXAMPLE = { itMW: 100, gridNowMW: 20, gridFullMW: 120, gridFullMonthsFromStart: 30 };
 
-// Size of the order → price and delivery (work package 50, decision 11): straight lines between the points of
-// economics.orderSizes, flat outside them. { price: × unit price, months: added to the delivery }.
-export const ORDER_SIZES = [[100, 1, 0], [300, 0.97, 2], [800, 0.94, 4]];
+// Size of the order → price (work package 50, decision 11): straight lines between the points of economics.orderSizes,
+// flat outside them. { price: × unit price }. The delivery goes by the number of units since 2026-12-28 (deliveryExtraM).
+export const ORDER_SIZES = [[100, 1], [300, 0.97], [800, 0.94]];
 export function orderSize(inputs, mw) {
   const pts = (realismOn(inputs) && inputs.economics && Array.isArray(inputs.economics.orderSizes) ? inputs.economics.orderSizes : [])
     .filter((x) => Array.isArray(x) && x.every((y) => Number.isFinite(Number(y)))).map((x) => x.map(Number)).sort((a, b) => a[0] - b[0]);
-  if (!pts.length || !(mw > 0)) return { price: 1, months: 0 };
+  if (!pts.length || !(mw > 0)) return { price: 1 };
   let a = pts[0], b = pts[0];
   if (mw >= pts[pts.length - 1][0]) a = b = pts[pts.length - 1];
   else for (let i = 1; i < pts.length; i++) if (mw < pts[i][0]) { a = mw <= pts[0][0] ? pts[0] : pts[i - 1]; b = mw <= pts[0][0] ? pts[0] : pts[i]; break; }
   const f = b[0] > a[0] ? (mw - a[0]) / (b[0] - a[0]) : 0;
-  return { price: a[1] + f * (b[1] - a[1]), months: Math.max(0, Math.round(a[2] + f * (b[2] - a[2]))) };
+  return { price: a[1] + f * (b[1] - a[1]) };
 }
 const ORDERED = new Set(['gasRecip', 'gasRecipHs', 'dieselPrime', 'backupHvo', 'backupDiesel', 'backupGas']);
 export const orderSized = (tech) => ORDERED.has(tech);
@@ -1635,8 +1689,8 @@ export function buildDefaultInputs(opts = {}) {
       // Work package 50, decision 10: grid energy price linked to the gas and carbon paths; off by default (nothing changes).
       powerPriceLink: rec('economics.powerPriceLink', false, 'toggle', { basis: 'judgement', ref: '§5.6', note: 'Off: the grid energy price stays at its 2025 average, with the escalation entered. On: it also moves year by year with the running cost of a gas-fired power station (gas and carbon paths), by the share below. Plant is still dispatched at the base prices.' }),
       powerPriceLinkShare: rec('economics.powerPriceLinkShare', null, 'share, 0 to 1 (blank = by country)', { low: 0, high: 1, basis: 'judgement', ref: '§5.6', note: 'Blank: by country, judgement (economics.powerPriceLinkShares). Used only when the link is on.' }),
-      // Decision 11: price and delivery of standby sets and owned engines by the size of the order; straight lines between.
-      orderSizes: rec('economics.orderSizes', ORDER_SIZES, 'list of [MW of the order, × unit price, months added to delivery]', { basis: 'judgement', ref: '§5.6, §9.8', note: 'Judgement, 2026-12-23, no source: makers give a small discount on a large order, and a large order takes longer to fill. Standby sets and owned engines only. The price goes by the whole order, the months by what the first building needs: the first sets of a large order do not wait for its last ones. Straight lines between the points, so no single MW moves a date by itself.' }),
+      // Decision 11: price of standby sets and owned engines by the size of the order; straight lines between.
+      orderSizes: rec('economics.orderSizes', ORDER_SIZES, 'list of [MW of the order, × unit price]', { basis: 'judgement', ref: '§5.6, §9.8', note: 'Judgement, 2026-12-23, no source: makers give a small discount on a large order. Standby sets and owned engines only. Straight lines between the points. The delivery time goes by the number of units (the Equipment page).' }),
       elecEscalation: rec('economics.elecEscalation', 0, 'real per yr', { low: -0.02, high: 0.02, basis: 'source', verify: 'ENTSO-E / forward curves', ref: '§5.6' }),
       gasEscalation: rec('economics.gasEscalation', LEGACY_ADDERS ? 0 : 'published forecast', 'real per yr, or the published forecast path', { low: -0.02, high: 0.02, basis: 'source', verify: 'TTF/NBP forward curves', ref: '§5.6', src: SRC.escalation, note: 'Owner 2026-11-07 (OPEN-QUESTIONS 232): World Bank outlook for 2026 and 2027, then the TYNDP 2026 path (2024 money), flat after 2040; applied as the ratio of the forecast in each year to the forecast in the year of the gas price\'s date. A number replaces it with a constant real rate. Both forecasts sit far below the price of November 2026 (TTF €85.6/MWh), so gas gets cheaper over time; a flag says so.' }),
       salvageFraction: rec('economics.salvageFraction', 0.5, 'of remaining book value when removed', { low: 0.2, high: 0.7, basis: 'judgement', ref: '§9.5' }),
@@ -1674,6 +1728,7 @@ export function buildDefaultInputs(opts = {}) {
     settings: {
       // Realism rebuild (2026-11-11; OPEN-QUESTIONS 247 onward, taken by Claude under the owner's carte blanche).
       realism: rec('settings.realism', !LEGACY_ENGINE, 'toggle', { basis: 'run setting', ref: '§7, §9, §11', note: 'On: buildings start when their power and standby are ready, plant is bought in step with the need, the consent step and the 2026 lead times set the programme, every option gets buildability tests and a tier, and the ranking puts options that are likely to be built first. Off: the engine as merged on 2026-11-11.' }),
+      instantEquipment: rec('settings.instantEquipment', [], 'kinds of equipment', { basis: 'run setting', ref: '§9.8', dist: 'fixed', note: 'Owner, 2026-12-28: a what-if to see the best option for the size without supply chain limits. The kinds listed have no delivery time, whatever the size of the order; building time and consents still count. None by default.' }),
       generationCap: rec('settings.generationCap', 2000, 'options', { basis: 'run setting', ref: '§7.2' }),
       // Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search.
       sizingMethod: rec('settings.sizingMethod', LEGACY_SIZING ? 'menu' : 'search', '"search" | "menu"', { basis: 'run setting', ref: '§7.2, §8', note: 'search: the run screens the menu, then searches other sizes of the plant each of the best technology mixes sizes freely (solar and wind shares, battery power and hours, PPA coverage), and adds the best few sizes it finds for each mix; the menu’s options stay in the list as the cross-check (decision E). menu: the menu alone, as before work package 44.' }),
@@ -1867,7 +1922,9 @@ export function normalizeInputs(inputs) {
   // Inputs saved before work package 50.
   if (out.utilities.ppaPrice === undefined) out.utilities.ppaPrice = null;
   out.economics = { powerPriceLink: false, powerPriceLinkShare: null, resaleShare: 0.6, ...out.economics };
-  if (!Array.isArray(out.economics.orderSizes)) out.economics.orderSizes = ORDER_SIZES.map((x) => x.slice());
+  // Saved before 2026-12-28 a row also held months of delivery, which go by the number of units now.
+  out.economics.orderSizes = Array.isArray(out.economics.orderSizes) ? out.economics.orderSizes.map((x) => (Array.isArray(x) ? x.slice(0, 2) : x)) : ORDER_SIZES.map((x) => x.slice());
+  out.settings.instantEquipment = instantKinds(out).map((x) => x[0]);
   if (out.utilities.gasCapacityMWth === undefined) out.utilities.gasCapacityMWth = null;
   if (out.site.natureSiteKm === undefined) out.site.natureSiteKm = null;
   // Agreements with the owners of nearby plants (OPEN-QUESTIONS 250): none unless ticked.

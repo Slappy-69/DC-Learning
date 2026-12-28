@@ -9,7 +9,7 @@
 // the option's own record after the run; no figure of the option changes and nothing re-runs.
 // Pure: no UI, no browser APIs.
 
-import { TECH, NOX, realismOn, EQUIPMENT_BASE, equipmentEdits, applyEquipment, getRegistry } from './defaults.js';
+import { TECH, NOX, realismOn, EQUIPMENT_BASE, equipmentEdits, applyEquipment, getRegistry, instantTech } from './defaults.js';
 import { MODELS, RENTAL, CATALOGUE_AS_OF, RENTAL_AS_OF } from '../data/equipment-catalogue.js';
 import { priceBias, hoursNote } from './pricebias.js';
 import { nuclearBar, NUCLEAR_CONDITION } from './countryrules.js';
@@ -19,6 +19,7 @@ const FIGURE_NAMES = {
   capexPerKW: 'Capital cost', capexPerKWh: 'Capital cost (energy)', fomPerKW: 'Fixed O&M', fomPct: 'Fixed O&M (share of capex)', vomPerMWh: 'Variable O&M',
   eff: 'Efficiency', rte: 'Round-trip efficiency', msl: 'Minimum stable load', unitMW: 'Unit size', life: 'Life', m2PerMW: 'Footprint', m2PerMWh: 'Footprint',
   m2PerUnit: 'Footprint per unit', stackM: 'Stack height', planM: 'Planning time', procM: 'Procurement time', buildM: 'Construction time',
+  stdUnits: 'Units within the procurement time', unitsPerMonth: 'Further units delivered',
   rentalPerKWMonth: 'Hire price', stackLife: 'Stack life', stackFraction: 'Stack replacement cost', heatToPower: 'Recoverable heat',
   absorptionCOP: 'Absorption chiller COP', sizeFraction: 'Size (share of average load)', earliestYear: 'Earliest year', fuelPerMWhE: 'Fuel cost',
   storageHours: 'Hydrogen stored', socInit: 'Starting charge', noxMg: 'NOx without clean-up',
@@ -142,8 +143,11 @@ export function equipmentFlags(ctx, v, sz, disp, flag) {
   const used = new Set([sz.prime && sz.prime.tech, sz.bridge && sz.bridge.units > 0 && sz.bridge.tech, sz.hire && sz.hire.tech, sz.backup && sz.backup.tech].filter(Boolean));
   if ((sz.storage && sz.storage.mw > 0) || (sz.backup && sz.backup.bessMW > 0)) used.add('bess');
   const reg = getRegistry();
+  // The what-if "available at once" (OPEN-QUESTIONS 411), on every option that uses the class.
+  const atOnce = instantTech(ctx.inputs), now = [...used].filter((id) => atOnce.has(id));
+  if (now.length) out.push(flag('equipment-instant', 'info', "Engineer's value", `What-if: ${now.map((id) => TECH[id].name).join(', ')} taken as available at once (no delivery time; building and consents still count)`, { path: 'settings.instantEquipment', entered: true }));
   for (const e of equipmentEdits(ctx.inputs)) {
-    if (!used.has(e.id)) continue;
+    if (!used.has(e.id) || (atOnce.has(e.id) && ['procM', 'stdUnits', 'unitsPerMonth'].includes(e.k))) continue;
     const r = reg[`tech.${e.id}.${e.k}`];
     const unit = r && r.unit ? ` ${r.unit.split(' (')[0]}` : '';
     out.push(flag('equipment-edit', 'info', "Engineer's value", `Engineer's value: ${TECH[e.id].name}, ${figureName(e.k).toLowerCase()} ${fmt(e.value)}${unit} (default ${fmt(e.def)}${unit}, ${r ? r.label : 'indicative — unverified'}${r && r.source ? `: ${r.source.split(':')[0]}` : ''})`, { path: `equipment.${e.id}.${e.k}`, entered: true }));
@@ -223,7 +227,7 @@ function plantSuggestions(plant, role, hours, country, realism) {
     rank: i + 1,
   }));
   return {
-    role, tech: plant.tech, name: t.name, needMW, hours, delivery: { procM: t.p.procM, buildM: t.p.buildM },
+    role, tech: plant.tech, name: t.name, needMW, hours, delivery: { procM: t.p.procM, buildM: t.p.buildM, extraM: lastUnitsM(plant) },
     picks, ruledOut,
   };
 }
@@ -281,5 +285,7 @@ export function equipmentSuggestions(o, country, inputs = null) {
 }
 
 // The text of the delivery time of a class (months of procurement + construction).
-export const deliveryText = (d) => (d && d.procM != null ? `${d.procM} + ${d.buildM ?? 0} months (procurement + construction, the class figure)` : 'not known');
+export const deliveryText = (d) => (d && d.procM != null ? `${d.procM} + ${d.buildM ?? 0} months (procurement + construction, the class figure)${d.extraM > 0 ? `; ${d.extraM} more for the last units of this order` : ''}` : 'not known');
+// The months between the class delivery time and the last unit of this order.
+const lastUnitsM = (p) => { const t = TECH[p.tech].p, n = p.units || 0; return t.unitsPerMonth > 0 && n > t.stdUnits ? Math.ceil((n - t.stdUnits) / t.unitsPerMonth - 1e-9) : 0; };
 export { EQUIPMENT_BASE };

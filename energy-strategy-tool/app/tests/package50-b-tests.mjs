@@ -326,10 +326,10 @@ export async function package50bTests(test, { START }) {
       assert.ok(near(on.e.eco.ledger[k].grid, y.grid + d.gridMWh * delta, 1e-9), `year ${k}`);
     });
     const I = a.ctx.inputs;
-    assert.deepEqual([50, 100, 300, 5000].map((mw) => orderSize(I, mw)), [{ price: 1, months: 0 }, { price: 1, months: 0 }, { price: 0.97, months: 2 }, { price: 0.94, months: 4 }]);
-    assert.ok(near(orderSize(I, 200).price, 0.985) && orderSize(I, 200).months === 1);
+    assert.deepEqual([50, 100, 300, 5000].map((mw) => orderSize(I, mw)), [{ price: 1 }, { price: 1 }, { price: 0.97 }, { price: 0.94 }]); // the months go by the units since 2026-12-28 (test 251)
+    assert.ok(near(orderSize(I, 200).price, 0.985));
     for (let mw = 1; mw < 1000; mw++) { const x = orderSize(I, mw).price - orderSize(I, mw + 1).price; assert.ok(x >= -1e-12 && x < 0.001); }
-    assert.deepEqual(orderSize({ ...I, settings: { ...I.settings, realism: false } }, 300), { price: 1, months: 0 });
+    assert.deepEqual(orderSize({ ...I, settings: { ...I.settings, realism: false } }, 300), { price: 1 });
     const b = a.e.sz.backup, gen = a.e.eco.capexLines.filter((l) => /HVO/.test(l.item)).reduce((s, l) => s + l.amount, 0);
     assert.ok(near(gen, b.mw * 1000 * TECH[b.tech].p.capexPerKW * orderSize(I, b.mw).price, 1e-9), `${gen}`);
     // The substation: T1 has 20 MW now and 120 MW from month 30.

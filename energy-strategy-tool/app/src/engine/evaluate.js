@@ -6,7 +6,7 @@ import { decarbFactor, contractedCap, contractLimit, ctxFor } from './context.js
 import { assumedFlags } from './assumed.js';
 import { fuelPrice, fuelEF, contractPrice, ppaMarketValue, avgWholesale, plantMarginalCost } from './dispatch.js';
 import { techAvailMonth } from './sizing.js';
-import { primeMWAt, supplyByMonth, burnsGasOnSite } from './supply.js';
+import { primeMWAt, supplyByMonth, burnsGasOnSite, arriveMonth } from './supply.js';
 import { buildabilityTests, TIER_TEXT } from './buildability.js';
 import { lateBits, notBuiltText } from './energise.js';
 import { permittingTriggers } from './permitting.js';
@@ -350,13 +350,13 @@ function bridgePlan(v, sz) {
     let owned = phasing.bridgingUnits;
     phasing.cumUnitsByPhase.forEach((needed, k) => {
       const add = Math.max(0, needed - owned);
-      if (add > 0) { buy(Math.max(br.availMonth, phasing.phaseMonths[k]), add, 'retained as backup'); owned += add; }
+      if (add > 0) { buy(Math.max(arriveMonth(br, needed), phasing.phaseMonths[k]), add, 'retained as backup'); owned += add; }
     });
     if (owned < br.units) buy(br.availMonth, br.units - owned, 'retained as backup');
-  } else if (hired) hired.forEach((x) => buy(x.month, x.units, 'bridging'));
+  } else if (hired || br.arrive) (hired || br.arrive).forEach((x) => buy(x.month, x.units, 'bridging'));
   else buy(br.availMonth, br.units, 'bridging');
   return {
-    removeYear, steps, inSteps: !!phasing || !!hired,
+    removeYear, steps, inSteps: !!phasing || !!hired || !!br.arrive,
     ownedMW: (y) => steps.reduce((a, b) => a + (b.year <= y ? b.units : 0), 0) * br.unitMW,
     mwAtMonth: (m) => steps.reduce((a, b) => a + (b.month <= m ? b.units : 0), 0) * br.unitMW,
   };

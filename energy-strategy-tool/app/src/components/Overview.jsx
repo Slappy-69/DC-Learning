@@ -9,6 +9,7 @@ import { supplyStory } from './supplyStages.js';
 import { monthName } from './PhasingChart.jsx';
 import SupplyDiagram from './SupplyDiagram.jsx';
 import { allowanceOf } from './Realism.jsx';
+import { instantText } from '../engine/defaults.js';
 
 // The results' first view (work package 45, item 2; owner, 2026-12-15): calmer, with less at once. The top three
 // options side by side ("if the customer does not like the first, there is something else there"), each with a plain
@@ -44,6 +45,7 @@ export default function Overview({ run, start, view = {}, setView = () => {}, on
         <CampusTick run={run} view={view} setView={setView} onChange={() => setPick(0)} />
       </div>
       <CampusNote run={run} onDetail={onDetail} />
+      {instantText(run.inputs) ? <p className="note" id="ov-instant"><strong>What-if run. </strong>{instantText(run.inputs)}</p> : null}
       <p className="note ov-sub">{cards.length === 3 ? 'Three different strategies, best first.' : cards.length === 2 ? 'Two different strategies, best first: the run has no third at less than 1.5 times the best cost.' : 'One strategy: the run has no other at less than 1.5 times the best cost.'} Each is the best-ranked option of its strategy under your weights{cards.some((c) => c.cheapest) ? '; one of them is always the cheapest that could be built' : ''}.{ticked && !cards.some((c) => !powersAll(c.o)) ? ` The options that do not power the whole campus rank below: none is in the top three, and they are in the options table.` : ''} The options table, the trade-offs and every check are one click away, in the views above.</p>
       <ol className="ov-cards">
         {cards.map((c, i) => {

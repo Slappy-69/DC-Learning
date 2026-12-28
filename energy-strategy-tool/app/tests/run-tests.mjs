@@ -307,6 +307,9 @@ await package50cTests(test, siteRuns);
 await package50fTests(test, siteRuns);
 // 50d. Work package 50: the fixes after the independent review (tests/package50-d-tests.mjs).
 await package50dTests(test, siteRuns);
+// 251 onwards. Delivery by the number of units, and equipment available at once (tests/delivery-tests.mjs).
+const { deliveryTests } = await import('./delivery-tests.mjs');
+await deliveryTests(test);
 const { streetTests } = await import('./streets-tests.mjs');
 await streetTests(test);
 

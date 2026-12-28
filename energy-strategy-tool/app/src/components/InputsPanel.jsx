@@ -447,19 +447,18 @@ function HireLimits({ inputs, set }) {
   );
 }
 
-// Price and delivery of standby sets and owned engines by the size of the order (decision 11): three editable rows.
+// Price of standby sets and owned engines by the size of the order (decision 11): three editable rows.
 function OrderSizesField({ inputs, update }) {
   const rows = Array.isArray(inputs.economics.orderSizes) ? inputs.economics.orderSizes : (getRegistry()['economics.orderSizes'] || {}).value || [];
   const setCell = (i, k, v) => update('economics.orderSizes', rows.map((r, j) => (j === i ? r.map((x, m) => (m === k ? v : x)) : r)));
   return (
     <fieldset className="order-sizes">
       <legend>Large orders of standby sets and engines <UnverifiedTag path="economics.orderSizes" compact ring /></legend>
-      <p className="small">A larger order costs a little less for each unit and takes longer to deliver. Straight lines between the rows. A judgement: change it when you have offers.</p>
+      <p className="small">A larger order costs a little less for each unit. Straight lines between the rows. A judgement: change it when you have offers. The delivery time goes by the number of units: see the Equipment page.</p>
       {rows.map((r, i) => (
         <div className="order-row" key={i}>
           <NumberField label="Order" unit="MW" value={r[0]} onCommit={(v) => setCell(i, 0, v)} min={1} />
           <NumberField label="Price of a unit" unit="% of the unit price" scale={100} value={r[1]} onCommit={(v) => setCell(i, 1, v)} min={0.5} max={1.5} step={1} />
-          <NumberField label="Added to the delivery" unit="months" value={r[2]} onCommit={(v) => setCell(i, 2, v)} min={0} max={36} step={1} />
         </div>
       ))}
     </fieldset>

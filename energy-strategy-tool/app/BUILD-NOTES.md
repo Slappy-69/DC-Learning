@@ -2991,3 +2991,11 @@ Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, G
 - German 300 MW leader against the grid date, months 72 to 110. Before: €185.7 to €200.2 per MWh, then a fall to €157.6 at month 92. Now: €176.7, rising smoothly to €184.0, with the same strategy throughout.
 - Campuses of 40 to 800 MW of IT with four equal buildings. Germany, 80 to 100 MW: the leader's cost rose by 29 % before, and rises by 4 % now. Portugal, 300 to 400 MW: it falls by 9 % now (€118.5 to €108.4 per MWh).
 - The whole-campus rule, 300 MW in PT, GB and DE with no gas and a grid of 40 % of the need: 77 of 110 options leave buildings without power, and all of them rank below the 33 that do not.
+
+## Delivery by the number of units, and equipment available at once (2026-12-28, OPEN-QUESTIONS 410 and 411)
+
+`defaults.js`: `DELIVERY_PACE` gives each class two figures, `stdUnits` (units within the procurement time) and `unitsPerMonth` (further units a month); `deliveryExtraM` is the rule; `INSTANT_KINDS`, `instantTech` and `instantText` are the what-if, applied last in `applyEquipment`. `sizing.js`: `deliverySteps` sets out an order building by building; bridging plant carries it as `arrive`, firm plant as `steps`, standby sets as `readyByBuilding`. `supply.js` (`arrivedUnits`, `arrivedMW`, `arriveMonth`) is the one place that reads it. `economics.orderSizes` keeps the price only; a third column in an older study is dropped. With the realism rebuild off nothing changes.
+
+Figures (judgement): medium-speed engines 8 units, then 6 a month (range 4 to 9); high-speed 33 and 33; CHP 22 and 22; aeroderivative turbines 3 and 3; combined cycle 1 and 1; fuel cells 308 and 51; HVO-diesel, HVO and diesel standby 40 and 40; gas standby 50 and 50; hydrogen 100 and 17.
+
+A staged hire now stays until the last engine of the order is there, so its hire can be longer and larger than before.

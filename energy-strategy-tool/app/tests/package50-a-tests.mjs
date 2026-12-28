@@ -288,7 +288,9 @@ export async function package50ATests(test) {
     const { e, c, v } = run('stagedMs'), own = run('gasRecip').e, hireOnly = run('rented').e;
     const h = e.sz.hire, br = e.sz.bridge;
     assert.ok(h && h.tech === 'rented' && br.tech === 'gasRecip', JSON.stringify(h));
-    assert.ok(h.endMonth === Math.max(br.availMonth, br.fuelMonth) && h.endMonth < e.sz.T && h.availMonth < h.endMonth);
+    // Since 2026-12-28 the hire stays until the last engine of the order is there (OPEN-QUESTIONS 410).
+    const lastEngine = br.arrive ? br.arrive[br.arrive.length - 1].month : br.availMonth;
+    assert.ok(h.endMonth === Math.max(Math.min(e.sz.T, lastEngine), br.availMonth, br.fuelMonth) && h.endMonth < e.sz.T && h.availMonth < h.endMonth);
     assert.ok(h.mw <= 300 && h.nUnits === Math.floor((h.units * 10) / 11 + 1e-9));
     // Power: the supply, spare hired sets left out, covers the design load in every month; every hour is served.
     const s = supplyByMonth(c, v, e.sz);

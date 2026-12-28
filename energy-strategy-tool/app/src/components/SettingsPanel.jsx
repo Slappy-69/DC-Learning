@@ -2,6 +2,7 @@ import React from 'react';
 import DetailPanel from './DetailPanel.jsx';
 import { UnverifiedTag } from './Field.jsx';
 import { COUNTRIES, FX, countryFromPin, isAtDefault } from '../engine/index.js';
+import { INSTANT_KINDS } from '../engine/defaults.js';
 import { viewSetting, tablePageSize } from '../engine/view.js';
 
 // Visual rework, work package 40 (item 13, accepted point 6; docs/visual-rework/shots/09-general-settings.png): one side
@@ -58,6 +59,8 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
           </div>
         </div>
 
+        <InstantEquipment inputs={inputs} update={update} />
+
         <h3 className="sp-group">Features</h3>
         <div className="sp-card">
           <div className="sp-row sp-row-inline">
@@ -80,5 +83,30 @@ export default function SettingsPanel({ inputs, update, siteBeta, setSiteBeta, t
         </div>
       </section>
     </DetailPanel>
+  );
+}
+
+// "Equipment available at once" (owner, 2026-12-28; OPEN-QUESTIONS 411): one tick for each kind, and one for all.
+export function InstantEquipment({ inputs, update }) {
+  const on = Array.isArray(inputs.settings.instantEquipment) ? inputs.settings.instantEquipment : [];
+  const ids = INSTANT_KINDS.map((x) => x[0]), all = ids.every((id) => on.includes(id));
+  const put = (next) => update('settings.instantEquipment', ids.filter((id) => next.includes(id)));
+  return (
+    <>
+      <h3 className="sp-group">What if equipment were available at once?</h3>
+      <div className="sp-card" id="gs-instant" role="group" aria-label="Equipment available at once" aria-describedby="gs-instant-desc">
+        <div className="sp-row"><p id="gs-instant-desc" className="sp-hint">Ticked: no delivery time, whatever the size of the order. Building time and consents still count. It shows the best option for the size without supply chain limits; for a fair comparison, tick all. The next run uses it, and the results say so. Kept with the study.</p></div>
+        <div className="sp-row sp-row-inline">
+          <input id="gs-instant-all" type="checkbox" checked={all} onChange={(e) => put(e.target.checked ? ids : [])} />
+          <label htmlFor="gs-instant-all" className="sp-k">All equipment</label>
+        </div>
+        {INSTANT_KINDS.map(([id, name]) => (
+          <div className="sp-row sp-row-inline" key={id}>
+            <input id={`gs-instant-${id}`} type="checkbox" checked={on.includes(id)} onChange={(e) => put(e.target.checked ? [...on, id] : on.filter((x) => x !== id))} />
+            <label htmlFor={`gs-instant-${id}`}>{name}</label>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

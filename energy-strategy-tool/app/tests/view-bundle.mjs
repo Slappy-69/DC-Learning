@@ -51,6 +51,10 @@ export async function getViewBundle() {
       // bundle's own display currency.
       import RankedList from ${src('src/components/RankedList.jsx')};
       import CompareView from ${src('src/components/CompareView.jsx')};
+      import { InstantEquipment } from ${src('src/components/SettingsPanel.jsx')};
+      export function renderInstant(inputs) {
+        return renderToStaticMarkup(React.createElement(InstantEquipment, { inputs, update: () => {} }));
+      }
       import TopFive from ${src('src/components/TopFive.jsx')};
       import { TornadoChart } from ${src('src/components/SensitivityView.jsx')};
       import { defaultView as dv } from ${src('src/engine/view.js')};

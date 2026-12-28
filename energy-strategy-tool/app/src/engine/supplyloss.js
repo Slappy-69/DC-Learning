@@ -12,7 +12,7 @@
 
 import { TECH } from './defaults.js';
 import { contractedCap } from './context.js';
-import { bridgeActive, primeMWAt, hireMWAt } from './supply.js';
+import { bridgeActive, primeMWAt, hireMWAt, arrivedUnits } from './supply.js';
 
 const EPS = 1e-6;
 export const SUPPLY_NAMES = { grid: 'the grid', gas: 'the gas network', hydrogen: 'the hydrogen supply' };
@@ -76,10 +76,10 @@ export function supplySources(ctx, v, sz) {
     // Units on site: bought in step with the buildings when kept as standby; gone after the grid when the option removes them.
     const units = (m) => {
       if (!on(bridge, m) || !(bridgeActive(v, m, sz.T) || v.C3 !== 'remove')) return 0;
-      if (!ph) return bridge.units;
+      if (!ph) return Math.min(bridge.units, arrivedUnits(bridge, m));
       let u = ph.bridgingUnits;
       ph.cumUnitsByPhase.forEach((need, k) => { if (m >= ph.phaseMonths[k]) u = Math.max(u, need); });
-      return Math.min(bridge.units, u);
+      return Math.min(bridge.units, u, arrivedUnits(bridge, m));
     };
     sources.push({ name: t.name, needs: needsOf(t), covers: mayCover(t), mw: byMonth((m) => firm(units(m)) * bridge.unitMW) });
   }

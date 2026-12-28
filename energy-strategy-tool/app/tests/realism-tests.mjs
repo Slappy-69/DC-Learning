@@ -577,7 +577,7 @@ export async function realismTests(test, ctxRuns) {
         judgement: ['requirements.lateAllowanceM', 'requirements.eiaAllowanceM', 'requirements.dcoAllowanceM'].map((p) => reg[p] && reg[p].basis),
         c3: n.choices.C3.values, options: r.options.length, bal, gap, noTier, noEn, leader: L.name, tier: L.deliv.tier, late: L.sizing.energise.late, adequate: r.options.filter((o) => o.adequacy.adequate).length, plan: !!r.planCheck, rules: r.countryRules.rules.length }));`;
     const x = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env, maxBuffer: 1 << 26 }).toString());
-    assert.equal(x.realism, true); assert.equal(x.version, '0.6.0'); // 0.6.0 since work package 50 changed the ranking, the money and the options (technical director, 2026-12-23)
+    assert.equal(x.realism, true); assert.equal(x.version, '0.6.1'); // 0.6.0 since work package 50 changed the ranking, the money and the options (technical director, 2026-12-23)
     assert.deepEqual(x.lead, [21, 40, 21, 12, 5]);
     assert.ok(x.sourced.every(Boolean), `sourced records: ${x.sourced}`);
     assert.deepEqual(x.judgement, ['judgement', 'judgement', 'judgement']);

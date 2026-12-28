@@ -4,7 +4,7 @@ import { monthName } from '../PhasingChart.jsx';
 import { sig } from '../../format.js';
 import { Icon, CLASS_ICON } from './icons.jsx';
 import { itInstalledByMonth, gridCapByMonth, monthOf } from '../../engine/context.js';
-import { COUNTRIES, EQUIPMENT_CLASSES, EQUIPMENT_BASE, TECH_TICKS, techTicked, realismOn } from '../../engine/defaults.js';
+import { COUNTRIES, EQUIPMENT_CLASSES, EQUIPMENT_BASE, instantTech, TECH_TICKS, techTicked, realismOn } from '../../engine/defaults.js';
 import { weightsInUse } from '../weightsInUse.js';
 
 
@@ -204,14 +204,14 @@ function Priorities({ inputs }) {
 // ---- Equipment: how long each kind takes to arrive ----
 const SHORT = { gasRecipHs: 'Gas engines, high-speed', gasRecip: 'Gas engines, medium-speed', gasTurbine: 'Gas turbines, aeroderivative', gasTurbineCc: 'Gas turbines, combined cycle', chp: 'Gas CHP', fuelCell: 'Fuel cells', dieselPrime: 'HVO-diesel, prime', rented: 'Rented, gas', rentedHvo: 'Rented, HVO', backupHvo: 'Standby, HVO', backupDiesel: 'Standby, diesel', backupGas: 'Standby, gas', bess: 'Batteries', smr: 'Small nuclear (SMR)', hydrogen: 'Hydrogen plant' };
 export function leadTimes(inputs) {
-  const eq = inputs.equipment || {};
-  return EQUIPMENT_CLASSES.map((id) => { const v = (k) => { const x = eq[id] && eq[id][k]; return x != null && Number.isFinite(Number(x)) ? Number(x) : Number(EQUIPMENT_BASE[id][k]) || 0; }; return { id, name: SHORT[id] || id, unit: v('unitMW'), months: v('planM') + v('procM') + v('buildM') }; }).sort((a, b) => a.months - b.months);
+  const eq = inputs.equipment || {}, now = instantTech(inputs);
+  return EQUIPMENT_CLASSES.map((id) => { const v = (k) => { const x = eq[id] && eq[id][k]; return x != null && Number.isFinite(Number(x)) ? Number(x) : Number(EQUIPMENT_BASE[id][k]) || 0; }; return { id, name: SHORT[id] || id, unit: v('unitMW'), months: v('planM') + (now.has(id) ? 0 : v('procM')) + v('buildM') }; }).sort((a, b) => a.months - b.months);
 }
 function LeadTimes({ inputs }) {
-  const rows = useMemo(() => leadTimes(inputs), [inputs.equipment]), max = Math.max(...rows.map((r) => r.months), 1); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => leadTimes(inputs), [inputs.equipment, inputs.settings && inputs.settings.instantEquipment]), max = Math.max(...rows.map((r) => r.months), 1); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <figure className="pg-fig">
-      <figcaption><strong>From order to running</strong> <span className="ch-unit">months: delivery, building and any planning in the figures below; consents come on top</span></figcaption>
+      <figcaption><strong>From order to running</strong> <span className="ch-unit">months: delivery, building and any planning in the figures below; consents and the extra time of a large order come on top</span></figcaption>
       <ol className="lt" id="guide-lead">{rows.map((r) => <li key={r.id}><Icon name={CLASS_ICON[r.id]} size={20} /><span className="lt-n">{r.name}{r.unit ? <span className="lt-u"> {sig(r.unit, 2)} MW each</span> : null}</span><span className="lt-t" aria-hidden="true"><i style={{ width: `${(r.months / max) * 100}%` }} /></span><strong>{sig(r.months, 3)}</strong></li>)}</ol>
     </figure>
   );
