@@ -14,7 +14,7 @@ import { decodeLine, layer, paths, places, nearest } from '../src/components/map
 import { setDisplayCurrency, perMWh, money, curUnit } from '../src/format.js';
 
 export async function locationTests(test, ctxRuns) {
-  await test('34. Location (work package 1, AC 17): the bundled map outlines hold all 31 built-in countries; the pin picks the country whose outline contains it (Strasbourg is France, where the nearest reference point says Luxembourg); a pin outside the built-in countries falls back to the nearest one and is flagged; results can be shown in the site currency at the release rate; the map code makes no network request', () => {
+  await test('34. Location (work package 1, AC 17): the bundled map outlines hold all 31 built-in countries; the pin picks the country whose outline contains it (Strasbourg is France, where the nearest reference point says Luxembourg); a pin outside the built-in countries falls back to the nearest one and is flagged; results can be shown in the site currency at the release rate; the map code makes no network request', async () => {
     const out = [];
     assert.equal(MAP_COUNTRIES.filter((c) => c.iso2).length, 31);
     for (const k of Object.keys(COUNTRIES)) assert.ok(MAP_COUNTRIES.some((c) => c.iso2 === k), `${k} has no outline`);
@@ -48,6 +48,16 @@ export async function locationTests(test, ctxRuns) {
     for (const f of ['../src/components/MapPicker.jsx', '../src/components/StreetMap.jsx', '../src/components/streets.js', '../src/components/packfile.js', '../src/engine/geocountry.js', '../src/data/europe-map.js']) {
       const src = readFileSync(new URL(f, import.meta.url), 'utf8');
       assert.ok(!/\bfetch\(|XMLHttpRequest|https?:\/\/(?!naturalearthdata)/.test(src), `${f} reaches the network`);
+    }
+    // The packs inside the Windows program (2026-12-29, OPEN-QUESTIONS 420): only inside it, and only the program's own files.
+    {
+      const src = readFileSync(new URL('../src/components/bundledpacks.js', import.meta.url), 'utf8');
+      assert.ok(!/https?:|XMLHttpRequest|\/\//.test(src.replace(/^\/\/.*$/gm, '')), 'bundledpacks.js names an address');
+      assert.deepEqual([...src.matchAll(/fetch\((['"`])([^'"`]*)/g)].map((m) => m[2]), ['streets.json', 'streets/${file}']);
+      const { bundledPacks } = await import('../src/components/bundledpacks.js'), had = globalThis.location, f0 = globalThis.fetch; let asked = 0;
+      globalThis.fetch = async () => { asked++; throw new Error('no'); };
+      try { for (const protocol of [undefined, 'https:', 'file:']) { globalThis.location = protocol ? { protocol } : undefined; assert.deepEqual(await bundledPacks(), []); } } finally { globalThis.location = had; globalThis.fetch = f0; }
+      assert.equal(asked, 0, 'a page outside the Windows program asks for packs');
     }
     // The map's detail layers (2026-11-12): no network either. The data file names its sources (web addresses inside
     // DETAIL_SOURCES only); the code that draws it names none.

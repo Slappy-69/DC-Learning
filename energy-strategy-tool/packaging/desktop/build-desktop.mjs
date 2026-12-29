@@ -16,8 +16,8 @@ import { packager } from '@electron/packager';
 import { flipFuses } from '@electron/fuses';
 import { FUSES, readFuses } from './fuses.mjs';
 import { verifyAdhocMachO } from './macho-verify.mjs';
-import { APP_ID, APP_NAME, DEFAULT_SINGLE_FILE, PACKAGING_ROOT, args, sha256 } from '../lib/common.mjs';
-import { CONFIG, stage } from './stage.mjs';
+import { APP_ID, APP_NAME, DEFAULT_SINGLE_FILE, PACKAGING_ROOT, args, sha256File } from '../lib/common.mjs';
+import { CONFIG, STREETS_DIR, stage } from './stage.mjs';
 
 const a = args();
 const ALL = ['linux-x64', 'win32-x64', 'darwin-x64', 'darwin-arm64'];
@@ -140,6 +140,7 @@ for (const target of PLATFORMS) {
     icon: platform === 'win32' ? join(s.resources, 'icon.ico') : platform === 'darwin' ? join(s.resources, 'icon.icns') : undefined,
     win32metadata: { FileDescription: APP_NAME, ProductName: APP_NAME, InternalName: CONFIG.packageName, OriginalFilename: `${APP_NAME}.exe` },
     asar: true,
+    ...(s.info.streets.length ? { extraResource: [STREETS_DIR] } : {}), // resources/streets, beside app.asar
     prune: false,
     overwrite: true,
     junk: true,
@@ -203,7 +204,7 @@ for (const target of PLATFORMS) {
   }
   info.archive = archive.split('/').pop();
   info.bytes = statSync(archive).size;
-  info.sha256 = sha256(readFileSync(archive));
+  info.sha256 = sha256File(archive);
   info.seconds = Math.round((Date.now() - t0) / 1000);
   report.targets[target] = info;
   console.log(`${target}: ${info.archive} ${mb(info.bytes)} (unpacked ${info.unpackedMB} MB), fuses ${JSON.stringify(info.fuses)}, signing: ${info.signing}${info.notes.length ? `; ${info.notes.join('; ')}` : ''}`);
@@ -213,7 +214,7 @@ for (const target of PLATFORMS) {
 }
 
 // Checksums for every archive present (other platforms may come from an earlier run of this script).
-const sums = readdirSync(OUT).filter((f) => /\.(zip|tar\.gz)$/.test(f)).sort().map((f) => `${sha256(readFileSync(join(OUT, f)))}  ${f}`);
+const sums = readdirSync(OUT).filter((f) => /\.(zip|tar\.gz)$/.test(f)).sort().map((f) => `${sha256File(join(OUT, f))}  ${f}`);
 writeFileSync(join(OUT, 'SHA256SUMS.txt'), `${sums.join('\n')}\n`);
 writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`Done. ${OUT}\n${sums.join('\n')}`);

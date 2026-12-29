@@ -353,7 +353,8 @@ export async function realismTests(test, ctxRuns) {
     assert.deepEqual([r.scoring.ranges.deliverability.lo, r.scoring.ranges.deliverability.hi], [0, 100]);
     for (const o of r.options) {
       assert.ok(near(o.axisScores.deliverability, o.deliv.score), 'buildability as it is');
-      assert.ok(near(o.axisScores.ttp, Math.max(0, Math.min(100, 100 * (1 - o.ttp.metric / allow)))), 'delay against the allowance');
+      assert.ok(near(o.axisScores.ttp, Math.max(0, Math.min(100, 100 * (1 - o.metrics.ttp / allow)))), 'delay against the allowance');
+      assert.ok(o.metrics.ttp >= o.ttp.metric - 1e-12, 'months past the line count for more, never for less');
       assert.ok(near(o.ttp.metric, o.sizing.energise.avgLate + (0.5 * o.ttp.gapMWm) / o.sizing.designMW));
       for (const k of ['cost', 'carbon']) assert.ok(o.axisScores[k] >= 0 && o.axisScores[k] <= 100);
       assert.equal(o.rankNote === null, o.groupRank === byRank[0].groupRank);

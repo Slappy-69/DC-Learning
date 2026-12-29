@@ -4,6 +4,7 @@ import { DETAIL_SOURCES } from '../data/europe-detail.js';
 import { pinCountryInfo } from '../engine/context.js';
 import { COUNTRIES } from '../engine/defaults.js';
 import { openPack, forgetPack, covers, CREDIT, STREETS_FROM } from './streets.js';
+import { bundledPacks } from './bundledpacks.js';
 import StreetMap from './StreetMap.jsx';
 import { paths, eachPath, places, countryLabels, substations, pointLL, nearest, kvClass } from './mapdetail.js';
 
@@ -23,6 +24,7 @@ const BOX = { w: -32, e: 46, s: 33, n: 72 };
 const ZMAX = 512;
 const STREET_WZ = 15.2, STREET_WZ_MAX = 19; // web-map zoom levels: where streets open, and the closest view
 let PACKS = []; // the packs opened since the app started
+let bundled = null; // the packs inside the Windows program, opened once
 const RINGS = [5, 10, 25];
 // Layers, each with its own switch and its symbol (owner, 2026-11-12: "I want legend and being able to turn off
 // layers"). [key, label, on at first, group, swatch].
@@ -100,6 +102,13 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
   const [street, setStreet] = useState({ state: '' }); // what the last drawing showed
   const [packMsg, setPackMsg] = useState(null);
   const packInput = useRef(null);
+  // The packs inside the Windows program are ready at once; "Streets" on the map shows them.
+  useEffect(() => {
+    let here = true;
+    if (!bundled) bundled = bundledPacks().then((files) => Promise.all(files.map((f) => openPack(f).catch(() => null)))).then((list) => { PACKS = [...list.filter(Boolean), ...PACKS]; }).catch(() => {});
+    bundled.then(() => { if (here) setPacksState(PACKS); });
+    return () => { here = false; };
+  }, []);
 
   // Size of the drawing, for a crisp scale at any width.
   useEffect(() => {
@@ -418,7 +427,7 @@ function MapPicker({ lat, lon, onPick, markers = [] }) {
         Map bundled with the program, no internet needed. {DETAIL_SOURCES.map((s) => `${s.layers[0].toUpperCase()}${s.layers.slice(1)}: ${s.name} (${s.licence}).`).join(' ')} Grid positions follow the ENTSO-E map, which favours a clear drawing over exact positions, and lines built since 2022 are missing. Detail to about 200 m; a street pack shows the exact place.
       </p>
       <p className="note">
-        Street packs add streets, paths, railways, water, buildings and names. A pack is one file per country, kept on this computer: load it once each time the app is opened. Packs are made by “Street packs” on the project's GitHub page. It is read from the disk, so no internet is used, and it changes no figure. Street data: {CREDIT}, Open Database Licence (openstreetmap.org/copyright), from the free Protomaps builds. OpenStreetMap is made by volunteers: check anything that matters on site or with the utility.
+        Street packs add streets, paths, railways, water, buildings and names. A pack is one file per country, kept on this computer: load it once each time the app is opened. The Windows program has Portugal and the United Kingdom inside. Packs are made by “Street packs” on the project's GitHub page. It is read from the disk, so no internet is used, and it changes no figure. Street data: {CREDIT}, Open Database Licence (openstreetmap.org/copyright), from the free Protomaps builds. OpenStreetMap is made by volunteers: check anything that matters on site or with the utility.
       </p>
       </details>
     </div>

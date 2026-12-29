@@ -226,8 +226,8 @@ APP['244'] = async () => {
   assert.match(HELP_TEXT['utilities.ppaPrice'].join(' '), /never less than the same farm would earn/);
   const req = B.renderInputs(i, 'requirements'), a = req.indexOf('id="hire-limits"'), group = req.slice(a, req.indexOf('</details>', a));
   assert.ok(a > 0 && !/<details[^>]*id="hire-limits"[^>]* open/.test(req), 'one group, folded');
-  for (const k of ['rentalConditionMW', 'rentalUnlikelyMW', 'rentalExtraMonths', 'rentalConditionM', 'rentalUnlikelyM', 'rentalAbsurdM', 'unitCountCondition', 'unitCountUnlikely', 'ownedShortUseM']) assert.ok(getRegistry()[`requirements.${k}`] && HELP_TEXT[`requirements.${k}`], k);
-  assert.equal((group.match(/<input /g) || []).length, 9);
+  for (const k of ['rentalConditionMW', 'rentalUnlikelyMW', 'rentalExtraMonths', 'rentalConditionM', 'rentalUnlikelyM', 'rentalAbsurdM', 'unitCountCondition', 'unitCountUnlikely', 'ownedShortUseM', 'ownedBridgeUnlikelyMW']) assert.ok(getRegistry()[`requirements.${k}`] && HELP_TEXT[`requirements.${k}`], k);
+  assert.equal((group.match(/<input /g) || []).length, 10);
   assert.match(plain(group), /a condition above 100 MW or 24 months; unlikely above 300 MW or 120 months/);
   const eco = plain(B.renderInputs(i, 'economics'));
   assert.ok(eco.includes('Resale: share of the price that can be sold on') && eco.includes('Resale: price a buyer pays') && HELP_TEXT['economics.resaleShare'] && HELP_TEXT['economics.salvageFraction']);

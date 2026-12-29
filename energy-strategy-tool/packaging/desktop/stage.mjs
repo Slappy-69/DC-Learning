@@ -5,7 +5,7 @@
 //   --out default out/.stage (emptied first). Produces <out>/app (what goes into app.asar) and <out>/build-resources
 //   (icon.ico, icon.icns, icon.png for the packagers; not shipped inside the app).
 // Also used by build-desktop.mjs and by the GitHub Actions workflow (electron-builder).
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ID, APP_NAME, DEFAULT_SINGLE_FILE, ICONS_DIR, PACKAGING_ROOT, args, engineVersionFromHtml, programVersionFromHtml, numericVersion, sha256, sha256b64 } from '../lib/common.mjs';
@@ -41,6 +41,10 @@ export function cspFor(html) {
 
 // Bundled NOAA station years (OPEN-QUESTIONS 114: the Windows program only), from the latest full "Weather data" run.
 // Copied next to the page when present; the program works without it (EPW upload or the synthetic profile).
+// Street packs (owner, 2026-12-29, OPEN-QUESTIONS 420: "Inside the Windows program"): every .pmtiles file in packaging/streets.
+// They are too large for the program's own archive, so the packager puts the folder beside it (build-desktop.mjs,
+// extraResource) and the shell serves it piece by piece (lib/guards.js). streets.json, always written, lists them.
+export const STREETS_DIR = join(PACKAGING_ROOT, 'streets');
 export const DEFAULT_WEATHER = join(PACKAGING_ROOT, 'weather', 'weather-stations.json.gz');
 
 export function stage({ input = DEFAULT_SINGLE_FILE, out = join(PACKAGING_ROOT, 'out', '.stage'), version, weather = DEFAULT_WEATHER } = {}) {
@@ -72,6 +76,8 @@ export function stage({ input = DEFAULT_SINGLE_FILE, out = join(PACKAGING_ROOT, 
     const summary = join(weather, '..', 'weather-summary.json');
     weatherInfo = { file: 'weather-stations.json.gz', sha256: sha256(readFileSync(weather)), bytes: readFileSync(weather).length, stations: existsSync(summary) ? JSON.parse(readFileSync(summary, 'utf8')).stations : null };
   }
+  const streets = existsSync(STREETS_DIR) ? readdirSync(STREETS_DIR).filter((f) => /^[\w-]+\.pmtiles$/.test(f)).sort().map((f) => ({ file: f, bytes: statSync(join(STREETS_DIR, f)).size })) : [];
+  writeFileSync(join(app, 'web', 'streets.json'), JSON.stringify(streets));
   copyFileSync(join(ICONS_DIR, 'icon-linux-512.png'), join(app, 'icons', 'icon.png'));
   copyFileSync(join(ICONS_DIR, 'icon.ico'), join(res, 'icon.ico'));
   copyFileSync(join(ICONS_DIR, 'icon.icns'), join(res, 'icon.icns'));
@@ -87,7 +93,7 @@ export function stage({ input = DEFAULT_SINGLE_FILE, out = join(PACKAGING_ROOT, 
     private: true,
   };
   writeFileSync(join(app, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
-  const info = { name: APP_NAME, appId: APP_ID, version: full, engineVersion: engine, numericVersion: numeric, webSha256: sha256(readFileSync(input)), csp, scriptHashes: hashes, weatherStations: weatherInfo };
+  const info = { name: APP_NAME, appId: APP_ID, version: full, engineVersion: engine, numericVersion: numeric, webSha256: sha256(readFileSync(input)), csp, scriptHashes: hashes, weatherStations: weatherInfo, streets };
   writeFileSync(join(app, 'build-info.json'), `${JSON.stringify(info, null, 2)}\n`);
   return { out, app, resources: res, version: full, numeric, csp, info };
 }

@@ -182,6 +182,20 @@ await check('D5b. Bundled weather stations (OPEN-QUESTIONS 114): when the build 
   return (await page.locator('.weather-field').innerText()).replace(/\s+/g, ' ').slice(0, 220);
 });
 
+await check('D5c. Street packs inside the program (OPEN-QUESTIONS 420): the page opens them by itself, piece by piece, and nothing but a stated piece of a listed file is served', async () => {
+  ok(page, 'no window');
+  if (!info || !info.streets || !info.streets.length) return 'not tested: this build carries no street packs';
+  await page.waitForFunction((n) => document.querySelectorAll('.map-packs p strong').length >= n, info.streets.length, { timeout: 60000, polling: 250 });
+  const r = await page.evaluate(async (f) => {
+    const get = async (u, range) => { const x = await fetch(u, range ? { headers: { Range: range } } : {}); return [x.status, (await x.arrayBuffer()).byteLength]; };
+    return { piece: await get(`streets/${f}`, 'bytes=0-126'), whole: (await get(`streets/${f}`))[0], other: (await get('streets/other.pmtiles', 'bytes=0-9'))[0], up: (await get('streets/..%2Fapp.asar', 'bytes=0-9'))[0], big: (await get(`streets/${f}`, 'bytes=0-99999999'))[0] };
+  }, info.streets[0].file);
+  ok(r.piece[0] === 206 && r.piece[1] === 127, JSON.stringify(r));
+  ok(r.whole === 404 && r.other === 404 && r.up === 404 && r.big === 404, JSON.stringify(r));
+  pageErrors.splice(0, pageErrors.length, ...pageErrors.filter((e) => !/404/.test(e))); // the refusals asked for above
+  return `${info.streets.map((x) => `${x.file} ${(x.bytes / 1e6).toFixed(0)} MB`).join(', ')}; ${(await page.locator('.map-packs').innerText()).replace(/\s+/g, ' ').slice(0, 160)}`;
+});
+
 await check('D6. Offline, page level: the page made no request while loading and running; a request it tries is refused (the whole program is traced in D12)', async () => {
   ok(page, 'no window');
   const before = app.log.filter((l) => /^\[net\] blocked/.test(l));

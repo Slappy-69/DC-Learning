@@ -26,7 +26,7 @@ jobs:
   desktop:
     name: Build ${{ matrix.target }}
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to Ubuntu 26 from 2026-10-19
-    timeout-minutes: 40
+    timeout-minutes: 150  # the street maps of two countries are made or fetched in the Windows build
     strategy:
       fail-fast: false
       matrix:
@@ -67,6 +67,25 @@ jobs:
             if [ "${{ startsWith(github.ref, 'refs/tags/v') }}" = "true" ]; then echo "::error title=Weather stations::no full Weather data build found; a release needs one"; exit 1; fi
             echo "::warning title=Weather stations::no full Weather data build found; this program has no NOAA stations"
           fi
+      - name: Street maps for the program
+        # Owner, 2026-12-29 (OPEN-QUESTIONS 420): Portugal and the United Kingdom inside the Windows program. The packs of the
+        # latest "Street packs" run are used while GitHub keeps them (30 days); otherwise they are made here. The Linux build
+        # is a test only: it carries a small sample, so that the reading of a pack inside the program is tested.
+        working-directory: energy-strategy-tool/app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          S=../packaging/streets; mkdir -p "$S"
+          if [ "${{ matrix.target }}" != "win32-x64" ]; then
+            node tools/make-street-pack.mjs --bbox -8.22,39.40,-8.00,39.54 --name "Pego sample" --minzoom 10 --out "$S/streets-sample.pmtiles"
+          else
+            id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow street-packs.yml --status success --limit 1 --json databaseId -q '.[0].databaseId' || true)
+            for p in "portugal PT 15" "united-kingdom GB 14"; do
+              set -- $p
+              if [ -n "$id" ] && gh run download "$id" -R "$GITHUB_REPOSITORY" -n "streets-$1" -D "$S" 2>/dev/null; then echo "streets-$1: from run $id"; else node tools/make-street-pack.mjs --country $2 --maxzoom $3 --out "$S/streets-$1.pmtiles"; fi
+            done
+          fi
+          ls -l "$S"
       - name: Build ${{ matrix.target }}
         working-directory: energy-strategy-tool/packaging
         run: node desktop/build-desktop.mjs --platforms ${{ matrix.target }}
@@ -91,6 +110,7 @@ jobs:
             energy-strategy-tool/packaging/out/desktop/*.tar.gz
             energy-strategy-tool/packaging/out/desktop/SHA256SUMS.txt
             energy-strategy-tool/packaging/out/desktop/build-desktop.json
+          compression-level: 0
           if-no-files-found: error
       - name: Upload the Linux test results
         if: matrix.target == 'linux-x64' && always()

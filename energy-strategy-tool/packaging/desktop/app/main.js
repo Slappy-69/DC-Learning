@@ -122,7 +122,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     const ses = session.defaultSession;
     lockSession(ses);
-    serveBundle(protocol, path.join(__dirname, 'web'), INFO.csp);
+    serveBundle(protocol, path.join(__dirname, 'web'), INFO.csp, { dir: path.join(process.resourcesPath, 'streets'), files: (INFO.streets || []).map((x) => x.file) });
     handleDownloads(ses, () => mainWindow);
     Menu.setApplicationMenu(buildMenu({ appName: app.name, onAbout: showAbout }));
     const state = new WindowState(app.getPath('userData'));

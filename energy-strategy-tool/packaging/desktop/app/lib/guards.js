@@ -35,7 +35,23 @@ function registerScheme(protocol) {
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 }
 
-function serveBundle(protocol, webRoot, csp) {
+// A piece of a street pack: only the files named in build-info.json, only a stated range of at most 32 MB.
+const MAX_PIECE = 32 * 1024 * 1024;
+async function streetPiece(streets, name, range) {
+  const m = /^bytes=(\d+)-(\d+)$/.exec(range || '');
+  if (!streets || !streets.files.includes(name) || !m) return null;
+  const from = Number(m[1]), to = Number(m[2]);
+  if (!(to >= from) || to - from >= MAX_PIECE) return null;
+  const fh = await fs.promises.open(path.join(streets.dir, name), 'r');
+  try {
+    const { size } = await fh.stat();
+    if (from >= size) return null;
+    const b = Buffer.alloc(Math.min(size, to + 1) - from), { bytesRead } = await fh.read(b, 0, b.length, from);
+    return new Response(b.subarray(0, bytesRead), { status: 206, headers: { 'content-type': 'application/octet-stream', 'content-range': `bytes ${from}-${from + bytesRead - 1}/${size}`, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });
+  } finally { await fh.close(); }
+}
+
+function serveBundle(protocol, webRoot, csp, streets = null) {
   const root = path.resolve(webRoot);
   const notFound = () => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   protocol.handle(SCHEME, async (request) => {
@@ -43,6 +59,7 @@ function serveBundle(protocol, webRoot, csp) {
       const url = new URL(request.url);
       if (url.host !== HOST || (request.method !== 'GET' && request.method !== 'HEAD')) return notFound();
       let rel = decodeURIComponent(url.pathname);
+      if (rel.startsWith('/streets/')) return (await streetPiece(streets, rel.slice(9), request.headers.get('range'))) || notFound();
       if (rel === '/' || rel === '') rel = '/index.html';
       const file = path.resolve(root, `.${rel}`);
       if (!file.startsWith(root + path.sep)) return notFound();

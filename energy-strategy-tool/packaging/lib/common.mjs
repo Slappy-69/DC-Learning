@@ -1,7 +1,7 @@
 // Shared helpers for the packaging scripts: paths, the engine version read from the built web app, hashing,
 // Playwright/Chromium resolution and a small static file server for tests.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -33,6 +33,12 @@ export function args(argv = process.argv.slice(2)) {
 }
 
 export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+// A file's hash read in pieces: with the street maps inside, the program is larger than Node can read into memory at once.
+export function sha256File(file) {
+  const h = createHash('sha256'), fd = openSync(file, 'r'), b = Buffer.alloc(8 * 1024 * 1024);
+  try { for (;;) { const n = readSync(fd, b, 0, b.length, null); if (!n) break; h.update(b.subarray(0, n)); } } finally { closeSync(fd); }
+  return h.digest('hex');
+}
 export const sha256b64 = (buf) => createHash('sha256').update(buf).digest('base64');
 
 /**
