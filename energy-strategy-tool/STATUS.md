@@ -9,7 +9,7 @@ Checkpoint, updated after every completed step so any session can resume from he
 - **Clash with another branch.** `feature/value-of-delay` (fa19d65, another session, the same day) starts from the same commit, changes the same rule for late starts another way (types of customer, a tenant's long-stop) and also uses row 412 and tests 254 to 256. A trial merge conflicts in 27 files. The owner chose "Tenant's date only" here on 2026-12-29; he decides which stands. Do not merge both.
 - **For the owner to judge:** the study the app opens with (1,250 MW, 750 MW of grid) now has no option that powers the whole campus, at most 6 of 10 buildings, because its own plant comes 100 MW at a time. At 300 MW at a time, all ten get power.
 - **Results:** `verification/decisions-2026-12-28/CHANGES.md` (the 15 cases under each rule). All 15 leaders power the whole campus.
-- **Checks:** Node suite 238 of 238 (254 to 262 are new); GitHub: @@CI@@. No independent review.
+- **Checks:** Node suite 238 of 238 (254 to 262 are new); GitHub run 52560211913 passed in full (396ee2d: Node tests, installable app, browser checks); "Desktop builds" 52550096636 passed (5c80181; the app is the same, only tests and records changed after it). No independent review.
 - **Not done:** the guide's pictures and its register appendix; the owner's test.
 
 **Before that,** 2026-12-28 (`feature/delivery-by-units`, from `feature/distinct-cards`, which is on `feature/studies-fixes`; pushed, **not merged, waiting for the owner**): **delivery by the number of units, and equipment available at once** (owner, 2026-12-28; OPEN-QUESTIONS 410 and 411). Engine 0.6.1.
