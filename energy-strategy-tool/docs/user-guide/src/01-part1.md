@@ -159,7 +159,7 @@ Under them, **Run details** is one closed line: the stages done, the options scr
 
 On a phone-width screen "Why it leads" and "Watch out" fold into one line each (the line says how many major flags the leader has).
 
-**Streets** (22 December 2026). The built-in map shows main roads only. For streets, buildings and names, select **Load street pack…** under the map and open a street pack: one file per country, kept on your computer. The map goes to your site, and you can zoom in to single buildings and place the pin on the exact spot. **Streets** switches them off and on. Load the pack again each time you open the app. No internet is used, and the streets change no figure. The data is from OpenStreetMap, which volunteers make: check anything that matters.
+**Streets** (22 December 2026). The built-in map shows main roads only. For streets, buildings and names, select **Load street pack…** under the map and open a street pack: one file per country, kept on your computer. The map goes to your site, and you can zoom in to single buildings and place the pin on the exact spot. **Streets** switches them off and on. Load the pack again each time you open the app. In the Windows program (since 29 December 2026; not merged) Portugal and the United Kingdom are already inside and open by themselves. No internet is used, and the streets change no figure. The data is from OpenStreetMap, which volunteers make: check anything that matters.
 
 **The pictures at the top of the input pages** (22 December 2026) say in one sentence and a drawing what the inputs on the page mean. They follow the inputs as you change them. "Hide the picture" folds them on every page.
 

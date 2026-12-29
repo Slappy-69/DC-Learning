@@ -99,6 +99,10 @@ The **capex** reported with each option is the initial capex: the sum of the cap
 This changes the owner's rule of 18 October 2026 in part. Claude took the decision as technical director; the owner can reverse it (OPEN-QUESTIONS 380).
 :::
 
+::: {.callout .built}
+**Built 29 December 2026** (work package 51; not merged). The owner confirmed that the loss counts (28 December 2026). What a farm would earn is now scaled to 2027 to 2036, the years of the country's PPA price, before the two are compared. The grid price stays at 2025, so options with a PPA look somewhat cheaper than they would if both moved.
+:::
+
 Before the decision, the ledger booked the PPA price on the whole contract and credited the undelivered volume at the hourly grid price including the network adder. On the no-grid T3 example that made grid-dependent options look profitable, which is why the rule changed.
 
 ## Worked example: the T1 leader
@@ -413,7 +417,7 @@ Option j dominates option i when j is no worse on all four metrics, strictly bet
 **Power adequacy first** (built 23 October 2026; the owner's decision of 2026-10-22, OPEN-QUESTIONS 38–41). An option is **adequate** only when all three hold: no unmet load in any hour of any simulated year; no import above the offered grid capacity ("Show exceedance" mode); and no power gap, meaning its firm supply reaches the design load (the full contracted IT at the design-day PUE plus ancillary load) in every month. There is no tolerance: one unmet hour makes an option not adequate. Every adequate option ranks above every option that is not. Options that are not adequate stay in the list, with the major flag `adequacy-short`, and keep their scores: adequacy changes the order, never a score. This is the owner's deliberate exception to "flag, don't enforce".
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, the groups are, in order: serves every hour; **powers every planned building**; tier A or B; meets resilience; the most IT powered; every building within the latest acceptable start. The whole-campus rule is the owner's (23 December 2026). An option that ranks below says why, for example "powers 3 of 4 planned buildings (75 of 100 MW of IT)".
+**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, the groups are, in order: serves every hour; **powers every planned building**; tier A or B; meets resilience; the most IT powered. (The latest acceptable start was a sixth group until 29 December 2026. Now months past the line, or past the tenant's date, cost twice the points of the months before it.) The whole-campus rule is the owner's (23 December 2026). An option that ranks below says why, for example "powers 3 of 4 planned buildings (75 of 100 MW of IT)".
 :::
 
 Within each group, options are sorted by weighted score, highest first; equal scores go to the lower identifier. With "rank requirement-compliant options first" on, options whose resilience is "Does not meet" (or, with the Site tab on, whose site fit is "Does not fit") are placed after the others within each adequacy group, each part still in score order. The **leader** (also called the weighted pick) is rank 1.

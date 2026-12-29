@@ -162,6 +162,8 @@ Site coverage 35 % (the walkthrough's figure), the storeys and the gross-up are 
 | Gas available from | 18 months after start | Gas supply date (unlimited from then) |
 | Gas commodity price | country default | €/MWh of gas; the transport adder (€4) is added either way |
 | PPA price (shown when a PPA is included; built 23 December 2026) | by country and type | €/MWh before the shaping cost. Blank = the tool's figure for the country, or what the same farm would earn at the tool's own prices when that is higher. An entered price is used as it is |
+| Run on real day-ahead prices (built 29 December 2026; not merged) | off | Uses the country's real prices of 2025 in place of the modelled ones. Rebuilt from averages by month and hour and the price curve: the mean and the spread are real, the order of single hours is not |
+| Flexible grid connection (built 29 December 2026; not merged) | off | An earlier connection that the operator may cut. Tick it only if the operator offers one. By default 24 months before the full connection, cut for 50 hours a year in the dearest hours |
 | Hydrogen availability | No | Hydrogen plant runs only if Yes |
 | District heating offtake nearby | No | Allows heat-reuse values of C15 (not costed) |
 | Existing plant near the site (not in the list) | off | A plant beside the site that is not in the bundled list (built 24 October 2026; bought as well as leased since 31 October); see below |
@@ -226,6 +228,8 @@ Two inputs exist in the engine but are not on screen in the current version: **g
 | Value of a month of delay | blank | € per MW of IT. Blank: the delay weight decides, and the page shows the value the weights imply. Entered: each month of delay is added as this money to the cost that is scored, and the delay weight is shared between the other three in proportion. Typing in the value the weights imply therefore keeps the order they gave. The LCOE shown does not change, and no new run is needed |
 | Order the standby sets before their permit is in hand | off | On: the permit runs beside the delivery, so building 1 can start sooner. Each such option carries a flag that the order is at risk |
 
+**Dates** (built 29 December 2026; not merged). **Tenant's date** (blank): the date the tenant must have the first building; it takes the place of the 24 months, and each later building has the same margin after its own planned date. **Weight of months past the line**: 1 more, so they count twice. **Large transformers**: 30 months from the order; the full grid connection, and own plant of 100 MW or more, cannot work before them. Tick **already ordered** if they are.
+
 **Hired generating sets: how large and for how long** is one folded group; its line shows the figures in force.
 
 | Field | Default | What it does |
@@ -233,6 +237,7 @@ Two inputs exist in the engine but are not on screen in the current version: **g
 | Size of the hire: a condition above | 100 MW | A larger hire is a named condition and takes longer to deliver |
 | Size of the hire: unlikely above | 300 MW | A larger hire is rated unlikely (tier C). The largest temporary plant found on one site in Europe is about 260 MW |
 | Extra delivery time of a large hire | 2 months | For each further 100 MW above the condition size |
+| Plant bought only to bridge: unlikely above (built 29 December 2026; not merged) | 600 MW | A larger fleet that leaves when the grid arrives is tier C. The owner's figure |
 | Length of the hire: a condition above | 24 months | From here the points lost rise in a straight line |
 | Length of the hire: full points lost at | 60 months | As many points as an "unlikely" finding costs; the line goes on rising |
 | Length of the hire: unlikely above | 120 months | The option is tier C (before 23 December 2026, above 60 months) |

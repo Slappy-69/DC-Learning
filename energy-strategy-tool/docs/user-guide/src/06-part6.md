@@ -32,7 +32,9 @@
 
 - The dispatch does not count the NOx clean-up when it chooses which plant runs, and with the power price link on it still uses the base prices (23 December 2026).
 - The limits on hired plant, the price of NOx clean-up, the size-of-order rows and the ends of the cost and carbon scales are judgements. So are the share of bought plant that can be sold (60 %), the 36 months of use and the 800 units. A hire held at the 300 MW limit can decide the leader.
-- A building that starts one month after the latest acceptable start puts its option in a lower group. That line can decide the leader.
+- The points for late starts, the 100 MW and 12 months of the delivery rule, and the 600 MW limit on plant bought only to bridge are judgements. They can decide the leader.
+- With real prices off, the modelled earnings of a solar farm in Spain and Portugal are too high (about €52 per MWh; really about €29), so solar PPAs there look dearer than they are.
+- A flexible connection is cut in the dearest hours of the year. A real operator cuts when the network is full, which may be at other times.
 
 **Carbon**
 
@@ -183,6 +185,7 @@ Every number in the worked examples comes from a run of the T1 example exported 
 | Work package 49: the whole site in 3D on the Site tab (space planning only); fuel cells take 210 m² per MW (was 120) | Built (15 and 16 Dec 2026), merged with the release of 19 Dec 2026 | 28, 36 |
 | The Site tab as one page; the flat "Campus layout" plan, its site-fit panel, block table and small plans removed; one road network (OPEN-QUESTIONS 360) | Built (21 Dec 2026), not merged | 28 |
 | Work package 50: the fixes from the campus studies of December 2026: the whole campus first and its tick box; fixed cost and carbon scales; the value of a month of delay; the cheapest workable strategy; PPA losses counted; the hire bill; the grid charge in parts; PPA prices by country; resilience by supply; limits on hired plant and the staged bridge; only the machine sold on; points for many engines and a short use; NOx clean-up costed; built-in options follow the ticks | Built (23 Dec 2026), not merged | 3, 7, 8, 9, 13, 17 to 24, 27 to 29, 34, 35, 39, 41 to 44, 50 |
+| Work package 51: the owner's decisions of 28 December 2026: strict delivery rule; late starts as a rising penalty; tenant's date; limit on bridging plant; transformers; flexible connection; real prices; PPA years; the Irish gate; street maps in the Windows program | Built (29 Dec 2026), not merged | 3, 7, 8, 13, 17 to 24, 41, 44, 50 |
 
 ## Open points
 

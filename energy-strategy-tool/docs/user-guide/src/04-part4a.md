@@ -400,7 +400,13 @@ Available from its programme month (or its earliest year, or the gas date, which
 | permitting allowance = 6 months if the plant is held by the IED or Seveso (chapter 8), otherwise 0
 | (wind, ground solar and SMR: planning and consent + procurement + construction)
 
-**Large orders (since 28 December 2026).** The procurement time covers the first units of an order, about 100 MW. Every unit after them adds the same time, with no upper limit:
+**Large orders: strict proportion (since 29 December 2026; not merged).** The owner chose this rule on 28 December 2026. A machine's procurement time is for 100 MW, and nothing bought arrives before 12 months:
+
+| months for the first n units = the larger of 12 and (procurement × MW of those n units ÷ 100), rounded up
+
+High-speed engines at 10 months for 100 MW take 30 months for 300 MW. Each building waits for its own units, not for the whole order. Bridging and firm plant of the same machine count as one order. The 100 MW, the 12 months and the choice of rule are on the Equipment page. Standby sets keep the steady pace below unless you tick them onto this rule: in strict proportion, the standby fleet of an 800 MW campus would hold most of its buildings back for years.
+
+**The steady pace (28 December 2026; still a choice, and the rule for standby sets).** The procurement time covers the first units of an order, about 100 MW. Every unit after them adds the same time, with no upper limit:
 
 | months for the first n units = procurement + (n − units within the procurement time) ÷ units a month, rounded up
 
