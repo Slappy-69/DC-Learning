@@ -310,6 +310,8 @@ await package50dTests(test, siteRuns);
 // 251 onwards. Delivery by the number of units, and equipment available at once (tests/delivery-tests.mjs).
 const { deliveryTests } = await import('./delivery-tests.mjs');
 await deliveryTests(test);
+const { decisionsTests } = await import('./decisions-tests.mjs');
+await decisionsTests(test, { START });
 const { streetTests } = await import('./streets-tests.mjs');
 await streetTests(test);
 

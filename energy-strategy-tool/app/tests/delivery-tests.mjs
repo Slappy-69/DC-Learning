@@ -12,7 +12,7 @@ const ALL = INSTANT_KINDS.map((x) => x[0]);
 // T1 with 300 MW of IT in three buildings, realism on, and the choices a test asks for.
 const study = (choices, mod = null, cap = 200) => {
   const i = referenceT1({ analysisStart: '2027-01' });
-  i.settings.realism = true; i.settings.generationCap = cap; i.site.areaHa = 80;
+  i.settings.realism = true; i.settings.deliveryRule = 'queue'; i.settings.generationCap = cap; i.site.areaHa = 80;
   i.load.itMW = 300; i.load.phases = [['2027-02', 100], ['2027-03', 100], ['2027-04', 100]].map(([date, itMW]) => ({ date, itMW }));
   i.grid.nowMW = 0; i.grid.fullMW = 450; i.grid.fullDate = '2034-01'; i.utilities.gasDateMonths = 0;
   for (const k of ['C2', 'C3', 'C4', 'C5']) delete i.choices[k];
@@ -23,7 +23,7 @@ const study = (choices, mod = null, cap = 200) => {
 const total = (steps) => steps.reduce((a, s) => a + s.units, 0);
 
 export async function deliveryTests(test) {
-  await test('251. Owner, 2026-12-28: the delivery grows with the number of units, in a straight line with no upper limit; each building waits for its own units, standby sets included', () => {
+  await test('251. The steady-pace delivery rule (settings.deliveryRule = queue): the first units in the class time, then each further unit the same time, with no upper limit; each building waits for its own units, standby sets included', () => {
     const I = normalizeInputs(study({}));
     applyEquipment(I);
     // The rule, for every class: nothing up to the first units, then the same time for each unit after them.
@@ -62,7 +62,7 @@ export async function deliveryTests(test) {
     assert.ok(p.sizing.prime.orderScale > 1 && total(p.sizing.prime.steps || [{ units: p.sizing.prime.units }]) === p.sizing.prime.units);
 
     // Standby sets: building k waits for the sets of buildings 1 to k.
-    const sb = runModel(study({ C1: ['wait'], C4: ['none'], C5: ['hvo'] }, (i) => { i.grid.fullDate = '2027-02'; i.equipment = { backupHvo: { stdUnits: 10, unitsPerMonth: 10 } }; }));
+    const sb = runModel(study({ C1: ['wait'], C4: ['none'], C5: ['hvo'] }, (i) => { i.requirements.transformersOrdered = true; i.grid.fullDate = '2027-02'; i.equipment = { backupHvo: { stdUnits: 10, unitsPerMonth: 10 } }; }));
     const s = sb.options.find((x) => x.sizing.standbyByBuilding);
     assert.ok(s, 'standby sets by building');
     const by = s.sizing.standbyByBuilding;

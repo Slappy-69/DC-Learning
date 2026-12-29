@@ -9,6 +9,7 @@ import { money, perMWh, displayCurrency } from '../format.js';
 import { getRegistry, PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoiceState, normalizeInputs, isAtDefault, countCombinations, countryFromPin, pinCountryInfo, effectiveWeights, expectedConnectionCharge } from '../engine/index.js';
 import DayCharts, { RampChart } from './LoadCharts.jsx';
 import GridPrices from './GridPrices.jsx';
+import { addMonths } from '../engine/dates.js';
 import { weightsInUse } from './weightsInUse.js';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
@@ -50,7 +51,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
     load: `${norm.load.itMW} MW IT · ${norm.load.phases.length} building${norm.load.phases.length === 1 ? '' : 's'}, phased ${phasingMode(inputs.load) === 'hand' ? 'by hand' : 'automatically'} · PUE ${norm.load.pueAnnual} (max ${norm.load.pueMax})`,
     grid: `grid ${norm.grid.nowMW} MW now, ${norm.grid.fullMW} MW from ${norm.grid.fullDate}`,
     economics: `WACC ${Math.round(norm.economics.wacc * 1000) / 10} % · ${norm.economics.periodYears} years`,
-    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start ${norm.requirements.lateAllowanceM} months after plan`,
+    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · ${norm.requirements.tenantDate ? `tenant's date ${norm.requirements.tenantDate}` : `latest start ${norm.requirements.lateAllowanceM} months after plan`}`,
     run: `cap ${Number(norm.settings.generationCap).toLocaleString('en-GB')} options · ${norm.settings.sizingMethod === 'search' && norm.settings.searchCount > 0 ? `sizing search, ${Number(norm.settings.searchCount).toLocaleString('en-GB')} sizes` : 'menu sizes only'}`,
   };
 
@@ -261,16 +262,40 @@ function LoadSection({ inputs, update, norm, flexOn, set, sum, page }) {
   );
 }
 
+// A flexible (non-firm) grid connection (owner, 2026-12-28, OPEN-QUESTIONS 416).
+function FlexGridField({ inputs, update, set, norm }) {
+  const g = inputs.grid, on = !!g.flexInclude, put = (k) => (v) => { set(`grid.${k}`)(v); update('choices.C21', null); };
+  const early = addMonths(norm.grid.fullDate, -Math.round(Number(g.flexEarlierM ?? 24)));
+  return (
+    <>
+      <ToggleField label="Try a flexible grid connection" checked={on} onCommit={put('flexInclude')} path="grid.flexInclude" inputs={inputs}
+        hint="The full connection comes earlier, but the grid operator may cut it for some hours a year until the full date. Your standby sets cover the cuts. On: each strategy with standby sets is also tried this way." />
+      {on ? (
+        <fieldset className="subgroup" id="flex-grid">
+          <legend>Flexible connection <span className="legend-note">(until {norm.grid.fullDate})</span></legend>
+          <div className="row2">
+            <TextField label="Available from (YYYY-MM)" value={g.flexDate ?? null} onCommit={put('flexDate')} pattern={YM} path="grid.flexDate" inputs={inputs} nullable placeholder={`${early} (${Math.round(Number(g.flexEarlierM ?? 24))} months earlier, a judgement)`} />
+            <NumberField label="Hours it may be cut" unit="h/yr" value={g.flexHours} onCommit={put('flexHours')} path="grid.flexHours" inputs={inputs} min={0} max={8760} />
+          </div>
+          <NumberField label="Power that stays during a cut" unit="MW" value={g.flexFirmMW ?? null} onCommit={put('flexFirmMW')} path="grid.flexFirmMW" inputs={inputs} nullable min={0} placeholder={`${norm.grid.nowMW} (the import available now)`} />
+          <p className="note">No finished European data centre on such a connection was found, so each option that uses one carries the condition "the grid operator's offer".</p>
+        </fieldset>
+      ) : null}
+    </>
+  );
+}
+
 function GridSection({ inputs, update, norm, countryNow, set, sum, page }) {
   return (
     <Section title="Utilities and grid" sum={sum} {...page}>
-      {page.active ? <GridPrices country={countryNow} /> : null}
+      {page.active ? <GridPrices country={countryNow} used={!!inputs.grid.realPrices && realismOn(inputs)} /> : null}
       <div className="row2">
         <NumberField label="Grid import now" unit="MW" value={inputs.grid.nowMW} onCommit={set('grid.nowMW')} path="grid.nowMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.nowMW})`} />
         <NumberField label="Grid import at full connection" unit="MW" value={inputs.grid.fullMW} onCommit={set('grid.fullMW')} path="grid.fullMW" inputs={inputs} nullable min={0} placeholder={`Not known (${norm.grid.fullMW})`} />
       </div>
       <TextField label="Full-connection date (YYYY-MM)" value={inputs.grid.fullDate} onCommit={set('grid.fullDate')} pattern={YM} path="grid.fullDate" inputs={inputs} nullable placeholder={`Not known (${norm.grid.fullDate})`}
         hint="Leave any grid value blank if it is not known: the tool assumes a default (now 0 MW; full connection about the design load, 48 months after the start), labelled indicative — unverified, and flags it on every grid-connected option." />
+      {realismOn(inputs) ? <FlexGridField inputs={inputs} update={update} set={set} norm={norm} /> : null}
       <NumberField label="Grid export capacity" unit="MW" value={inputs.grid.exportMW} onCommit={set('grid.exportMW')} path="grid.exportMW" inputs={inputs} min={0}
         hint="Used only by C1 = Grid + export (not open by default)." />
       <fieldset className="subgroup">
@@ -294,6 +319,8 @@ function GridSection({ inputs, update, norm, countryNow, set, sum, page }) {
           </>
         );
       })()}
+      {realismOn(inputs) ? <ToggleField label="Use the real day-ahead prices above in the simulation" checked={!!inputs.grid.realPrices} onCommit={set('grid.realPrices')} path="grid.realPrices" inputs={inputs}
+        hint="Off by default: runs use a modelled hourly pattern around the 2025 average. On: they use the real average, peaks, low hours and daily pattern of the last full year for this country." /> : null}
       <div className="row2">
         <NumberField label="Grid price multiplier" unit="×" value={inputs.grid.priceMultiplier} onCommit={set('grid.priceMultiplier')} path="grid.priceMultiplier" inputs={inputs} min={0} />
         <NumberField label="Grid carbon multiplier" unit="×" value={inputs.grid.carbonMultiplier} onCommit={set('grid.carbonMultiplier')} path="grid.carbonMultiplier" inputs={inputs} min={0} />
@@ -442,6 +469,7 @@ function HireLimits({ inputs, set }) {
         {field('unitCountCondition', 'Number of units: a condition above', 'units', 'Engines, turbines, fuel cells and hired sets that run on site.')}
         {field('unitCountUnlikely', 'Number of units: full points lost at', 'units', 'From the condition to here the points lost rise in a straight line, to those of an "unlikely" finding. The option stays in its tier.')}
       </div>
+      {field('ownedBridgeUnlikelyMW', 'Plant bought only to bridge: unlikely above', 'MW on site', 'A judgement. Plant that is sold or stands idle once the grid arrives. Plant that stays and runs is not affected.')}
       {field('ownedShortUseM', 'Plant bought to bridge: short use below', 'months', 'Plant bought new and sold again within this time needs a buyer. The shorter the use, the more points it loses.')}
     </details>
   );
@@ -516,7 +544,21 @@ function RequirementsSection({ inputs, update, setWeights, siteBeta, w: w0, equa
       {realismOn(inputs) ? (
         <>
           <NumberField label="Latest acceptable start" unit="months after a building's planned date" value={inputs.requirements.lateAllowanceM} onCommit={set('requirements.lateAllowanceM')} path="requirements.lateAllowanceM" inputs={inputs} min={0}
-            hint="Buildings start when their power and standby are ready. An option that starts any building later than this ranks below every option that does not; it stays in the list with a red Late badge. 0 = no late start accepted." />
+            hint="Buildings start when their power and standby are ready. Each month a building is late costs points; each month past this line costs more, and the option gets a red Late badge. Not used when the tenant's date below is entered." />
+          <div className="field-row">
+            <TextField label="Tenant's latest date for the first building (YYYY-MM)" value={inputs.requirements.tenantDate ?? null} onCommit={set('requirements.tenantDate')} pattern={YM} path="requirements.tenantDate" inputs={inputs} nullable placeholder="Not known"
+              hint="When there is a contract. It takes the place of the latest acceptable start, and later buildings get the same margin." />
+            <NumberField label="Extra weight of a month past the line" unit="×" value={inputs.requirements.latePastWeight} onCommit={set('requirements.latePastWeight')} path="requirements.latePastWeight" inputs={inputs} min={0} max={10}
+              hint="1 = a month past the line counts twice. 0 = it counts like any other month." />
+          </div>
+          <ToggleField label="The high-voltage transformers are on order" checked={!!inputs.requirements.transformersOrdered} onCommit={set('requirements.transformersOrdered')} path="requirements.transformersOrdered" inputs={inputs}
+            hint="Tick it when they are ordered or in hand: they then hold nothing up." />
+          {inputs.requirements.transformersOrdered ? null : <div className="field-row">
+            <NumberField label="Transformers in service after" unit="months from the start" value={inputs.requirements.transformerLeadM} onCommit={set('requirements.transformerLeadM')} path="requirements.transformerLeadM" inputs={inputs} min={0} max={84}
+              hint="A larger grid connection at high voltage, and large plant of your own, cannot be used before this month." />
+            <NumberField label="Own plant needs them from" unit="MW" value={inputs.requirements.transformerPlantMW} onCommit={set('requirements.transformerPlantMW')} path="requirements.transformerPlantMW" inputs={inputs} min={0}
+              hint="Hired sets bring their own." />
+          </div>}
           {known('requirements.standbyOrderAtRisk') ? <ToggleField label="Order the standby sets before their permit is in hand" checked={!!inputs.requirements.standbyOrderAtRisk} onCommit={set('requirements.standbyOrderAtRisk')} path="requirements.standbyOrderAtRisk" inputs={inputs}
             hint="Off by default. On: the sets are ordered on day one and the permit runs beside their delivery, so the first building can start earlier. If the permit is refused or changed, the order is at risk, and each option says so." /> : null}
           <div className="field-row">

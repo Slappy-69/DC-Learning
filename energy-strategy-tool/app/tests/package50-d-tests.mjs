@@ -4,8 +4,7 @@
 import assert from 'node:assert/strict';
 import { runModel } from '../src/engine/run.js';
 import { getRegistry } from '../src/engine/defaults.js';
-import { rampPoints, nearLimits } from '../src/engine/buildability.js';
-import { scoreOptions } from '../src/engine/scoring.js';
+import { rampPoints } from '../src/engine/buildability.js';
 import { supplySources } from '../src/engine/supplyloss.js';
 import { GRID_CHARGE_PARTS } from '../src/engine/gridcharges-data.js';
 import { t1real } from './package50-b-tests.mjs';
@@ -65,13 +64,8 @@ export async function package50dTests(test, { START }) {
     assert.ok(Math.abs(width(a) - width(b)) < 1e-6 * width(a), 'the delay money must not stretch the scale');
   });
 
-  await test('50d.4. Review R-01: the latest acceptable start is named when an option is within three months of it', () => {
-    const ctx = { inputs: { requirements: { lateAllowanceM: 24, eiaMWth: 300, dcoMWe: 50, rentalConditionMW: 100, rentalUnlikelyMW: 300, rentalConditionM: 24, rentalAbsurdM: 120, unitCountCondition: 60 } }, country: 'DE' };
-    const at = (maxLate) => nearLimits(ctx, { energise: { maxLate } }).filter((x) => x.id === 'late-start');
-    assert.equal(at(24).length, 1); assert.match(at(24)[0].text, /exactly at/);
-    assert.equal(at(25)[0].above, true);
-    assert.equal(at(12).length, 0); assert.equal(at(0).length, 0);
-  });
+  // 50d.4 and 50d.9 tested the latest acceptable start as a line between two rank groups. The owner replaced it on 2026-12-28
+  // (OPEN-QUESTIONS 409): test 255.
 
   await test('50d.5. Review R-09: the campus battery, cycled every day, is not counted as cover when a supply fails', () => {
     const r = getBase(), o = r.options.find((x) => x.sizing.storage && x.sizing.storage.mw > 0);
@@ -98,7 +92,7 @@ export async function package50dTests(test, { START }) {
 
   await test('50d.8. Second review S-01: bought bridging plant that stands idle after the grid loses the same points as the same plant sold; where it takes the place of standby generators it loses none', () => {
     // One building: some bridging plant is too small to stand in for its generators, so it is idle after the grid.
-    const opts = runModel(t1real(START, (i) => { noGrid(i); i.load.phases = [{ ...i.load.phases[0], itMW: i.load.itMW }];
+    const opts = runModel(t1real(START, (i) => { noGrid(i); i.settings.deliveryRule = 'queue'; i.load.phases = [{ ...i.load.phases[0], itMW: i.load.itMW }];
       i.choices.C2 = { state: 'open', values: ['gasRecipHs'] }; i.choices.C3 = { state: 'open', values: ['remove', 'backup'] }; i.choices.C4 = { state: 'open', values: ['none', 'gasRecip', 'gasTurbine'] }; i.choices.C5 = { state: 'open', values: ['hvo'] };
     }, 2000)).options, key = (o) => JSON.stringify({ ...o.v, C3: '' });
     const pts = (o) => (o.deliv.conditions.find((c) => c.id === 'resale') || { points: null }).points;
@@ -113,23 +107,5 @@ export async function package50dTests(test, { START }) {
     }
     assert.ok(idle > 0 && used > 0, `pairs: ${idle} idle, ${used} in use`);
     console.log(`      pairs: ${idle} idle, ${used} in place of generators`);
-  });
-
-  await test('50d.9. Second review S-02: the leader names a better option that misses the latest acceptable start by up to three months, and only then', () => {
-    const run = getLate(), L = ranked(run)[0];
-    const named = run.options.filter((o) => o.deliv.nearLimits.some((x) => x.id === 'late-other'));
-    assert.ok(named.length <= 1 && (!named.length || named[0].id === L.id));
-    // The leader's own latest start is moved past the line by one month, then by four.
-    const b = runModel(t1real(START, noGrid)), inputs = t1real(START, noGrid), allow = b.inputs ? b.inputs.requirements.lateAllowanceM : 24;
-    const old = ranked(b)[0];
-    for (const [past, says] of [[1, true], [3, true], [4, false]]) {
-      old.sizing.energise.maxLate = allow + past;
-      scoreOptions(b.options, b.inputs || inputs);
-      const N = ranked(b)[0], x = N.deliv.nearLimits.find((y) => y.id === 'late-other');
-      assert.notEqual(N.id, old.id);
-      assert.ok(old.orderScore > N.orderScore, 'the displaced option does not score better');
-      if (says) { assert.equal(x.option, old.id); assert.match(x.text, new RegExp(`${past} month`)); } else assert.ok(!x || x.option !== old.id);
-      assert.equal(b.options.filter((o) => o.deliv.nearLimits.some((y) => y.id === 'late-other')).length <= 1, true);
-    }
   });
 }

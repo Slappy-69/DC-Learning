@@ -128,7 +128,7 @@ export async function equipmentTests(test, ctxRuns) {
     const same = ev(t1(START, (x) => { x.equipment = { gasRecip: { capexPerKW: def, madeUp: 3 }, notAClass: { eff: 1 } }; }), vG);
     assert.ok(!ids(same).includes('equipment-edit') && same.eco.lcoe === base.eco.lcoe);
     // Lead time: a longer procurement moves the plant later.
-    const late = ev(t1(START, (x) => { x.equipment = { gasRecip: { procM: EQUIPMENT_BASE.gasRecip.procM + 24 } }; }), vG);
+    const late = ev(t1(START, (x) => { x.settings.deliveryRule = 'queue'; x.equipment = { gasRecip: { procM: EQUIPMENT_BASE.gasRecip.procM + 24 } }; }), vG);
     assert.ok(late.sz.prime.availMonth >= base.sz.prime.availMonth + 24 || late.sz.prime.availMonth > base.sz.prime.availMonth, `available month ${base.sz.prime.availMonth} → ${late.sz.prime.availMonth}`);
     return `capex of the engines ${Math.round(c0 / 1e6)} → ${Math.round(capexOf(ed, re) / 1e6)} M; LCOE ${base.eco.lcoe.toFixed(2)} → ${ed.eco.lcoe.toFixed(2)}; flagged on the engine option, not on grid alone; back to ${again.eco.lcoe.toFixed(2)} without the edit; procurement +24 months moves the plant from month ${base.sz.prime.availMonth} to ${late.sz.prime.availMonth}`;
   });

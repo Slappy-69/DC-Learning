@@ -5,7 +5,7 @@ import { COUNTRIES } from '../engine/defaults.js';
 
 // Real grid prices for the site's country (owner, 2026-12-22: "show me grid prices for that country... a bit more
 // visual"). Past day-ahead wholesale prices, bundled with the program (tools/make-grid-prices.py): for reference only.
-// No run reads them; the simulation keeps its own price profile, which is said here.
+// A run reads them only when grid.realPrices is ticked (2026-12-28, OPEN-QUESTIONS 417); the page says which.
 
 const BLUE = '#3987e5', AQUA = '#199e70', ORANGE = '#d95926';
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
@@ -18,7 +18,7 @@ function Tile({ value, label, sub = null }) {
   return <div className="gp-tile"><dd>{value}</dd><dt>{label}{sub ? <span className="gp-sub">{sub}</span> : null}</dt></div>;
 }
 
-export default function GridPrices({ country }) {
+export default function GridPrices({ country, used = false }) {
   const d = GRID_PRICES[country], name = COUNTRIES[country].name;
   const ranking = useMemo(() => Object.entries(GRID_PRICES).map(([k, v]) => ({ key: k, name: COUNTRIES[k] ? COUNTRIES[k].name : k, value: v.years[v.full].avg })).sort((a, b) => b.value - a.value), []);
   if (!d) return <div className="gp wide"><h3>Grid prices in {name}</h3><p className="note">No published hourly market prices for {name} in the source used.</p></div>;
@@ -48,7 +48,7 @@ export default function GridPrices({ country }) {
         <Bars id="gp-rank" title={`Against other countries, ${d.full}`} unit="€/MWh" items={ranking} picked={country} />
       </div>
       <p className="note">Source: <a href={PRICE_META.url} target="_blank" rel="noreferrer">Ember, European wholesale electricity price data</a> (CC BY 4.0), from ENTSO-E and the British and Irish market operators; accessed {longDate(PRICE_META.accessed)}.</p>
-      <p className="gp-warn"><strong>The simulation does not use these prices.</strong> It builds its own price profile for {name}: an average of {eur(COUNTRIES[country].price)}/MWh plus {eur(COUNTRIES[country].adder)}/MWh of charges (network, levies and taxes, system services; built-in figures, not independently checked), unless you enter your own below.</p>
+      {used ? <p className="note" id="gp-used"><strong>The simulation uses these prices.</strong> It keeps the {d.full} average, peaks, low hours and daily pattern, laid over the weather of the run, and adds {eur(COUNTRIES[country].adder)}/MWh of charges.</p> : <p className="gp-warn"><strong>The simulation does not use these prices.</strong> It builds its own price profile for {name}: an average of {eur(COUNTRIES[country].price)}/MWh plus {eur(COUNTRIES[country].adder)}/MWh of charges (network, levies and taxes, system services; built-in figures, not independently checked), unless you enter your own below.</p>}
     </div>
   );
 }

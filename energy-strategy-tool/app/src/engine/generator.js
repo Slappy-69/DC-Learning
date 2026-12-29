@@ -377,6 +377,7 @@ function expandPlants(r, sd, inputs, fn, stats, maxLeaves) {
 function plantsOfOption(v) {
   const ids = new Set();
   for (const id of ['C2', 'C4', 'C21']) { const p = parsePlantValue(v[id]); if (p) ids.add(p.id); }
+  if (v.C21 === 'flex') ids.add('flex'); // a flexible connection takes its share of a sample like a plant
   return [...ids];
 }
 
@@ -519,7 +520,7 @@ function lhsSample(valid, n, inputs, seed, exclude) {
 export function generateOptions(inputs) {
   const en = enumerate(inputs);
   // With options that use an existing plant, the cap is plants.capMultiplier times the generation cap (OPEN-QUESTIONS 130).
-  const cap = inputs.settings.generationCap * (en.plant.byPlant.size > 0 ? registryValue('plants.capMultiplier') : 1);
+  const cap = inputs.settings.generationCap * ([...en.plant.byPlant.keys()].some((id) => id !== 'flex') ? registryValue('plants.capMultiplier') : 1);
   const sampling = inputs.settings.sampleAboveCap;
   const seed = inputs.project.seed;
 

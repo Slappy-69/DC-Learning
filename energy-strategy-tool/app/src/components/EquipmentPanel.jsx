@@ -3,9 +3,9 @@
 // inputs.equipment ({ class: { figure: value } }), used by the next run, and flagged on every option that uses it as the
 // engineer's value. Empty = the default.
 import React, { useEffect, useId, useState } from 'react';
-import { TECH, EQUIPMENT_CLASSES, EQUIPMENT_BASE, getRegistry, isSourced } from '../engine/defaults.js';
+import { TECH, EQUIPMENT_CLASSES, EQUIPMENT_BASE, getRegistry, isSourced, realismOn } from '../engine/defaults.js';
 import { figureName } from '../engine/equipment.js';
-import { UnverifiedTag } from './Field.jsx';
+import { UnverifiedTag, NumberField, SelectField, ToggleField } from './Field.jsx';
 
 const num = (x) => Number(Number(x).toPrecision(6)).toLocaleString('en-GB');
 const edited = (eq, id, k) => eq && eq[id] && eq[id][k] != null && Number.isFinite(Number(eq[id][k])) && Number(eq[id][k]) !== EQUIPMENT_BASE[id][k];
@@ -75,8 +75,30 @@ export default function EquipmentPanel({ inputs, update }) {
   return (
     <div className="equipment" id="equipment-panel">
       <p className="note">Every figure of each equipment class, with its default and source (hover the label for the source in full). Leave a figure empty for the default. A figure you change is used by the next run and flagged on every option that uses it as your value. The named models that fit each option best are suggested in the option detail, as advice only.</p>
+      {realismOn(inputs) ? <DeliveryRule inputs={inputs} update={update} /> : null}
       {EQUIPMENT_CLASSES.map((id) => <ClassBlock key={id} id={id} eq={eq} setFigure={setFigure} resetClass={resetClass} />)}
     </div>
+  );
+}
+
+// How delivery grows with the size of an order (owner, 2026-12-28; OPEN-QUESTIONS 410).
+function DeliveryRule({ inputs, update }) {
+  const s = inputs.settings, strict = s.deliveryRule !== 'queue', set = (k) => (v) => update(`settings.${k}`, v);
+  return (
+    <fieldset className="subgroup" id="delivery-rule">
+      <legend>How long an order takes</legend>
+      <SelectField label="Delivery rule" value={strict ? 'proportional' : 'queue'} onCommit={set('deliveryRule')} path="settings.deliveryRule" inputs={inputs}
+        options={[['proportional', 'In proportion to the MW ordered'], ['queue', 'First 100 MW or so, then a steady pace']]}
+        hint={strict ? `Each procurement time below stands for an order of ${s.deliveryRefMW} MW. Twice the MW takes twice as long.` : 'The procurement time below covers the first units. Further units follow at the pace given for each class. This is closer to published orders.'} />
+      {strict ? <>
+        <div className="row2">
+          <NumberField label="Procurement times stand for" unit="MW" value={s.deliveryRefMW} onCommit={set('deliveryRefMW')} path="settings.deliveryRefMW" inputs={inputs} min={1} />
+          <NumberField label="Shortest delivery" unit="months" value={s.deliveryMinM} onCommit={set('deliveryMinM')} path="settings.deliveryMinM" inputs={inputs} min={0} max={48} />
+        </div>
+        <ToggleField label="Standby sets in proportion too" checked={s.deliveryStandby === 'proportional'} onCommit={(v) => update('settings.deliveryStandby', v ? 'proportional' : 'queue')} path="settings.deliveryStandby" inputs={inputs}
+          hint="Off: standby sets follow the steady pace. Every campus needs them for its whole load, so on, a campus of 800 MW cannot power all its buildings." />
+      </> : null}
+    </fieldset>
   );
 }
 

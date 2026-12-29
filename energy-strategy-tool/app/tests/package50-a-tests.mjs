@@ -280,7 +280,7 @@ export async function package50ATests(test) {
   });
 
   await test('A11. Decision 23 (known issue 43): a staged bridge hires first, up to the hire limit, until the campus\'s own engines are ready; every hour is served and balances, the hire is paid set by set for the months on site, a building the hire cannot carry waits for the engines, and losing gas is covered by the standby sets', () => {
-    const start = (mod) => de(84, (i) => { i.choices.C2 = { state: 'open', values: ['gasRecip', 'rented', 'stagedMs'] }; if (mod) mod(i); });
+    const start = (mod) => de(84, (i) => { i.settings.deliveryRule = 'queue'; i.choices.C2 = { state: 'open', values: ['gasRecip', 'rented', 'stagedMs'] }; if (mod) mod(i); });
     const pick = (i, c2) => everyOption(i).options.find((o) => o.v.C1 === 'bridge' && o.v.C2 === c2 && o.v.C3 === 'remove' && o.v.C4 === 'none' && o.v.C5 === 'hvo' && o.v.C5a === 'perBuilding' && o.v.C10 === 'none' && o.v.C12 === 'none' && o.v.C13 === 'none').v;
     // The engines' 9 + 12 months are the suite's earlier figures; a year more of delivery leaves a gap to hire for.
     const slow = (i) => { i.equipment = { ...(i.equipment || {}), gasRecip: { ...((i.equipment || {}).gasRecip || {}), procM: 30 } }; };

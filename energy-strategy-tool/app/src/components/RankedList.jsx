@@ -20,7 +20,7 @@ import Pager from './Pager.jsx';
 import { useMediaQuery } from './useMediaQuery.js';
 
 // The rest of the ranking rule, in the order the engine applies it (work package 50, decision 1: the whole campus first).
-const RANK_ORDER_REST = 'power every planned building, are likely to be built (tier A or B), meet the resilience requirement, power the most IT, and start every building within the latest acceptable start';
+const RANK_ORDER_REST = 'power every planned building, are likely to be built (tier A or B), meet the resilience requirement, and power the most IT';
 const RES_STATUSES = ['Meets', 'Meets with flags', 'Does not meet'];
 const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
 

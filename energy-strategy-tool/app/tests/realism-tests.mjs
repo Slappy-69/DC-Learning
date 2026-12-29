@@ -142,7 +142,8 @@ export async function realismTests(test, ctxRuns) {
   await test('69. Realism rebuild: the consent step: an environmental assessment for 300 MW of heat or more in running plant (18 months), a development consent order in Great Britain above 50 MW (30 months), the permitting allowance otherwise; standby gensets keep the permitting allowance; the plant is ordered when its consent is in hand', () => {
     const out = [];
     // T1 as it is (Great Britain): a top-up plant of 40 MW: below both thresholds.
-    const iS = normalizeInputs(t1(START));
+    // The delivery rule of 2026-12-28 has its own test (251): here the class time as it stands.
+    const iS = normalizeInputs(t1(START, (i) => { i.settings.deliveryRule = 'queue'; }));
     const cS = buildContext(iS), gS = all(iS);
     const vS = find(gS, (v) => v.C1 === 'wait' && v.C4 === 'gasRecip' && v.C4s === 'shortfall' && v.C5 === 'hvo');
     const sS = sizeOption(cS, vS);
@@ -152,7 +153,7 @@ export async function realismTests(test, ctxRuns) {
     assert.equal(sS.prime.availMonth, iS.requirements.permitAllowanceM + t.procM + t.buildM);
     out.push(`40 MW of engines: ${sS.prime.consent.months} months`);
     // Four times the campus, Great Britain: above 50 MW of generating plant.
-    const big = (cc) => t1(START, (i) => { i.load.itMW = 400; i.load.phases = i.load.phases.map((p) => ({ ...p, itMW: 100 })); i.grid.fullMW = 200; i.site.areaHa = 80; if (cc) i.project.country = cc; });
+    const big = (cc) => t1(START, (i) => { i.settings.deliveryRule = 'queue'; i.load.itMW = 400; i.load.phases = i.load.phases.map((p) => ({ ...p, itMW: 100 })); i.grid.fullMW = 200; i.site.areaHa = 80; if (cc) i.project.country = cc; });
     for (const [cc, want, id] of [[null, 30, 'DCO'], ['NL', 18, 'EIA']]) {
       const i = normalizeInputs(big(cc));
       const c = buildContext(i), g = all(i);
@@ -312,7 +313,7 @@ export async function realismTests(test, ctxRuns) {
     return out.join('; ');
   });
 
-  await test('73. Realism rebuild: the ranking: adequate, the whole campus powered, likely to be built (tier A or B), resilience met, most IT, within the latest acceptable start, then the weighted score; the cost scale runs from the best cost of the leading group to 1.5 times it; carbon, delay and buildability on fixed scales; an option that ranks below says why; no score depends on the keys', () => {
+  await test('73. Realism rebuild: the ranking: adequate, the whole campus powered, likely to be built (tier A or B), resilience met, most IT, then the weighted score (since 2026-12-28 the latest acceptable start is no longer a rank group); the cost scale runs from the best cost of the leading group to 1.5 times it; carbon, delay and buildability on fixed scales; an option that ranks below says why; no score depends on the keys', () => {
     const r = getRun();
     const byRank = r.options.slice().sort((a, b) => a.rank - b.rank);
     assert.ok(r.scoring.realism);
@@ -324,7 +325,7 @@ export async function realismTests(test, ctxRuns) {
     }
     // Work package 50 (owner, 2026-12-23: "The top options need to be options that deliver all the power"): the whole campus
     // comes second, before the tier.
-    const order = (o) => [o.rankKeys.adequate, o.rankKeys.fullCampus, o.rankKeys.likely, o.rankKeys.resilient, o.rankKeys.poweredIT, o.rankKeys.onTime];
+    const order = (o) => [o.rankKeys.adequate, o.rankKeys.fullCampus, o.rankKeys.likely, o.rankKeys.resilient, o.rankKeys.poweredIT];
     for (const o of r.options) {
       const k = o.rankKeys;
       assert.equal(k.fullCampus, o.sizing.energise.powered === o.sizing.energise.buildings);
