@@ -146,7 +146,7 @@ export function dispatchConfig(ctx, v, sz) {
   const avail = (id) => techAvailMonth(ctx, TECH[id]);
   const primeH = inputs.requirements.gensetPrimaryHours || 0;
   const plants = sz.plants.map((pl) => ({ ...pl, mc: plantMarginalCost(ctx, pl), units: Math.max(1, Math.round(pl.mw / pl.unitMW)),
-    hourMask: pl.role === 'backupPrime' ? topPriceHours(ctx, primeH) : null,
+    hourMask: pl.role === 'backupPrime' ? topPriceHours(ctx, primeH) : pl.role === 'backupFlex' ? topPriceHours(ctx, ctx.flexGrid.hours) : null,
     chpK: pl.tech === 'chp' ? TECH.chp.p.heatToPower * TECH.chp.p.absorptionCOP : 0 }));
   const durationH = sz.storage.mw > 0 ? sz.storage.mwh / sz.storage.mw : 0;
   const cfg = {
@@ -176,6 +176,12 @@ export function dispatchConfig(ctx, v, sz) {
   };
   // Work package 19: the option's own grid offer when it takes over a plant's connection (dispatch reads cfg.gridCap).
   if (ctx.takeover) { cfg.gridCap = ctx.gridCap; cfg.fullGridM = ctx.fullGridM; cfg.takeover = `${ctx.takeover.value}|${ctx.takeover.month}|${+ctx.takeover.mw.toFixed(6)}`; }
+  // A flexible connection (OPEN-QUESTIONS 416): its own grid by month, and the hours the operator cuts it to the firm part.
+  if (ctx.flexGrid) {
+    const f = ctx.flexGrid;
+    cfg.gridCap = ctx.gridCap; cfg.fullGridM = f.endMonth; cfg.takeover = `flex|${f.month}|${f.endMonth}|${f.firmMW}|${f.hours}`;
+    cfg.flexGrid = { ...f, mask: topPriceHours(ctx, f.hours) };
+  }
   // Realism rebuild (OPEN-QUESTIONS 248): the option's own building dates. Dispatch reads the demand of cfg.octx.
   if (ctx.energise) { cfg.octx = ctx; cfg.energise = ctx.energise.key; }
   return cfg;
@@ -270,6 +276,7 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
   let flexEvents = 0, flexTrigHours = 0, flexTrigMWh = 0, flexShortMWh = 0, flexShortHours = 0, battRespMWh = 0;
   const gridCap = cfg.gridCap || ctx.gridCap;
   const gridLimit = cfg.gridLimit ?? Infinity;
+  const fx = cfg.flexGrid || null, fxMask = fx ? fx.mask : null;
   const ppaOn = ppaShp && cfg.ppaFit ? ppaInForce(D, gridCap, cfg.islanded ? 0 : gridLimit, y) : null; // by month; null = all of it
   out.ppaContractMWh = ppaVol;
   if (ppaOn) { let sum = 0; for (let h = 0; h < H; h++) sum += ppaShp[h] * ppaOn[Math.min(11, Math.floor(h / 730))]; out.ppaContractMWh = ppaVol * sum; }
@@ -326,7 +333,8 @@ export function dispatchYear(ctx, cfg, y, socIn, record = false, rep = null) {
     const hm = h < 8030 ? (h / 730) | 0 : 11;
     const m = y12 + hm;
     const D0 = D[h];
-    const offered = Math.min(gridCap[m], gridLimit); // the option's contracted capacity (work package 3)
+    let offered = Math.min(gridCap[m], gridLimit); // the option's contracted capacity (work package 3)
+    if (fx !== null && fxMask[h] === 1 && m >= fx.month && m < fx.endMonth && offered > fx.firmMW) offered = fx.firmMW; // the operator cuts a flexible connection
     const capPhys = islanded ? 0 : offered; // physical connection: exceedance accounting and grid charging
     const capLoad = islanded ? 0 : (exceedance ? Infinity : offered);
     const gp = pPrice[h] * priceMult + adder;

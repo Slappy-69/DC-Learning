@@ -60,7 +60,7 @@ function runningPlants(sz, disp, v) {
   add(sz.prime, ['prime']);
   add(sz.bridge, ['bridge', 'bridgeKept']);
   add(sz.hire, ['bridge']); // the hired sets of a staged bridge (work package 50)
-  if (sz.backup && sz.backup.tech && sz.backup.mw > 0) add({ tech: sz.backup.tech, mw: sz.backup.mw, role: 'backup' }, ['backupPrime']);
+  if (sz.backup && sz.backup.tech && sz.backup.mw > 0) add({ tech: sz.backup.tech, mw: sz.backup.mw, role: 'backup' }, ['backupPrime', 'backupFlex']);
   void v;
   return out;
 }
@@ -278,7 +278,7 @@ export function equipmentSuggestions(o, country, inputs = null) {
     const s = plantSuggestions(sz.prime, 'prime', maxHours(disp, sz.prime.tech, ['prime']), country, realism); if (s) plants.push(s);
   }
   if (sz.backup && sz.backup.tech && sz.backup.units > 0) {
-    const s = plantSuggestions({ ...sz.backup, shortfallMW: 0 }, 'standby', maxHours(disp, sz.backup.tech, ['backupPrime']), country, realism); if (s) plants.push(s);
+    const s = plantSuggestions({ ...sz.backup, shortfallMW: 0 }, 'standby', maxHours(disp, sz.backup.tech, ['backupPrime', 'backupFlex']), country, realism); if (s) plants.push(s);
   }
   if (sz.storage && sz.storage.mw > 0) plants.push(bessSuggestions(sz.storage));
   return { asOf: CATALOGUE_AS_OF, plants, rental };

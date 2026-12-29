@@ -290,7 +290,8 @@ export const CHOICES = [
   { id: 'C20', name: 'Fuel decarbonisation pathway', values: [['none', 'None'], ['biomethane', 'Gas to biomethane in year X'], ['hvo', 'Diesel to HVO in year X']] },
   // Work package 19 (OPEN-QUESTIONS 119–120, 2026-10-31): a nearby plant's grid connection, taken over when it closes.
   // Its values (tk:<plant id>) are added per study, like the plant values of C2 and C4 (xl:, xb:).
-  { id: 'C21', name: 'Grid connection taken over from a closing plant', values: [['none', 'None']] },
+  // 'flex' (owner, 2026-12-28, OPEN-QUESTIONS 416): the campus's own connection, earlier, with cuts for a few hours a year.
+  { id: 'C21', name: 'Another way to the grid: a flexible connection, or one taken over from a closing plant', values: [['none', 'None'], ['flex', 'Flexible grid connection']] },
   // OPEN-QUESTIONS 129 (owner, 2026-11-02, "C"): when a bought existing plant kept as the backup stops within the period,
   // the option is generated with and without new standby gensets from that month.
   { id: 'C22', name: 'Backup after a bought existing plant stops', values: [['none', 'Flag only'], ['replace', 'New standby gensets from then']] },
@@ -315,6 +316,18 @@ export function renewPlants(inputs) {
   for (const c of cs) for (const m of ['contract', 'buy', 'lease']) RENEW_LABELS.set(c.values[m], renewLabel(c, m));
   return cs;
 }
+
+// A flexible (non-firm) grid connection (owner, 2026-12-28, OPEN-QUESTIONS 416): the full connection earlier than its firm
+// date, on the condition that the operator may cut it to a firm part for a set number of hours a year. Offered in the search
+// only when the engineer ticks it, because no finished European example was found. { date, firmMW, hours }.
+export function flexGridOf(inputs) {
+  const g = (inputs && inputs.grid) || {};
+  if (!realismOn(inputs) || g.flexInclude !== true || !g.fullDate || !(Number(g.fullMW) > 0)) return null;
+  const date = g.flexDate || addMonths(g.fullDate, -Math.max(0, Number(g.flexEarlierM ?? 24)));
+  const firm = g.flexFirmMW == null || g.flexFirmMW === '' ? Number(g.nowMW) || 0 : Number(g.flexFirmMW);
+  return { date, firmMW: Math.max(0, Math.min(Number(g.fullMW), firm)), hours: Math.max(0, Math.min(8760, Number(g.flexHours ?? 50))) };
+}
+const flexOffered = (inputs) => { const f = flexGridOf(inputs); return !!f && monthsBetween(f.date, inputs.grid.fullDate) > 0; };
 
 // Technologies ticked into existence (work package 31; owner 2026-11-07, OPEN-QUESTIONS 181, 182): only what is ticked is
 // searched. The starter set is ticked: grid, backup gensets, on-site gas engines, solar, battery; wind, PPA, fuel cells,
@@ -428,7 +441,7 @@ function defaultChoiceState0(id, inputs) {
     case 'C18': return { state: 'open', values: ['single'] };
     case 'C19': return { state: 'locked', values: ['perPhase'] };
     case 'C20': return { state: 'locked', values: ['none'] };
-    case 'C21': return { state: 'open', values: ['none', ...(inputs ? plantTakeoverValues(inputs) : [])] };
+    case 'C21': return { state: 'open', values: ['none', ...(inputs && flexOffered(inputs) ? ['flex'] : []), ...(inputs ? plantTakeoverValues(inputs) : [])] };
     case 'C23': { if (inputs) renewPlants(inputs); const r = inputs ? renewChoiceValues(inputs, RENEW_COST()) : []; return r.length ? { state: 'open', values: ['none', ...r] } : { state: 'locked', values: ['none'] }; }
     case 'C22': return { state: 'open', values: ['none', 'replace'] };
     default: return { state: 'locked', values: [CHOICE_BY_ID[id].values[0][0]] };
@@ -1408,6 +1421,12 @@ export function ppaStrike(inputs, country, type) {
   const r = REGISTRY[`ppa.strike.${type}`] || {};
   return { value: PPA.strike[type], low: r.low, high: r.high, basis: 'europe', source: r.source, year: r.year, url: r.url, accessed: r.accessed, note: 'No figure for this country: the European index.' };
 }
+// The average power price of the years the published PPA prices are for (2027 to 2036), from the same report (owner,
+// 2026-12-28, OPEN-QUESTIONS 418; known issue 100). null where the report has no figure for the country.
+export function ppaYearsPrice(country) {
+  const c = !LEGACY_PRICES && PPA_BY_COUNTRY[country];
+  return c ? { value: c.baseload[0], years: '2027 to 2036', source: PPA_BY_COUNTRY_SOURCE.source, url: PPA_BY_COUNTRY_SOURCE.url } : null;
+}
 // The share of the hours in which gas-fired plant sets the power price (the power price link, decision 10). Judgement.
 export const POWER_LINK_SHARE = { GB: 0.7, IE: 0.7, IT: 0.7, NL: 0.5, DE: 0.45, BE: 0.4, ES: 0.3, PT: 0.3, FR: 0.2, other: 0.4 };
 rec('economics.powerPriceLinkShares', POWER_LINK_SHARE, 'share of a gas-fired plant\'s running cost that reaches the grid price, by country', { basis: 'judgement', ref: '§5.6', dist: 'fixed', note: 'Judgement, 2026-12-23, no source: high where gas sets the price in most hours (Great Britain, Ireland, Italy), low where nuclear or solar does (France, Spain, Portugal). Used only when the power price link is on.' });
@@ -1613,6 +1632,12 @@ export function buildDefaultInputs(opts = {}) {
       contractWaitMW: rec('grid.contractWaitMW', null, 'MW contracted (blank = the full offer in each period)', { basis: 'judgement', ref: '§5.4, §9.2', note: 'OPEN-QUESTIONS 19: the contracted grid capacity of every C1 = "Wait for grid" option; the import limit is the lower of this and the offer in each period. Blank = the full offer (as built before).' }),
       contractBridgeMW: rec('grid.contractBridgeMW', null, 'MW contracted (blank = the full offer in each period)', { basis: 'judgement', ref: '§5.4, §9.2', note: 'OPEN-QUESTIONS 19: the contracted grid capacity of every C1 = "Bridge until grid" option, for example 80 MW of a 120 MW offer. Blank = the full offer.' }),
       contractExportMW: rec('grid.contractExportMW', null, 'MW contracted import (blank = the full offer in each period)', { basis: 'judgement', ref: '§5.4, §9.2', note: 'OPEN-QUESTIONS 19: the contracted import capacity of C1 = "Grid + export" options. Blank = the full offer.' }),
+      realPrices: rec('grid.realPrices', false, 'toggle', { basis: 'run setting', ref: '§5.4', note: 'Owner, 2026-12-28 (OPEN-QUESTIONS 417): optional, off by default. On: the hourly grid prices follow the real day-ahead prices of the last complete year for the country (Ember, CC BY 4.0): the real average, daily pattern by month, peaks and negative hours, laid over the windy and still days of the weather the run uses. Off: a modelled pattern around the 2025 average.' }),
+      flexInclude: rec('grid.flexInclude', false, 'toggle', { basis: 'judgement', ref: '§5.4', note: 'Owner, 2026-12-28 (OPEN-QUESTIONS 416). Off: no option uses a flexible connection. On: every option with a grid connection and standby sets is also made with one. Off by default because no finished European data centre on such a connection was found (docs/research/energy-strategy-decision-logic-2026-12.md, section 3).' }),
+      flexDate: rec('grid.flexDate', null, 'YYYY-MM (blank = grid.flexEarlierM before the full connection)', { basis: 'judgement', ref: '§5.4', note: "The operator's date for the flexible connection." }),
+      flexEarlierM: rec('grid.flexEarlierM', 24, 'months before the full connection, when no date is entered', { low: 6, high: 60, basis: 'judgement', ref: '§5.4', note: 'Judgement. A study of six sites in the United States found three to five years; 24 months is a cautious figure for Europe, with no European case behind it.' }),
+      flexFirmMW: rec('grid.flexFirmMW', null, 'MW that stay during a cut (blank = the import available now)', { basis: 'judgement', ref: '§5.4', note: 'The firm part of the connection until the full date.' }),
+      flexHours: rec('grid.flexHours', 50, 'h/yr the connection may be cut', { low: 20, high: 500, basis: 'source', ref: '§5.4', src: { source: 'Camus, encoord and Princeton study of six 500 MW sites in the United States, reported by Verdantix: on-site plant would run 40 to 70 hours a year', year: 2026, url: 'https://www.verdantix.com/insights/blog/data-centre-load-flexibility-is-becoming-the-new-currency-for-quicker-grid-access', accessed: '2026-12-28' }, note: 'The cuts are placed in the dearest hours of each year, when the network is likely to be tight. The operator\'s own terms replace it.' }),
       // Work package 24 (owner 2026-11-07, OPEN-QUESTIONS 160–165, 203, 216, 217, 233): optional yearly grid charge per MW.
       perMWInclude: rec('grid.perMWInclude', false, 'toggle', { basis: 'judgement', ref: '§5.4', note: 'Owner, 2026-11-07 (OPEN-QUESTIONS 160): unticked by default. Ticked: the per-MW part comes out of the adder (at the flat load it was worked out for) and is charged on each option\'s own contracted grid MW, month by month (OPEN-QUESTIONS 162, 203).' }),
       perMWCharge: rec('grid.perMWCharge', 'by country', '€ per MW of contracted capacity a year', { basis: 'source', derived: true, ref: '§5.4', note: 'Research of November 2026 per country, transmission level (OPEN-QUESTIONS 163, 164). Where no usable value was found the field is blank and flagged "no published value found"; nothing is charged until the engineer enters a figure (OPEN-QUESTIONS 165).' }),
@@ -1928,7 +1953,7 @@ export function normalizeInputs(inputs) {
   // Inputs saved before work package 19 have no plant list settings: the list is read (OPEN-QUESTIONS 118).
   out.plants = { auto: true, edits: {}, ...(out.plants || {}) };
   // Inputs saved before work package 24 have no per-MW charge settings: unticked.
-  out.grid = { perMWInclude: false, perMWCharge: 'by country', lumpSumPerYear: 'by country', flatLoadDiscount: false, dcReducedRate: false, gbFeeInclude: false, gbFeePerMW: null, ...out.grid };
+  out.grid = { realPrices: false, flexInclude: false, flexDate: null, flexEarlierM: 24, flexFirmMW: null, flexHours: 50, perMWInclude: false, perMWCharge: 'by country', lumpSumPerYear: 'by country', flatLoadDiscount: false, dcReducedRate: false, gbFeeInclude: false, gbFeePerMW: null, ...out.grid };
   out.ireland = { derating: {}, ...(out.ireland || {}) };
   out.flagNotes = { byOption: {}, byType: {}, ...(out.flagNotes || {}) };
   // Inputs saved before work package 36 have no equipment figures: the defaults.

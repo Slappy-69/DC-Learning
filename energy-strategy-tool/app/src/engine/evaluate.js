@@ -1,7 +1,7 @@
 // Per-option evaluation: time-to-power (§9.8), economics ledger (§9.5), carbon and water (§9.6),
 // resilience check (§9.7), flags (§15) and deliverability (§9.9).
 
-import { lateLineOf, lateLineText, TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS, ppaStrike, orderSize, orderSized } from './defaults.js';
+import { lateLineOf, lateLineText, ppaYearsPrice, TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS, ppaStrike, orderSize, orderSized } from './defaults.js';
 import { decarbFactor, contractedCap, contractLimit, ctxFor } from './context.js';
 import { assumedFlags } from './assumed.js';
 import { fuelPrice, fuelEF, contractPrice, ppaMarketValue, avgWholesale, plantMarginalCost } from './dispatch.js';
@@ -15,6 +15,7 @@ import { adequacyOf, adequacyText } from './adequacy.js';
 import { addMonths } from './dates.js';
 import { PLANT_SOURCE } from './plants.js';
 import { utilitiesText } from './utilities.js';
+import { realPricesText } from './realprices.js';
 import { DC_TAX, CONDITIONAL_RATE, DE_DISCOUNT, deDiscountFactor, GB_RESIDUAL, GAS_PATH_SOURCE, gasPathFactor, carbonPathFactor, takeoverRule, TAKEOVER_GENERAL, IE_POLICY, ieGasFactor, ieStorageFactor, GB_FEE } from './countryrules.js';
 import { equipmentFlags, noxCleanUp } from './equipment.js';
 import { supplyLoss, supplySources, lossMonths, SUPPLY_NAMES } from './supplyloss.js';
@@ -501,6 +502,10 @@ function bookEnergy({ ctx, v, sz, inputs, E, N, r, ledger, itShareYear, dispYear
   const strike = sz.ppa ? { ...ppaStrike(inputs, ctx.country, sz.ppa.type) } : null;
   if (strike && realismOn(inputs) && strike.basis !== 'entered') {
     strike.sourceValue = strike.value; strike.marketValue = ppaMarketValue(ctx, sz.ppa.type);
+    // Both for the same years (owner, 2026-12-28, OPEN-QUESTIONS 418): the farm's value at the tool's prices of 2025 is brought
+    // to the 2027 to 2036 average behind the published price. The grid price the campus pays stays at 2025.
+    const yp = strike.basis === 'country' ? ppaYearsPrice(ctx.country) : null, now = ctx.prof.stats.priceMean;
+    if (yp && now > 0) { strike.marketNow = strike.marketValue; strike.yearsFactor = yp.value / now; strike.yearsPrice = yp.value; strike.marketValue *= strike.yearsFactor; }
     strike.value = Math.max(strike.sourceValue, strike.marketValue);
   }
   const ppaPrice = sz.ppa ? strike.value + PPA.shapingAdder : 0;
@@ -969,11 +974,14 @@ function gridFlags(ctx, v, sz, disp, eco) {
       : `Charge on each MWh from the grid: ${e1(g.total)}. ${g.text}`, { value: g.total }));
     if (ctx.powerLink) out.push(flag('grid-price-link', 'minor', 'Grid', `Power price link on: the grid energy price moves with the gas and carbon paths by ${Math.round(ctx.powerLink.share * 100)} % of a gas-fired power station's running cost (${ctx.powerLink.entered ? 'entered' : 'judgement'}). Plant is still dispatched at the base prices.`));
   }
+  if (inputs.grid.realPrices === true && realismOn(inputs) && v.C1 !== 'islanded') out.push(ctx.prof.realPrices
+    ? flag('grid-real-prices', 'info', 'Grid', `${realPricesText(ctx.country)} set the hourly grid price; the windy and still days are those of the weather used`)
+    : flag('grid-real-prices', 'minor', 'Grid', 'Real day-ahead prices are ticked, but there is no record for this country: the modelled pattern is used'));
   const st = eco.ppaHedge && eco.ppaHedge.strike;
   if (st) {
     const e1 = (x) => `€${x.toFixed(1)}/MWh`;
     out.push(flag('ppa-price', 'info', 'Grid', st.basis === 'entered' ? `PPA price: ${e1(st.value)} (entered), plus ${e1(PPA.shapingAdder)} to shape it`
-      : `PPA price: ${e1(st.value)}, plus ${e1(PPA.shapingAdder)} to shape it. ${st.basis === 'country' ? `The figure for this country is ${e1(st.sourceValue)}` : `There is no figure for this country; the European index is ${e1(st.sourceValue)}`} (${st.source})${st.marketValue > st.sourceValue ? `; the same farm would earn ${e1(st.marketValue)} at the tool's own hourly prices, so that is used: no seller takes less than the market pays. Enter a quote to replace it` : ''}`, { value: st.value }));
+      : `PPA price: ${e1(st.value)}, plus ${e1(PPA.shapingAdder)} to shape it. ${st.basis === 'country' ? `The figure for this country is ${e1(st.sourceValue)}` : `There is no figure for this country; the European index is ${e1(st.sourceValue)}`} (${st.source})${st.marketValue > st.sourceValue ? `; the same farm would earn ${e1(st.marketValue)} at the tool's own hourly prices${st.yearsFactor ? `, brought to the average power price of 2027 to 2036 in the same report (${e1(st.yearsPrice)})` : ''}, so that is used: no seller takes less than the market pays. Enter a quote to replace it` : ''}`, { value: st.value }));
   }
   if (sz.bridgeDropped) out.push(bridgeDroppedFlag(v, sz, inputs.project.analysisStart));
   if (sz.backup && sz.backup.orderAtRisk) out.push(flag('standby-at-risk', 'minor', 'Programme', `Standby gensets are ordered before their permit (${sz.backup.permitM} months): if the permit is refused or changed, the order is at risk`));

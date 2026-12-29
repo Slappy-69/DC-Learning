@@ -5,12 +5,13 @@ import { GRID_CHARGE_PARTS } from './gridcharges-data.js';
 import { LEGACY_PRICES } from './prices-2026-12-data.js';
 import { CONDITIONAL_RATE, researchedAdder, gridChargeData, GB_RESIDUAL, FLAT_LOAD_MWH_PER_MW, DE_DISCOUNT } from './countryrules.js';
 import { applyWeather } from './weather.js';
-import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, realismOn, GAS_PRICE_WB, POWER_LINK_SHARE, instantKinds } from './defaults.js';
+import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, realismOn, GAS_PRICE_WB, POWER_LINK_SHARE, instantKinds, flexGridOf } from './defaults.js';
 import { parsePlantValue, isTakeover } from './plants.js';
 import { getProfiles, pueProfile, nearestCountry, H } from './profiles.js';
 import { monthsBetween, yearOf, parseYM } from './dates.js';
 import { mulberry32, subSeed } from './prng.js';
 import { buildSiteModel } from './site.js';
+import { applyRealPrices } from './realprices.js';
 import { countryAtPoint, nearestOutline } from './geocountry.js';
 
 export function resolveCountry(inputs) {
@@ -194,7 +195,9 @@ export function buildContext(inputs, opts = {}) {
   const cdata = COUNTRIES[country];
   const seed = inputs.project.seed;
   // Measured weather, when entered, replaces the synthetic temperatures and design temperatures (engine/weather.js).
-  const prof = applyWeather(getProfiles(country, seed, inputs.project.lat), inputs);
+  // Real day-ahead prices, when ticked, replace the modelled hourly pattern (engine/realprices.js).
+  const prof0 = getProfiles(country, seed, inputs.project.lat);
+  const prof = applyWeather(inputs.grid.realPrices === true && realismOn(inputs) ? applyRealPrices(prof0, country) : prof0, inputs);
   // Timeline: the run setting (120 months), extended so it always covers full load (the last phase plus its ramp) and the
   // full grid date with a year to spare (known issue 17, work package 11, 2026-10-24).
   const phaseMs = (inputs.load.phases || []).map((p) => monthOf(inputs, p.date)).filter(Number.isFinite);
@@ -316,7 +319,22 @@ export function energisedCtx(ctx, en) {
   return d;
 }
 
+// The context of an option with a flexible connection (OPEN-QUESTIONS 416): the full connection from its earlier month; until
+// the firm date the operator may cut it to the firm part for a set number of hours a year (dispatch.js), which the standby
+// sets then cover. From the firm date it is the same connection as every other option's.
+function flexCtx(ctx) {
+  if (ctx.flexCache !== undefined) return ctx.flexCache || ctx;
+  const f = flexGridOf(ctx.inputs), full = Number(ctx.inputs.grid.fullMW) || 0;
+  const month = f ? Math.max(0, monthOf(ctx.inputs, f.date), needsHv(full) ? transformerMonth(ctx.inputs) : 0) : Infinity;
+  if (!f || !(month < ctx.fullGridM)) { ctx.flexCache = null; return ctx; }
+  const gridCap = Float64Array.from(ctx.gridCap, (x, m) => (m >= month && m < ctx.fullGridM ? Math.max(x, full) : x));
+  const flexGrid = { month, endMonth: ctx.fullGridM, firmMW: f.firmMW, hours: f.hours, fullMW: full };
+  ctx.flexCache = { ...ctx, gridCap, fullGridM: month, contractCache: new Map(), energiseCache: null, flexGrid, baseCtx: ctx };
+  return ctx.flexCache;
+}
+
 function takeoverCtx(ctx, v) {
+  if (v && v.C21 === 'flex' && !ctx.flexGrid) return flexCtx(ctx);
   if (!v || !isTakeover(v.C21) || ctx.takeover) return ctx;
   // Cached first (Opus review finding 19): the key holds everything the derived context depends on in this run.
   const own0 = [v.C2, v.C4].map(parsePlantValue).find((p) => p && p.id === parsePlantValue(v.C21).id && p.mode !== 'takeover');

@@ -158,6 +158,7 @@ export function inspectOption(rawInputs, v, { site = null } = {}) {
     exceedance: !!cfg.exceedance,
     fullGridM: octx.fullGridM,
     takeover: octx.takeover ? { plant: octx.takeover.plant.name, month: octx.takeover.month, mw: octx.takeover.mw } : null,
+    flexGrid: octx.flexGrid ? { ...octx.flexGrid } : null,
     firstPhaseM: octx.firstPhaseM,
     lastPhaseM: octx.lastPhaseM,
     designMW: sz.designMW,

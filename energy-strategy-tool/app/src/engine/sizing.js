@@ -5,6 +5,7 @@
 import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin, liquidFuelUse, deliveryExtraM } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
 import { transformerMonth, designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
+import { IE_POLICY, ieGasFactor } from './countryrules.js';
 import { NA, noDutyRole } from './generator.js';
 import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitting.js';
 import { triggerSet } from './triggers.js';
@@ -354,8 +355,18 @@ function sizePrime({ ctx, v, req, R, avgMW, designByMonth, gridByMonth, T, sente
     const frac = v.C4 === 'chp' ? t.p.sizeFraction : 1.0;
     const target = frac * avgMW;
     const fixed = t.existingPlant ? plantUnits(t, Math.max(1, Math.round(target / t.p.unitMW))) : 0;
-    const units = fixed || Math.max(1, Math.round(target / t.p.unitMW));
+    // Ireland's rule for large users (owner, 2026-12-28, OPEN-QUESTIONS 419: "Irish rules as a gate"): the plant is sized so that
+    // its de-rated capacity covers the connection's import. Before, no option in Ireland could pass, so the rule sorted none.
+    let ie = 0;
+    if (R && !fixed && ctx.country === 'IE' && v.C1 !== 'islanded') {
+      let imp = 0; for (const x of gridByMonth) if (x > imp) imp = x;
+      imp /= IE_POLICY.powerFactor;
+      if (imp >= IE_POLICY.thresholdMVA) ie = Math.ceil(imp / (ieGasFactor(t.p.unitMW, (ctx.inputs.ireland || {}).derating) * t.p.unitMW) - 1e-9);
+    }
+    const base = Math.max(1, Math.round(target / t.p.unitMW));
+    const units = fixed || Math.max(base, ie);
     const mw = units * t.p.unitMW;
+    if (ie > base) sentences.push(`${t.name}: raised from ${base} to ${units} units so that its de-rated capacity covers the import of the grid connection, as Ireland asks of a new large user.`);
     const prime = { role: 'prime', tech: t.id, mw, units, unitMW: t.p.unitMW, availMonth: avail, fuelMonth: fuelM, sizing: 'average' };
     sentences.push(fixed
       ? `${t.name} (firm prime): ${units} × ${t.p.unitMW} MW = ${r1(mw)} MW${fixedNote(t)}; steady-state average facility load ${r1(avgMW)} MW.`
@@ -1140,6 +1151,14 @@ function dispatchPlants({ ctx, v, req, designByMonth, T, sentences }, prime, bri
     plants.push(makePlant(ctx, { tech: bt.id, mw: backup.nUnits * bt.p.unitMW, unitMW: bt.p.unitMW, availMonth: firstLoadM, fuelMonth: fuelAvailMonth(ctx, bt.fuel) }, v, 'backupPrime', T));
     sentences.push(`Backup gensets as primary power: ${backup.nUnits} × ${bt.p.unitMW} MW (redundant units held back) run in the ${primeH.toLocaleString('en-GB')} most expensive grid-price hours of each year, serving load before grid import; fuel, carbon and run hours are costed and counted.`);
   }
+  // A flexible grid connection (OPEN-QUESTIONS 416): the standby sets (redundant units held back) carry what the firm part
+  // cannot while the operator cuts the connection, until its firm date.
+  const f = ctx.flexGrid;
+  if (f && f.hours > 0 && backup.tech && backup.nUnits > 0) {
+    const bt = TECH[backup.tech];
+    plants.push(makePlant(ctx, { tech: bt.id, mw: backup.nUnits * bt.p.unitMW, unitMW: bt.p.unitMW, availMonth: Math.max(f.month, backup.availMonth || 0), fuelMonth: fuelAvailMonth(ctx, bt.fuel), endMonth: f.endMonth }, v, 'backupFlex', T));
+    sentences.push(`Flexible grid connection: ${r1(f.fullMW)} MW from month ${f.month}; until month ${f.endMonth} the operator may cut it to ${r1(f.firmMW)} MW for up to ${f.hours} hours a year (placed in the dearest hours), and ${backup.nUnits} × ${bt.p.unitMW} MW of standby sets carry the rest.`);
+  }
   return plants;
 }
 
@@ -1150,6 +1169,7 @@ function makePlant(ctx, s, v, role, T) {
   for (let m = 0; m < ctx.nMonths; m++) {
     if (m < s.availMonth || m < s.fuelMonth || m >= (s.endMonth ?? Infinity)) continue;
     if (role === 'backupPrime') mode[m] = 2; // must-run in its chosen hours only (dispatch.js hour mask)
+    else if (role === 'backupFlex') mode[m] = 1; // in the hours of a cut only (dispatch.js hour mask)
     else if (role === 'prime') mode[m] = v.C1 === 'islanded' ? 2 : 1;
     else if (v.C1 === 'islanded') mode[m] = 2;
     else if (role === 'bridgeKept') { if (m >= T) mode[m] = 1; }

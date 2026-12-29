@@ -131,6 +131,9 @@ export const RULES = [
   { id: 'p', name: '(p) A grid connection is taken over only from a plant that offers it',
     detail: 'C21 = a plant\'s grid connection is generated only for a plant within reach whose closure falls within the study period (or that has closed), with a connection to take over.',
     fails: (v, inputs) => isTakeover(v.C21) && !plantSets(inputs).takeover.has(v.C21) },
+  { id: 'x', name: '(x) A flexible grid connection needs standby sets to cover its cuts',
+    detail: 'C21 = Flexible grid connection is generated only with generators as standby (HVO, diesel or gas sets of their own), which run while the operator cuts the connection, and only as Wait for grid or Bridge until grid (OPEN-QUESTIONS 416).',
+    fails: (v) => v.C21 === 'flex' && (!['hvo', 'diesel', 'gas'].includes(v.C5) || !['wait', 'bridge'].includes(v.C1)) },
   { id: 'w', name: '(w) A nearby renewable plant through the grid needs a grid connection', detail: 'C23 = a nearby renewable plant delivered through the public grid is not generated for an islanded option (work package 33).',
     fails: (v, inputs) => { const r = parseRenewValue(v.C23); if (!r || v.C1 !== 'islanded') return false; const c = renewPlants(inputs).find((x) => x.id === r.id); return !c || c.route === 'grid'; } },
   // OPEN-QUESTIONS 129: a replacement backup only where the bought plant kept as the backup stops within the period.
@@ -262,6 +265,7 @@ export function valuesNotGenerated(inputs) {
       let reason;
       if (val === 'existing' && !existingEntered(inputs)) reason = 'no existing plant entered';
       else if (parsePlantValue(val)) reason = 'plant not offered';
+      else if (val === 'flex') reason = 'not ticked on the Grid page';
       else if (def.values.includes(val)) reason = 'excluded by user';
       else if (c.id === 'C11' && def.windDefault) reason = `wind default (site ≤ ${inputs.settings.windSiteThresholdHa} ha)`;
       else if (c.id === 'C10' && def.groundDefault && val === 'roofGround') reason = 'ground area for PV is 0';
@@ -300,9 +304,11 @@ export function valuesNotGenerated(inputs) {
 // and C21 by None. Every combination is still checked against every rule, and plant combinations count against the
 // leaf limit like base ones (Opus review of package 19, findings 3–5).
 const PLANT_TOKEN = '__plant__';
+// The C21 values that change the option's grid: a connection taken over, or a flexible one (OPEN-QUESTIONS 416).
+const otherGrid = (x) => x === 'flex' || isTakeover(x);
 function splitDomains(inputs) {
   const all = IDS.map((id) => openValues(inputs, id));
-  const plantIn = (id, d) => (id === 'C2' || id === 'C4' ? d.filter(isPlantPower) : id === 'C21' ? d.filter(isTakeover) : []);
+  const plantIn = (id, d) => (id === 'C2' || id === 'C4' ? d.filter(isPlantPower) : id === 'C21' ? d.filter(otherGrid) : []);
   const P = { C2: plantIn('C2', all[IDS.indexOf('C2')]), C4: plantIn('C4', all[IDS.indexOf('C4')]), C21: plantIn('C21', all[IDS.indexOf('C21')]) };
   const noneC21 = all[IDS.indexOf('C21')].includes('none');
   const base = all.map((d, i) => {
@@ -352,7 +358,7 @@ function expandPlants(r, sd, inputs, fn, stats, maxLeaves) {
   const c21s = isNA('C21', r) ? [NA] : [...(standIn && sd.noneC21 ? ['none'] : []), ...P.C21];
   for (const C2 of c2s) for (const C4 of c4s) for (const C21 of c21s) {
     if (stats.truncated) return;
-    if (!isPlantPower(C2) && !isPlantPower(C4) && !isTakeover(C21)) continue; // that is the base row itself
+    if (!isPlantPower(C2) && !isPlantPower(C4) && !otherGrid(C21)) continue; // that is the base row itself
     if (++stats.plantCollapsed + stats.collapsed > maxLeaves) { stats.truncated = true; return; }
     const v0 = canonical({ ...r, C2, C4, C21, C22: 'none' });
     // C22 (OPEN-QUESTIONS 129) is n/a in every base row (it needs a bought plant), so its values are taken here.
@@ -513,7 +519,7 @@ function lhsSample(valid, n, inputs, seed, exclude) {
 export function generateOptions(inputs) {
   const en = enumerate(inputs);
   // With options that use an existing plant, the cap is plants.capMultiplier times the generation cap (OPEN-QUESTIONS 130).
-  const cap = inputs.settings.generationCap * (en.plant.count > 0 ? registryValue('plants.capMultiplier') : 1);
+  const cap = inputs.settings.generationCap * (en.plant.byPlant.size > 0 ? registryValue('plants.capMultiplier') : 1);
   const sampling = inputs.settings.sampleAboveCap;
   const seed = inputs.project.seed;
 
@@ -662,6 +668,7 @@ export function optionName(v, s) {
   if (v.C13 !== 'none') parts.push(`PPA ${choiceLabel('C13', v.C13).toLowerCase()} ${v.C14} %`);
   if (v.C22 === 'replace') parts.push('new standby gensets when the plant stops');
   // Work package 19: a nearby plant's grid connection taken over.
+  if (v.C21 === 'flex') parts.push('flexible grid connection');
   if (isTakeover(v.C21)) parts.push(choiceLabel('C21', v.C21).replace(': its grid connection', '\u2019s grid connection taken over'));
   return parts.join(' · ');
 }

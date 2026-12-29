@@ -156,13 +156,13 @@ export const takeoverOutlook = (cc) => (TAKEOVER_UNLIKELY.has(cc) ? 'unlikely' :
 
 // New nuclear plant by country (work package 50, decision 13; study findings A-02 and B-02: a small reactor nobody had
 // ticked ranked first in Germany, where the law grants no licence). 'barred': the law in force grants no licence, so the
-// option is tier C. Every other country: a licence condition. Germany and Ireland were read on 2026-12-23; Switzerland is
-// from a summary; Austria is from general knowledge and says so. Screening only: not legal advice.
+// option is tier C. Every other country: a licence condition. Germany and Ireland were read on 2026-12-23, Switzerland and
+// Austria on 2026-12-29 (OPEN-QUESTIONS 399). Switzerland votes on 28 February 2027: check this entry after it. Screening only: not legal advice.
 const NUCLEAR_BARRED = {
   DE: { text: 'the Atomic Energy Act, section 7(1), grants no licence for a new nuclear power plant', source: 'Atomgesetz section 7(1), gesetze-im-internet.de', url: 'https://www.gesetze-im-internet.de/atg/__7.html', accessed: '2026-12-22', label: DC_LABEL_SOURCED },
   IE: { text: 'planning law allows no development for nuclear fission, and the Electricity Regulation Act 1999, section 18(6), bars its authorisation (a bill of 2026 would remove this; it is not law)', source: 'Arthur Cox, 12 June 2026: Planning and Development Act 2000 section 37K; Electricity Regulation Act 1999 section 18(6)', url: 'https://www.arthurcox.com/knowledge/nuclear-energy-an-overview-of-the-position-in-ireland/', accessed: '2026-12-23', label: DC_LABEL_SOURCED },
-  CH: { text: 'the Nuclear Energy Act grants no general licence for a new plant (parliament voted to lift this on 18 June 2026; a referendum was called in September 2026, so the bar still stands)', source: 'Wikipedia, "Nuclear phase-out" (a summary; the act was not read)', url: 'https://en.wikipedia.org/wiki/Nuclear_phaseout', accessed: '2026-12-23', label: DC_LABEL_SOURCED },
-  AT: { text: 'the constitution bars nuclear power plants', source: 'Judgement: general knowledge of the constitutional act of 1999 for a nuclear-free Austria; the text was not read', url: '', accessed: '', label: 'judgement' },
+  CH: { text: 'article 12a of the Nuclear Energy Act bars the general licence a new nuclear power plant needs (parliament voted in June 2026 to delete it; voters decide on 28 February 2027, and until then it stands)', source: 'Kernenergiegesetz (SR 732.1), article 12a, in force since 1 January 2018', url: 'https://www.droit-bilingue.ch/en-de/7/73/732.1-12a-16.html', accessed: '2026-12-29', label: DC_LABEL_SOURCED },
+  AT: { text: 'a constitutional act bars the building of plants that make energy by nuclear fission, with no exception', source: 'Bundesverfassungsgesetz für ein atomfreies Österreich, BGBl. I Nr. 149/1999, section 2', url: 'https://www.ris.bka.gv.at/Dokumente/Bundesnormen/NOR12092164/NOR12092164.pdf', accessed: '2026-12-29', label: DC_LABEL_SOURCED },
 };
 export const nuclearBar = (cc) => NUCLEAR_BARRED[cc] || null;
 export const NUCLEAR_CONDITION = 'a new nuclear plant needs a nuclear site licence, an approved reactor design and the agreement of the State; none of these is in the developer\'s hands';

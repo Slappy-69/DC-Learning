@@ -86,6 +86,12 @@ export function buildabilityTests(ctx, v, sz, disp, flags) {
     }
   }
 
+  // 1c. A flexible grid connection: the operator's offer, and its terms (OPEN-QUESTIONS 416).
+  if (ctx.flexGrid) {
+    const f = ctx.flexGrid;
+    C('flex-grid', `The grid operator's offer of a flexible connection: ${r0(f.fullMW)} MW from month ${f.month}, cut to ${r0(f.firmMW)} MW for up to ${f.hours} hours a year until month ${f.endMonth}. No finished data centre on such a connection was found in Europe, and the permit of the standby sets must allow those hours`);
+  }
+
   // 2. Consent for plant that runs on the campus.
   for (const p of [prime, bridge]) {
     if (!onSite(p)) continue;
