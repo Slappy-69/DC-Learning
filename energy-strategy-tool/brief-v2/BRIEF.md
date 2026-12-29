@@ -189,6 +189,8 @@ Derived: gross site area, net developable area (gross − setbacks − hard excl
 
 ### 5.4 Utilities and grid
 
+**(The owner's decisions, 2026-12-28; built 2026-12-29 on `feature/decisions-2026-12-28`, not merged.)** Two ticks, both off: a flexible connection that comes earlier and may be cut (OPEN-QUESTIONS 416), and runs on real day-ahead prices (417). The full connection cannot work before the large transformers arrive (415).
+
 | Input | Default | Status | Notes |
 |---|---|---|---|
 | Grid import capacity now (MW) | country default when "Not known" (walkthrough, 2026-10-21) | D | 0 allowed (no grid at start). "Not known" uses the country value, labelled indicative and flagged on every option with its source. Country values to research (§18) |
@@ -520,6 +522,8 @@ The merit order is shown as an editable ordered list in the advanced settings.
 
 ### 9.5 Economics (kept from v1)
 
+**(The owner's decisions, 2026-12-28; built 2026-12-29 on `feature/decisions-2026-12-28`, not merged.)** Losses on PPA energy count and NOx clean-up is costed, both confirmed by the owner (380, 395). A farm's earnings are for 2027 to 2036, the years of its PPA price (418).
+
 - One nominal and real cash-flow ledger per option is the source of truth for LCOE, NPV, capex/opex split and annual costs.
 - Annualised capex via CRF; replacement capex and residual value booked automatically (kept from delivered v1).
 - Capex timed by phase (C19).
@@ -560,6 +564,8 @@ Walkthrough, 2026-10-21: the engineer chooses whether autonomy comes from on-sit
 
 ### 9.8 Time-to-power
 
+**(The owner's decisions, 2026-12-28; built 2026-12-29 on `feature/decisions-2026-12-28`, not merged.)** Delivery is in strict proportion to the size of the order, 100 MW at a time and never under 12 months; standby sets keep the steady pace unless ticked (412). Large transformers take 30 months (415).
+
 **Owner, 2026-10-22 (OPEN-QUESTIONS 44–46; package 3b; 44 and 45 built 2026-10-23, 46 not built).** Long-lead plant is ordered from day one of the project, in parallel with the first phase's construction. Plant that needs significant environmental permitting (EU: IED, ≥ 50 MW thermal input; Seveso for large fuel stores) is ordered after a six-month permitting allowance; other plant immediately. Each such item carries a permitting outlook (likely, uncertain, unlikely) with its reason, by country and technology, labelled judgement.
 
 *As built (2026-10-23, branch `feature/adequacy-first`; OPEN-QUESTIONS 44, 45, 56):* supply available date = analysis start + permitting allowance (6 months, `requirements.permitAllowanceM`, only for plant held by the IED or Seveso) + procurement + construction. The IED holds every combustion plant of an option whose aggregated combustion thermal input (prime, bridging and backup units, the same sum as the `permit-ied` flag; confirmed by the owner 2026-10-23, OPEN-QUESTIONS 57) is 50 MWth or more; Seveso holds liquid-fuel plant when the diesel/HVO store is above 2,500 t, and hydrogen plant when the hydrogen store is above 5 t. Onshore wind, ground-mount solar and SMRs keep their own planning and consent months (OPEN-QUESTIONS 56); the planning-month records of the other technologies are removed. Batteries, rooftop solar and fuel cells are ordered from day one. The permitting outlook is built (2026-10-23): records `permitting.outlook.<technology>` (judgement), the same in every country until researched; each held plant, standby gensets included, shows its outlook, reason, ready month, the month it is first needed and the float; one flag `permit-outlook`, outside deliverability.
@@ -579,6 +585,8 @@ Outputs: first power date, full load date, months of delay against the phasing t
 When the grid date is "Not known", the country default connection time is used and flagged (walkthrough, 2026-10-21). Known issue 9 ("first power" could be month 0, before any phase exists) was fixed on 2026-10-24 (work package 11, OPEN-QUESTIONS 76): first power is the later of the phase 1 date and the month the supply is ready.
 
 ### 9.9 Deliverability score
+
+**(The owner's decisions, 2026-12-28; built 2026-12-29 on `feature/decisions-2026-12-28`, not merged.)** Plant bought only to bridge is unlikely above 600 MW (414). In Ireland, plant on site must match the grid import after de-rating (419).
 
 Transparent, additive, 0–100 (higher = more deliverable). Shown with its breakdown:
 - Technology maturity: energy-weighted and capacity-weighted share of Emerging (−15 per 100 % share) and Nascent (−40 per 100 % share) technologies.
@@ -659,6 +667,8 @@ Iteration with sizing: "fill residual" solar sizing is computed after the other 
 ---
 
 ## 11. Scoring and ranking
+
+**(The owner's decisions, 2026-12-28; built 2026-12-29 on `feature/decisions-2026-12-28`, not merged.)** The latest acceptable start is no longer a group in the order. Months past it, or past the tenant's date, count twice in the delay score (413).
 
 - For each option, compute the four axis metrics: Cost (NPV of net cost, or LCOE, user-selectable; default LCOE P50), Carbon (selected metric, P50), Time-to-power (months to full load + 0.5 × power-gap MW-months / design MW, P50) *(as built 2026-10-24, work package 11, OPEN-QUESTIONS 68: months late against the phasing plan, first power and full load, + 0.5 × power-gap MW-months / design MW; supply ready early earns nothing)*, Deliverability (score §9.9).
 - **Scoring scope (the only definition in this brief):** the scoring set is every screened option, including dominated, flagged, custom and pinned options. View filters, "Hide dominated options" and brushing never change the scoring set, so filtering a view never changes any score or rank. With sampling on (§7.2 step 4), the scoring set is the screened sample, and the scope note says so.

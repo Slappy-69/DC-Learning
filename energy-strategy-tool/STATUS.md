@@ -2,7 +2,15 @@
 
 Checkpoint, updated after every completed step so any session can resume from here. New sessions: read `../CLAUDE.md` first.
 
-**Last updated: 2026-12-28** (`feature/delivery-by-units`, from `feature/distinct-cards`, which is on `feature/studies-fixes`; pushed, **not merged, waiting for the owner**): **delivery by the number of units, and equipment available at once** (owner, 2026-12-28; OPEN-QUESTIONS 410 and 411). Engine 0.6.1.
+**Last updated: 2026-12-29** (`feature/decisions-2026-12-28`, from `feature/delivery-by-units`, which holds `feature/distinct-cards` and `feature/studies-fixes`; pushed, **not merged: the owner tests the Windows program first, then says yes**): **work package 51, the owner's 13 decisions of 28 December 2026** (OPEN-QUESTIONS 412 to 421; "Build", 2026-12-29). Engine 0.7.0.
+- **Built:** delivery in strict proportion to the order (100 MW, at least 12 months); late starts cost twice the points past 24 months or the tenant's date, and are no longer a line; plant bought only to bridge is unlikely above 600 MW; large transformers take 30 months; a flexible grid connection (off until ticked); runs on real day-ahead prices (off until ticked); PPA earnings for the same years as PPA prices; the Irish rule for large users as a gate; the reactor laws of Switzerland and Austria read (both still barred; Switzerland votes on 28 February 2027); street maps of Portugal and the United Kingdom inside the Windows program.
+- **Confirmed by the owner:** PPA losses count (380), NOx clean-up is costed (395), hired plant stays at 300 MW (400).
+- **For the owner to confirm:** standby sets keep the steady pace. In strict proportion, only 3 or 4 of 8 buildings get power at 800 MW in Portugal, Spain, France and Great Britain. Also the readings in 412 to 416.
+- **Results:** `verification/decisions-2026-12-28/CHANGES.md` (the 15 cases under each rule). All 15 leaders power the whole campus.
+- **Checks:** Node suite 238 of 238 (254 to 262 are new); GitHub: @@CI@@. No independent review.
+- **Not done:** the guide's pictures and its register appendix; the owner's test.
+
+**Before that,** 2026-12-28 (`feature/delivery-by-units`, from `feature/distinct-cards`, which is on `feature/studies-fixes`; pushed, **not merged, waiting for the owner**): **delivery by the number of units, and equipment available at once** (owner, 2026-12-28; OPEN-QUESTIONS 410 and 411). Engine 0.6.1.
 - **Delivery:** the class delivery time covers the first units of an order (about 100 MW); every unit after them adds the same time, with no upper limit. Two editable figures for each class, all judgements. Each building waits for its own units, standby sets included. Bridging and firm plant of one machine are one order.
 - **Settings, "What if equipment were available at once?":** a tick for all equipment and one for each of eight kinds; no delivery time; building time and consents stay. The results, the options and the PDF say it is a what-if.
 - **The owner's case** (a close copy: 350 MW of IT, five buildings, Great Britain, 300 MW of grid in month 72, fuel cells ticked, 1,500 options sampled): fuel cells still lead, €228 per MWh, last cells in month 55 (all in month 39 before). With all equipment at once, medium-speed gas engines lead, €196 per MWh; the first building is still 12 months late, held by the consent.

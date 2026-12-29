@@ -235,3 +235,9 @@ Reports in `campus-studies-50/`. The test results of the package are in `../app/
 | Two studies of 100, 300 and 800 MW campuses in five countries, on `main` at e0ee89b: `STUDY-portugal-spain-france.md`, `STUDY-gb-germany-app.md` | Two Claude agents | 40 findings, 13 of them High. The arithmetic was right; several leaders were not ones to put to a client |
 | Independent review of work package 50 at 98f8c7a: `REVIEW.md` | A Claude agent that built none of it | 11 findings: 2 High, 7 Medium, 2 Low. The owner's whole-campus rule held in every test made |
 | Second look at acddaa1 and 86723b7: `REVIEW.md`, last section | The same reviewer | R-03, R-06 and R-09 fixed; the first evidence for R-06 withdrawn. Three new: S-01 High (known issue 103), S-02 Medium (104), S-03 Low |
+
+## The owner's decisions of 28 December 2026 (work package 51)
+
+| What was checked | Who | Result |
+|---|---|---|
+| The 15 engineer's cases under each delivery rule, on engine 0.7.0: `decisions-2026-12-28/CHANGES.md` | Claude (the builder) | All 15 leaders power the whole campus. Not independent |

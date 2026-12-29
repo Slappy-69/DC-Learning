@@ -2999,3 +2999,17 @@ Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, G
 Figures (judgement): medium-speed engines 8 units, then 6 a month (range 4 to 9); high-speed 33 and 33; CHP 22 and 22; aeroderivative turbines 3 and 3; combined cycle 1 and 1; fuel cells 308 and 51; HVO-diesel, HVO and diesel standby 40 and 40; gas standby 50 and 50; hydrogen 100 and 17.
 
 A staged hire now stays until the last engine of the order is there, so its hire can be longer and larger than before.
+
+## Work package 51: the owner's decisions of 28 December 2026 (2026-12-29, branch feature/decisions-2026-12-28; not merged; OPEN-QUESTIONS 412 to 421)
+
+Engine 0.7.0. Results of the 15 cases: `../verification/decisions-2026-12-28/CHANGES.md`.
+
+- **Delivery.** `defaults.js`: `DELIVERY` (100 MW, 12 months), `deliveryExtraM` with settings `deliveryRule` ('proportional', default, or 'queue', the steady pace of 410), `deliveryRefMW`, `deliveryMinM` and `deliveryStandby` ('queue', default). The extra time can be negative: a small order still waits the 12 months, never less.
+- **Late starts.** `scoring.js`: the latest start is no longer a rank group. `latePast` and `lateRuleOf` add the months past the line again, times `requirements.latePastWeight` (1). `requirements.tenantDate` moves the line.
+- **Limits and dates.** `buildability.js`: finding `bridge-size` above `requirements.ownedBridgeUnlikelyMW` (600). `context.js`: `transformerMonth`, `gridFullMonth`; `requirements.transformerLeadM` (30, sourced), `transformersOrdered`, `transformerPlantMW` (100, judgement).
+- **Flexible connection.** C21 value `flex`, drawn by the generator when `grid.flexInclude` is on; its own context (`flexCtx`); `dispatch.js` cuts the import in the dearest hours (`grid.flexHours`, 50) down to `grid.flexFirmMW`; standby sets or plant carry the load then.
+- **Real prices.** `realprices.js` rebuilds 8,760 hours from the bundled averages by month and hour and the price curve; the top percentile is bent so that the mean is exact. `grid.realPrices`, off.
+- **PPA years.** `evaluate.js`: the farm's market value is multiplied by the 2027 to 2036 baseload price over the 2025 mean before the higher-of rule.
+- **Ireland.** `sizing.js` raises firm plant until its de-rated capacity covers the import; one that does not is tier C.
+- **Street maps.** `components/bundledpacks.js` asks only inside the program (`app:`); `packaging/desktop/app/lib/guards.js` serves only a stated piece of a listed file. Packaging decision 18.
+- **Tests:** 254 to 262 (`tests/decisions-tests.mjs`); 251 to 253 now run with the steady-pace rule; 50d.4 and 50d.9 are replaced by 255. Full suite 238 of 238 on 2026-12-29. Desktop checks on this computer: 13 of 14; D5 failed only because a local build has no weather stations.
