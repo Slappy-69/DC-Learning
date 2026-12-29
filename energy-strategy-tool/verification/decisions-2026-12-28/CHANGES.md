@@ -28,6 +28,17 @@ Files: `before-queue-rule.json`, `proportional-all.json`, `final-defaults.json`;
 
 **What it shows.** In strict proportion for everything, the standby sets of a large campus set its dates: at 800 MW only 3 of 8 buildings get power in Portugal, Spain and France, and 4 of 8 in Great Britain. With the standby sets on the steady pace, all 15 leaders power the whole campus. Whether standby sets should wait longer is the owner's to confirm.
 
+**The study the app opens with is hit hardest.** It is a 1,250 MW campus in the United Kingdom with 750 MW of grid, so it needs about 900 MW of plant of its own for good. At 100 MW for each delivery time, no option powers all ten buildings:
+
+| Delivery rule for power plant | Most buildings any option powers |
+|---|---|
+| Strict, 100 MW at a time (as built) | 6 of 10 |
+| Strict, 200 MW at a time | 9 of 10 (the leader 8) |
+| Strict, 300 MW at a time | 10 of 10, the last in month 102 (planned 72) |
+| Steady pace of 28 December | 10 of 10, on the planned date for the last two |
+
+The results page says so at the top. The figure is one field on the Equipment page. For the owner to judge.
+
 ## Options, off by default
 
 Runs with one tick each, made before the last decisions were built:

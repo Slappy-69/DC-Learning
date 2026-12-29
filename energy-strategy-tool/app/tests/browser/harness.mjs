@@ -107,13 +107,14 @@ export async function startRunIfIdle(p) {
 }
 // Work package 45 (2026-12-16): the results open on Overview (the top three). The checks written before it read the
 // Options view, so the page opens there unless a check asks for another view (tab: 'overview', or null to leave it).
-export async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null, tab = 'options' } = {}) {
+export async function openPage({ width = 1400, height = 900, colorScheme = 'light', isMobile = false, hasTouch = false, siteBeta = false, example = null, tab = 'options', change = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile, hasTouch, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
   const errors = watchErrors(page);
   const t0 = Date.now();
   await page.goto(`${pathToFileURL(FILE).href}${example ? `?example=${example}` : ''}`, { waitUntil: 'load' });
+  if (change) await openChanged(page, change);
   await startRunIfIdle(page);
   await runEnded(page);
   const status = (await page.locator('.status').innerText()).replace(/\s+/g, ' ').trim();
@@ -126,13 +127,22 @@ export async function openPage({ width = 1400, height = 900, colorScheme = 'ligh
 }
 // The pin's latitude as the map names it (the latitude and longitude fields went on 2026-12-22, owner).
 export const pinLat = async (page) => { const m = /Pin at ([\d.]+)° ([NS])/.exec(await page.locator('#map-picker').getAttribute('aria-label')); return (m[2] === 'S' ? -1 : 1) * Number(m[1]); };
-// Places the pin exactly, through a saved study with the new position opened again.
-export async function setPin(page, lat, lon) {
+// Changes the inputs through a saved study opened again.
+async function openChanged(page, change) {
+  await page.waitForSelector('#save-study');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#save-study').click()]);
   const study = JSON.parse(readFileSync(await dl.path(), 'utf8'));
-  study.inputs.project.lat = lat; study.inputs.project.lon = lon; study.result = null;
-  await page.locator('#open-study-file').setInputFiles({ name: 'pin.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(study)) });
+  change(study.inputs); study.result = null;
+  await page.locator('#open-study-file').setInputFiles({ name: 'changed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(study)) });
+  await page.waitForFunction(() => /Opened "/.test(document.body.textContent), null, { timeout: 30000 });
+  await page.waitForSelector('#no-run-yet', { state: 'attached' });
 }
+// Places the pin exactly.
+export const setPin = (page, lat, lon) => openChanged(page, (i) => { i.project.lat = lat; i.project.lon = lon; });
+// The launch study with orders at a steady pace (OPEN-QUESTIONS 410) and a PPA at €85 per MWh. In strict proportion (412)
+// no option powers all ten of its buildings, and with the country's own PPA price the best PPA covers the whole load, so
+// the tick box, the presets and the sizing search have nothing to show.
+export const STEADY = (i) => { i.settings.deliveryRule = 'queue'; i.utilities.ppaPrice = 85; };
 export const tradeoffsTab = (page) => page.getByRole('tab', { name: 'Trade-offs', exact: true });
 // Work package 45: the ribbon (tabs along the top) shows one page at a time: an input section, or Results.
 export async function showPage(page, id) {

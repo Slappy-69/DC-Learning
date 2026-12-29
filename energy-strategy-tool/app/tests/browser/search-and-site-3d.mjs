@@ -5,14 +5,14 @@
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import {
-  ROOT, FILE, AXE, check, ok, browser, openPage, showPage, selectView, openSite, openDetails, runPlan, runAxe, serious,
+  ROOT, FILE, AXE, check, ok, browser, openPage, STEADY, showPage, selectView, openSite, openDetails, runPlan, runAxe, serious,
   waitRunAfter, pinLat,
 } from './harness.mjs';
 
 await check('B56. Sizing search (work package 44, OPEN-QUESTIONS 2 and 304): T1 runs with the search by default; the options table tags a size the search found "sized by search", with what changed on hover, and its detail says what the search did and that the menu stays as the cross-check; the run notes say what the search did; the run settings show "How options are sized" on the search and the count limit 2,000 ("a setting to be tuned"); "Menu sizes only" and a run give the menu alone, with no tag and a note that the search is off; axe light and dark', async () => {
   const out = [];
   for (const colorScheme of ['light', 'dark']) {
-    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme });
+    const { ctx, page, errors } = await openPage({ width: 1440, height: 900, colorScheme, change: STEADY });
     try {
       await selectView(page, 'options');
       const row = page.locator('table.rank-table tbody tr[data-row-id]', { has: page.locator('.rl-tag-search') }).first();

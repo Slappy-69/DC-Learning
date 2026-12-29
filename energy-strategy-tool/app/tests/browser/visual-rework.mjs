@@ -3,7 +3,7 @@
 
 import { readFileSync as readFileBytes } from 'node:fs';
 import {
-  check, ok, AXE, openPage, showPage, selectView, showView, openSite, runPlan, runNow, reveal, active, runAxe, axeLine,
+  check, ok, AXE, openPage, STEADY, showPage, selectView, showView, openSite, runPlan, runNow, reveal, active, runAxe, axeLine,
   serious, chartReadout, waitRunAfter,
 } from './harness.mjs';
 
@@ -732,7 +732,7 @@ await check('B55. The Site tab\'s building designer (work package 43): the Site 
 });
 
 await check('B70. Work package 50 (owner, 2026-12-23): the tick box "Also show options that do not power the whole campus (N)" is off when the results open and always shows its number; off, the options table and the trade-off chart leave those options out; ticked by keyboard, they come in below every option that powers the campus, on all views at once, with no new run; and the table still draws in full rows with "Not dominated" on', async () => {
-  const { ctx, page, errors } = await openPage({ width: 1440, height: 900 }); // the launch study: a grid that cannot carry every building
+  const { ctx, page, errors } = await openPage({ width: 1440, height: 900, change: STEADY }); // the launch study at the steady pace: some options power every building, some do not
   const num = (t) => Number(String(t).replace(/[^\d]/g, ''));
   const box = () => page.locator('.campus-tick input').first();
   const total = async () => num(await page.getByRole('group', { name: 'Which options to list' }).getByRole('button', { name: /^All / }).innerText());
