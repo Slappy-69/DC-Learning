@@ -6,7 +6,8 @@
 // acceptable start. It is worked out over the whole screened set, so in a pooled run it is recomputed after the merge.
 // Pure: no UI, no browser APIs.
 
-import { TECH, COUNTRIES, realismOn, plantTwin } from './defaults.js';
+import { TECH, COUNTRIES, realismOn, plantTwin, lateLineOf, lateLineText } from './defaults.js';
+import { gridFullMonth } from './context.js';
 import { addMonths, monthsBetween } from './dates.js';
 import { campusRules, ruleSource, DC_RULES_ACCESSED, DC_RULES_LABEL } from './dcrules.js';
 
@@ -21,7 +22,7 @@ export function planCheck(options, inputs) {
   const en0 = withEn[0].sizing.energise;
   const ym = (m) => addMonths(inputs.project.analysisStart, m);
   const req = inputs.requirements;
-  const allow = req.lateAllowanceM ?? 24;
+  const allow = lateLineOf(inputs);
   const n = en0.buildings;
   const items = [];
 
@@ -72,7 +73,7 @@ export function planCheck(options, inputs) {
     else counts.lateBeyond++;
   }
   if (maxIT < en0.plannedIT - 1e-6) items.push({ id: 'it', severity: 'major', text: `No option powers the whole campus: the most is ${maxBuildings} of ${n} buildings (${Math.round(maxIT)} of ${Math.round(en0.plannedIT)} MW IT).` });
-  items.push({ id: 'counts', severity: counts.onPlan ? 'info' : 'minor', text: `Of ${counts.options.toLocaleString('en-GB')} options: ${counts.onPlan.toLocaleString('en-GB')} power every building on its planned date; ${counts.lateWithin.toLocaleString('en-GB')} start a building late but within the latest acceptable start (${plural(allow, 'month')}); ${counts.lateBeyond.toLocaleString('en-GB')} start one later than that; ${counts.partial.toLocaleString('en-GB')} do not power every building.` });
+  items.push({ id: 'counts', severity: counts.onPlan ? 'info' : 'minor', text: `Of ${counts.options.toLocaleString('en-GB')} options: ${counts.onPlan.toLocaleString('en-GB')} power every building on its planned date; ${counts.lateWithin.toLocaleString('en-GB')} start a building late but within ${lateLineText(inputs)}; ${counts.lateBeyond.toLocaleString('en-GB')} start one later than that; ${counts.partial.toLocaleString('en-GB')} do not power every building.` });
 
   // The plant entered by hand is also in the bundled list.
   const tw = plantTwin(inputs);
@@ -81,7 +82,10 @@ export function planCheck(options, inputs) {
   // The campus substation's transformers against the grid date.
   if (inputs.grid.fullMW > 0 && inputs.grid.fullDate) {
     const tm = monthsBetween(inputs.project.analysisStart, inputs.grid.fullDate);
-    if (tm < TRANSFORMER_LEAD.lowM) items.push({ id: 'transformer', severity: 'minor', text: `The full grid connection is due in ${inputs.grid.fullDate} (month ${tm}). ${TRANSFORMER_LEAD.text}: check that the transformers of the campus substation are already on order.`, source: `${TRANSFORMER_LEAD.source}, ${TRANSFORMER_LEAD.url}, accessed ${TRANSFORMER_LEAD.accessed}, ${TRANSFORMER_LEAD.label}` });
+    const used = gridFullMonth(inputs), said = realismOn(inputs) && used > tm;
+    if (said || tm < TRANSFORMER_LEAD.lowM) items.push({ id: 'transformer', severity: said ? 'major' : 'minor', text: said
+      ? `The full grid connection is due in ${inputs.grid.fullDate} (month ${tm}), but the campus's high-voltage transformers can be in service only in month ${used}, so the run uses ${ym(used)}. ${TRANSFORMER_LEAD.text}. Tick "transformers are on order" on Requirements when they are.`
+      : `The full grid connection is due in ${inputs.grid.fullDate} (month ${tm}). ${TRANSFORMER_LEAD.text}: check that the transformers of the campus substation are already on order.`, source: `${TRANSFORMER_LEAD.source}, ${TRANSFORMER_LEAD.url}, accessed ${TRANSFORMER_LEAD.accessed}, ${TRANSFORMER_LEAD.label}` });
   }
   return { allowanceM: allow, plannedIT: en0.plannedIT, maxIT, maxBuildings, buildings, items, counts };
 }

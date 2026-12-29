@@ -1301,11 +1301,23 @@ for (const [id, [first, pace, lo, hi]] of Object.entries(DELIVERY_PACE)) {
   TECH[id].p.stdUnits = rec(`tech.${id}.stdUnits`, first, 'units', { low: Math.max(1, Math.round(first / 2)), high: first * 2, basis: 'judgement', ref: '§9.8', dist: 'triangular', note: `Judgement, 2026-12-28, no source: the units that arrive within the class delivery time, about 100 MW of them.` });
   TECH[id].p.unitsPerMonth = rec(`tech.${id}.unitsPerMonth`, pace, 'units a month (0 = no extra time)', { low: lo ?? Math.max(1, Math.round(pace / 3)), high: hi ?? pace * 3, basis: 'judgement', ref: '§9.8', dist: 'triangular', note: `Judgement, 2026-12-28, no source. ${why}` });
 }
-// The months an order of `units` takes beyond the class delivery time: until its last unit is there.
+// The rule of 2026-12-28 (owner, by multiple choice: "Strictly proportional", then "100 MW, with a minimum wait"): the class
+// delivery time stands for an order of DELIVERY.refMW; an order of twice the MW takes twice as long, one of half the MW half
+// as long, but never less than DELIVERY.minM months. settings.deliveryRule = 'queue' brings back the rule above (the first
+// 100 MW or so in the class time, then a steady pace), so that the two can be compared on any study.
+export const DELIVERY = { refMW: 100, minM: 12 };
+const STANDBY_SETS = new Set(['backupHvo', 'backupDiesel', 'backupGas']);
+export const deliveryRuleOf = (inputs) => (inputs && inputs.settings && inputs.settings.deliveryRule === 'queue' ? 'queue' : 'proportional');
+// The months an order of `units` takes beyond the class delivery time, until its last unit is there; below zero for an
+// order that takes less than the class time.
 export function deliveryExtraM(inputs, tech, units) {
   const p = TECH[tech] && TECH[tech].p;
-  if (!realismOn(inputs) || !p || !(p.unitsPerMonth > 0) || !(units > p.stdUnits)) return 0;
-  return Math.ceil((units - p.stdUnits) / p.unitsPerMonth - 1e-9);
+  if (!realismOn(inputs) || !p || !(p.unitsPerMonth > 0) || !(units > 0) || !(p.procM > 0)) return 0;
+  if (deliveryRuleOf(inputs) === 'proportional' && !(STANDBY_SETS.has(tech) && inputs.settings.deliveryStandby !== 'proportional')) {
+    const s = inputs.settings, ref = Number(s.deliveryRefMW) > 0 ? Number(s.deliveryRefMW) : DELIVERY.refMW, min = Number(s.deliveryMinM) >= 0 && s.deliveryMinM != null ? Number(s.deliveryMinM) : DELIVERY.minM;
+    return Math.max(min, Math.ceil((p.procM * units * p.unitMW) / ref - 1e-9)) - p.procM;
+  }
+  return units > p.stdUnits ? Math.ceil((units - p.stdUnits) / p.unitsPerMonth - 1e-9) : 0;
 }
 
 // "Equipment available at once" (owner, 2026-12-28; OPEN-QUESTIONS 411): a what-if, off by default. For the kinds of
@@ -1319,6 +1331,7 @@ export const INSTANT_KINDS = [
   ['hired', 'Hired sets', ['rented', 'rentedHvo']],
   ['standby', 'Standby sets', ['backupHvo', 'backupDiesel', 'backupGas']],
   ['batteries', 'Batteries', ['bess']],
+  ['transformers', 'High-voltage transformers', []],
 ];
 export const instantKinds = (inputs) => {
   const on = inputs && inputs.settings && inputs.settings.instantEquipment;
@@ -1652,7 +1665,14 @@ export function buildDefaultInputs(opts = {}) {
       dcoMWe: rec('requirements.dcoMWe', 50, 'MW of generating capacity on site (England)', { basis: 'source', ref: '§9.8', src: SRC.nsip, note: 'England only (the tool applies it to Great Britain, and says so): above this a generating station needs a development consent order.' }),
       dcoAllowanceM: rec('requirements.dcoAllowanceM', 30, 'months before ordering plant that needs a development consent order', { low: 24, high: 42, basis: 'judgement', ref: '§9.8', note: 'About 16 to 18 months from application to decision (sourced, see requirements.dcoMWe) after about a year of pre-application work (judgement).' }),
       limitedRunHours: rec('requirements.limitedRunHours', 500, 'h/yr', { basis: 'source', ref: '§9.8', src: SRC.mcpd500, note: 'Plant that runs no more than this many hours a year can be exempted from the emission limits. Plant that runs longer is treated as prime plant by the buildability tests.' }),
-      lateAllowanceM: rec('requirements.lateAllowanceM', 24, 'months a building may start after its planned date', { low: 0, high: 36, basis: 'judgement', ref: '§11', note: 'Latest acceptable start: set by the owner, 2026-11-12, "Make it 24 months" (OPEN-QUESTIONS 257; Claude\'s default of 12 months before). An option that starts any building later than this ranks below every option that does not. It is also the end of the fixed scale of the delay axis: 24 months late scores 0.' }),
+      lateAllowanceM: rec('requirements.lateAllowanceM', 24, 'months a building may start after its planned date', { low: 0, high: 36, basis: 'judgement', ref: '§11', note: 'Latest acceptable start: set by the owner, 2026-11-12, "Make it 24 months" (OPEN-QUESTIONS 257; Claude\'s default of 12 months before). Until 2026-12-28 an option that started any building later ranked below every option that did not; now each month past it counts for more (requirements.latePastWeight). It is also the end of the fixed scale of the delay axis: 24 months late scores 0.' }),
+      // Owner, 2026-12-28 (OPEN-QUESTIONS 409, 413): the line is no longer a wall. Past it a month of lateness counts for more.
+      tenantDate: rec('requirements.tenantDate', null, "YYYY-MM, the tenant's latest date for the first building (blank = not known)", { basis: 'judgement', ref: '§11', note: "Owner, 2026-12-28 (OPEN-QUESTIONS 413): the tenant's own date, when there is one, takes the place of the latest acceptable start. The months between the first building's planned date and this date are the line for every building: a later building is allowed the same number of months after its own planned date. Blank: requirements.lateAllowanceM." }),
+      latePastWeight: rec('requirements.latePastWeight', 1, 'extra weight of each month past the line (0 = none; 1 = it counts twice)', { low: 0, high: 4, basis: 'judgement', ref: '§11', note: 'Judgement, 2026-12-28, no source: contracts give the tenant more rights the later a building is, so a month past the line weighs more than one before it. Each building counts by its share of the planned IT, so there is no jump: one month over changes the score by very little.' }),
+      ownedBridgeUnlikelyMW: rec('requirements.ownedBridgeUnlikelyMW', 600, 'MW of plant bought only to bridge, on one site, above which it is unlikely', { low: 300, high: 1500, basis: 'judgement', ref: '§9.9', note: "Owner, 2026-12-28 (OPEN-QUESTIONS 414), Claude's figure: a judgement with no source. Plant bought to bridge and then sold or left idle. Plant that stays and runs is not affected." }),
+      transformerLeadM: rec('requirements.transformerLeadM', 30, 'months from the start until high-voltage transformers can be in service', { low: 20, high: 60, basis: 'source', ref: '§9.8', src: { source: 'gridreadiness.com, transformer lead times in Europe: 20 to 32 months from second-tier European makers, 48 to 60 from the largest; L.E.K. Consulting gives an average above 32 months', year: 2026, url: 'https://gridreadiness.com/insights/transformer-lead-times-europe', accessed: '2026-12-28' }, note: 'Owner, 2026-12-28 (OPEN-QUESTIONS 415). No step up in the grid connection at 66 kV or more, and no owned plant of requirements.transformerPlantMW or more, counts before this month. 30 is a judgement inside the range of the source.' }),
+      transformersOrdered: rec('requirements.transformersOrdered', false, 'toggle', { basis: 'judgement', ref: '§9.8', note: 'Tick it when the transformers are on order or in hand: they then set no date.' }),
+      transformerPlantMW: rec('requirements.transformerPlantMW', 100, 'MW of owned plant on site from which it needs step-up transformers', { low: 40, high: 200, basis: 'judgement', ref: '§9.8', note: 'Judgement, no source: smaller plant can feed the campus at medium voltage. Hired sets bring their own transformers and are left out.' }),
       // Work package 50 (technical director, 2026-12-23): what a month of delay is worth, when the engineer knows it.
       standbyOrderAtRisk: rec('requirements.standbyOrderAtRisk', false, 'toggle', { basis: 'judgement', ref: '§9.8', note: 'Work package 50, decision 12. Off: standby sets are ordered when their permit is in hand. On: they are ordered on day one, before the permit, so the permit runs beside the delivery. If the permit is refused or changed, the order is at risk.' }),
       delayValuePerMWMonth: rec('requirements.delayValuePerMWMonth', null, '€ per MW of IT per month of delay (blank = the weights set it)', { low: 0, high: 500000, basis: 'judgement', ref: '§11', note: 'Blank: the delay is scored on its own axis with its own weight, and the run shows the value that implies. Entered: the delay is turned into this money, added to the cost that is scored (the LCOE and NPV shown do not change), and the weight of the delay is shared between the other three in proportion. In the money of today; discounted once, at the average planned start.' }),
@@ -1729,6 +1749,10 @@ export function buildDefaultInputs(opts = {}) {
       // Realism rebuild (2026-11-11; OPEN-QUESTIONS 247 onward, taken by Claude under the owner's carte blanche).
       realism: rec('settings.realism', !LEGACY_ENGINE, 'toggle', { basis: 'run setting', ref: '§7, §9, §11', note: 'On: buildings start when their power and standby are ready, plant is bought in step with the need, the consent step and the 2026 lead times set the programme, every option gets buildability tests and a tier, and the ranking puts options that are likely to be built first. Off: the engine as merged on 2026-11-11.' }),
       instantEquipment: rec('settings.instantEquipment', [], 'kinds of equipment', { basis: 'run setting', ref: '§9.8', dist: 'fixed', note: 'Owner, 2026-12-28: a what-if to see the best option for the size without supply chain limits. The kinds listed have no delivery time, whatever the size of the order; building time and consents still count. None by default.' }),
+      deliveryRule: rec('settings.deliveryRule', 'proportional', '"proportional" | "queue"', { basis: 'run setting', ref: '§9.8', note: 'Owner, 2026-12-28 (OPEN-QUESTIONS 410): "Strictly proportional". proportional: the class delivery time stands for an order of settings.deliveryRefMW and grows and shrinks with the MW ordered, never below settings.deliveryMinM. queue: the class time covers the first 100 MW or so, then further units come at a steady pace.' }),
+      deliveryRefMW: rec('settings.deliveryRefMW', DELIVERY.refMW, 'MW, the order the class delivery time stands for', { low: 50, high: 400, basis: 'judgement', ref: '§9.8', note: 'Owner, 2026-12-28: 100 MW. No source.' }),
+      deliveryMinM: rec('settings.deliveryMinM', DELIVERY.minM, 'months, the shortest delivery of any order', { low: 3, high: 18, basis: 'judgement', ref: '§9.8', note: 'Owner, 2026-12-28: "100 MW, with a minimum wait" of 12 months. No source.' }),
+      deliveryStandby: rec('settings.deliveryStandby', 'queue', '"queue" | "proportional": the rule for standby sets', { basis: 'run setting', ref: '§9.8', note: "Claude's reading, 2026-12-29, for the owner to confirm: standby sets stay on the steady pace. Every campus needs them for its whole load, so in strict proportion no campus of 800 MW could power all its buildings before about 15 years, with or without plant of its own." }),
       generationCap: rec('settings.generationCap', 2000, 'options', { basis: 'run setting', ref: '§7.2' }),
       // Work package 44 (owner's option B, OPEN-QUESTIONS 2; decisions A to E of 2026-12-08): the sizing search.
       sizingMethod: rec('settings.sizingMethod', LEGACY_SIZING ? 'menu' : 'search', '"search" | "menu"', { basis: 'run setting', ref: '§7.2, §8', note: 'search: the run screens the menu, then searches other sizes of the plant each of the best technology mixes sizes freely (solar and wind shares, battery power and hours, PPA coverage), and adds the best few sizes it finds for each mix; the menu’s options stay in the list as the cross-check (decision E). menu: the menu alone, as before work package 44.' }),
@@ -1917,7 +1941,7 @@ export function normalizeInputs(inputs) {
   // Inputs saved before work package 44: the sizing search with its first count limit.
   if (out.settings.sizingMethod !== 'search' && out.settings.sizingMethod !== 'menu') out.settings.sizingMethod = LEGACY_SIZING ? 'menu' : 'search';
   { const n = Number(out.settings.searchCount); out.settings.searchCount = out.settings.searchCount === null || out.settings.searchCount === undefined || out.settings.searchCount === '' || !Number.isFinite(n) ? 2000 : Math.max(0, Math.min(20000, Math.round(n))); }
-  out.requirements = { eiaMWth: 300, eiaAllowanceM: 18, dcoMWe: 50, dcoAllowanceM: 30, limitedRunHours: 500, lateAllowanceM: 24, standbyOrderAtRisk: false, delayValuePerMWMonth: null, rentalConditionM: 24, rentalUnlikelyM: 60, rentalAbsurdM: 120, rentalConditionMW: 100, rentalUnlikelyMW: 300, rentalExtraMonths: 2, unitCountCondition: 60, unitCountUnlikely: 800, ownedShortUseM: 36, ...out.requirements };
+  out.requirements = { eiaMWth: 300, eiaAllowanceM: 18, dcoMWe: 50, dcoAllowanceM: 30, limitedRunHours: 500, lateAllowanceM: 24, tenantDate: null, latePastWeight: 1, ownedBridgeUnlikelyMW: 600, transformerLeadM: 30, transformersOrdered: false, transformerPlantMW: 100, standbyOrderAtRisk: false, delayValuePerMWMonth: null, rentalConditionM: 24, rentalUnlikelyM: 60, rentalAbsurdM: 120, rentalConditionMW: 100, rentalUnlikelyMW: 300, rentalExtraMonths: 2, unitCountCondition: 60, unitCountUnlikely: 800, ownedShortUseM: 36, ...out.requirements };
   out.deliverability = { conditionPenalty: 6, unlikelyPenalty: 30, ...out.deliverability };
   // Inputs saved before work package 50.
   if (out.utilities.ppaPrice === undefined) out.utilities.ppaPrice = null;
@@ -1925,6 +1949,9 @@ export function normalizeInputs(inputs) {
   // Saved before 2026-12-28 a row also held months of delivery, which go by the number of units now.
   out.economics.orderSizes = Array.isArray(out.economics.orderSizes) ? out.economics.orderSizes.map((x) => (Array.isArray(x) ? x.slice(0, 2) : x)) : ORDER_SIZES.map((x) => x.slice());
   out.settings.instantEquipment = instantKinds(out).map((x) => x[0]);
+  if (out.settings.deliveryRule !== 'queue') out.settings.deliveryRule = 'proportional';
+  if (out.settings.deliveryStandby !== 'proportional') out.settings.deliveryStandby = 'queue';
+  for (const [k, d] of [['deliveryRefMW', DELIVERY.refMW], ['deliveryMinM', DELIVERY.minM]]) if (!finiteNum(out.settings[k]) || Number(out.settings[k]) < 0 || (k === 'deliveryRefMW' && !(Number(out.settings[k]) > 0))) out.settings[k] = d;
   if (out.utilities.gasCapacityMWth === undefined) out.utilities.gasCapacityMWth = null;
   if (out.site.natureSiteKm === undefined) out.site.natureSiteKm = null;
   // Agreements with the owners of nearby plants (OPEN-QUESTIONS 250): none unless ticked.
@@ -1936,6 +1963,18 @@ export function normalizeInputs(inputs) {
   }
   return out;
 }
+
+// The line past which lateness counts for more (owner, 2026-12-28, OPEN-QUESTIONS 409 and 413), in months after a building's
+// planned date: from the tenant's date for the first building when one is entered, otherwise the latest acceptable start.
+export function lateLineOf(inputs) {
+  const q = (inputs && inputs.requirements) || {}, ph = inputs && inputs.load && Array.isArray(inputs.load.phases) ? inputs.load.phases : [];
+  if (q.tenantDate && /^\d{4}-\d{2}$/.test(q.tenantDate) && ph.length) {
+    const first = ph.map((p) => p.date).filter(Boolean).sort()[0];
+    if (first) return Math.max(0, monthsBetween(first, q.tenantDate));
+  }
+  return Math.max(0, q.lateAllowanceM ?? 24);
+}
+export const lateLineText = (inputs) => (inputs.requirements && inputs.requirements.tenantDate ? `the tenant's date (${inputs.requirements.tenantDate} for building 1, ${lateLineOf(inputs)} months after its planned date)` : `the latest acceptable start (${lateLineOf(inputs)} months)`);
 
 // Knowledge levels (work package 2, §5): fill the IT load and the grid values the engineer left blank, and record
 // each one, with how it was set, in out.assumedInputs (path → sentence) for the "assumed default" flags. Idempotent:

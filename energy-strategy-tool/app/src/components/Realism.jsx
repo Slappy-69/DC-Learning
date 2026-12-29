@@ -5,6 +5,7 @@ import { resolutionFor } from '../engine/resolve.js';
 import { lateInfo, lateLine, TIER_SHORT, isRealismOption } from '../engine/labels.js';
 import { TIER_TEXT } from '../engine/buildability.js';
 import { sig } from '../format.js';
+import { lateLineOf } from '../engine/defaults.js';
 
 // Realism rebuild (2026-11-11): the badges and blocks that show an option's tier, its conditions and its dates
 // against the plan. Owner, 2026-11-11: "Building starts late, this will need to be highlighted though": a late start
@@ -19,7 +20,7 @@ export function Mk({ c }) {
   return <span className="mk" aria-hidden="true">{c}</span>;
 }
 // The latest acceptable start (Requirements); the engine's own fallback when a run has none.
-export const allowanceOf = (run) => (run && run.inputs && run.inputs.requirements && run.inputs.requirements.lateAllowanceM != null ? run.inputs.requirements.lateAllowanceM : 24);
+export const allowanceOf = (run) => (run && run.inputs ? lateLineOf(run.inputs) : 24);
 
 export function TierBadge({ o }) {
   if (!isRealismOption(o)) return null;

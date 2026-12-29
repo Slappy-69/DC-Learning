@@ -1,0 +1,1407 @@
+{
+ "PT100": [
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1",
+   "lcoe": 122.51043492315235,
+   "capex": 167.87056437048506,
+   "g": 88.64857897163739,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 79.09242624359872,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 pooled",
+   "lcoe": 122.51043492315235,
+   "capex": 167.87056437048506,
+   "g": 88.64857897163739,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 78.64242624359872,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  },
+  {
+   "name": "Grid · High-speed gas engines · HVO N+1",
+   "lcoe": 121.62599978225794,
+   "capex": 255.63750957048504,
+   "g": 81.22507780944031,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 77.80203580193553,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid · High-speed gas engines · HVO N+1 pooled",
+   "lcoe": 121.62599978225794,
+   "capex": 255.63750957048504,
+   "g": 81.22507780944031,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 77.35203580193553,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 · BESS 2 h",
+   "lcoe": 126.42310464978188,
+   "capex": 194.04368937048505,
+   "g": 88.54873009764314,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 76.60482990374193,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  }
+ ],
+ "PT300": [
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · HVO N+1",
+   "lcoe": 117.75896156539484,
+   "capex": 484.96751811145515,
+   "g": 82.17633839262379,
+   "avg": 8.333333333333334,
+   "max": 12,
+   "tier": "B",
+   "score": 78.58425380392096,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    48
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · HVO N+1 pooled",
+   "lcoe": 117.66744205507513,
+   "capex": 482.62980773645506,
+   "g": 82.17603069454623,
+   "avg": 8.333333333333334,
+   "max": 12,
+   "tier": "B",
+   "score": 78.19327739041661,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    48
+   ]
+  },
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 108.56737791639611,
+   "capex": 479.81334210526325,
+   "g": 69.74954454563378,
+   "avg": 18,
+   "max": 24,
+   "tier": "A",
+   "score": 77.76252277271831,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.75151560731094,
+   "capex": 484.9675181114552,
+   "g": 69.31105729542568,
+   "avg": 18,
+   "max": 24,
+   "tier": "A",
+   "score": 77.66572235241262,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.75151560731094,
+   "capex": 484.9675181114552,
+   "g": 69.31105729542568,
+   "avg": 18,
+   "max": 24,
+   "tier": "A",
+   "score": 77.66572235241262,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    48,
+    48,
+    48
+   ]
+  }
+ ],
+ "PT800": [
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 108.49536220814147,
+   "capex": 1254.554245614035,
+   "g": 68.86542684937727,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "A",
+   "score": 88.74422865753114,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.67706690669168,
+   "capex": 1268.02151496388,
+   "g": 68.42603000405694,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "A",
+   "score": 88.64896465090587,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.67706690669168,
+   "capex": 1268.02151496388,
+   "g": 68.42603000405694,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "A",
+   "score": 88.64896465090587,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.67706690669168,
+   "capex": 1268.02151496388,
+   "g": 68.42603000405694,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "A",
+   "score": 88.64896465090587,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.67706690669168,
+   "capex": 1268.02151496388,
+   "g": 68.42603000405694,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "A",
+   "score": 88.64896465090587,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  }
+ ],
+ "ES100": [
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1",
+   "lcoe": 122.14624779561046,
+   "capex": 167.87056437048506,
+   "g": 102.47603617559007,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 77.4865682680267,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 pooled",
+   "lcoe": 122.14624779561046,
+   "capex": 167.87056437048506,
+   "g": 102.47603617559007,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 77.0365682680267,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  },
+  {
+   "name": "Grid · High-speed gas engines · HVO N+1",
+   "lcoe": 121.23912846290273,
+   "capex": 255.63750957048504,
+   "g": 95.18542153965346,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 76.20581517300147,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid · High-speed gas engines · HVO N+1 pooled",
+   "lcoe": 121.23912846290273,
+   "capex": 255.63750957048504,
+   "g": 95.18542153965346,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 75.75581517300147,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 · BESS 2 h",
+   "lcoe": 126.04802048936274,
+   "capex": 194.04368937048505,
+   "g": 102.33610286111927,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 75.00004434271563,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  }
+ ],
+ "ES300": [
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · HVO N+1",
+   "lcoe": 117.38792536628017,
+   "capex": 484.96751811145515,
+   "g": 96.07219594466301,
+   "avg": 8.333333333333334,
+   "max": 12,
+   "tier": "B",
+   "score": 76.97970237906951,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    48
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · HVO N+1 pooled",
+   "lcoe": 117.29639494014843,
+   "capex": 482.62980773645506,
+   "g": 96.07188822351053,
+   "avg": 8.333333333333334,
+   "max": 12,
+   "tier": "B",
+   "score": 76.58892714738354,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    48
+   ]
+  },
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 108.21139463126217,
+   "capex": 479.81334210526325,
+   "g": 83.86106298367076,
+   "avg": 18,
+   "max": 24,
+   "tier": "B",
+   "score": 76.15694685081645,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.39555353254708,
+   "capex": 484.9675181114552,
+   "g": 83.42254337214321,
+   "avg": 18,
+   "max": 24,
+   "tier": "B",
+   "score": 76.05974375876724,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    48,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.39555353254708,
+   "capex": 484.9675181114552,
+   "g": 83.42254337214321,
+   "avg": 18,
+   "max": 24,
+   "tier": "B",
+   "score": 76.05974375876724,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    48,
+    48,
+    48
+   ]
+  }
+ ],
+ "ES800": [
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 108.14466024768883,
+   "capex": 1254.554245614035,
+   "g": 82.80235202422614,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "B",
+   "score": 87.1473823987887,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.32638741722572,
+   "capex": 1268.02151496388,
+   "g": 82.36292006491948,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "B",
+   "score": 87.05172542555646,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.32638741722572,
+   "capex": 1268.02151496388,
+   "g": 82.36292006491948,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "B",
+   "score": 87.05172542555646,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.32638741722572,
+   "capex": 1268.02151496388,
+   "g": 82.36292006491948,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "B",
+   "score": 87.05172542555646,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 108.32638741722572,
+   "capex": 1268.02151496388,
+   "g": 82.36292006491948,
+   "avg": 7.5,
+   "max": 24,
+   "tier": "B",
+   "score": 87.05172542555646,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    48,
+    48,
+    48,
+    48,
+    48,
+    54,
+    60,
+    66
+   ]
+  }
+ ],
+ "FR100": [
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1",
+   "lcoe": 115.75971895908782,
+   "capex": 167.87056437048506,
+   "g": 32.228324627705824,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 89.97461921876258,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  },
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 114.31478355189468,
+   "capex": 166.1005307017544,
+   "g": 31.48249647018477,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "A",
+   "score": 89.57170850982409,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 pooled",
+   "lcoe": 115.75971895908782,
+   "capex": 167.87056437048506,
+   "g": 32.228324627705824,
+   "avg": 5.5,
+   "max": 8,
+   "tier": "B",
+   "score": 89.52461921876258,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    32,
+    33
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 114.5182175020634,
+   "capex": 167.870564370485,
+   "g": 31.03697439440059,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "A",
+   "score": 89.46941300468097,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 114.5182175020634,
+   "capex": 167.870564370485,
+   "g": 31.03697439440059,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "A",
+   "score": 89.46941300468097,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  }
+ ],
+ "FR300": [
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 113.02173979602429,
+   "capex": 479.81334210526325,
+   "g": 31.465401198207058,
+   "avg": 6,
+   "max": 12,
+   "tier": "A",
+   "score": 92.17672994008964,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    36,
+    36,
+    36
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.21232262291578,
+   "capex": 484.9675181114552,
+   "g": 31.019609841968027,
+   "avg": 6,
+   "max": 12,
+   "tier": "A",
+   "score": 92.08098205858892,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    36,
+    36,
+    36
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.21232262291578,
+   "capex": 484.9675181114552,
+   "g": 31.019609841968027,
+   "avg": 6,
+   "max": 12,
+   "tier": "A",
+   "score": 92.08098205858892,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    36,
+    36,
+    36
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.21232262291578,
+   "capex": 484.9675181114552,
+   "g": 31.019609841968027,
+   "avg": 6,
+   "max": 12,
+   "tier": "A",
+   "score": 92.08098205858892,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    36,
+    36,
+    36
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.21232262291578,
+   "capex": 484.9675181114552,
+   "g": 31.019609841968027,
+   "avg": 6,
+   "max": 12,
+   "tier": "A",
+   "score": 92.08098205858892,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    36,
+    36,
+    36
+   ]
+  }
+ ],
+ "FR800": [
+  {
+   "name": "Grid · Diesel N+1",
+   "lcoe": 113.18715983909487,
+   "capex": 1254.554245614035,
+   "g": 31.07448639950232,
+   "avg": 2.25,
+   "max": 12,
+   "tier": "A",
+   "score": 96.10252568002488,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    36,
+    36,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.37461228007581,
+   "capex": 1268.0215149638802,
+   "g": 30.627322870053767,
+   "avg": 2.25,
+   "max": 12,
+   "tier": "A",
+   "score": 96.00895488639753,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    36,
+    36,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.37461228007581,
+   "capex": 1268.0215149638802,
+   "g": 30.627322870053767,
+   "avg": 2.25,
+   "max": 12,
+   "tier": "A",
+   "score": 96.00895488639753,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    36,
+    36,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.37461228007581,
+   "capex": 1268.0215149638802,
+   "g": 30.627322870053767,
+   "avg": 2.25,
+   "max": 12,
+   "tier": "A",
+   "score": 96.00895488639753,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    36,
+    36,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid · HVO N+1",
+   "lcoe": 113.37461228007581,
+   "capex": 1268.0215149638802,
+   "g": 30.627322870053767,
+   "avg": 2.25,
+   "max": 12,
+   "tier": "A",
+   "score": 96.00895488639753,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    36,
+    36,
+    36,
+    42,
+    48,
+    54,
+    60,
+    66
+   ]
+  }
+ ],
+ "GB100": [
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1",
+   "lcoe": 235.79513146058017,
+   "capex": 167.87056437048506,
+   "g": 174.76623983046568,
+   "avg": 7.5,
+   "max": 10,
+   "tier": "B",
+   "score": 72.08155111969688,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    34,
+    35
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 pooled",
+   "lcoe": 235.79513146058017,
+   "capex": 167.87056437048506,
+   "g": 174.76623983046568,
+   "avg": 7.5,
+   "max": 10,
+   "tier": "B",
+   "score": 71.63155111969688,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    34,
+    35
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 · BESS 2 h",
+   "lcoe": 240.06484079142075,
+   "capex": 194.04368937048505,
+   "g": 174.43849335497373,
+   "avg": 7.5,
+   "max": 10,
+   "tier": "B",
+   "score": 70.71916982689731,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    34,
+    35
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 241.16824690007232,
+   "capex": 167.87056437048506,
+   "g": 170.77708557919058,
+   "avg": 7.5,
+   "max": 10,
+   "tier": "B",
+   "score": 70.54592984510543,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    34,
+    35
+   ]
+  },
+  {
+   "name": "Grid + rented gas generation bridge → remove · HVO N+1 pooled · BESS 2 h",
+   "lcoe": 240.06484079142075,
+   "capex": 194.04368937048505,
+   "g": 174.43849335497373,
+   "avg": 7.5,
+   "max": 10,
+   "tier": "B",
+   "score": 70.26916982689731,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    34,
+    35
+   ]
+  }
+ ],
+ "GB300": [
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · Aeroderivative gas turbines · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 252.50864941225376,
+   "capex": 1247.5645181114553,
+   "g": 270.97593068080124,
+   "avg": 13.333333333333334,
+   "max": 18,
+   "tier": "B",
+   "score": 66.43298878937011,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    38,
+    38,
+    54
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → retain as backup · Aeroderivative gas turbines · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 252.92877787897723,
+   "capex": 1247.5645181114553,
+   "g": 270.97593068080124,
+   "avg": 13.333333333333334,
+   "max": 18,
+   "tier": "B",
+   "score": 66.31320794719755,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    38,
+    38,
+    54
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · Aeroderivative gas turbines · HVO N+1 pooled · PPA hybrid 100 %",
+   "lcoe": 252.41709400804783,
+   "capex": 1245.2268077364552,
+   "g": 270.9756158350798,
+   "avg": 13.333333333333334,
+   "max": 18,
+   "tier": "B",
+   "score": 66.00910746037883,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    38,
+    38,
+    54
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · Aeroderivative gas turbines · HVO N+1 · BESS 2 h · PPA hybrid 100 %",
+   "lcoe": 257.2586661155926,
+   "capex": 1326.0838931114552,
+   "g": 267.81353874332643,
+   "avg": 13.333333333333334,
+   "max": 18,
+   "tier": "B",
+   "score": 65.2368535662909,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    38,
+    38,
+    54
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → retain as backup · Aeroderivative gas turbines · HVO N+1 · BESS 2 h · PPA hybrid 100 %",
+   "lcoe": 257.6787945823159,
+   "capex": 1326.0838931114552,
+   "g": 267.81353874332643,
+   "avg": 13.333333333333334,
+   "max": 18,
+   "tier": "B",
+   "score": 65.11707272411837,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    38,
+    38,
+    54
+   ]
+  }
+ ],
+ "GB800": [
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · Aeroderivative gas turbines · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 253.31184960783955,
+   "capex": 3241.1465149638807,
+   "g": 263.3083940277476,
+   "avg": 7.75,
+   "max": 19,
+   "tier": "B",
+   "score": 71.8590957594347,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    38,
+    38,
+    55,
+    55,
+    55,
+    55,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · Aeroderivative gas turbines · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 252.96921464348077,
+   "capex": 3361.359165763881,
+   "g": 263.30168753084996,
+   "avg": 7.75,
+   "max": 19,
+   "tier": "B",
+   "score": 71.76155307338303,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    38,
+    38,
+    55,
+    55,
+    55,
+    55,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · Aeroderivative gas turbines · HVO N+1 pooled · PPA hybrid 100 %",
+   "lcoe": 253.17135185072604,
+   "capex": 3231.7371149638807,
+   "g": 263.30792453863285,
+   "avg": 7.75,
+   "max": 19,
+   "tier": "B",
+   "score": 71.44908271840973,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    38,
+    38,
+    55,
+    55,
+    55,
+    55,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · Aeroderivative gas turbines · HVO N+1 pooled · PPA hybrid 100 %",
+   "lcoe": 252.82871688636723,
+   "capex": 3351.949765763881,
+   "g": 263.30121804173507,
+   "avg": 7.75,
+   "max": 19,
+   "tier": "B",
+   "score": 71.35154003235807,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    38,
+    38,
+    55,
+    55,
+    55,
+    55,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets up to the hire limit bridge → remove · Aeroderivative gas turbines · HVO N+1 · BESS 2 h · PPA hybrid 100 %",
+   "lcoe": 258.44402940259795,
+   "capex": 3450.5315149638805,
+   "g": 259.97380118344495,
+   "avg": 7.75,
+   "max": 19,
+   "tier": "B",
+   "score": 70.56601713145545,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    38,
+    38,
+    55,
+    55,
+    55,
+    55,
+    60,
+    66
+   ]
+  }
+ ],
+ "DE100": [
+  {
+   "name": "Grid + high-speed gas engines bridge → remove · HVO N+1",
+   "lcoe": 171.0092333766531,
+   "capex": 278.10813357048505,
+   "g": 225.96230096466815,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 77.18771828509993,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + high-speed gas engines bridge → remove · HVO N+1 pooled",
+   "lcoe": 171.0092333766531,
+   "capex": 278.10813357048505,
+   "g": 225.96230096466815,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 76.73771828509993,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + high-speed gas engines bridge → remove · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 174.72061264361062,
+   "capex": 278.10813357048505,
+   "g": 225.93703488630604,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 75.66978555756856,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + high-speed gas engines bridge → remove · HVO N+1 · BESS 2 h",
+   "lcoe": 175.17644480528696,
+   "capex": 304.2812585704851,
+   "g": 225.84476281415866,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 75.48781127532146,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  },
+  {
+   "name": "Grid + high-speed gas engines bridge → remove · HVO N+1 pooled · PPA hybrid 100 %",
+   "lcoe": 174.72061264361062,
+   "capex": 278.10813357048505,
+   "g": 225.93703488630604,
+   "avg": 8.5,
+   "max": 11,
+   "tier": "B",
+   "score": 75.21978555756856,
+   "powered": 2,
+   "of": 2,
+   "starts": [
+    35,
+    36
+   ]
+  }
+ ],
+ "DE300": [
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · HVO N+1",
+   "lcoe": 179.64157236291126,
+   "capex": 828.1001241914554,
+   "g": 228.26980711263883,
+   "avg": 8.666666666666666,
+   "max": 13,
+   "tier": "B",
+   "score": 74.54290764041475,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    49
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · HVO N+1 pooled",
+   "lcoe": 179.54829762066495,
+   "capex": 825.762413816455,
+   "g": 228.26949414241776,
+   "avg": 8.666666666666666,
+   "max": 13,
+   "tier": "B",
+   "score": 74.12928805564187,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    49
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · Aeroderivative gas turbines · HVO N+1",
+   "lcoe": 197.1096410547954,
+   "capex": 1251.9205181114553,
+   "g": 245.347570784244,
+   "avg": 4.333333333333333,
+   "max": 9,
+   "tier": "B",
+   "score": 73.52547333554783,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    36
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · High-speed gas engines · HVO N+1",
+   "lcoe": 180.85554087103927,
+   "capex": 803.7977625914554,
+   "g": 235.28979224644482,
+   "avg": 9,
+   "max": 14,
+   "tier": "B",
+   "score": 73.38417237742615,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    50
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 183.27247123240252,
+   "capex": 828.1001241914554,
+   "g": 228.261757914596,
+   "avg": 8.666666666666666,
+   "max": 13,
+   "tier": "B",
+   "score": 73.12774156398156,
+   "powered": 3,
+   "of": 3,
+   "starts": [
+    33,
+    34,
+    49
+   ]
+  }
+ ],
+ "DE800": [
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · HVO N+1",
+   "lcoe": 177.7551906561765,
+   "capex": 2230.871754963881,
+   "g": 218.53268947963264,
+   "avg": 4.25,
+   "max": 13,
+   "tier": "B",
+   "score": 77.85658987014031,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    33,
+    34,
+    49,
+    49,
+    49,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · HVO N+1 pooled",
+   "lcoe": 177.6153877374149,
+   "capex": 2221.462354963881,
+   "g": 218.53221841965916,
+   "avg": 4.25,
+   "max": 13,
+   "tier": "B",
+   "score": 77.4617111510891,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    33,
+    34,
+    49,
+    49,
+    49,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · High-speed gas engines · HVO N+1",
+   "lcoe": 179.52225547217046,
+   "capex": 2170.2045549638806,
+   "g": 225.8727682378616,
+   "avg": 4.625,
+   "max": 14,
+   "tier": "B",
+   "score": 76.4165370161798,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    33,
+    34,
+    50,
+    50,
+    50,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · HVO N+1 · PPA hybrid 100 %",
+   "lcoe": 181.54648282345096,
+   "capex": 2230.871754963881,
+   "g": 218.53268947963335,
+   "avg": 4.25,
+   "max": 13,
+   "tier": "B",
+   "score": 76.36240372394013,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    33,
+    34,
+    49,
+    49,
+    49,
+    54,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "Grid + rented gas sets, then own high-speed engines bridge → remove · High-speed gas engines · HVO N+1 pooled",
+   "lcoe": 179.38204166189686,
+   "capex": 2160.7951549638806,
+   "g": 225.87229694526755,
+   "avg": 4.625,
+   "max": 14,
+   "tier": "B",
+   "score": 76.02182024521235,
+   "powered": 8,
+   "of": 8,
+   "starts": [
+    33,
+    34,
+    50,
+    50,
+    50,
+    54,
+    60,
+    66
+   ]
+  }
+ ]
+}

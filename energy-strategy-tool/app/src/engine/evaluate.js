@@ -1,7 +1,7 @@
 // Per-option evaluation: time-to-power (§9.8), economics ledger (§9.5), carbon and water (§9.6),
 // resilience check (§9.7), flags (§15) and deliverability (§9.9).
 
-import { TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS, ppaStrike, orderSize, orderSized } from './defaults.js';
+import { lateLineOf, lateLineText, TECH, PPA, COUNTRIES, choiceLabel, GAS_PRICE_WB, realismOn, plantCandidates, PLANT_DEFAULTS, ppaStrike, orderSize, orderSized } from './defaults.js';
 import { decarbFactor, contractedCap, contractLimit, ctxFor } from './context.js';
 import { assumedFlags } from './assumed.js';
 import { fuelPrice, fuelEF, contractPrice, ppaMarketValue, avgWholesale, plantMarginalCost } from './dispatch.js';
@@ -1271,10 +1271,10 @@ export function allOptionFlags(ctx, v, sz, disp, ttp, eco, carb, res, siteFit) {
   // Realism rebuild (OPEN-QUESTIONS 248; owner: "Building starts late, this will need to be highlighted though"): the
   // option's own building dates against the plan.
   if (sz.energise) {
-    const en = sz.energise, allow = ctx.inputs.requirements.lateAllowanceM ?? 24;
+    const en = sz.energise, allow = lateLineOf(ctx.inputs);
     const ym = (m) => addMonths(ctx.inputs.project.analysisStart, m);
     if (en.powered < en.buildings) flags.push(flag('not-built', 'major', 'Programme', `Powers ${en.powered} of ${en.buildings} buildings (${Math.round(en.poweredIT)} of ${Math.round(en.plannedIT)} MW IT): ${notBuiltText(en)}`, { value: en.poweredIT, threshold: en.plannedIT }));
-    if (en.maxLate > 0) flags.push(flag('late-start', en.maxLate > allow ? 'major' : 'minor', 'Programme', `Late against the plan: ${lateBits(en, ym).join('; ')}${en.maxLate > allow ? `. Later than the latest acceptable start (${allow} months)` : ''}`, { value: en.maxLate, threshold: allow }));
+    if (en.maxLate > 0) flags.push(flag('late-start', en.maxLate > allow ? 'major' : 'minor', 'Programme', `Late against the plan: ${lateBits(en, ym).join('; ')}${en.maxLate > allow ? `. Later than ${lateLineText(ctx.inputs)}: the months past it count for more in the score` : ''}`, { value: en.maxLate, threshold: allow }));
   }
   // Known issue 76: a bridge that leaves when the grid arrives is not counted against the permanent site. Say so when,
   // while it stands, it and the permanent plant together need more than the net site (land beside it, or a later

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { inspectOption, weekPresets, weekRange, WEEKS_PER_YEAR, compareWithRun } from '../engine/inspect.js';
-import { normalizeInputs, TECH } from '../engine/defaults.js';
+import { normalizeInputs, TECH, lateLineOf } from '../engine/defaults.js';
 import { sig, money, monthLabel, lastFullText } from '../format.js';
 import StackChart, { fmtMW } from './StackChart.jsx';
 import PhasingChart, { monthName, yearOf } from './PhasingChart.jsx';
@@ -187,7 +187,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
   // ---- Phasing timeline (monthly): alternative A (work package 37) ----
   const gridLabel = I.islanded ? 'Grid (islanded: not counted)' : 'Grid connection (offered)';
   const en = option.sizing && option.sizing.energise ? option.sizing.energise : null;
-  const allowance = run.inputs.requirements ? run.inputs.requirements.lateAllowanceM ?? null : null;
+  const allowance = run.inputs.requirements ? lateLineOf(run.inputs) : null;
   const phBlocks = useMemo(() => {
     const gMax = Math.max(0, ...Array.from(tl.grid));
     const shortOf = (g) => (g.techs.length === 1 && SHORT[g.techs[0]] ? SHORT[g.techs[0]] : g.label);

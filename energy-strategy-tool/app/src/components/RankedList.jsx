@@ -458,7 +458,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const rows = list.slice(p * PAGE, p * PAGE + PAGE);
   const realism = isRealismRun(run);
   const AX = axisLabels(realism);
-  const allowance = run.inputs.requirements.lateAllowanceM ?? null;
+  const allowance = allowanceOf(run);
   const allow = allowanceOf(run);
   const nameById = useMemo(() => new Map(run.options.map((o) => [o.id, o])), [run]);
   const sameAs = useMemo(() => identicalResults(run.options), [run]); // KNOWN-ISSUES item 5

@@ -4,7 +4,7 @@
 
 import { TECH, COOLING_ID, SPATIAL, choiceLabel, renewPlants, realismOn, plantTwin, liquidFuelUse, deliveryExtraM } from './defaults.js';
 import { parseRenewValue, renewLabel } from './renewplants.js';
-import { designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
+import { transformerMonth, designDemandByMonth, demandYear, designDayPUE, contractedCap, ctxFor, energisedCtx } from './context.js';
 import { NA, noDutyRole } from './generator.js';
 import { permittingTriggers, permitRegimes, permitOutlookItem } from './permitting.js';
 import { triggerSet } from './triggers.js';
@@ -667,12 +667,12 @@ function unitsByBuilding(ctx, units, perPhase = null) {
 const orderMonths = (ctx, p, units) => deliveryExtraM(ctx.inputs, p.tech, units * (p.orderScale || 1));
 // The delivery of an order, building by building: [{ month, units }], or null when it all comes together. base: the
 // month the units within the class delivery time are ready.
-function deliverySteps(ctx, p, base) {
+function deliverySteps(ctx, p, base, notBefore = 0) {
   const steps = [];
   let have = 0;
   for (const u of unitsByBuilding(ctx, p.units)) {
     if (u <= have) continue;
-    const month = base + orderMonths(ctx, p, u), last = steps[steps.length - 1];
+    const month = Math.max(notBefore, base + orderMonths(ctx, p, u)), last = steps[steps.length - 1];
     if (last && last.month === month) last.units += u - have; else steps.push({ month, units: u - have });
     have = u;
   }
@@ -698,12 +698,15 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
   const own = R && p.units > 0 && t.p.unitsPerMonth !== undefined && !t.existingPlant;
   p.orderM = own ? orderMonths(ctx, p, unitsByBuilding(ctx, p.units)[0]) : 0;
   p.availMonth = techAvailMonth(ctx, t, p.permitM + more + p.orderM);
+  // Large plant of the campus's own waits for its step-up transformers (OPEN-QUESTIONS 415); hired sets bring theirs.
+  const hvM = R && !t.rental && !t.existingPlant && !t.offsite && p.mw >= (req.transformerPlantMW ?? Infinity) ? transformerMonth(ctx.inputs) : 0;
   if (own) {
     p.orderBaseM = p.availMonth - p.orderM;
-    const arrive = deliverySteps(ctx, p, p.orderBaseM);
+    const arrive = deliverySteps(ctx, p, p.orderBaseM, hvM);
     if (arrive) p.arrive = arrive;
     if (arrive && p.role === 'prime') p.steps = arrive.map((s) => ({ ...s })); // a top-up is set out again by buyPrimeInSteps
   }
+  if (hvM > p.availMonth) { p.transformerM = hvM; p.availMonth = hvM; sentences.push(`${t.name}: ready to run earlier, but its step-up transformers are in service only in month ${hvM}.`); }
   const steps = t.existingPlant
     ? `${t.plantKey === 'manual' ? 'the date entered for the existing plant' : 'an existing plant, available now'} (${t.p.planM}`
     : t.ownConsent
@@ -711,7 +714,7 @@ function setProgramme({ ctx, req, R, sentences }, p, permits, cFacts) {
     : cs && cs.months ? `${cs.months} of consent (${cs.steps.map((x) => x.text).join('; ')}) + ${t.p.procM} procurement + ${t.p.buildM} construction`
     : `${p.permitM ? `${p.permitM} permitting allowance (${p.permitRegimes.join(', ')}) + ` : 'ordered from day one: '}${t.p.procM} procurement + ${t.p.buildM} construction`;
   const early = t.p.earliestYear && p.availMonth > programmeMonths(t, p.permitM + more + (p.orderM || 0)) ? `, not before ${t.p.earliestYear}` : '';
-  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${more ? ` + ${more} more for a fleet of ${r1(p.mw)} MW` : ''}${p.orderM ? ` + ${p.orderM} for the number of units` : ''} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
+  sentences.push(`${t.name} (${p.role === 'prime' ? (p.sizing === 'shortfall' ? 'firm top-up' : 'firm prime') : 'bridging'}) available from month ${p.availMonth}: ${steps}${more ? ` + ${more} more for a fleet of ${r1(p.mw)} MW` : ''}${p.orderM ? ` ${p.orderM < 0 ? '−' : '+'} ${Math.abs(p.orderM)} for the size of the order` : ''} months${t.existingPlant ? ')' : ''}${early}${p.fuelMonth === Infinity ? '; fuel not available at current inputs, so it does not run' : p.fuelMonth > p.availMonth ? ` (fuel from month ${p.fuelMonth})` : ''}.`);
   if (p.arrive) sentences.push(`${t.name}: ${p.units} units; they arrive in step with the buildings, the last in month ${p.arrive[p.arrive.length - 1].month} (${p.arrive.map((s) => `${s.units} in month ${s.month}`).join(', ')}).`);
 }
 

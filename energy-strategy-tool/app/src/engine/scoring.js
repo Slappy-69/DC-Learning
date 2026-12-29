@@ -4,7 +4,7 @@
 // "Hide dominated options" and brushing are applied AFTER scoring in applyView() and never
 // change any score or rank.
 
-import { realismOn, registryValue } from './defaults.js';
+import { realismOn, registryValue, lateLineOf } from './defaults.js';
 import { identicalResults } from './cards.js';
 import { deliveryOf, campusOptions } from './delivery.js';
 export { deliveryOf, campusOptions } from './delivery.js';
@@ -31,7 +31,19 @@ export function delayDiscount(en, wacc) {
 export function delayMoney(o, delay) {
   const sz = o.sizing || o.sz || null, en = sz && sz.energise;
   if (!delay || !(delay.value > 0) || !en || !o.ttp || !Number.isFinite(o.ttp.metric)) return 0;
-  return delay.value * o.ttp.metric * en.plannedIT * delayDiscount(en, delay.wacc);
+  return delay.value * (o.ttp.metric + latePast(o, delay.late)) * en.plannedIT * delayDiscount(en, delay.wacc);
+}
+
+// The extra weight of lateness past the line (owner, 2026-12-28, OPEN-QUESTIONS 409: "Rising penalty past 24", in place of a
+// rank group of its own): the months each building starts past the line, averaged over the planned IT like the delay itself,
+// times requirements.latePastWeight. late: { line, weight }.
+export const lateRuleOf = (inputs) => ({ line: lateLineOf(inputs), weight: Math.max(0, Number((inputs.requirements || {}).latePastWeight ?? 1) || 0) });
+export function latePast(o, late) {
+  const sz = o.sizing || o.sz || null, en = sz && sz.energise;
+  if (!late || !(late.weight > 0) || !en || !(en.plannedIT > 0)) return 0;
+  let m = 0;
+  en.late.forEach((d, k) => { if (d != null && d > late.line) m += (d - late.line) * en.it[k]; });
+  return (late.weight * m) / en.plannedIT;
 }
 
 // Axis metrics, lower is better except deliverability (higher is better). `delay`: the value of delay, when the engineer
@@ -39,7 +51,7 @@ export function delayMoney(o, delay) {
 //   cost       the cost that is scored
 //   costPlain  the same without the value of delay
 // eco.pvResidualUnscored: the part of the end-of-period credit that is left out of the score (nuclear plant).
-export function axisMetrics(o, settings, delay = null) {
+export function axisMetrics(o, settings, delay = null, late = null) {
   const npv = settings.costMetric === 'npv';
   const carbon = settings.carbonMetric === 'market' ? o.carbon.marketG : settings.carbonMetric === 'cfe' ? 1 - o.carbon.cfePct : o.carbon.locationG;
   // The same cost measure without the end-of-period residual credit (known issue 53, OPEN-QUESTIONS 288): read by the
@@ -48,7 +60,7 @@ export function axisMetrics(o, settings, delay = null) {
   const costNoResidual = npv ? o.eco.npvCost + pvRes : pvE > 0 && Number.isFinite(o.eco.lcoe) ? (o.eco.npvCost + pvRes) / pvE : o.eco.lcoe;
   const per = (eur) => (eur === 0 ? 0 : npv ? eur : pvE > 0 ? eur / pvE : 0);
   const costPlain = (npv ? o.eco.npvCost : o.eco.lcoe) + per(o.eco.pvResidualUnscored || 0);
-  return { cost: costPlain + per(delayMoney(o, delay)), carbon, ttp: o.ttp.metric, deliverability: o.deliv.score, costNoResidual, costPlain };
+  return { cost: costPlain + per(delayMoney(o, delay)), carbon, ttp: o.ttp.metric + latePast(o, late), deliverability: o.deliv.score, costNoResidual, costPlain };
 }
 
 const LOWER_BETTER = { cost: true, carbon: true, ttp: true, deliverability: false };
@@ -74,7 +86,7 @@ export function lineScore(metrics, ranges, weights) {
 // place the breakevens, the tornado, the Monte Carlo and the sizing search take these from, so they cannot drift apart.
 export function scoreLikeRun(o, scoring, inputs) {
   const e = { eco: o.eco, carbon: o.carbon || o.carb, ttp: o.ttp, deliv: o.deliv, sizing: o.sizing || o.sz };
-  const metrics = axisMetrics(e, inputs.settings, scoring.delay || null);
+  const metrics = axisMetrics(e, inputs.settings, scoring.delay || null, scoring.late || null);
   const axes = {};
   let score = 0;
   for (const k of SCORE_KEYS) {
@@ -145,14 +157,15 @@ export function scoreOptions(options, inputs, opts = {}) {
   const R = realismOn(inputs) && options.some((o) => o.deliv && o.deliv.buildability);
   // An entered value of delay turns the delay into money on the cost axis.
   const value = R ? delayValueOf(inputs) : null;
-  const delay = value === null ? null : { value, wacc: inputs.economics ? inputs.economics.wacc : 0 };
+  const late = R ? lateRuleOf(inputs) : null;
+  const delay = value === null ? null : { value, wacc: inputs.economics ? inputs.economics.wacc : 0, late };
   // Its weight is shared between the other three in proportion, so what a euro is worth against a gram of carbon or a point
   // of buildability does not change: typing in the value the weights imply gives the order they gave (review of work package
   // 50, R-06; before, all of it went to cost).
   const rest = 1 - w0.ttp;
   const w = delay && rest > 1e-9 ? { cost: w0.cost / rest, carbon: w0.carbon / rest, ttp: 0, deliverability: w0.deliverability / rest } : delay ? { cost: 1, carbon: 0, ttp: 0, deliverability: 0 } : w0;
   const kept = !!opts.keepRanks && options.every((o) => o.metrics && o.rankKeys && Number.isFinite(o.groupRank) && o.rankNote !== undefined);
-  if (!kept) for (const o of options) o.metrics = axisMetrics(o, inputs.settings, delay);
+  if (!kept) for (const o of options) o.metrics = axisMetrics(o, inputs.settings, delay, late);
   let scaleSet = options;
   if (R) {
     let best = -Infinity;
@@ -161,7 +174,7 @@ export function scoreOptions(options, inputs, opts = {}) {
       if (o.groupRank > best) best = o.groupRank;
     }
     scaleSet = options.filter((o) => o.groupRank === best);
-    if (!kept) for (const o of options) o.rankNote = o.groupRank === best ? null : rankNote(o.rankKeys, scaleSet[0].rankKeys, inputs);
+    if (!kept) for (const o of options) o.rankNote = o.groupRank === best ? null : rankNote(o.rankKeys, scaleSet[0].rankKeys);
   }
   const range = {};
   for (const k of keys) {
@@ -199,36 +212,10 @@ export function scoreOptions(options, inputs, opts = {}) {
   const same = identicalResults(options);
   for (const o of options) o.sameAs = same.has(o.id) ? same.get(o.id).id : null;
   const leader = options.reduce((a, b) => (a.rank < b.rank ? a : b));
-  noteJustLate(options, leader, inputs);
   return {
     weights: w, enteredWeights: w0, equalWeightsUsed: equal, ranges: range, scope: options.length, realism: true, scaleScope: scaleSet.length,
-    delay, ...impliedRates(w0, range, leader, inputs), delivery: deliveryOf(options),
+    delay, late, ...impliedRates(w0, range, leader, inputs), delivery: deliveryOf(options),
   };
-}
-
-// The latest acceptable start is a line the owner set, so it stays a line. But when an option that scores better than the
-// leader ranks below it only because a building starts up to JUST_LATE months past that line, the leader says so (second
-// review of work package 50, S-02: one month moved the leader's cost by 13 % and nothing named the option it displaced).
-const JUST_LATE = 3;
-function noteJustLate(options, leader, inputs) {
-  for (const o of options) {
-    const near = o.deliv && o.deliv.nearLimits;
-    if (near && near.some((x) => x.id === 'late-other')) o.deliv.nearLimits = near.filter((x) => x.id !== 'late-other');
-  }
-  const allow = allowanceOf(inputs), k = leader.rankKeys;
-  if (!k || !k.onTime || !(allow > 0) || !leader.deliv) return;
-  let best = null;
-  for (const o of options) {
-    if (o.groupRank !== leader.groupRank - 1 || o.rankKeys.onTime || !(o.orderScore > leader.orderScore)) continue;
-    if (o.sizing.energise.maxLate > allow + JUST_LATE) continue;
-    if (!best || o.rank < best.rank) best = o;
-  }
-  if (!best) return;
-  const late = best.sizing.energise.maxLate, past = late - allow;
-  leader.deliv.nearLimits = [...(leader.deliv.nearLimits || []), {
-    id: 'late-other', value: late, limit: allow, unit: 'months', above: true, option: best.id,
-    text: `#${best.rank} (${best.name}) scores better, but its latest building starts ${late} months late, ${past} month${past === 1 ? '' : 's'} past the latest acceptable start of ${allow} months, so it ranks below every option that starts in time`,
-  }];
 }
 
 // ---------------------------------------------------------------------------
@@ -238,28 +225,28 @@ function noteJustLate(options, leader, inputs) {
 //   3. Buildability: tier A and B rank above tier C ("unlikely to be built as it stands").
 //   4. Resilience (owner, 2026-11-08, row 244): "Does not meet" ranks below the others.
 //   5. IT delivered: more powered IT first (the tool's main question is the strategy that maximises the IT load).
-//   6. The latest acceptable start (owner, 2026-11-11): every building within the allowance first.
-//   7. The weighted score (before it is held at the ends of its scales).
+//   6. The weighted score (before it is held at the ends of its scales). Lateness past the line counts for more in it (latePast); until
+//      2026-12-28 the latest acceptable start was a rank group of its own (owner, OPEN-QUESTIONS 409).
 // Scores never change with the keys. Nothing is hidden: an option that ranks below says why (o.rankNote).
 // ---------------------------------------------------------------------------
 export function rankKeys(o, inputs) {
   const sz = o.sizing || o.sz || null;
   const en = sz && sz.energise ? sz.energise : null;
   const res = o.resilience || o.res || null;
-  const allow = (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24;
+  const allow = lateLineOf(inputs);
   return {
     adequate: !(o.adequacy && o.adequacy.adequate === false),
     fullCampus: !en || en.powered === en.buildings,
     likely: !(o.deliv && o.deliv.tier === 'C'),
     resilient: !(res && res.status === 'Does not meet'),
     poweredIT: en ? en.poweredIT : sz ? sz.itMW : 0,
-    onTime: !en || en.maxLate <= allow,
+    onTime: !en || en.maxLate <= allow, // for the words and the cheapest card; no longer a rank group
     ...(en ? { powered: en.powered, buildings: en.buildings, plannedIT: en.plannedIT } : {}), // for the words below; not keys
   };
 }
 // One number per group, higher is better (the keys in order).
 function groupValue(k) {
-  return (k.adequate ? 8e9 : 0) + (k.fullCampus ? 4e9 : 0) + (k.likely ? 2e9 : 0) + (k.resilient ? 1e9 : 0) + Math.min(9.9e7, Math.round(k.poweredIT * 100)) * 10 + (k.onTime ? 1 : 0);
+  return (k.adequate ? 8e9 : 0) + (k.fullCampus ? 4e9 : 0) + (k.likely ? 2e9 : 0) + (k.resilient ? 1e9 : 0) + Math.min(9.9e7, Math.round(k.poweredIT * 100)) * 10;
 }
 // The group of an option or of a re-run option (option.js evaluateOption), for the modules that rebuild the order
 // (breakeven, Monte Carlo, summary). Before the rebuild: compliance, when "rank requirement-compliant options first" is on.
@@ -268,14 +255,12 @@ export function groupRank(o, inputs) {
   const res = o.resilience || o.res || null;
   return inputs.settings && inputs.settings.rankCompliantFirst ? (res && res.status === 'Does not meet' ? 0 : 1) : 0;
 }
-function rankNote(k, best, inputs) {
-  const allow = (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24;
+function rankNote(k, best) {
   if (k.adequate !== best.adequate) return 'does not serve its load in every hour';
   if (k.fullCampus !== best.fullCampus) return `powers ${k.powered} of ${k.buildings} planned buildings (${Math.round(k.poweredIT)} of ${Math.round(k.plannedIT)} MW of IT)`;
   if (k.likely !== best.likely) return 'unlikely to be built as it stands';
   if (k.resilient !== best.resilient) return 'does not meet the resilience requirement';
   if (Math.abs(k.poweredIT - best.poweredIT) > 1e-6) return `powers ${Math.round(k.poweredIT)} MW of IT; the leading options power ${Math.round(best.poweredIT)} MW`;
-  if (k.onTime !== best.onTime) return `starts a building more than ${allow} months after its planned date`;
   return null;
 }
 function rankRealism(options) {

@@ -9,7 +9,7 @@
 
 import { buildContext } from './context.js';
 import { normalizeInputs, PRESETS, realismOn } from './defaults.js';
-import { scoreOptions, delayValueOf } from './scoring.js';
+import { scoreOptions, delayValueOf, lateRuleOf } from './scoring.js';
 import { evaluateOption } from './option.js';
 import { optionName } from './generator.js';
 import { slimOption, toTransferable } from './run.js';
@@ -205,7 +205,7 @@ function shownIds(run, extra = []) {
 }
 // The rank keys and measures of a run's options hold for `inputs` too: a re-score then needs new scores only.
 export function sameRankRules(a, b) {
-  const late = (x) => (x.requirements && x.requirements.lateAllowanceM) ?? 24;
+  const late = (x) => { const r = lateRuleOf(x); return `${r.line}|${r.weight}|${(x.requirements || {}).lateAllowanceM}`; };
   return a.settings.costMetric === b.settings.costMetric && a.settings.carbonMetric === b.settings.carbonMetric && late(a) === late(b) && delayValueOf(a) === delayValueOf(b) && realismOn(a) === realismOn(b);
 }
 // The options the screens will read in full under each weight preset, and with all the weight on one axis (known issue 81,

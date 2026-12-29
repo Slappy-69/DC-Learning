@@ -5,7 +5,7 @@ import { GRID_CHARGE_PARTS } from './gridcharges-data.js';
 import { LEGACY_PRICES } from './prices-2026-12-data.js';
 import { CONDITIONAL_RATE, researchedAdder, gridChargeData, GB_RESIDUAL, FLAT_LOAD_MWH_PER_MW, DE_DISCOUNT } from './countryrules.js';
 import { applyWeather } from './weather.js';
-import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, realismOn, GAS_PRICE_WB, POWER_LINK_SHARE } from './defaults.js';
+import { LEGACY_ADDERS, COUNTRIES, COOLING_ID, PUE_SHAPE, TECH, FUEL, FX, applyExistingPlant, applyPlants, applyEquipment, plantOf, realismOn, GAS_PRICE_WB, POWER_LINK_SHARE, instantKinds } from './defaults.js';
 import { parsePlantValue, isTakeover } from './plants.js';
 import { getProfiles, pueProfile, nearestCountry, H } from './profiles.js';
 import { monthsBetween, yearOf, parseYM } from './dates.js';
@@ -55,12 +55,27 @@ export function monthOf(inputs, ym) {
   return monthsBetween(inputs.project.analysisStart, ym);
 }
 
+// The month high-voltage transformers can be in service (owner, 2026-12-28, OPEN-QUESTIONS 415): 0 when they are on order,
+// taken as available at once, or with the realism rebuild off.
+export function transformerMonth(inputs) {
+  const q = inputs.requirements || {};
+  if (!realismOn(inputs) || q.transformersOrdered === true || instantKinds(inputs).some((x) => x[0] === 'transformers')) return 0;
+  return Math.max(0, Number(q.transformerLeadM) || 0);
+}
+// A connection above the medium-voltage band goes through the campus's own high-voltage transformers.
+const needsHv = (mw) => Number(mw) >= TECH.substation.p.bandMvMaxMW;
+// The month the campus can use the full grid connection: the operator's date, or the transformers' when that is later.
+export function gridFullMonth(inputs) {
+  const m = monthOf(inputs, inputs.grid.fullDate);
+  return needsHv(inputs.grid.fullMW) && Number(inputs.grid.fullMW) > Number(inputs.grid.nowMW || 0) ? Math.max(m, transformerMonth(inputs)) : m;
+}
+
 // Grid offered import capacity per month (stepped profile, §5.4). Never resized.
 export function gridCapByMonth(inputs, nMonths) {
   const g = inputs.grid;
   const arr = new Float64Array(nMonths);
-  const fullM = monthOf(inputs, g.fullDate);
-  const steps = (g.steps || []).map((s) => ({ m: monthOf(inputs, s.date), mw: Number(s.mw) })).sort((a, b) => a.m - b.m);
+  const fullM = gridFullMonth(inputs), hv = transformerMonth(inputs);
+  const steps = (g.steps || []).map((s) => ({ m: Number(s.mw) > Number(g.nowMW || 0) && needsHv(s.mw) ? Math.max(monthOf(inputs, s.date), hv) : monthOf(inputs, s.date), mw: Number(s.mw) })).sort((a, b) => a.m - b.m);
   for (let m = 0; m < nMonths; m++) {
     let cap;
     if (steps.length) {
@@ -183,7 +198,7 @@ export function buildContext(inputs, opts = {}) {
   // Timeline: the run setting (120 months), extended so it always covers full load (the last phase plus its ramp) and the
   // full grid date with a year to spare (known issue 17, work package 11, 2026-10-24).
   const phaseMs = (inputs.load.phases || []).map((p) => monthOf(inputs, p.date)).filter(Number.isFinite);
-  const gridFullM0 = inputs.grid.fullDate ? monthOf(inputs, inputs.grid.fullDate) : 0;
+  const gridFullM0 = inputs.grid.fullDate ? gridFullMonth(inputs) : 0;
   const needM = Math.max(phaseMs.length ? Math.max(...phaseMs) + (inputs.load.rampMonths || 0) : 0, Number.isFinite(gridFullM0) ? gridFullM0 : 0) + 12;
   const nMonthsTimeline = Math.max(inputs.settings.timelineMonths, Math.ceil(needM / 12) * 12);
   // The equipment figures (work package 36, OPEN-QUESTIONS 267): the defaults with the engineer's figures on top.
@@ -232,7 +247,7 @@ export function buildContext(inputs, opts = {}) {
   const phases = inputs.load.phases.map((p) => ({ m: monthOf(inputs, p.date), it: Number(p.itMW) })).sort((a, b) => a.m - b.m);
   const firstPhaseM = phases.length ? phases[0].m : 0;
   const lastPhaseM = phases.length ? phases[phases.length - 1].m : 0;
-  const fullGridM = monthOf(inputs, inputs.grid.fullDate);
+  const fullGridM = gridFullMonth(inputs);
   const gasM = inputs.utilities.gasDateMonths;
 
   const ctx = {
