@@ -830,7 +830,7 @@ ul.plain ol { margin: 4px 0; padding-left: 20px; }
 .card { background: var(--surface); border: 1px solid var(--line); padding: var(--card-pad); }
 .mk { font-weight: 700; line-height: 1; }
 .badge-warn .mk, .badge-late .mk { font-size: 0.9em; }
-/* Late against the plan (OPEN-QUESTIONS 273): amber with ▲ inside the latest acceptable start, red with ✕ beyond it.
+/* Late against the plan (OPEN-QUESTIONS 273): amber with ▲ inside the tenant's long-stop (24 months without one), red with ✕ beyond it.
    The plan check itself stays red. */
 .badge-late { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
 .badge-late-beyond, .badge-notbuilt { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
@@ -1863,6 +1863,7 @@ summary:hover { color: var(--accent); }
   @supports (grid-template-rows: subgrid) {
     .ov-cards { grid-template-rows: repeat(8, auto); row-gap: 6px; }
     .ov-card { display: grid; grid-row: span 8; grid-template-rows: subgrid; align-content: start; }
+    .ov-card .ov-status { align-content: start; align-items: flex-start; }
     .ov-rank { grid-row: 1; } .ov-name { grid-row: 2; } .ov-variant { grid-row: 3; } .ov-what { grid-row: 4; } .ov-figs { grid-row: 5; } .ov-status { grid-row: 6; } .ov-why { grid-row: 7; } .ov-actions { grid-row: 8; }
   }
 }

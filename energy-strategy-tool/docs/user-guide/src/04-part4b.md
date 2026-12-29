@@ -383,7 +383,7 @@ Over **all screened options** (view filters never change this set), the engine f
 
 Each is shown between 0 and 100. The order uses the value before it is held there.
 
-**A value of delay.** Entered as € per MW of IT and month, it is multiplied by the average months late and the planned IT, discounted once at the average planned start, divided by the discounted energy and added to the cost that is scored. The delay weight is then shared between cost, carbon and buildability in proportion, and the width of the cost scale stays 0.5 × the best cost without the delay money.
+**A value of delay.** Typed in, or set by the customer (an AI operator, or a landlord's rent × (1 + days of free rent for each day late)), in € per MW of IT and month, it is multiplied by the average months late and the planned IT, discounted once at the average planned start, divided by the discounted energy and added to the cost that is scored. The delay weight is then shared between cost, carbon and buildability in proportion, and the width of the cost scale stays 0.5 × the best cost without the delay money.
 :::
 
 A non-finite value (for example the LCOE of an option that delivers nothing) scores 0. If every option has the same value, all score 100.
@@ -413,7 +413,7 @@ Option j dominates option i when j is no worse on all four metrics, strictly bet
 **Power adequacy first** (built 23 October 2026; the owner's decision of 2026-10-22, OPEN-QUESTIONS 38–41). An option is **adequate** only when all three hold: no unmet load in any hour of any simulated year; no import above the offered grid capacity ("Show exceedance" mode); and no power gap, meaning its firm supply reaches the design load (the full contracted IT at the design-day PUE plus ancillary load) in every month. There is no tolerance: one unmet hour makes an option not adequate. Every adequate option ranks above every option that is not. Options that are not adequate stay in the list, with the major flag `adequacy-short`, and keep their scores: adequacy changes the order, never a score. This is the owner's deliberate exception to "flag, don't enforce".
 
 ::: {.callout .built}
-**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, the groups are, in order: serves every hour; **powers every planned building**; tier A or B; meets resilience; the most IT powered; every building within the latest acceptable start. The whole-campus rule is the owner's (23 December 2026). An option that ranks below says why, for example "powers 3 of 4 planned buildings (75 of 100 MW of IT)".
+**Built 23 December 2026** (work package 50; not merged). With the realism rebuild on, the groups are, in order: serves every hour; **powers every planned building**; tier A or B; meets resilience; the most IT powered; every building within the tenant's long-stop, when one is entered (since 29 December 2026; before, a fixed 24 months). The whole-campus rule is the owner's (23 December 2026). An option that ranks below says why, for example "powers 3 of 4 planned buildings (75 of 100 MW of IT)".
 :::
 
 Within each group, options are sorted by weighted score, highest first; equal scores go to the lower identifier. With "rank requirement-compliant options first" on, options whose resilience is "Does not meet" (or, with the Site tab on, whose site fit is "Does not fit") are placed after the others within each adequacy group, each part still in score order. The **leader** (also called the weighted pick) is rank 1.

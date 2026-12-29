@@ -636,7 +636,7 @@ Weights do not have to add up to 100: the tool divides each by their sum.
 
 - **Cost** runs from the lowest cost in the leading group (100) to 1.5 times it (0).
 - **Carbon** runs from 0 g/kWh (100) to 500 g/kWh (0), in every run and country.
-- **Delay** runs from none (100) to the latest acceptable start (0). **Buildability** is used as it is.
+- **Delay** runs from none (100) to an average of 24 months (0), and goes on falling after it (since 29 December 2026; before, the scale ended at the latest acceptable start). **Buildability** is used as it is.
 
 Past the end of a scale an option shows 0, and the order still counts how far past it is. Both ends are judgements.
 

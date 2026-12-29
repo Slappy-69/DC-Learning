@@ -2999,3 +2999,9 @@ Six of these leaders hold their hire at the 300 MW limit: PT and ES at 300 MW, G
 Figures (judgement): medium-speed engines 8 units, then 6 a month (range 4 to 9); high-speed 33 and 33; CHP 22 and 22; aeroderivative turbines 3 and 3; combined cycle 1 and 1; fuel cells 308 and 51; HVO-diesel, HVO and diesel standby 40 and 40; gas standby 50 and 50; hydrogen 100 and 17.
 
 A staged hire now stays until the last engine of the order is there, so its hire can be longer and larger than before.
+
+## The value of delay by customer, and the tenant's long-stop (2026-12-29, OPEN-QUESTIONS 412)
+
+`scoring.js`: `delayValueFrom` gives the value and where it comes from (typed, AI operator, landlord), `delayText` its words; `longStopOf` is the contract date (Infinity without one) and the only thing that makes `rankKeys.onTime` false; `lateLineOf` (the date, or 24 months) is where a late building turns red and what the cheapest-strategy card asks for (`rankKeys.soon`). The delay scale is `scoring.delayTop`, 24 months, whatever the date. `requirements.lateAllowanceM` keeps its name in saved studies and is now blank by default. `runState.js` `DELAY_KEYS`: the four inputs that re-score without a run. The money is in the score only, never in the ledger, the LCOE or the NPV, so the tool stays "energy only".
+
+New defaults, all judgements: `scoring.delayValueAI` 450,000 (390,000 to 550,000), `requirements.rentPerKWMonth` 130 (95 to 225), `requirements.lateRentCredit` 0, `scoring.delayTop` 24.

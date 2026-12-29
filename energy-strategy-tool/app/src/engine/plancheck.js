@@ -6,6 +6,7 @@
 // acceptable start. It is worked out over the whole screened set, so in a pooled run it is recomputed after the merge.
 // Pure: no UI, no browser APIs.
 
+import { lateLineOf, longStopOf } from './scoring.js';
 import { TECH, COUNTRIES, realismOn, plantTwin } from './defaults.js';
 import { addMonths, monthsBetween } from './dates.js';
 import { campusRules, ruleSource, DC_RULES_ACCESSED, DC_RULES_LABEL } from './dcrules.js';
@@ -21,7 +22,7 @@ export function planCheck(options, inputs) {
   const en0 = withEn[0].sizing.energise;
   const ym = (m) => addMonths(inputs.project.analysisStart, m);
   const req = inputs.requirements;
-  const allow = req.lateAllowanceM ?? 24;
+  const allow = lateLineOf(inputs), stop = Number.isFinite(longStopOf(inputs));
   const n = en0.buildings;
   const items = [];
 
@@ -60,7 +61,7 @@ export function planCheck(options, inputs) {
     else if (b.late > 0 && b.reasonKind !== 'standby' && b.reasonKind !== 'sequence') items.push({ id: `building-${b.building}`, severity: b.late > allow ? 'major' : 'minor', text: `Building ${b.building} (planned ${b.planned}): no option starts it before ${b.earliest}, ${plural(b.late, 'month')} late: ${b.reason}.` });
   }
 
-  // The IT the options deliver, and how they stand against the latest acceptable start.
+  // The IT the options deliver, and how they stand against the tenant's long-stop, or 24 months without one.
   let maxIT = 0, maxBuildings = 0;
   const counts = { options: withEn.length, onPlan: 0, lateWithin: 0, lateBeyond: 0, partial: 0 };
   for (const o of withEn) {
@@ -72,7 +73,13 @@ export function planCheck(options, inputs) {
     else counts.lateBeyond++;
   }
   if (maxIT < en0.plannedIT - 1e-6) items.push({ id: 'it', severity: 'major', text: `No option powers the whole campus: the most is ${maxBuildings} of ${n} buildings (${Math.round(maxIT)} of ${Math.round(en0.plannedIT)} MW IT).` });
-  items.push({ id: 'counts', severity: counts.onPlan ? 'info' : 'minor', text: `Of ${counts.options.toLocaleString('en-GB')} options: ${counts.onPlan.toLocaleString('en-GB')} power every building on its planned date; ${counts.lateWithin.toLocaleString('en-GB')} start a building late but within the latest acceptable start (${plural(allow, 'month')}); ${counts.lateBeyond.toLocaleString('en-GB')} start one later than that; ${counts.partial.toLocaleString('en-GB')} do not power every building.` });
+  items.push({ id: 'counts', severity: counts.onPlan ? 'info' : 'minor', text: `Of ${counts.options.toLocaleString('en-GB')} options: ${counts.onPlan.toLocaleString('en-GB')} power every building on its planned date; ${counts.lateWithin.toLocaleString('en-GB')} start a building late but within ${stop ? `the tenant's long-stop (${plural(allow, 'month')})` : plural(allow, 'month')}; ${counts.lateBeyond.toLocaleString('en-GB')} start one later than that; ${counts.partial.toLocaleString('en-GB')} do not power every building.` });
+
+  // A contract date that nothing meets (OPEN-QUESTIONS 412): no option is then held back for it, so it is said out loud.
+  if (stop && counts.onPlan + counts.lateWithin === 0) {
+    const whole = withEn.filter((o) => o.sizing.energise.powered === n).map((o) => o.sizing.energise.maxLate);
+    items.push({ id: 'long-stop', severity: 'major', text: `No option starts every building within the tenant's long-stop (${plural(allow, 'month')}).${whole.length ? ` The earliest has a building ${plural(Math.min(...whole), 'month')} late.` : ''}` });
+  }
 
   // The plant entered by hand is also in the bundled list.
   const tw = plantTwin(inputs);
@@ -83,7 +90,7 @@ export function planCheck(options, inputs) {
     const tm = monthsBetween(inputs.project.analysisStart, inputs.grid.fullDate);
     if (tm < TRANSFORMER_LEAD.lowM) items.push({ id: 'transformer', severity: 'minor', text: `The full grid connection is due in ${inputs.grid.fullDate} (month ${tm}). ${TRANSFORMER_LEAD.text}: check that the transformers of the campus substation are already on order.`, source: `${TRANSFORMER_LEAD.source}, ${TRANSFORMER_LEAD.url}, accessed ${TRANSFORMER_LEAD.accessed}, ${TRANSFORMER_LEAD.label}` });
   }
-  return { allowanceM: allow, plannedIT: en0.plannedIT, maxIT, maxBuildings, buildings, items, counts };
+  return { allowanceM: allow, longStop: stop, plannedIT: en0.plannedIT, maxIT, maxBuildings, buildings, items, counts };
 }
 
 // The country's rules for a data centre campus, shown once (dcrules.js), with what the tool can tell from the inputs.

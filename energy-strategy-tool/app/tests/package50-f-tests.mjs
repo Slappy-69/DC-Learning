@@ -62,7 +62,7 @@ export async function package50fTests(test) {
     const pair = r.options.filter((o) => o === grid || cap.includes(o));
     const keys = cardOptions(pair, 5).map((c) => c.strategy);
     assert.ok(keys.includes(strategyKey(grid)) && keys.includes(strategyKey(cap[0])), keys.join(' / '));
-    assert.equal(ENGINE_VERSION, '0.6.1');
+    assert.equal(ENGINE_VERSION, '0.6.2');
     return `${cap[0].name}: ${bridgeRoute(cap[0])}, against ${grid.name}: ${bridgeRoute(grid)}`;
   });
 

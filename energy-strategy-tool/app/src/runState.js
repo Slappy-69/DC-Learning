@@ -7,6 +7,8 @@
 // package 27), "Hide dominated" (a view setting), the display currency (it converts the figures shown) and the Site
 // tab's building design (space planning only, work package 43, OPEN-QUESTIONS 296) and the site picture (a drawing aid,
 // OPEN-QUESTIONS 310).
+// The value of a month of delay and what sets it (OPEN-QUESTIONS 412).
+export const DELAY_KEYS = ['delayValuePerMWMonth', 'customer', 'rentPerKWMonth', 'lateRentCredit'];
 export function computeKeyOf(inputs) {
   const { weights, flagNotes, siteDesign, siteImage, ...rest } = inputs;
   void weights; void flagNotes; void siteDesign; void siteImage;
@@ -16,7 +18,7 @@ export function computeKeyOf(inputs) {
   delete p.currency;
   // The value of a month of delay (work package 50) is money in the score, like a weight: the run is re-scored with it.
   const q = { ...rest.requirements };
-  delete q.delayValuePerMWMonth;
+  for (const k of DELAY_KEYS) delete q[k];
   return JSON.stringify({ ...rest, ...(rest.requirements ? { requirements: q } : {}), project: p, settings: s });
 }
 

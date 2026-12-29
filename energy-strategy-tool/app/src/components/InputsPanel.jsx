@@ -10,6 +10,8 @@ import { getRegistry, PLANT_DEFAULTS, COUNTRIES, CHOICES, PRESETS, defaultChoice
 import DayCharts, { RampChart } from './LoadCharts.jsx';
 import GridPrices from './GridPrices.jsx';
 import { weightsInUse } from './weightsInUse.js';
+import { delayValueFrom, delayText } from '../engine/scoring.js';
+import { addMonths } from '../engine/dates.js';
 import WeatherField from './WeatherField.jsx';
 import PlantsField, { RenewablePlantsField } from './PlantsField.jsx';
 import PageGuide from './guide/PageGuide.jsx';
@@ -50,7 +52,7 @@ export default function InputsPanel({ inputs, update, setWeights, siteBeta = fal
     load: `${norm.load.itMW} MW IT · ${norm.load.phases.length} building${norm.load.phases.length === 1 ? '' : 's'}, phased ${phasingMode(inputs.load) === 'hand' ? 'by hand' : 'automatically'} · PUE ${norm.load.pueAnnual} (max ${norm.load.pueMax})`,
     grid: `grid ${norm.grid.nowMW} MW now, ${norm.grid.fullMW} MW from ${norm.grid.fullDate}`,
     economics: `WACC ${Math.round(norm.economics.wacc * 1000) / 10} % · ${norm.economics.periodYears} years`,
-    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · latest start ${norm.requirements.lateAllowanceM} months after plan`,
+    requirements: `${Math.round(norm.requirements.backedPct * 100)} % backed, ${norm.requirements.topology} · ${norm.requirements.lateAllowanceM == null ? 'no contract date' : `long-stop ${norm.requirements.lateAllowanceM} months after plan`}`,
     run: `cap ${Number(norm.settings.generationCap).toLocaleString('en-GB')} options · ${norm.settings.sizingMethod === 'search' && norm.settings.searchCount > 0 ? `sizing search, ${Number(norm.settings.searchCount).toLocaleString('en-GB')} sizes` : 'menu sizes only'}`,
   };
 
@@ -468,26 +470,39 @@ function OrderSizesField({ inputs, update }) {
 // What a month of delay is worth, in money (work package 50; studies B-16 and A-03): the weights imply a figure, which the
 // last run works out, and the engineer can enter their own beside it. It only re-scores: no run is needed.
 function DelayValueField({ inputs, set, implied, on }) {
+  const q = inputs.requirements, own = !!on && delayValueFrom(inputs).from === 'own', preset = delayValueFrom({ requirements: { ...q, delayValuePerMWMonth: null } });
   const has = implied && Number.isFinite(implied.perMWMonth);
   // The box is in euro, as every price typed in; the words show the display currency, with the euro beside it.
   const eur = has ? `€${Number(implied.perMWMonth.toPrecision(2)).toLocaleString('en-GB')}` : '';
   const shown = has ? `${money(implied.perMWMonth, 2)}${displayCurrency().code === 'EUR' ? '' : ` (${eur})`}` : '';
   return (
     <div className="delay-value">
-      <NumberField label="Value of a month of delay" unit="€ per MW of IT" value={inputs.requirements.delayValuePerMWMonth ?? null} onCommit={set('requirements.delayValuePerMWMonth')} path="requirements.delayValuePerMWMonth" inputs={inputs} nullable min={0} max={500000} step={1000}
-        placeholder={has ? `the weights imply about ${eur}` : 'the weights decide'}
-        hint="What it is worth to have one MW of IT a month earlier. Empty = the delay weight decides. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight is shared between the other three in proportion. The LCOE shown does not change." />
+      {known('requirements.customer') ? <SelectField label="Who the campus is for" value={q.customer ?? 'none'} onCommit={set('requirements.customer')} path="requirements.customer" inputs={inputs}
+        options={[['none', 'Not known (the weights decide)'], ['ai', 'An AI operator, for its own use'], ['landlord', 'A landlord, who leases it']]} /> : null}
+      {q.customer === 'landlord' ? <div className="field-row">
+        <NumberField label="Rent, without the power" unit="€ per kW of IT a month" value={q.rentPerKWMonth} onCommit={set('requirements.rentPerKWMonth')} path="requirements.rentPerKWMonth" inputs={inputs} min={0} max={1000} />
+        <NumberField label="Free rent for each day late" unit="days" value={q.lateRentCredit} onCommit={set('requirements.lateRentCredit')} path="requirements.lateRentCredit" inputs={inputs} min={0} max={5} step={0.5} />
+      </div> : null}
+      <NumberField label="Value of a month of delay" unit="€ per MW of IT" value={inputs.requirements.delayValuePerMWMonth ?? null} onCommit={set('requirements.delayValuePerMWMonth')} path="requirements.delayValuePerMWMonth" inputs={inputs} nullable min={0} max={1000000} step={1000}
+        placeholder={preset ? `€${Math.round(preset.value).toLocaleString('en-GB')} (${preset.from === 'ai' ? 'AI operator' : 'landlord'})` : has ? `the weights imply about ${eur}` : 'the weights decide'}
+        hint="What it is worth to have one MW of IT a month earlier. Empty = the customer above sets it, or the delay weight when the customer is not known. Entered: every month of delay counts as this money in the cost that is scored, and the delay weight is shared between the other three in proportion. The LCOE shown does not change." />
       <p className="small delay-implied" id="delay-implied" role="status">{on
-        ? <><strong>In use.</strong> The delay is scored as money within the cost, and its weight is shared between the other three in proportion. Empty the box to let the weights decide again.</>
+        ? <><strong>In use.</strong> The delay is scored as money within the cost, and its weight is shared between the other three in proportion. {own ? 'Empty the box to go back to the customer, or to the weights.' : delayText(inputs)}</>
         : has ? <>With these weights the last run values a month of delay at about <strong>{shown} per MW of IT</strong>, or {perMWh(implied.perMWhPerMonth, 2)} on the cost of energy for a month of average delay. If that is not what the time is worth to this campus, enter your own figure.</>
           : 'After a run, the value that the weights imply is shown here.'}</p>
     </div>
   );
 }
 
+// The long-stop as dates: the month each building must start by.
+function LongStopDates({ inputs }) {
+  const n = inputs.requirements.lateAllowanceM, ph = normalizeInputs(inputs).load.phases || [];
+  if (n === null || n === undefined || n === '' || !ph.length || !ph.every((p) => /^\d{4}-\d{2}/.test(p.date || ''))) return null;
+  return <p className="small" id="long-stop-dates">Latest start: {ph.map((p, k) => `building ${k + 1} ${addMonths(p.date.slice(0, 7), Number(n))}`).join(', ')}.</p>;
+}
+
 function RequirementsSection({ inputs, update, setWeights, siteBeta, w: w0, equal, impliedDelay = null, set, sum, page }) {
-  const delayField = realismOn(inputs) && known('requirements.delayValuePerMWMonth'), dv = inputs.requirements.delayValuePerMWMonth;
-  const delayOn = delayField && dv !== null && dv !== undefined && dv !== '';
+  const delayField = realismOn(inputs) && known('requirements.delayValuePerMWMonth'), delayOn = delayField && delayValueFrom(inputs) !== null;
   const w = delayOn ? weightsInUse(inputs) : w0; // as the score uses them
   return (
     <Section title="Requirements and priorities" sum={sum} {...page}>
@@ -515,8 +530,9 @@ function RequirementsSection({ inputs, update, setWeights, siteBeta, w: w0, equa
       <NumberField label="Max annual run-hours, on-site combustion" unit="h/yr" value={inputs.requirements.maxRunHours} onCommit={set('requirements.maxRunHours')} path="requirements.maxRunHours" inputs={inputs} nullable min={0} />
       {realismOn(inputs) ? (
         <>
-          <NumberField label="Latest acceptable start" unit="months after a building's planned date" value={inputs.requirements.lateAllowanceM} onCommit={set('requirements.lateAllowanceM')} path="requirements.lateAllowanceM" inputs={inputs} min={0}
-            hint="Buildings start when their power and standby are ready. An option that starts any building later than this ranks below every option that does not; it stays in the list with a red Late badge. 0 = no late start accepted." />
+          <NumberField label="Tenant's long-stop" unit="months after a building's planned date" value={inputs.requirements.lateAllowanceM ?? null} onCommit={set('requirements.lateAllowanceM')} path="requirements.lateAllowanceM" inputs={inputs} nullable min={0} placeholder="no contract date"
+            hint="The last start the contract allows. An option that starts any building later ranks below every option that does not; it stays in the list with a red Late badge. Empty = no contract date: a late building loses points month by month, and nothing jumps." />
+          <LongStopDates inputs={inputs} />
           {known('requirements.standbyOrderAtRisk') ? <ToggleField label="Order the standby sets before their permit is in hand" checked={!!inputs.requirements.standbyOrderAtRisk} onCommit={set('requirements.standbyOrderAtRisk')} path="requirements.standbyOrderAtRisk" inputs={inputs}
             hint="Off by default. On: the sets are ordered on day one and the permit runs beside their delivery, so the first building can start earlier. If the permit is refused or changed, the order is at risk, and each option says so." /> : null}
           <div className="field-row">

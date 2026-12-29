@@ -120,7 +120,8 @@ export async function package50dTests(test, { START }) {
     const named = run.options.filter((o) => o.deliv.nearLimits.some((x) => x.id === 'late-other'));
     assert.ok(named.length <= 1 && (!named.length || named[0].id === L.id));
     // The leader's own latest start is moved past the line by one month, then by four.
-    const b = runModel(t1real(START, noGrid)), inputs = t1real(START, noGrid), allow = b.inputs ? b.inputs.requirements.lateAllowanceM : 24;
+    const line = (i) => { noGrid(i); i.requirements.lateAllowanceM = 24; };
+    const b = runModel(t1real(START, line)), inputs = t1real(START, line), allow = 24;
     const old = ranked(b)[0];
     for (const [past, says] of [[1, true], [3, true], [4, false]]) {
       old.sizing.energise.maxLate = allow + past;

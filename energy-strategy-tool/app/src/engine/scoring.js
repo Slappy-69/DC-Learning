@@ -89,7 +89,7 @@ export function scoreLikeRun(o, scoring, inputs) {
 // the leading group, so one absurd option could halve what a euro was worth).
 //   cost: from the best cost of the leading group (100) to 1.5 times it (0);
 //   carbon: from 0 (100) to a fixed top (0), 500 g/kWh; the carbon-free share from all to none;
-//   delay: from none (100) to the latest acceptable start (0); buildability: its own 0 to 100.
+//   delay: from none (100) to an average of 24 months (0), scoring.delayTop; buildability: its own 0 to 100.
 function fixedRanges(range, scaleSet, inputs) {
   let best = Infinity, plain = Infinity; // plain: without the value of delay, which must not stretch the scale
   for (const o of scaleSet) if (Number.isFinite(o.metrics.cost)) {
@@ -99,17 +99,39 @@ function fixedRanges(range, scaleSet, inputs) {
   const f = Number(registryValue('scoring.costTop'));
   if (Number.isFinite(best)) range.cost = { lo: best, hi: best + (f - 1) * (plain > 0 ? plain : Math.max(1, Math.abs(plain))), fixed: true };
   range.carbon = { lo: 0, hi: inputs.settings.carbonMetric === 'cfe' ? 1 : Number(registryValue('scoring.carbonTop')), fixed: true };
-  // No delay = 100 and an average delay equal to the latest acceptable start = 0 (min to max over a narrow spread made
+  // No delay = 100 and an average delay of scoring.delayTop = 0 (min to max over a narrow spread made
   // three months on one building of nine worth as much as €28/MWh at Pego); the buildability score is used as it is.
-  range.ttp = { lo: 0, hi: allowanceOf(inputs), fixed: true };
+  range.ttp = { lo: 0, hi: Number(registryValue('scoring.delayTop')), fixed: true };
   range.deliverability = { lo: 0, hi: 100, fixed: true };
 }
-const allowanceOf = (inputs) => Math.max(0, (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24);
 
-// What the engineer's value of delay is (null = the weights set it).
-export function delayValueOf(inputs) {
-  const x = inputs.requirements ? inputs.requirements.delayValuePerMWMonth : null;
-  return x === null || x === undefined || x === '' || !(Number(x) >= 0) ? null : Number(x);
+// The tenant's long-stop (OPEN-QUESTIONS 412): months after a building's planned date; Infinity when no date is entered, so
+// that no option is ranked below another for its dates alone.
+export function longStopOf(inputs) {
+  const x = inputs && inputs.requirements ? inputs.requirements.lateAllowanceM : null;
+  return x === null || x === undefined || x === '' || !(Number(x) >= 0) ? Infinity : Number(x);
+}
+// Where a late building turns from amber to red: the long-stop, or without one the end of the delay scale.
+export function lateLineOf(inputs) { const s = longStopOf(inputs); return Number.isFinite(s) ? s : Number(registryValue('scoring.delayTop')); }
+export const lateLineWords = (inputs) => (Number.isFinite(longStopOf(inputs)) ? "past the tenant's long-stop" : `more than ${lateLineOf(inputs)} months`);
+
+// What a month of delay is worth, € per MW of IT (null = the weights set it): the engineer's own figure, else the one that
+// goes with the customer (OPEN-QUESTIONS 412). from: 'own', 'ai' or 'landlord'.
+export function delayValueFrom(inputs) {
+  const q = (inputs && inputs.requirements) || {}, x = q.delayValuePerMWMonth;
+  if (!(x === null || x === undefined || x === '' || !(Number(x) >= 0))) return { value: Number(x), from: 'own' };
+  if (q.customer === 'ai') return { value: Number(registryValue('scoring.delayValueAI')), from: 'ai' };
+  if (q.customer === 'landlord' && Number(q.rentPerKWMonth) >= 0) return { value: Number(q.rentPerKWMonth) * 1000 * (1 + Math.max(0, Number(q.lateRentCredit) || 0)), from: 'landlord' };
+  return null;
+}
+export const delayValueOf = (inputs) => { const d = delayValueFrom(inputs); return d ? d.value : null; };
+// The same in words, for the results and the PDF; '' when the weights set it.
+export function delayText(inputs) {
+  const d = realismOn(inputs) ? delayValueFrom(inputs) : null;
+  if (!d) return '';
+  const why = d.from === 'ai' ? 'an AI operator; one United States study, which its authors call tentative'
+    : d.from === 'landlord' ? 'a landlord; the rent not earned' + (Number(inputs.requirements.lateRentCredit) > 0 ? ' and the free rent owed' : '') : 'your own figure';
+  return `Each month of delay counts as €${Math.round(d.value).toLocaleString('en-GB')} per MW of IT in the cost that is ranked (${why}). The cost per MWh shown does not include it.`;
 }
 // The value of delay the weights imply: what one month of average delay costs in score, turned into money at the cost
 // axis's own rate. perMWhPerMonth: € per MWh of LCOE for one month of average delay; perMWMonth: € per MW of IT and
@@ -206,7 +228,7 @@ export function scoreOptions(options, inputs, opts = {}) {
   };
 }
 
-// The latest acceptable start is a line the owner set, so it stays a line. But when an option that scores better than the
+// The tenant's long-stop is a contract date, so it is a line. But when an option that scores better than the
 // leader ranks below it only because a building starts up to JUST_LATE months past that line, the leader says so (second
 // review of work package 50, S-02: one month moved the leader's cost by 13 % and nothing named the option it displaced).
 const JUST_LATE = 3;
@@ -215,8 +237,8 @@ function noteJustLate(options, leader, inputs) {
     const near = o.deliv && o.deliv.nearLimits;
     if (near && near.some((x) => x.id === 'late-other')) o.deliv.nearLimits = near.filter((x) => x.id !== 'late-other');
   }
-  const allow = allowanceOf(inputs), k = leader.rankKeys;
-  if (!k || !k.onTime || !(allow > 0) || !leader.deliv) return;
+  const allow = longStopOf(inputs), k = leader.rankKeys;
+  if (!k || !k.onTime || !(allow > 0) || !Number.isFinite(allow) || !leader.deliv) return;
   let best = null;
   for (const o of options) {
     if (o.groupRank !== leader.groupRank - 1 || o.rankKeys.onTime || !(o.orderScore > leader.orderScore)) continue;
@@ -227,7 +249,7 @@ function noteJustLate(options, leader, inputs) {
   const late = best.sizing.energise.maxLate, past = late - allow;
   leader.deliv.nearLimits = [...(leader.deliv.nearLimits || []), {
     id: 'late-other', value: late, limit: allow, unit: 'months', above: true, option: best.id,
-    text: `#${best.rank} (${best.name}) scores better, but its latest building starts ${late} months late, ${past} month${past === 1 ? '' : 's'} past the latest acceptable start of ${allow} months, so it ranks below every option that starts in time`,
+    text: `#${best.rank} (${best.name}) scores better, but its latest building starts ${late} months late, ${past} month${past === 1 ? '' : 's'} past the tenant's long-stop of ${allow} months, so it ranks below every option that starts in time`,
   }];
 }
 
@@ -238,7 +260,7 @@ function noteJustLate(options, leader, inputs) {
 //   3. Buildability: tier A and B rank above tier C ("unlikely to be built as it stands").
 //   4. Resilience (owner, 2026-11-08, row 244): "Does not meet" ranks below the others.
 //   5. IT delivered: more powered IT first (the tool's main question is the strategy that maximises the IT load).
-//   6. The latest acceptable start (owner, 2026-11-11): every building within the allowance first.
+//   6. The tenant's long-stop, when one is entered (owner, 2026-11-11 and 2026-12-29): every building within it first.
 //   7. The weighted score (before it is held at the ends of its scales).
 // Scores never change with the keys. Nothing is hidden: an option that ranks below says why (o.rankNote).
 // ---------------------------------------------------------------------------
@@ -246,7 +268,7 @@ export function rankKeys(o, inputs) {
   const sz = o.sizing || o.sz || null;
   const en = sz && sz.energise ? sz.energise : null;
   const res = o.resilience || o.res || null;
-  const allow = (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24;
+  const allow = longStopOf(inputs);
   return {
     adequate: !(o.adequacy && o.adequacy.adequate === false),
     fullCampus: !en || en.powered === en.buildings,
@@ -254,6 +276,7 @@ export function rankKeys(o, inputs) {
     resilient: !(res && res.status === 'Does not meet'),
     poweredIT: en ? en.poweredIT : sz ? sz.itMW : 0,
     onTime: !en || en.maxLate <= allow,
+    soon: !en || en.maxLate <= lateLineOf(inputs), // not a key: the cheapest-strategy card asks for it (cards.js)
     ...(en ? { powered: en.powered, buildings: en.buildings, plannedIT: en.plannedIT } : {}), // for the words below; not keys
   };
 }
@@ -269,13 +292,13 @@ export function groupRank(o, inputs) {
   return inputs.settings && inputs.settings.rankCompliantFirst ? (res && res.status === 'Does not meet' ? 0 : 1) : 0;
 }
 function rankNote(k, best, inputs) {
-  const allow = (inputs.requirements && inputs.requirements.lateAllowanceM) ?? 24;
+  const allow = longStopOf(inputs);
   if (k.adequate !== best.adequate) return 'does not serve its load in every hour';
   if (k.fullCampus !== best.fullCampus) return `powers ${k.powered} of ${k.buildings} planned buildings (${Math.round(k.poweredIT)} of ${Math.round(k.plannedIT)} MW of IT)`;
   if (k.likely !== best.likely) return 'unlikely to be built as it stands';
   if (k.resilient !== best.resilient) return 'does not meet the resilience requirement';
   if (Math.abs(k.poweredIT - best.poweredIT) > 1e-6) return `powers ${Math.round(k.poweredIT)} MW of IT; the leading options power ${Math.round(best.poweredIT)} MW`;
-  if (k.onTime !== best.onTime) return `starts a building more than ${allow} months after its planned date`;
+  if (k.onTime !== best.onTime) return `starts a building more than ${allow} months after its planned date, past the tenant's long-stop`;
   return null;
 }
 function rankRealism(options) {

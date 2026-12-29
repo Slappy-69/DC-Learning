@@ -1,3 +1,4 @@
+import { lateLineOf, lateLineWords } from '../engine/scoring.js';
 import React, { createContext, useContext, useRef } from 'react';
 import { useWidth } from './stepChart.jsx';
 import { monthName, yearOf } from './PhasingChart.jsx';
@@ -10,7 +11,7 @@ import { sig } from '../format.js';
 // against the plan. Owner, 2026-11-11: "Building starts late, this will need to be highlighted though": a late start
 // is a badge with the building, the months, the new date and what holds it, in words on the page (never only a
 // tooltip), on the cards, in the ranked list, in the option detail and in the comparison. Visual rework (work package
-// 37, OPEN-QUESTIONS 273): "Late" is amber with ▲ when the start is inside the latest acceptable start (the engine's
+// 37, OPEN-QUESTIONS 273): "Late" is amber with ▲ when the start is inside the tenant's long-stop (the engine's
 // MINOR flag) and red with ✕ beyond it (MAJOR); a building not built is red with ✕. Every status badge carries its
 // mark and its word, never colour alone.
 
@@ -18,8 +19,9 @@ import { sig } from '../format.js';
 export function Mk({ c }) {
   return <span className="mk" aria-hidden="true">{c}</span>;
 }
-// The latest acceptable start (Requirements); the engine's own fallback when a run has none.
-export const allowanceOf = (run) => (run && run.inputs && run.inputs.requirements && run.inputs.requirements.lateAllowanceM != null ? run.inputs.requirements.lateAllowanceM : 24);
+// Where late turns red: the tenant's long-stop (Requirements), or 24 months without one (scoring.js).
+export const allowanceOf = (run) => lateLineOf(run && run.inputs);
+export const beyondWords = (run) => lateLineWords(run && run.inputs);
 
 export function TierBadge({ o }) {
   if (!isRealismOption(o)) return null;
@@ -36,7 +38,7 @@ export function ItBadge({ o }) {
 }
 
 // The late badge and its line of words. full: every late building (cards, detail); otherwise the worst one.
-export function LateBlock({ o, start, allowance = null, full = false }) {
+export function LateBlock({ o, start, allowance = null, beyondText = null, full = false }) {
   const x = lateInfo(o, start);
   if (!x) return null;
   if (x.onPlan) return <div className="late-block"><span className="badge badge-ok"><Mk c="✓" />On plan</span> <span className="small">every building starts on its planned date</span></div>;
@@ -46,7 +48,7 @@ export function LateBlock({ o, start, allowance = null, full = false }) {
   const list = full ? x.late : x.worst ? [x.worst] : [];
   return (
     <div className={`late-block${beyond ? ' beyond' : ''}`}>
-      {x.late.length ? <span className={`badge badge-late${beyond ? ' badge-late-beyond' : ''}`}><Mk c={beyond ? '✕' : '▲'} />Late · up to {x.en.maxLate} month{x.en.maxLate === 1 ? '' : 's'}{beyond ? ' · beyond the latest acceptable start' : ''}</span> : null}
+      {x.late.length ? <span className={`badge badge-late${beyond ? ' badge-late-beyond' : ''}`}><Mk c={beyond ? '✕' : '▲'} />Late · up to {x.en.maxLate} month{x.en.maxLate === 1 ? '' : 's'}{beyond ? ` · ${beyondText || 'very late'}` : ''}</span> : null}
       {x.notBuilt ? <span className="badge badge-notbuilt"><Mk c="✕" />Not built: building{x.notBuilt.to > x.notBuilt.from ? `s ${x.notBuilt.from} to ${x.notBuilt.to}` : ` ${x.notBuilt.from}`}</span> : null}
       <ul className="plain small late-list">
         {list.map((l) => <li key={l.building} className={l.months > allow ? 'late-beyond' : undefined}>{lateLine(l)}.</li>)}
@@ -84,7 +86,7 @@ function ResolveButton({ cond }) {
 }
 
 // Option detail: the building dates, the plant's consent steps, the tier with every finding.
-export function RealismDetail({ o, start, allowance = null }) {
+export function RealismDetail({ o, start, allowance = null, beyondText = null }) {
   const en = o && o.sizing && o.sizing.energise;
   if (!en || !isRealismOption(o)) return null;
   const x = lateInfo(o, start);
@@ -92,7 +94,7 @@ export function RealismDetail({ o, start, allowance = null }) {
   return (
     <div className="detail-realism">
       <h4>Against the plan <ItBadge o={o} /></h4>
-      <LateBlock o={o} start={start} allowance={allowance} full />
+      <LateBlock o={o} start={start} allowance={allowance} beyondText={beyondText} full />
       <table className="mini">
         <thead><tr><th scope="col">Building</th><th scope="col" className="num">MW IT</th><th scope="col">Planned</th><th scope="col">Starts</th><th scope="col" className="num">Months late</th><th scope="col">What holds it</th></tr></thead>
         <tbody>
@@ -127,7 +129,7 @@ function lateInfoDate(start, m) {
 // The plan check and the country's rules, above the options (engine/plancheck.js). Visual rework, work package 39
 // (item 8, docs/visual-rework/shots/07-plan-check-and-run-notes.png): the finding in the title, the buildings on one
 // time line (planned date, earliest start of any option, the slip in red), the checks as flag lines, and one bar for how
-// the options split against the latest acceptable start. The building table and the country's rules stay one click away.
+// the options split against the tenant's long-stop. The building table and the country's rules stay one click away.
 const plural = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
 const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const buildingsText = (bs) => `building${bs.length === 1 ? '' : 's'} ${andList(bs.map((b) => String(b.building)))}`;
@@ -252,7 +254,7 @@ export function PlanCheck({ run }) {
           <div className="pc-head">
             <div>
               <h2 id="plan-check-h">Plan check: {planCheckTitle(pc)}</h2>
-              <p className="pc-sub">Worked out over every screened option, before any is ranked. Latest acceptable start: {plural(pc.allowanceM, 'month')} after a building's planned date (Requirements).</p>
+              <p className="pc-sub">Worked out over every screened option, before any is ranked. {pc.longStop ? <>The tenant's long-stop: {plural(pc.allowanceM, 'month')} after a building's planned date (Requirements).</> : <>No contract date is entered (Requirements), so {plural(pc.allowanceM, 'month')} marks very late.</>}</p>
             </div>
             {lateB.length || noneB.length
               ? <span className="badge badge-bad pc-badge"><Mk c="✕" />{[lateB.length ? `${plural(lateB.length, 'building')} late in every option` : null, noneB.length ? `${plural(noneB.length, 'building')} not powered` : null].filter(Boolean).join(' · ')}</span>

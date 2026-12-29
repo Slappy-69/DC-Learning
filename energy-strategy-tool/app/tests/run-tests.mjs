@@ -310,6 +310,9 @@ await package50dTests(test, siteRuns);
 // 251 onwards. Delivery by the number of units, and equipment available at once (tests/delivery-tests.mjs).
 const { deliveryTests } = await import('./delivery-tests.mjs');
 await deliveryTests(test);
+// 254 to 256. The value of delay by customer, and the tenant's long-stop (tests/customer-tests.mjs).
+const { customerTests } = await import('./customer-tests.mjs');
+await customerTests(test);
 const { streetTests } = await import('./streets-tests.mjs');
 await streetTests(test);
 

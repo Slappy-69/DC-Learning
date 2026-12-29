@@ -576,7 +576,7 @@ function buildability(R) {
   const { doc, P, lead, run } = R;
   if (run.planCheck) {
     doc.heading('Plan check', 2);
-    P(`Can the phasing plan be met at all? Worked out over every screened option. Latest acceptable start: ${plural(run.planCheck.allowanceM, 'month')} after a building's planned date.`, { size: 9.5 });
+    P(`Can the phasing plan be met at all? Worked out over every screened option. ${run.planCheck.longStop ? "The tenant's long-stop" : 'No contract date entered; very late'}: ${run.planCheck.longStop ? '' : 'more than '}${plural(run.planCheck.allowanceM, 'month')} after a building's planned date.`, { size: 9.5 });
     doc.list(run.planCheck.items.map((i) => `${i.severity === 'major' ? '**Check.** ' : i.severity === 'minor' ? '**Note.** ' : ''}${i.text}`), { size: 9 });
     doc.table([{ label: 'Building', w: 0.5 }, { label: 'MW IT', w: 0.5, align: 'right' }, { label: 'Planned', w: 0.6 }, { label: 'Earliest start, any option', w: 1 }, { label: 'Months late', w: 0.6, align: 'right' }, { label: 'What holds it', w: 2.6 }],
       run.planCheck.buildings.map((b) => [String(b.building), sig(b.itMW, 3), b.planned, b.earliest || 'no option powers it', b.late == null ? '-' : String(b.late), b.reason || '-']), { size: 7.8, headSize: 7.8 });

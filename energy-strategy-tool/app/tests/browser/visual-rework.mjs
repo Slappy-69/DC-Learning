@@ -411,7 +411,7 @@ await check('B51. "Late" beyond the latest acceptable start (Sonnet review N-3, 
   // not finish on GitHub (app/BUILD-NOTES.md, "Browser checks on the launch study").
   const { ctx, page, errors } = await openPage({ width: 1440, height: 900, example: 't1' });
   const setAllowance = async (v) => {
-    const f = page.getByLabel(/^Latest acceptable start/).first();
+    const f = page.getByLabel(/^Tenant's long-stop/).first();
     await reveal(f);
     await f.scrollIntoViewIfNeeded();
     await f.fill(String(v)); await f.press('Enter'); await f.blur();

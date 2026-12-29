@@ -297,9 +297,9 @@ export function nearLimits(ctx, sz, { units = 0, hireMonths = null } = {}) {
   add('hire-mw-condition', hired, req.rentalConditionMW, 'MW', hired > req.rentalConditionMW, { what: 'Hired fleet', over: 'At or below it, the size of the hire is not a condition', under: 'Above the line the size of the hire is a condition and delivery takes longer' });
   add('hire-months', hireMonths, req.rentalAbsurdM, 'months', hireMonths > req.rentalAbsurdM, { what: 'Length of the hire', over: 'At or below it, the hire is a condition and not "unlikely"', under: 'Above the line the hire is rated unlikely (tier C)' });
   add('hire-months-condition', hireMonths, req.rentalConditionM, 'months', hireMonths > req.rentalConditionM, { what: 'Length of the hire', over: 'At or below it, the length of the hire is not a condition', under: 'Above the line the length of the hire is a condition' });
-  // The latest acceptable start puts an option in another rank group (review of work package 50, R-01).
+  // The tenant's long-stop puts an option in another rank group (review of work package 50, R-01).
   const late = sz.energise ? sz.energise.maxLate : 0, allow = req.lateAllowanceM;
-  if (late > 0 && allow > 0 && Math.abs(late - allow) <= 3) out.push({ id: 'late-start', value: late, limit: allow, unit: 'months', above: late > allow, text: `Latest building: ${late} months late, ${late === allow ? 'exactly at' : 'close to'} the latest acceptable start of ${allow} months. ${late > allow ? 'At or below it, the option would rank with those that start in time' : 'Above it, the option ranks below every one that starts in time'}` });
+  if (late > 0 && allow > 0 && Math.abs(late - allow) <= 3) out.push({ id: 'late-start', value: late, limit: allow, unit: 'months', above: late > allow, text: `Latest building: ${late} months late, ${late === allow ? 'exactly at' : 'close to'} the tenant's long-stop of ${allow} months. ${late > allow ? 'At or below it, the option would rank with those that start in time' : 'Above it, the option ranks below every one that starts in time'}` });
   add('unit-count', units, req.unitCountCondition, 'units', units > req.unitCountCondition, { what: 'Engines or turbines on site', over: 'At or below it, the number of units is not a condition', under: 'Above the line the number of units is a condition' });
   return out;
 }

@@ -1,3 +1,4 @@
+import { longStopOf } from '../engine/scoring.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { applyView } from '../engine/scoring.js';
 import { defaultView, tablePageSize, flagFilters, visibleFlags, activeFilterChips } from '../engine/view.js';
@@ -8,7 +9,7 @@ import FilterChips from './FilterChips.jsx';
 import { UnverifiedTag } from './Field.jsx';
 import { axisLabels, isRealismRun, isRealismOption, lateInfo, lateLine, TIER_SHORT } from '../engine/labels.js';
 import { TIER_TEXT } from '../engine/buildability.js';
-import { TierBadge, ItBadge, LateBlock, PlanCheck, Mk, allowanceOf } from './Realism.jsx';
+import { TierBadge, ItBadge, LateBlock, PlanCheck, Mk, allowanceOf, beyondWords } from './Realism.jsx';
 import { strategyKey } from '../engine/cards.js';
 import TopFive from './TopFive.jsx';
 import { identicalResults } from '../engine/cards.js';
@@ -20,7 +21,7 @@ import Pager from './Pager.jsx';
 import { useMediaQuery } from './useMediaQuery.js';
 
 // The rest of the ranking rule, in the order the engine applies it (work package 50, decision 1: the whole campus first).
-const RANK_ORDER_REST = 'power every planned building, are likely to be built (tier A or B), meet the resilience requirement, power the most IT, and start every building within the latest acceptable start';
+const RANK_ORDER_REST = 'power every planned building, are likely to be built (tier A or B), meet the resilience requirement and power the most IT';
 const RES_STATUSES = ['Meets', 'Meets with flags', 'Does not meet'];
 const FIT_STATUSES = ['Fits', 'Fits with flags', 'Does not fit'];
 
@@ -78,7 +79,7 @@ const itText = (en) => (en.powered === en.buildings
   : `Powers ${en.powered} of ${en.buildings} buildings · ${sig(en.poweredIT, 3)} of ${sig(en.plannedIT, 3)} MW IT`);
 
 // What a row says about its dates against the plan (the late badge and its line of words, LateBlock), as one text.
-function planFacts(o, start, allow) {
+function planFacts(o, start, allow, beyondText) {
   const x = lateInfo(o, start);
   if (!x) return null;
   const it = itText(x.en);
@@ -87,7 +88,7 @@ function planFacts(o, start, allow) {
   const worst = x.late.length ? `${lateLine(x.worst)}.` : '';
   const more = x.late.length > 1 ? `${x.late.length - 1} more building${x.late.length - 1 === 1 ? '' : 's'} late (option detail).` : '';
   const notBuiltText = x.notBuilt ? `Building${x.notBuilt.to > x.notBuilt.from ? `s ${x.notBuilt.from} to ${x.notBuilt.to} are` : ` ${x.notBuilt.from} is`} not built: ${x.notBuilt.why}.` : '';
-  const word = x.late.length ? `Late · up to ${x.en.maxLate} month${x.en.maxLate === 1 ? '' : 's'}${beyond ? ' · beyond the latest acceptable start' : ''}` : '';
+  const word = x.late.length ? `Late · up to ${x.en.maxLate} month${x.en.maxLate === 1 ? '' : 's'}${beyond ? ` · ${beyondText}` : ''}` : '';
   return {
     cls: beyond || (x.notBuilt && !x.late.length) ? 'bad' : 'warn', mark: beyond || (x.notBuilt && !x.late.length) ? '✕' : '▲', short: x.late.length ? `${x.en.maxLate} mo` : '', word,
     worst, more, notBuiltText, text: [worst, more, notBuiltText].filter(Boolean).join(' '), it,
@@ -331,7 +332,7 @@ function FullRow({ o, t }) {
           {sameAs.has(o.id) ? <span className="badge badge-arch" title="Every figure equals a better-ranked option's: the choices that differ change no number">Same results as #{sameAs.get(o.id).rank}</span> : null}
           {domText ? <span className="badge badge-dom" title={domText}>{domText}</span> : null}
         </div>
-        {realism && o.sizing.energise && o.sizing.energise.shifted ? <LateBlock o={o} start={start} allowance={t.allowance} /> : null}
+        {realism && o.sizing.energise && o.sizing.energise.shifted ? <LateBlock o={o} start={start} allowance={t.allowance} beyondText={t.beyondText} /> : null}
       </td>
       <td className="num strong">{o.score.toFixed(1)}</td>
       <td className="num axis-cell">{axisBars(o, t.AX)}</td>
@@ -458,8 +459,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const rows = list.slice(p * PAGE, p * PAGE + PAGE);
   const realism = isRealismRun(run);
   const AX = axisLabels(realism);
-  const allowance = run.inputs.requirements.lateAllowanceM ?? null;
-  const allow = allowanceOf(run);
+  const allow = allowanceOf(run), allowance = allow, beyondText = beyondWords(run), stop = Number.isFinite(longStopOf(run.inputs));
   const nameById = useMemo(() => new Map(run.options.map((o) => [o.id, o])), [run]);
   const sameAs = useMemo(() => identicalResults(run.options), [run]); // KNOWN-ISSUES item 5
   const adequateCount = useMemo(() => run.options.filter((o) => !o.adequacy || o.adequacy.adequate).length, [run]);
@@ -478,7 +478,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   const shownCols = OPT_COLS.map(([id]) => id).filter(colOn);
   const cols = compact ? 3 + shownCols.length : siteBeta ? 16 : 14;
 
-  const planOf = useMemo(() => new Map(rows.map((o) => [o.id, realism ? planFacts(o, start, allow) : null])), [rows, realism, start, allow]);
+  const planOf = useMemo(() => new Map(rows.map((o) => [o.id, realism ? planFacts(o, start, allow, beyondText) : null])), [rows, realism, start, allow, beyondText]);
   const pageFacts = useMemo(() => (compact && realism ? factsOfPage(rows.map((o) => planOf.get(o.id))) : null), [compact, realism, rows, planOf]);
 
   const sortBy = (k) => setView({ ...view, sortKey: k, sortDir: view.sortKey === k ? -view.sortDir : 1 });
@@ -532,7 +532,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
   };
 
   const leads = useMemo(() => { const m = new Map(); if (oneRow) for (const o of fullList) { const k = strategyKey(o), b = m.get(k); if (!b || o.rank < b.rank) m.set(k, o); } return new Set([...m.values()].map((o) => o.id)); }, [fullList, oneRow]);
-  const rowContext = { leads, perStrategy, openStrategies, sameCount, onStrategy: (k) => setOpenStrategies((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; }), start, realism, AX, allowance, siteBeta, carbonMetric: run.inputs.settings.carbonMetric, planOf, pageFacts, nameById, sameAs, shownCols, openId, onOpen: setOpenId };
+  const rowContext = { leads, perStrategy, openStrategies, sameCount, onStrategy: (k) => setOpenStrategies((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; }), start, realism, AX, allowance, beyondText, siteBeta, carbonMetric: run.inputs.settings.carbonMetric, planOf, pageFacts, nameById, sameAs, shownCols, openId, onOpen: setOpenId };
 
   return (
     <div className="ranked">
@@ -586,7 +586,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
           <summary>How the list is ranked</summary>
           <p className="note">Showing {list.length.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} screened options ({dominatedCount.toLocaleString('en-GB')} dominated, all shown unless hidden). Scores are relative to the scoring set (all screened options); filters change only what is shown.</p>
           {realism
-            ? <p className="note">Ranked first: options that serve their load in every hour, {RANK_ORDER_REST} ({allowance} months); within each group the order is by weighted score, on scales taken over the {(run.scoring.scaleScope || 0).toLocaleString('en-GB')} options of the leading group. Options that rank below stay in the list and say why. Below the leading group an axis can fall off its scale: the score shown holds each axis to 0–100, while the order uses the score before it is held, so a shown score can rise a little down the list.</p>
+            ? <p className="note">Ranked first: options that serve their load in every hour, {RANK_ORDER_REST}{stop ? `, and start every building within the tenant's long-stop (${allowance} months)` : ''}; within each group the order is by weighted score, on scales taken over the {(run.scoring.scaleScope || 0).toLocaleString('en-GB')} options of the leading group. Options that rank below stay in the list and say why. Below the leading group an axis can fall off its scale: the score shown holds each axis to 0–100, while the order uses the score before it is held, so a shown score can rise a little down the list.</p>
             : <p className="note">Power adequacy first: {adequateCount.toLocaleString('en-GB')} of {run.options.length.toLocaleString('en-GB')} options serve their load in every hour and rank above the {(run.options.length - adequateCount).toLocaleString('en-GB')} that do not. Within each group the order is by weighted score. Options that are not adequate stay in the list.</p>}
         </details>
         {pageFacts ? (
@@ -643,7 +643,7 @@ export default function RankedList({ run, view, setView, start, onShowSite, onSh
         {compact ? (
           <p className="note rl-key">
             Key: power and resilience <span aria-hidden="true">✓</span> meets, <span aria-hidden="true">▲</span> meets with flags, <span aria-hidden="true">✕</span> does not meet
-            {realism ? <>; the tier A, B or C, whose letter is its mark (A likely, B·2: buildable with 2 conditions, C unlikely); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside the latest acceptable start (<span aria-hidden="true">✕</span> beyond it); <span aria-hidden="true">✕</span> 3 of 4: 3 of the 4 buildings powered</> : null}
+            {realism ? <>; the tier A, B or C, whose letter is its mark (A likely, B·2: buildable with 2 conditions, C unlikely); plan <span aria-hidden="true">▲</span> 9 mo: late by up to 9 months, inside {stop ? "the tenant's long-stop" : `${allow} months`} (<span aria-hidden="true">✕</span> beyond it); <span aria-hidden="true">✕</span> 3 of 4: 3 of the 4 buildings powered</> : null}
             ; flags <span aria-hidden="true">✕</span> major, <span aria-hidden="true">▲</span> minor, <span aria-hidden="true">i</span> information. Hover over a mark for its words{realism ? '; a late building is named under the option unless the sentence above the table says it' : ''}; select a name for the option detail.
           </p>
         ) : null}

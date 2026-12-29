@@ -32,7 +32,7 @@
 
 - The dispatch does not count the NOx clean-up when it chooses which plant runs, and with the power price link on it still uses the base prices (23 December 2026).
 - The limits on hired plant, the price of NOx clean-up, the size-of-order rows and the ends of the cost and carbon scales are judgements. So are the share of bought plant that can be sold (60 %), the 36 months of use and the 800 units. A hire held at the 300 MW limit can decide the leader.
-- A building that starts one month after the latest acceptable start puts its option in a lower group. That line can decide the leader.
+- When a tenant's long-stop is entered, a building that starts one month after it puts its option in a lower group. That line can decide the leader. The value of delay of an AI operator rests on one United States study, and the rent of a landlord on a judgement.
 
 **Carbon**
 

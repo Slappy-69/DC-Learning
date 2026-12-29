@@ -4,7 +4,7 @@ import { lateInfo, isRealismRun } from '../engine/labels.js';
 import { isSiteFlag } from '../engine/view.js';
 import { sig, money, perMWh, inDisplayCurrency, lastFullText } from '../format.js';
 import { monthName } from './PhasingChart.jsx';
-import { Mk, allowanceOf } from './Realism.jsx';
+import { Mk, allowanceOf, beyondWords } from './Realism.jsx';
 import { splitOptionName } from './optionParts.js';
 import { hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
 
@@ -44,7 +44,7 @@ function leaderChips(run, L, start, siteBeta = false) {
       const allow = allowanceOf(run);
       if (x.late.length) {
         const beyond = x.en.maxLate > allow;
-        chips.push([beyond ? 'bad' : 'warn', `Late ${x.en.maxLate} month${x.en.maxLate === 1 ? '' : 's'}${beyond ? ' · beyond the latest acceptable start' : ''}`]);
+        chips.push([beyond ? 'bad' : 'warn', `Late ${x.en.maxLate} month${x.en.maxLate === 1 ? '' : 's'}${beyond ? ` · ${beyondWords(run)}` : ''}`]);
       }
       if (x.notBuilt) chips.push(['bad', `Building${x.notBuilt.to > x.notBuilt.from ? `s ${x.notBuilt.from} to ${x.notBuilt.to}` : ` ${x.notBuilt.from}`} not built`]);
     }

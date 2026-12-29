@@ -93,8 +93,8 @@ export async function realismTests(test, ctxRuns) {
 
   await test('68. Realism rebuild: a late start is highlighted: a flag with the building, the months, the new date and the cause; major beyond the latest acceptable start; a building that is not built is a major flag; the same words for the cards and the summary; the plan check says when the standby gensets can be ready', () => {
     const r = getRun();
-    const allow = r.inputs.requirements.lateAllowanceM;
-    assert.equal(allow, 24, 'the owner\'s latest acceptable start (2026-11-12)');
+    assert.equal(r.inputs.requirements.lateAllowanceM, null, 'no contract date by default (owner, 2026-12-29, OPEN-QUESTIONS 412)');
+    const allow = 24; // where late turns red without one
     let nLate = 0, nMajor = 0, nNot = 0;
     for (const o of r.options) {
       const en = o.sizing.energise;
@@ -316,7 +316,7 @@ export async function realismTests(test, ctxRuns) {
     const r = getRun();
     const byRank = r.options.slice().sort((a, b) => a.rank - b.rank);
     assert.ok(r.scoring.realism);
-    const allow = r.inputs.requirements.lateAllowanceM;
+    const allow = r.inputs.requirements.lateAllowanceM ?? Infinity; // no contract date, no line
     for (let k = 1; k < byRank.length; k++) {
       const a = byRank[k - 1], b = byRank[k];
       assert.ok(a.groupRank >= b.groupRank, `#${a.rank} and #${b.rank}: groups`);
@@ -348,11 +348,11 @@ export async function realismTests(test, ctxRuns) {
     const lo = Math.min(...lead.map((o) => o.metrics.cost)), hi = 1.5 * lo;
     assert.ok(near(r.scoring.ranges.cost.lo, lo) && near(r.scoring.ranges.cost.hi, hi), 'cost scale: the best cost of the leading group to 1.5 times it');
     assert.deepEqual([r.scoring.ranges.carbon.lo, r.scoring.ranges.carbon.hi], [0, 500], 'carbon scale: 0 to 500 g/kWh in every run');
-    assert.deepEqual([r.scoring.ranges.ttp.lo, r.scoring.ranges.ttp.hi], [0, allow]);
+    assert.deepEqual([r.scoring.ranges.ttp.lo, r.scoring.ranges.ttp.hi], [0, 24]);
     assert.deepEqual([r.scoring.ranges.deliverability.lo, r.scoring.ranges.deliverability.hi], [0, 100]);
     for (const o of r.options) {
       assert.ok(near(o.axisScores.deliverability, o.deliv.score), 'buildability as it is');
-      assert.ok(near(o.axisScores.ttp, Math.max(0, Math.min(100, 100 * (1 - o.ttp.metric / allow)))), 'delay against the allowance');
+      assert.ok(near(o.axisScores.ttp, Math.max(0, Math.min(100, 100 * (1 - o.ttp.metric / 24)))), 'delay against the allowance');
       assert.ok(near(o.ttp.metric, o.sizing.energise.avgLate + (0.5 * o.ttp.gapMWm) / o.sizing.designMW));
       for (const k of ['cost', 'carbon']) assert.ok(o.axisScores[k] >= 0 && o.axisScores[k] <= 100);
       assert.equal(o.rankNote === null, o.groupRank === byRank[0].groupRank);
@@ -577,7 +577,7 @@ export async function realismTests(test, ctxRuns) {
         judgement: ['requirements.lateAllowanceM', 'requirements.eiaAllowanceM', 'requirements.dcoAllowanceM'].map((p) => reg[p] && reg[p].basis),
         c3: n.choices.C3.values, options: r.options.length, bal, gap, noTier, noEn, leader: L.name, tier: L.deliv.tier, late: L.sizing.energise.late, adequate: r.options.filter((o) => o.adequacy.adequate).length, plan: !!r.planCheck, rules: r.countryRules.rules.length }));`;
     const x = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env, maxBuffer: 1 << 26 }).toString());
-    assert.equal(x.realism, true); assert.equal(x.version, '0.6.1'); // 0.6.0 since work package 50 changed the ranking, the money and the options (technical director, 2026-12-23)
+    assert.equal(x.realism, true); assert.equal(x.version, '0.6.2'); // 0.6.0 since work package 50 changed the ranking, the money and the options (technical director, 2026-12-23)
     assert.deepEqual(x.lead, [21, 40, 21, 12, 5]);
     assert.ok(x.sourced.every(Boolean), `sourced records: ${x.sourced}`);
     assert.deepEqual(x.judgement, ['judgement', 'judgement', 'judgement']);

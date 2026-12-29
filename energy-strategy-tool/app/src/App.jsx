@@ -27,7 +27,7 @@ import { latestMonteCarlo } from './components/UncertaintyPanel.jsx';
 import { buildReport, reportFileName } from './report/report.js';
 import { saveFile, saveRefusal, hostDownloads } from './saveFile.js';
 import { useCompute } from './useCompute.js';
-import { computeKeyOf, runState, studyRunNote } from './runState.js';
+import { DELAY_KEYS, computeKeyOf, runState, studyRunNote } from './runState.js';
 import { withDetail, rebuildOption, sameRankRules } from './engine/detail.js';
 import { referenceT1, launchStudy, buildDefaultInputs, normalizeInputs, COUNTRIES, weightedPick, defaultView, studyFile, studyFileName, readStudyFile, compareWithSaved, hashInputs, applyFlagNotes, pinCountryInfo, displayCurrencyCode, FX } from './engine/index.js';
 import { FlagNotesContext } from './components/FlagNotes.jsx';
@@ -232,9 +232,9 @@ export default function App() {
     const nf = applyFlagNotes(r.options, inputs.flagNotes, normalizeInputs(inputs));
     r.scoring = scoreOptions(r.options, normalizeInputs(inputs), { keepDominance: keepDominance && !nf, keepRanks: keepDominance && !nf && sameRankRules(compute.run.inputs, normalizeInputs(inputs)) });
     r.sortedFigures = sortedFigures;
-    r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst }, requirements: { ...r.inputs.requirements, delayValuePerMWMonth: (inputs.requirements || {}).delayValuePerMWMonth ?? null } };
+    r.inputs = { ...r.inputs, flagNotes: inputs.flagNotes, weights: inputs.weights, settings: { ...r.inputs.settings, costMetric: inputs.settings.costMetric, carbonMetric: inputs.settings.carbonMetric, rankCompliantFirst: inputs.settings.rankCompliantFirst }, requirements: { ...r.inputs.requirements, ...Object.fromEntries(DELAY_KEYS.map((k) => [k, (inputs.requirements || {})[k] ?? null])) } };
     return r;
-  }, [compute.run, inputs.weights, inputs.flagNotes, inputs.settings.costMetric, inputs.settings.carbonMetric, inputs.settings.rankCompliantFirst, (inputs.requirements || {}).delayValuePerMWMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [compute.run, inputs.weights, inputs.flagNotes, inputs.settings.costMetric, inputs.settings.carbonMetric, inputs.settings.rankCompliantFirst, ...DELAY_KEYS.map((k) => (inputs.requirements || {})[k])]); // eslint-disable-line react-hooks/exhaustive-deps
   // Work package 23 (owner 2026-11-06, "Keep detail for the top 2,000"): options below the best 2,000 hold light records.
   // Those the screens read in full (the top 50, the strategy cards, the options on the Dispatch, Site, Sensitivity and
   // Compare tabs) are rebuilt here; an option opened further down the list is rebuilt by its detail panel.

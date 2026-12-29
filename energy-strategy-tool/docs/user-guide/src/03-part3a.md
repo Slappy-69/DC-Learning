@@ -223,7 +223,11 @@ Two inputs exist in the engine but are not on screen in the current version: **g
 
 | Field | Default | What it does |
 |---|---|---|
-| Value of a month of delay | blank | € per MW of IT. Blank: the delay weight decides, and the page shows the value the weights imply. Entered: each month of delay is added as this money to the cost that is scored, and the delay weight is shared between the other three in proportion. Typing in the value the weights imply therefore keeps the order they gave. The LCOE shown does not change, and no new run is needed |
+| Who the campus is for | not known | Since 29 December 2026. It sets what a month of delay is worth. Not known: the weights decide. AI operator: €450,000 per MW of IT a month, from one United States study whose authors call it tentative. Landlord: the rent that is not earned. It only re-scores |
+| Rent, without the power | €130 per kW of IT a month | For a landlord only. A judgement: enter the rent of the lease |
+| Free rent for each day late | 0 days | For a landlord only: what the lease gives the tenant for a late building |
+| Tenant's long-stop | blank | Months after a building's planned date; the page shows the dates. An option that starts any building later ranks below every option that does not. Blank: no contract date, so no option is moved down for its dates alone. It takes the place of the latest acceptable start of 24 months. When no option can meet it, the results say so |
+| Value of a month of delay | blank | € per MW of IT. Blank: the customer above sets it; with no customer the delay weight decides, and the page shows the value the weights imply. Entered: it goes before both, and each month of delay is added as this money to the cost that is scored, and the delay weight is shared between the other three in proportion. Typing in the value the weights imply therefore keeps the order they gave. The LCOE shown does not change, and no new run is needed |
 | Order the standby sets before their permit is in hand | off | On: the permit runs beside the delivery, so building 1 can start sooner. Each such option carries a flag that the order is at risk |
 
 **Hired generating sets: how large and for how long** is one folded group; its line shows the figures in force.

@@ -8,7 +8,7 @@ import { sig, money, monthLabel, pct, perMWh, inDisplayCurrency, lastFullText } 
 import { visibleFlags } from '../engine/view.js';
 import { adequacyText } from '../engine/adequacy.js';
 import { axisLabels, isRealismOption, lateInfo } from '../engine/labels.js';
-import { RealismDetail, allowanceOf, Mk, TierBadge, ItBadge } from './Realism.jsx';
+import { RealismDetail, allowanceOf, beyondWords, Mk, TierBadge, ItBadge } from './Realism.jsx';
 import { splitOptionName, fullBuildSupply, laterWhen, steadyMix, searchChanges } from './optionParts.js';
 import { hireOf, lcoeWithoutPpaLoss, nearLimitsOf } from '../engine/optionfacts.js';
 import EquipmentSuggestions from './EquipmentSuggestions.jsx';
@@ -331,7 +331,7 @@ export default function OptionDetail({ o: o0, run = null, start, onClose, domina
         <p className="od-rest-h">The rest, one click away</p>
         <details className="od-sec" id={sec('prog')}>
           <summary><strong>Programme</strong> <span className="od-sum">{realism && late ? `${late.en.buildings} building${late.en.buildings === 1 ? '' : 's'} against the plan · ` : ''}first power {monthLabel(start, o.ttp.firstPowerM)} · last building at full load {lastFullText(o, start)}</span></summary>
-          {realism ? <RealismDetail o={o} start={start} allowance={allowanceOf(run)} /> : null}
+          {realism ? <RealismDetail o={o} start={start} allowance={allowanceOf(run)} beyondText={beyondWords(run)} /> : null}
           <h4>Time-to-power</h4>
           <table className="mini">
             <tbody>

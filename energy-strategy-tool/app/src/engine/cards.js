@@ -209,22 +209,23 @@ export function gridAloneITOf(options, itOf) {
 // The cheapest workable strategy (work package 50, decision 5): the option with the lowest cost that serves every hour,
 // powers the whole campus, is likely to be built and meets the resilience requirement, whatever its rank. By the cost the
 // run ranks on, without the value of delay. Null when no option is workable. It must also start every building within the
-// latest acceptable start (review R-04: in DE 300 MW it came 60 months late); only when none does, the cheapest of the rest
+// tenant's long-stop, or within 24 months without one (review R-04: in DE 300 MW it came 60 months late); only when none does, the cheapest of the rest
 // is taken, and its label says how late it is.
+const inTime = (o) => o.rankKeys.onTime && o.rankKeys.soon !== false;
 export function cheapestWorkable(options) {
   let best = null;
   const cost = (o) => (o.metrics ? o.metrics.costPlain ?? o.metrics.cost : Infinity);
   const workable = (o) => { const k = o.rankKeys; return !!k && o.deliversAll !== false && k.likely && k.resilient && !o.sameAs && Number.isFinite(cost(o)); };
-  const anyOnTime = options.some((o) => workable(o) && o.rankKeys.onTime);
+  const anyOnTime = options.some((o) => workable(o) && inTime(o));
   for (const o of options) {
-    if (!workable(o) || (anyOnTime && !o.rankKeys.onTime)) continue;
+    if (!workable(o) || (anyOnTime && !inTime(o))) continue;
     if (!best || cost(o) < cost(best) - 1e-9 || (Math.abs(cost(o) - cost(best)) <= 1e-9 && o.rank < best.rank)) best = o;
   }
   return best;
 }
 export const CHEAPEST_LABEL = 'Cheapest workable strategy';
 const cheapestLabel = (o) => {
-  const late = o.rankKeys && !o.rankKeys.onTime && o.sizing && o.sizing.energise ? o.sizing.energise.maxLate : 0;
+  const late = o.rankKeys && !inTime(o) && o.sizing && o.sizing.energise ? o.sizing.energise.maxLate : 0;
   return late > 0 ? `${CHEAPEST_LABEL}, but up to ${late} months late` : CHEAPEST_LABEL;
 };
 // Past the end of the cost scale (1.5 times the best cost of the leading group, scoring.js): no such option takes a card

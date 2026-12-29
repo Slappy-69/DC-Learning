@@ -13,7 +13,7 @@ import { tightestMonth } from './phasing.js';
 //  - The tightest month (least spare while there is load) is called out with its spare, worked out from the table's
 //    own supply and load columns (phasing.js tightestMonth, which the PDF report uses too).
 //  - Two lanes under the time axis: supply events (a block arriving, changing or leaving) and buildings (planned date,
-//    start, the late start as an arrow, amber inside the latest acceptable start and red beyond it; a building that is
+//    start, the late start as an arrow, amber inside the tenant's long-stop, or 24 months without one, and red beyond it; a building that is
 //    not built is a red mark).
 // Keyboard: the chart is one focusable application; the arrow keys read each month aloud (live region) and on screen.
 
@@ -133,7 +133,7 @@ function tightCallout({ tight, tl, lo, hi, start, x, y, bw, left0, right0, top0,
   return { px, py, left, top, w: bwid, l1, l2, bad: tight.spare < 0 };
 }
 
-// The items of the buildings lane: each start (on plan, late or beyond the latest acceptable start), each building not
+// The items of the buildings lane: each start (on plan, late or beyond the tenant's long-stop, or 24 months without one,), each building not
 // built, and the month the design load is reached (fullM).
 function buildingItems({ en, allowance, start, lo, hi, x, fullM, tl }) {
   const items = [];
@@ -378,7 +378,7 @@ export default function PhasingChart({
         <li><ChartSwatch kind="line" /><span>Design load</span></li>
         <li><span className="ph-key-pale" aria-hidden="true" /><span>pale = spare capacity</span></li>
         <li><span className="ph-key-gap" aria-hidden="true">✕</span><span>red = power gap ({gapMonths > 0 ? `${gapMonths} month${gapMonths === 1 ? '' : 's'}` : 'none here'})</span></li>
-        {en && bItems.some((b) => b.kind === 'late' || b.kind === 'beyond') ? <li><span className="ph-key-late" aria-hidden="true">▲</span><span>late start: amber inside the latest acceptable start{allowance != null ? ` (${allowance} months)` : ''}, red beyond it</span></li> : null}
+        {en && bItems.some((b) => b.kind === 'late' || b.kind === 'beyond') ? <li><span className="ph-key-late" aria-hidden="true">▲</span><span>late start: amber{allowance != null ? ` up to ${allowance} months, red beyond` : ''}</span></li> : null}
       </ul>
     </div>
   );

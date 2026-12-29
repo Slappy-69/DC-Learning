@@ -1,3 +1,4 @@
+import { lateLineOf, lateLineWords } from '../engine/scoring.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { inspectOption, weekPresets, weekRange, WEEKS_PER_YEAR, compareWithRun } from '../engine/inspect.js';
 import { normalizeInputs, TECH } from '../engine/defaults.js';
@@ -187,7 +188,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
   // ---- Phasing timeline (monthly): alternative A (work package 37) ----
   const gridLabel = I.islanded ? 'Grid (islanded: not counted)' : 'Grid connection (offered)';
   const en = option.sizing && option.sizing.energise ? option.sizing.energise : null;
-  const allowance = run.inputs.requirements ? run.inputs.requirements.lateAllowanceM ?? null : null;
+  const allowance = lateLineOf(run.inputs);
   const phBlocks = useMemo(() => {
     const gMax = Math.max(0, ...Array.from(tl.grid));
     const shortOf = (g) => (g.techs.length === 1 && SHORT[g.techs[0]] ? SHORT[g.techs[0]] : g.label);
@@ -310,7 +311,7 @@ export function DispatchPanel({ run, option, I, ms = null, chartWidth = null, in
         {T.gapMWm > 0
           ? <span className="badge badge-bad"><span className="mk" aria-hidden="true">✕</span> Power gap in {T.gapMonths} month{T.gapMonths === 1 ? '' : 's'}: {sig(T.gapMWm, 3)} MW-months</span>
           : <span className="badge badge-ok"><span className="mk" aria-hidden="true">✓</span> No power gap in any month</span>}
-        {late && !late.onPlan && late.worst ? <> <span className={`badge ${lateBeyond ? 'badge-bad' : 'badge-warn'}`}><span className="mk" aria-hidden="true">{lateBeyond ? '✕' : '▲'}</span> Building {late.worst.building} starts {late.worst.months} month{late.worst.months === 1 ? '' : 's'} late{late.late.length > 1 ? `; ${late.late.length - 1} more late` : ''}{lateBeyond ? ' · beyond the latest acceptable start' : ''}</span></> : null}
+        {late && !late.onPlan && late.worst ? <> <span className={`badge ${lateBeyond ? 'badge-bad' : 'badge-warn'}`}><span className="mk" aria-hidden="true">{lateBeyond ? '✕' : '▲'}</span> Building {late.worst.building} starts {late.worst.months} month{late.worst.months === 1 ? '' : 's'} late{late.late.length > 1 ? `; ${late.late.length - 1} more late` : ''}{lateBeyond ? ` · ${lateLineWords(run.inputs)}` : ''}</span></> : null}
         {late && late.notBuilt ? <> <span className="badge badge-bad"><span className="mk" aria-hidden="true">✕</span> Building{late.notBuilt.to > late.notBuilt.from ? `s ${late.notBuilt.from} to ${late.notBuilt.to}` : ` ${late.notBuilt.from}`} not built</span></> : null}
         {tight ? <> <span className="ph-tight">{tight.spare >= 0 ? 'Tightest month' : 'Largest gap'} <strong>{monthName(start, tight.m)}</strong>: {tight.spare >= 0 ? `${sig(tight.spare, 3)} MW spare` : `${sig(-tight.spare, 3)} MW short`}</span></> : null}
       </p>

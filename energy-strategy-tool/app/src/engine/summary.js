@@ -23,7 +23,7 @@
 import { CHOICES, choiceLabel, getRegistry, LABEL } from './defaults.js';
 import { NA } from './generator.js';
 import { sameFigures, supplyKey } from './cards.js';
-import { SCORE_KEYS, isRequirementCompliant } from './scoring.js';
+import { SCORE_KEYS, isRequirementCompliant, longStopOf } from './scoring.js';
 import { lateInfo, lateLine, isRealismOption } from './labels.js';
 import { visibleFlags } from './view.js';
 import { sortRows, measureById } from './sensitivity.js';
@@ -211,7 +211,7 @@ export function plainSummary(run, { sensitivity = null, breakevens = null, monte
   const groupName = realGroup ? 'options in its rank group' : `${kind}options`;
   const groupDef = realGroup ? (() => {
     const k = L.rankKeys;
-    const bits = [k.adequate ? 'serve the load in every hour' : 'do not serve the load in every hour', ...(k.buildings ? [k.fullCampus ? 'power every planned building' : 'do not power every planned building'] : []), k.likely ? 'are likely to be built (tier A or B)' : 'are unlikely to be built (tier C)', k.resilient ? 'meet the resilience requirement' : 'do not meet the resilience requirement', `power ${sig(k.poweredIT, 3)} MW of IT`, k.onTime ? 'start every building within the latest acceptable start' : 'start a building after the latest acceptable start'];
+    const bits = [k.adequate ? 'serve the load in every hour' : 'do not serve the load in every hour', ...(k.buildings ? [k.fullCampus ? 'power every planned building' : 'do not power every planned building'] : []), k.likely ? 'are likely to be built (tier A or B)' : 'are unlikely to be built (tier C)', k.resilient ? 'meet the resilience requirement' : 'do not meet the resilience requirement', `power ${sig(k.poweredIT, 3)} MW of IT`, ...(Number.isFinite(longStopOf(run.inputs)) ? [k.onTime ? "start every building within the tenant's long-stop" : "start a building after the tenant's long-stop"] : [])];
     return `Its rank group: the ${group.length.toLocaleString('en-GB')} option${group.length === 1 ? '' : 's'} that ${list(bits)}. Options outside it rank below it whatever their score.`;
   })() : null;
   const tor = sensitivity && sensitivity.optionId === L.id && Array.isArray(sensitivity.allRows) ? sensitivity : null;
